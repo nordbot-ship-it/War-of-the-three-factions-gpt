@@ -69,32 +69,35 @@ function withRandom(values, callback) {
   }
 }
 
-test("trap detection rank progression retains B, A, and S values and caps stealth at 99%", () => {
-  const expected = {
-    F: 10, E: 20, D: 30, C: 45, B: 65, A: 75,
-    S: 90, "S+": 93, SS: 95, SSR: 97, SSS: 99
-  };
-  for (const [rank, chance] of Object.entries(expected)) {
-    assert.equal(E.trapDetectionChance({ rank }), chance, rank + " rank chance");
+test("trap detection preserves overall-rank base chances and adds the approved Knowledge bonuses", () => {
+  const expectedBase = {F:10,E:20,D:30,C:45,B:65,A:75,S:90,"S+":93,SS:95,SSR:97,SSS:99};
+  for (const [rank, chance] of Object.entries(expectedBase))
+    assert.equal(E.trapDetectionChance({rank}),chance,rank+" overall-rank base chance");
+  const expectedKnowledgeBonus={F:0,E:5,D:10,C:15,B:20,A:25,S:40};
+  for(const [knowledge,bonus] of Object.entries(expectedKnowledgeBonus)){
+    assert.equal(E.trapDetectionBonus({statRanks:{Knowledge:knowledge}}),bonus,knowledge+" Knowledge bonus");
+    assert.equal(E.trapDetectionBonus({stats:{Knowledge:knowledge}}),bonus,knowledge+" Knowledge bonus from canonical stats");
   }
-  assert.equal(E.trapDetectionChance({ rank: "F", className: "Rogue" }), 25);
-  assert.equal(E.trapDetectionChance({ rank: "B", className: "Assassin" }), 80);
-  assert.equal(E.trapDetectionChance({ rank: "SSS", className: "Rogue" }), 99);
+  assert.equal(E.trapDetectionBonus({}),0,"missing Knowledge defaults to F");
+  assert.equal(E.trapDetectionBonus({statRanks:{Knowledge:"invalid"}}),0,"unrecognized Knowledge ranks add no bonus");
+  assert.equal(E.trapDetectionChance({rank:"F",statRanks:{Knowledge:"E"}}),15);
+  assert.equal(E.trapDetectionChance({rank:"C",stats:{Knowledge:"A"}}),70);
+  assert.equal(E.trapDetectionChance({rank:"S",statRanks:{Knowledge:"S"}}),99,"overall rank plus Knowledge is capped");
 });
 
-test("stealth bonuses cover sneaky classes, creature identities, skills, and catalog profiles without stacking", () => {
-  assert.equal(E.trapDetectionBonus({ className: "Rogue" }), 15);
-  assert.equal(E.trapDetectionBonus({ className: "Assassin" }), 15);
-  assert.equal(E.trapDetectionBonus({ unitKey: "demonic_fiendling", name: "Imp" }), 15);
-  assert.equal(E.trapDetectionBonus({ unitKey: "vampiric_bat", name: "Vampiric Bat" }), 15);
-  assert.equal(E.trapDetectionBonus({ name: "Moonbow Scout", skillList: ["Quickstep"] }), 15);
-  assert.equal(E.trapDetectionBonus({ className: "Scout", skillList: ["Quickstep"] }), 15,
-    "a scout with a stronger stealth skill receives the specialist bonus, not the lower scout bonus");
-  assert.equal(E.trapDetectionBonus({ name: "Border Scout", skillList: ["Border Scout"] }), 10);
-  assert.equal(E.trapDetectionBonus({
-    name: "Catalog Stalker",
-    playstyle: { tactical: { stealth_preference: 60, ambush_preference: 60 } }
-  }), 15);
+test("class, role, creature identity, playstyle, and stealth skills never add trap-detection bonuses", () => {
+  const sneakyProfiles=[
+    {className:"Rogue"},{className:"Assassin"},{className:"Scout"},{className:"Ranger"},{className:"Pathfinder"},
+    {unitKey:"demonic_fiendling",name:"Imp"},{unitKey:"vampiric_bat",name:"Vampiric Bat"},
+    {name:"Moonbow Scout",skillList:["Quickstep"]},{className:"Scout",skillList:["Quickstep"]},
+    {name:"Catalog Stalker",playstyle:{tactical:{stealth_preference:60,ambush_preference:60}}},
+    {name:"Shadow Thief",skills:["Stealth","Backstab","Cloak"]}
+  ];
+  for(const profile of sneakyProfiles){
+    assert.equal(E.trapDetectionBonus(profile),0,JSON.stringify(profile));
+    assert.equal(E.trapDetectionChance({rank:"F",...profile}),10,"sneaky identity does not increase base chance");
+    assert.equal(E.trapDetectionBonus({...profile,statRanks:{Knowledge:"B"}}),20,"only Knowledge adds a bonus");
+  }
 });
 
 test("no detection chance or random roll is evaluated unless an active trap is orthogonally adjacent", () => {

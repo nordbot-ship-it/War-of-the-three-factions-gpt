@@ -225,7 +225,7 @@
       worldSeed:Math.max(1,Math.floor(Number(seed)||1)),homeTerritoryId:String(tileId),territoryIds,territoryCount:1,
       territoryGroups:[{id:"main",territoryIds:[String(tileId)],vassalIds:[],unsupervisedSinceDay:null}],
       territoryGroupsUnlocked:false,
-      dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,layoutGenerated:false,revision:0,terrain:String(options.terrainByTerritory?.[String(tileId)]||"plains"),floorCount:1,estimatedFloorCount:1,trapCount:1,constructionSkipsPending:1,constructionSkipsConsumed:0,constructionAPCredit:0,pendingFloorCount:0,levelsGainedSinceGeneration:0},
+      dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0},
       armies:{stacks:[]},vassals:[],prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
       ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0,surrenderBonus:0,surrenderBonusOfferIds:[]},
@@ -348,36 +348,6 @@
     const maxActions=Math.max(1,Math.floor(Number(options.maxActions)||1000));
     const maxGroupActionsPerGroup=Math.max(0,Math.floor(Number(options.maxGroupActionsPerGroup??2)));
     const day=Math.max(1,Math.floor(Number(options.day)||1));
-    const construction=lord.dungeon&&typeof lord.dungeon==="object"?lord.dungeon:(lord.dungeon={});
-    const constructionSkipsPending=Math.max(0,Math.floor(Number(construction.constructionSkipsPending)||0));
-    if(constructionSkipsPending>0){
-      const groupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
-      const constructionAPAdded=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount,lord.ap?.surrenderBonus);
-      const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((day-1)*3+1)));
-      construction.constructionSkipsPending=constructionSkipsPending-1;
-      construction.constructionSkipsConsumed=Math.max(0,Math.floor(Number(construction.constructionSkipsConsumed)||0))+1;
-      construction.constructionAPCredit=Math.max(0,Number(construction.constructionAPCredit)||0)+constructionAPAdded;
-      construction.lastConstructionSkipGlobalTurn=simulationGlobalTurn;
-      construction.lastConstructionSkipDay=Math.ceil(simulationGlobalTurn/3);
-      lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
-      lord.scheduler.lastSimulatedGlobalTurn=simulationGlobalTurn;
-      lord.scheduler.lastSimulatedDay=Math.ceil(simulationGlobalTurn/3);
-      lord.scheduler.lastSimulatedSubCohort=options.subCohortId||getScheduledCohortForTurn(simulationGlobalTurn);
-      lord.scheduler.lastSimulationActionCount=0;
-      lord.scheduler.lastSimulationProgressFraction=1;
-      lord.scheduler.lastSimulationHistory=[{id:"dungeon_construction_skip",apCost:0,
-        result:"The Demon Lord spent this nine-global-turn cohort opportunity constructing or reorganizing the lair."}];
-      lord.ap=lord.ap&&typeof lord.ap==="object"?lord.ap:{};
-      lord.ap.maxPerTurn=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount,lord.ap?.surrenderBonus);
-      lord.ap.simulationBudgetPerCycle=constructionAPAdded;
-      lord.ap.lastUnusedAP=0;
-      lord.ap.remainingSimulationAP=0;
-      lord.ap.constructionAPCredit=Math.max(0,Number(construction.constructionAPCredit)||0);
-      return {lordId:lord.id,globalTurn:simulationGlobalTurn,actionsTaken:0,parentActionsTaken:0,groupActionsTaken:0,
-        remainingAPDiscarded:0,maximumAP:lord.ap.maxPerTurn,constructionSkip:true,constructionAPAdded,
-        groupReview:{reviewed:false,retained:[],consolidated:[]},troopCommand:{commands:[],commandedGroups:0},
-        history:[...lord.scheduler.lastSimulationHistory]};
-    }
     if(integerLevel(lord.level)>=TERRITORY_GROUP_LEVEL)lord.territoryGroupsUnlocked=true;
     if(warManagement?.processTerritoryGroups)warManagement.processTerritoryGroups(lord,day);
     const groupReview=reviewTerritoryGroups(lord,day);

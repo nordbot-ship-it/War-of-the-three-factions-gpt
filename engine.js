@@ -1632,6 +1632,13 @@
       throw new Error("No canonical Demon Lord creature profile exists for assigned race "+assignedRace+".");
     const genericDefinition=BASE_CHARACTER_CATALOG.demon_lord;
     if(!genericDefinition)throw new Error("The canonical unselected Demon Lord profile is unavailable.");
+    player.dungeonProgression=clone(record.dungeon||{constructionSkipsPending:1,constructionSkipsConsumed:0,constructionAPCredit:0,pendingFloorCount:0});
+    player.playerRaidDungeon=record.playerRaidDungeon&&typeof record.playerRaidDungeon==="object"?clone(record.playerRaidDungeon):null;
+    if(player.playerRaidDungeon?.generated===true&&player.playerRaidDungeon.layout){
+      s.dungeon=clone(player.playerRaidDungeon.layout);
+      player.dpUsed=(s.dungeon.rooms||[]).reduce((sum,room)=>sum+Math.max(0,Number(room.dp)||0),0)+
+        (s.dungeon.conditions||[]).reduce((sum,condition)=>sum+Math.max(0,Number(condition.dp)||0),0);
+    }
     const resourceBefore=demonLordResourceSnapshot(player);
     player.race="Demon Lord";player.raceChosen=false;
     applyDemonLordCreatureDefinition(player,genericDefinition);
@@ -2106,11 +2113,13 @@
           preferredFor:["intel_broker","mastermind","general"]});
       }
     }
-    return actions;
+    return actions.filter(action=>!["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
   }
   function executeRivalDemonLordAction(s,action){
     if(!s?.player||!action?.type)throw new Error("A rival Demon Lord and a valid action are required.");
     if(s.player.isRivalDemonLord)activateRivalAssignedDemonLordRace(s);
+    if(["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")))
+      throw new Error("Rival Demon Lords cannot construct player-facing dungeon layouts during ordinary strategic turns.");
     const before=Math.max(0,Number(s.player.ap)||0);let result=null;
     if(action.type==="place_room")result=placeRoom(s,action.floorId||"floor-1",action.roomKey,action.x,action.y);
     else if(action.type==="summon_unit")result=summonUnit(s,action.unitKey,action.count,action.position);
@@ -2320,28 +2329,15 @@
   const RANK_INDEX=Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6,"S+":7,SS:8,SSR:9,SSS:10});
 
   const TRAP_DETECTION_RANK_CHANCES=Object.freeze({F:10,E:20,D:30,C:45,B:65,A:75,S:90,"S+":93,SS:95,SSR:97,SSS:99});
-  const TRAP_STEALTH_SPECIALIST_BONUS=15,TRAP_SCOUT_BONUS=10,TRAP_DETECTION_CAP=99;
+  const TRAP_KNOWLEDGE_BONUSES=Object.freeze({F:0,E:5,D:10,C:15,B:20,A:25,S:40});
+  const TRAP_DETECTION_CAP=99;
   function trapDetectionBonus(unit={}){
-    const classIdentity=[unit.className,unit.class_name,unit.characterClass,unit.character_class,unit.class,unit.role,unit.combatClassName]
-      .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
-    const classSpecialist=/\b(rogue|assassin|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(classIdentity);
-    const classScout=/\b(scout|ranger|pathfinder)\b/.test(classIdentity);
-    if(classSpecialist)return TRAP_STEALTH_SPECIALIST_BONUS;
-    const identity=[unit.unitKey,unit.creatureDefinitionId,unit.id,unit.name,unit.species,unit.race,unit.raceFamily,unit.description]
-      .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
-    const definition=creatureDefinitionById(unit.unitKey||unit.creatureDefinitionId||unit.id)||null;
-    const catalogProfile=unit.playstyle||definition?.playstyle||{};
-    const tactical=catalogProfile.tactical||catalogProfile.party_leadership||{};
-    const stealth=Number(tactical.stealth_preference??tactical.stealthPreference??0);
-    const ambush=Number(tactical.ambush_preference??tactical.ambushPreference??0);
-    const skills=[...(Array.isArray(unit.skillList)?unit.skillList:[]),...(Array.isArray(unit.skills)?unit.skills:[]),
-      ...(Array.isArray(unit.selectedSkills)?unit.selectedSkills:[]),...(Array.isArray(definition?.skillList)?definition.skillList:[])]
-      .map(skill=>typeof skill==="string"?skill:(skill?.name||skill?.id||"")).join(" ").toLowerCase();
-    const catalogStealthy=stealth>=55&&ambush>=55;
-    const identityStealthy=/\b(imp|rat|bat|goblin|kobold|dark elf|assassin|rogue|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(identity);
-    const skillStealthy=/\b(stealth|shadow|sneak|skulk|fade|mist form|night flight|ambush|backstab|burrow|conceal|concealed|smoke|invisible|vanish|stalker|quickstep|quick step|cloak|hide|bat swarm|elusive)\b/.test(skills);
-    if(catalogStealthy||identityStealthy||skillStealthy)return TRAP_STEALTH_SPECIALIST_BONUS;
-    return classScout||/\b(scout|ranger|pathfinder)\b/.test(identity)||/\bscout\b/.test(skills)?TRAP_SCOUT_BONUS:0;
+    const stats=unit?.stats||{},ranks=unit?.statRanks||{};
+    const hasKnowledgeRank=ranks.Knowledge!=null||ranks.knowledge!=null||
+      unit?.knowledgeStatRank!=null||unit?.knowledgeRank!=null||
+      stats.KnowledgeRank!=null||typeof stats.Knowledge==="string";
+    const knowledgeRank=hasKnowledgeRank?String(combatStatRank(unit,"knowledge")||"F").toUpperCase().trim():"F";
+    return TRAP_KNOWLEDGE_BONUSES[knowledgeRank]??0;
   }
   function trapDetectionChance(unit={}){
     const rank=String(unit.rank||unit.overallRank||unit.classRank||"F").toUpperCase().trim();

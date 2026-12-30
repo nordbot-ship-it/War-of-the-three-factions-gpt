@@ -77,29 +77,6 @@ test("Demon Lord AP maximum excludes the starting territory and nine-turn budget
     ["A1","A2","A3","B1","B2","B3","C1","C2","C3"]);
   assert.equal(Simulation.getScheduledCohortForTurn(10),"A1");
 });
-test("a construction skip consumes one nine-global-turn cohort opportunity without ordinary strategic actions",async()=>{
-  const lord={id:"dl-construction-skip",level:1,territoryCount:1,territoryIds:["A"],ap:{},scheduler:{},
-    dungeon:{constructionSkipsPending:1,constructionSkipsConsumed:0,constructionAPCredit:0},
-    playstyle:{id:"fighter"},nationalLeadership:{traits:{ambition:50,pragmatism:50}}};
-  let availableCalls=0,executeCalls=0;
-  const result=await Simulation.runLordStrategicCycle(lord,{
-    day:1,globalTurn:4,subCohortId:"B1",
-    getAvailableActions:()=>{availableCalls++;return [{id:"ordinary_recruitment",apCost:1}];},
-    executeAction:()=>{executeCalls++;return {success:true,apCost:1};}
-  });
-  assert.equal(result.constructionSkip,true);
-  assert.equal(result.constructionAPAdded,900);
-  assert.equal(result.actionsTaken,0);
-  assert.equal(lord.dungeon.constructionSkipsPending,0);
-  assert.equal(lord.dungeon.constructionSkipsConsumed,1);
-  assert.equal(lord.dungeon.constructionAPCredit,900);
-  assert.equal(lord.scheduler.lastSimulatedGlobalTurn,4);
-  assert.equal(lord.scheduler.lastSimulatedDay,2);
-  assert.equal(lord.ap.lastUnusedAP,0);
-  assert.equal(availableCalls,0);
-  assert.equal(executeCalls,0);
-});
-
 test("territory-group AP efficiency halves the full nominal pool for each separated group",()=>{
   assert.equal(Simulation.territoryGroupAPMultiplier(1),1);
   assert.equal(Simulation.territoryGroupAPMultiplier(2),0.5);
