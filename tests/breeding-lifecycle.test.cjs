@@ -36,6 +36,18 @@ function addVassal(state,options={}){
  });
 }
 
+test("the normal Demon Lord end-turn path advances gestation and deducts maximum-AP commitment",()=>{
+ const state=makeState(),mother=addVassal(state,{name:"End-turn Mother",gender:"Female"}),father=addVassal(state,{name:"End-turn Father",gender:"Male"});
+ addFood(state,4);
+ const gestation=B.startHybridGestation(state,{type:"vassal",id:mother.id},{type:"vassal",id:father.id},E);
+ const beforeTurn=state.meta.turn;
+ const result=E.endTurn(state);
+ assert.equal(result.turn,beforeTurn+1);
+ assert.equal(B.ensureBreedingState(state).gestations.find(g=>g.id===gestation.id).progressTurns,1);
+ assert.equal(state.player.ap,80);
+ assert.equal(B.availableFoodCount(state,E),0);
+});
+
 test("normal stack breeding ignores gender, consumes shared Food items, and creates level-1 housed offspring",()=>{
  const state=makeState();
  const chamber=E.placeRoom(state,"floor-1","breeding_chamber",2,0);
