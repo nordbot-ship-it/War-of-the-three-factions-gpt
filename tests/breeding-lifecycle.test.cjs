@@ -134,6 +134,44 @@ test("Vassal-to-Vassal gestation uses ten percent AP and the five-gestation cap"
  assert.equal(state.player.ap,50);
 });
 
+test("hybrid births bypass the normal Vassal cap without changing ordinary Vassal recruitment",()=>{
+ const state=makeState();
+ const parents=[];
+ for(let i=0;i<5;i++)parents.push(addVassal(state,{name:"At-cap parent "+i,gender:i===0?"Female":i===1?"Male":i%2?"Male":"Female"}));
+ assert.equal(state.vassals.length,E.vassalCapacityForLevel(state.player.level));
+ assert.throws(()=>E.createVassal(state,{name:"Ordinary extra",race:"human",method:"test",gender:"Male"}),/Vassal capacity reached/);
+ const gestation=B.startHybridGestation(state,{type:"vassal",id:parents[0].id},{type:"vassal",id:parents[1].id},E);
+ addFood(state,gestation.totalTurns*gestation.foodPerTurn);
+ for(let turn=1;turn<=gestation.totalTurns;turn++){
+  state.meta.turn=turn;state.player.ap=state.player.apMax;
+  B.processTurn(state,E,{turn});
+ }
+ assert.equal(state.vassals.length,E.vassalCapacityForLevel(state.player.level)+1);
+ assert.equal(state.vassals.filter(vassal=>vassal.isHybridVassal).length,1);
+});
+
+test("hybrid pregnancy progress and parent locks persist through the existing save/load format",()=>{
+ const state=makeState(),mother=addVassal(state,{name:"Saved Mother",gender:"Female"}),father=addVassal(state,{name:"Saved Father",gender:"Male"});
+ addFood(state,10);
+ const gestation=B.startHybridGestation(state,{type:"vassal",id:mother.id},{type:"vassal",id:father.id},E);
+ B.processTurn(state,E,{turn:1});
+ const saved=E.save(state),loaded=E.load(saved),loadedBreeding=B.ensureBreedingState(loaded);
+ assert.equal(loaded.schemaVersion,state.schemaVersion,"save schema version must not be migrated");
+ assert.equal(loadedBreeding.gestations[0].id,gestation.id);
+ assert.equal(loadedBreeding.gestations[0].progressTurns,1);
+ assert.equal(loaded.vassals.find(v=>v.id===mother.id).gestationId,gestation.id);
+ assert.equal(loaded.vassals.find(v=>v.id===father.id).gestationId,gestation.id);
+});
+
+test("rival AI Food procurement uses existing Ration Pack catalogue inventory and AP",()=>{
+ const state=makeState(),before=state.player.ap;
+ const item=E.purchaseFoodItems(state,3);
+ assert.equal(item.key,"ration_pack");
+ assert.equal(B.availableFoodCount(state,E),3);
+ assert.equal(state.player.ap,before-3);
+ assert.equal(state.inventory.items.filter(value=>value.key==="ration_pack").reduce((sum,value)=>sum+value.count,0),3);
+});
+
 test("a newborn hybrid inherits maternal physical baseline, better stat ranks, and both skill pools",()=>{
  const state=makeState();
  const mother=addVassal(state,{name:"Maternal Parent",gender:"Female",race:"elf",
