@@ -2333,10 +2333,10 @@
     }
     return options.allowDungeonConstruction===true?actions:actions.filter(action=>!["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
   }
-  function executeRivalDemonLordAction(s,action){
+  function executeRivalDemonLordAction(s,action,options={}){
     if(!s?.player||!action?.type)throw new Error("A rival Demon Lord and a valid action are required.");
     if(s.player.isRivalDemonLord)activateRivalAssignedDemonLordRace(s);
-    if(["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")))
+    if(["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||""))&&options.allowDungeonConstruction!==true)
       throw new Error("Rival Demon Lords cannot construct their player-facing dungeon during ordinary strategic turns.");
     const before=Math.max(0,Number(s.player.ap)||0);let result=null;
     if(action.type==="place_room")result=placeRoom(s,action.floorId||"floor-1",action.roomKey,action.x,action.y);
