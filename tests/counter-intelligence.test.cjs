@@ -380,6 +380,33 @@ test("human misinformation unlocks on Day 61 and is funded by the party's guild"
   assert.equal(party.status, "active");
 });
 
+test("interrogation is a Knowledge-based attempt and can fail without creating a report", () => {
+  const state = createState(61);
+  const country = initializeCountry(state);
+  E.getCountryCounterIntelligenceProfile(state, country.id);
+  const vassal = addVassal(state, { id: "interrogation-target", knowledge: "S", body: "F" });
+  const defender = state.world.intelligence.order.countries[country.id].counterIntelligence;
+  Object.assign(defender, { experience: 100, investigationBonus: 100, surveillanceBonus: 100, localSecurityBonus: 100 });
+  const exposed = E.resolveCounterIntelligenceDetection(state, {
+    attackerType: "demonLord", defenderType: "country", defenderId: country.id, agent: vassal,
+    operation: { id: "interrogation-attempt", owner: "demonLord", ownerFaction: "Chaos", method: "infiltration" },
+    random: () => 0.999999
+  }).exposure;
+  assert.ok(exposed);
+  const failed = E.resolveCounterIntelAgentAction(state, {
+    defenderType: "country", defenderId: country.id, exposureId: exposed.id, action: "interrogate", random: () => 0.999999
+  });
+  assert.equal(failed.success, false);
+  assert.equal(failed.intelligenceLevel, 0);
+  assert.equal(exposed.interrogationReportId, undefined);
+  const succeeded = E.resolveCounterIntelAgentAction(state, {
+    defenderType: "country", defenderId: country.id, exposureId: exposed.id, action: "interrogate", random: () => 0
+  });
+  assert.equal(succeeded.success, true);
+  assert.ok(succeeded.intelligenceLevel >= 1);
+  assert.ok(exposed.interrogationReportId);
+});
+
 test("Vampiric Demon Lord has the strongest Knowledge racial adjustment without losing existing Body/Magic conditions", () => {
   const state = createState();
   state.player.raceChosen = true;
