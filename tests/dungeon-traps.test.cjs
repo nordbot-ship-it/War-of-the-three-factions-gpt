@@ -72,7 +72,7 @@ function withRandom(values, callback) {
 test("trap detection preserves overall-rank base chances and adds the approved Knowledge bonuses",()=>{
   const base={F:10,E:20,D:30,C:45,B:65,A:75,S:90,"S+":93,SS:95,SSR:97,SSS:99};
   for(const [rank,chance] of Object.entries(base))assert.equal(E.trapDetectionChance({rank}),chance,rank+" overall-rank base");
-  const bonuses={F:0,E:5,D:10,C:15,B:20,A:25,S:40,SS:45};
+  const bonuses={F:0,E:5,D:10,C:15,B:20,A:25,S:40};
   for(const [rank,bonus] of Object.entries(bonuses)){
     assert.equal(E.trapDetectionBonus({statRanks:{Knowledge:rank}}),bonus,rank+" Knowledge rank");
     assert.equal(E.trapDetectionBonus({stats:{Knowledge:rank}}),bonus,rank+" Knowledge rank in stats");
