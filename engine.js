@@ -762,11 +762,16 @@
   function debugUpsertDossier(bucket,id,name,facts,turn,source){
     const key=String(id||"").trim();if(!key)return false;
     const existing=bucket[key]||{id:key,name:String(name||key),level:0,confidence:0,facts:[]};
-    const seen=new Set((existing.facts||[]).map(fact=>String(fact.key)+"|"+String(fact.value)));
-    for(const fact of facts||[]){
-      const entry=debugDossierFact(fact.key,fact.value,turn,source),signature=entry.key+"|"+entry.value;
-      if(!seen.has(signature)){existing.facts.push(entry);seen.add(signature);}
+    const byKey=new Map(),unkeyed=[];
+    for(const fact of Array.isArray(existing.facts)?existing.facts:[]){
+      if(!fact?.key){unkeyed.push(fact);continue;}
+      byKey.set(String(fact.key),fact);
     }
+    for(const fact of facts||[]){
+      const entry=debugDossierFact(fact.key,fact.value,turn,source);
+      byKey.set(entry.key,entry);
+    }
+    existing.facts=[...byKey.values(),...unkeyed];
     existing.name=String(name||existing.name||key);
     existing.level=5;existing.confidence=100;existing.lastUpdatedTurn=turn;
     existing.debugRevealed=true;
@@ -786,6 +791,7 @@
     if(character.equipment)add("equipment",JSON.stringify(character.equipment));
     if(character.status)add("status",character.status);
     if(character.morality!==undefined)add("morality",Math.round(Number(character.morality)||0));
+    if(character.storyCharacterKey)add("story_character_key",character.storyCharacterKey);
     return facts;
   }
   function debugRevealAllWorldIntel(s,rivalLordRecords=[]){
@@ -3368,14 +3374,35 @@
     const evolvedForms=deferCreatureEvolution?[]:advanceCreatureEvolution(character);
     const unlockedUltimateSkillId=unlockCreatureUltimate(character);
     if(character.creatureSkillPools)applyCreatureVeterancySkillReplacements(character);
-    if(character.deferRaidProfile!==true&&window.GameSkillSystem&&window.GameSkillCatalogue?.classes?.[character.classProgression?.currentClassId]&&character.classProgression){
-      const oldClassId=character.classProgression.currentClassId;
-      window.GameSkillSystem.advance(character,character.level,window.GameSkillCatalogue);
-      if(oldClassId!==character.classProgression.currentClassId){
-        if(window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
-        applyStoryCharacterWeaponPolicy(character,true);
-        assignPreferredWeaponLoadout(character,true);
-        syncCharacterOverallRank(character);
+    const catalogue=window.GameSkillCatalogue;
+    const persistentAdventurer=character.isAdventurer===true||character.isNamedAdventurer===true;
+    if(character.deferRaidProfile!==true&&window.GameSkillSystem&&catalogue?.classes){
+      if(persistentAdventurer){
+        const savedClassId=String(character.classProgression?.currentClassId||"");
+        const fallbackClassId=String(character.classId||"");
+        const initialClass=catalogue.classes[savedClassId]||catalogue.classes[fallbackClassId]||null;
+        if(!initialClass)throw new Error("Adventurer "+String(character.name||character.id||"")+
+          " cannot progress because its current class is missing from the loaded catalogue.");
+        if(!character.classProgression||typeof character.classProgression!=="object")character.classProgression={};
+        if(!catalogue.classes[character.classProgression.currentClassId])
+          character.classProgression.currentClassId=String(initialClass.classId||fallbackClassId);
+        const oldClassId=character.classProgression.currentClassId;
+        window.GameSkillSystem.advance(character,character.level,catalogue,initialClass);
+        if(oldClassId!==character.classProgression.currentClassId){
+          if(window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
+          applyStoryCharacterWeaponPolicy(character,true);
+          assignPreferredWeaponLoadout(character,true);
+          syncCharacterOverallRank(character);
+        }
+      }else if(character.classProgression&&catalogue.classes[character.classProgression.currentClassId]){
+        const oldClassId=character.classProgression.currentClassId;
+        window.GameSkillSystem.advance(character,character.level,catalogue);
+        if(oldClassId!==character.classProgression.currentClassId){
+          if(window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
+          applyStoryCharacterWeaponPolicy(character,true);
+          assignPreferredWeaponLoadout(character,true);
+          syncCharacterOverallRank(character);
+        }
       }
     }
     return {level:character.level,spGained,investment,evolutionMilestones,evolvedForms,evolution:character.evolution,unlockedUltimateSkillId,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
@@ -5458,6 +5485,12 @@ function blockRatingFor(unit,category="melee") {
     return {firstName:first,lastName:last,name:first+" "+last};
   }
   function makePersistentAdventurer(s,registry,country,classRank,options={}){
+    const requestedRank=String(classRank||"F").toUpperCase();
+    const governmentHead=options.governmentHead===true;
+    if(governmentHead&&requestedRank!=="S")
+      throw new Error("A country government head must start with an S-rank class.");
+    if(!governmentHead&&!ADVENTURER_CLASS_RANKS.includes(requestedRank))
+      throw new Error("An ordinary Adventurer must start with an F–A class rank.");
     const requestedClass=options.classId
       ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.classId||"")===String(options.classId))
       :options.className
@@ -5467,9 +5500,13 @@ function blockRatingFor(unit,category="melee") {
       throw new Error("Required story class is unavailable: "+String(options.className||options.classId)+".");
     if(options.className&&requestedClass&&String(requestedClass.className||"").toLowerCase()!==String(options.className).toLowerCase())
       throw new Error("Story class ID and requested name do not match for "+options.className+".");
-    const cls=requestedClass||adventurerClassRoster(classRank);
-    if(requestedClass&&String(requestedClass.rank).toUpperCase()!==String(classRank).toUpperCase())
+    const cls=requestedClass||adventurerClassRoster(requestedRank);
+    if(requestedClass&&String(requestedClass.rank||"F").toUpperCase()!==requestedRank)
       throw new Error("Story class rank does not match the requested rank for "+String(options.className||options.classId)+".");
+    if(cls&&String(cls.rank||"F").toUpperCase()!==requestedRank)
+      throw new Error("Selected Adventurer catalogue class rank does not match the requested rank "+requestedRank+".");
+    if(window.GameSkillCatalogue?.classes&&!cls)
+      throw new Error("No eligible catalogue class exists for the requested "+requestedRank+"-rank Adventurer.");
     const id=String(options.id||uid("adventurer"));
     const generatedName=adventurerName(country,registry.nextNameIndex++);
     const name={firstName:options.firstName||generatedName.firstName,lastName:options.lastName||generatedName.lastName,name:options.name||generatedName.name};
