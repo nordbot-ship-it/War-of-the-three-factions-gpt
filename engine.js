@@ -7948,7 +7948,9 @@ function blockRatingFor(unit,category="melee") {
     if(!exposure.identified&&action!=="release")throw new Error("The agent has not been identified; this exposure does not authorize an agent-specific action.");
     if(action==="capture"){
       if(exposure.status==="captured")throw new Error("The agent is already in custody.");
-      const chance=clamp(50+(defenderBody-agentBody)*11,5,95),success=random*100<chance;
+      let chance=clamp(50+(defenderBody-agentBody)*11,5,95);
+      if(defenderType==="demonLord"&&String(exposure.agentFaction||"").toLowerCase().includes("order"))chance=clamp(chance*.08,1,8);
+      const success=random*100<chance;
       exposure.captureChance=chance;exposure.lastActionTurn=s.meta?.turn||1;exposure.lastAction="capture";
       if(!success)return {success:false,action,chance,exposure:clone(exposure)};
       exposure.status="captured";exposure.capturedTurn=s.meta?.turn||1;exposure.capturedDay=s.meta?.day||1;
@@ -8004,11 +8006,11 @@ function blockRatingFor(unit,category="melee") {
       exposure.interrogationAttempts=Math.min(10,(Number(exposure.interrogationAttempts)||0)+1);
       exposure.lastInterrogationChance=chance;exposure.lastInterrogationTurn=s.meta?.turn||1;
       if(!success)return {success:false,action,chance,intelligenceLevel:0,confidence:0,exposure:clone(exposure)};
-      const facts=[{key:"agent_identity",value:agent.name||exposure.agentName||"Identified agent"},
-        {key:"agent_affiliation",value:exposure.agentFaction||"Unknown affiliation"},
-        {key:"agent_knowledge_rank",value:INTEL_RANKS[exposure.knowledgeRankIndex]||"F"}];
-      if(outcome.intelligenceLevel>=3&&exposure.employerIdentified)facts.push({key:"agent_employer",value:exposure.employerId||"Unknown employer"});
-      if(outcome.intelligenceLevel>=4&&exposure.operationId)facts.push({key:"agent_operation",value:exposure.operationId});
+      const facts=[{key:"agent_identity",value:agent.name||exposure.agentName||"Identified agent"}];
+      if(outcome.intelligenceLevel>=2)facts.push({key:"agent_knowledge_rank",value:INTEL_RANKS[exposure.knowledgeRankIndex]||"F"});
+      if(outcome.intelligenceLevel>=3)facts.push({key:"agent_affiliation",value:exposure.agentFaction||"Unknown affiliation"});
+      if(outcome.intelligenceLevel>=4&&exposure.employerIdentified)facts.push({key:"agent_employer",value:exposure.employerId||"Unknown employer"});
+      if(outcome.intelligenceLevel>=5&&exposure.operationId)facts.push({key:"agent_operation",value:exposure.operationId});
       const report={type:"counter_intelligence_interrogation",title:(agent.name||"Agent")+" interrogation",summary:"Interrogation produced "+facts.length+" supported fact(s) at Knowledge depth "+outcome.intelligenceLevel+".",source:defenderType==="country"?"National counter-intelligence":"Demon Lord counter-intelligence",sourceType:"counter-intelligence interrogation",confidence:outcome.confidence,verified:false,intelligenceLevel:outcome.intelligenceLevel,observerKnowledgeRank:outcome.observerKnowledgeRank,targetKnowledgeRank:outcome.targetKnowledgeRank,knowledgeAdvantage:outcome.knowledgeAdvantage,facts,targetType:"agent",targetId:exposure.agentId,staleAfterTurns:90};
       const stored=defenderType==="country"?addOrderIntelReport(s,defenderId,report):addDemonLordIntelReport(s,report);
       exposure.interrogationReportId=stored.id;exposure.interrogatedTurn=s.meta?.turn||1;
@@ -8026,7 +8028,8 @@ function blockRatingFor(unit,category="melee") {
         return {success,action,chance,exposure:clone(exposure),vassalized:false};
       }
       if(defenderType==="demonLord"){
-        if((s.vassals||[]).length>=vassalCapacityForLevel(s.player.level))throw new Error("No Vassal slots are available; this human agent cannot be turned into a Vassal.");
+        if(!human?.counterIntelDoubleAgent)throw new Error("A Demon Lord may turn only a human agent already recruited as a double agent.");
+        if((s.vassals||[]).length>=vassalCapacityForLevel(s.player.level))throw new Error("No Vassal slots are available; this human double agent cannot be turned into a Vassal.");
         if(!human)throw new Error("The identified human agent is not available in the local Adventurer registry.");
         const chance=clamp(35+(knowledgeRankIndex(s.player)-exposure.knowledgeRankIndex)*7+ci.doubleAgentExperience*.25,5,90),success=random*100<chance;
         if(success){
