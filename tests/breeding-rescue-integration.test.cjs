@@ -1,0 +1,85 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+global.window={};
+require("../items.js");
+require("../data/monster_catalogue.js");
+require("../breeding-system.js");
+require("../engine.js");
+const E=window.GameEngine;
+const B=window.GameBreedingSystem;
+
+function createState(){
+ const state=E.createInitialState({id:"breeding-rescue-test",country:"Test Country",countryId:"test-country",lat:0,lng:0});
+ state.player.level=3;state.player.race="human";state.player.raceChosen=true;
+ state.player.gender="Male";state.player.sex="Male";state.player.ap=100;state.player.apMax=100;
+ E.initializeAdventurerWorld(state,[{id:"test-country",name:"Test Country",origin:"Roman / Latin",startingAdventurerPopulation:100000}]);
+ return state;
+}
+function addCapturedHuman(state){
+ const prisoner={id:"captured-human",capturedFromId:"human-target",name:"Captured Human",
+  status:"prisoner",cellId:"test-cell",countryId:"test-country",countryName:"Test Country",
+  character:{id:"human-target",name:"Captured Human",race:"human",gender:"Female",size:1,speed:10,rank:"E",level:10}};
+ state.prisoners.push(prisoner);return prisoner;
+}
+
+test("human-country discovery creates one urgent rescue quest and applies consequences only once",()=>{
+ const state=createState(),country=state.world.order.namedAdventurers.countries["test-country"],prisoner=addCapturedHuman(state);
+ const gestation=B.startHybridGestation(state,{type:"prisoner",id:prisoner.id},{type:"player",id:"player"},E);
+ const before=state.world.order.threat.value;
+ const incident=B.discoverForcedBreeding(state,country.id,prisoner.id,E);
+ assert.ok(incident);
+ assert.equal(incident.status,"discovered");
+ assert.equal(country.urgentRescueQuest?.incidentId,incident.id);
+ assert.equal(country.urgentRescueQuest?.status,"pending");
+ assert.equal(country.urgentRescueQuest?.objective,"rescue_captive");
+ assert.equal(country.urgentRescueQuest?.targetId,prisoner.id);
+ assert.equal(country.urgentRescueQuest?.requiredRank,"B");
+ assert.equal(country.urgentRescueQuest?.minimumLevel,30);
+ assert.ok(state.world.order.threat.value>before,"discovery raises the existing ORDER threat score");
+ assert.equal(B.discoverForcedBreeding(state,country.id,prisoner.id,E),null,"repeat intelligence must not duplicate penalties or quests");
+ assert.equal(country.urgentRescueQuest.incidentId,gestation.incidentId);
+});
+
+test("urgent rescue auto-assignment selects a high-ranking available party and feeds the existing rescue raid",()=>{
+ const state=createState(),country=state.world.order.namedAdventurers.countries["test-country"],registry=state.world.order.namedAdventurers,prisoner=addCapturedHuman(state);
+ const gestation=B.startHybridGestation(state,{type:"prisoner",id:prisoner.id},{type:"player",id:"player"},E);
+ const incident=B.discoverForcedBreeding(state,country.id,prisoner.id,E);
+ const parties=E.getAdventurerParties(state,country.id);
+ assert.ok(parties.length>0);
+ const party=parties[0];
+ for(const memberId of party.memberIds||[]){
+  const member=registry.adventurers[memberId];
+  if(!member)continue;
+  member.status="active";member.availableForAdventure=true;member.rank="B";member.overallRank="B";member.level=30;
+ }
+ state.meta.day=country.urgentRescueQuest.autoAssignAfterDay;
+ const assigned=B.processUrgentRescueAssignments(state,E);
+ assert.equal(assigned.length,1);
+ assert.equal(country.urgentRescueQuest.status,"assigned");
+ assert.equal(country.urgentRescueQuest.assignedPartyId,party.id);
+ assert.equal(party.urgentRescueQuestId,incident.id);
+ E.placeRoom(state,"floor-1","prison_cell",2,0);
+ country.intelTreasury=100000;
+ country.intelSilver=100000;
+ country.intelCopper=100000;
+ state.meta.day=31;
+ const combat=E.startOrderExplorationRaid(state,{countryId:country.id,partyId:party.id,objective:"rescue_captive",dungeonRank:"B",distance:0});
+ assert.ok(combat.active);
+ assert.equal(combat.partyState.objective,"rescue_captive");
+ assert.equal(combat.partyState.quest.incidentId,incident.id);
+ assert.equal(combat.partyState.rescueTargetId,prisoner.id);
+ assert.equal(country.urgentRescueQuest.status,"dispatched");
+ assert.equal(B.ensureBreedingState(state).gestations[0].status,"gestating","the raid does not prematurely cancel gestation before rescue succeeds");
+});
+
+test("nonhuman captive discovery does not create the human-country urgent rescue mission",()=>{
+ const state=createState(),country=state.world.order.namedAdventurers.countries["test-country"];
+ const prisoner={id:"captured-slime",capturedFromId:"slime-target",name:"Captured Slime",status:"prisoner",
+  countryId:country.id,countryName:country.name,cellId:"test-cell",
+  character:{id:"slime-target",name:"Captured Slime",race:"slime",gender:"Female",size:.2,speed:10,rank:"E"}};
+ state.prisoners.push(prisoner);
+ B.startHybridGestation(state,{type:"prisoner",id:prisoner.id},{type:"player",id:"player"},E);
+ const incident=B.discoverForcedBreeding(state,country.id,prisoner.id,E);
+ assert.ok(incident);
+ assert.equal(country.urgentRescueQuest,undefined);
+});
