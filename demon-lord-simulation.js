@@ -354,9 +354,15 @@
       const groups=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
       const constructionAllowance=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groups,lord.ap?.surrenderBonus);
       const globalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((day-1)*3+1)));
+      const maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groups,lord.ap?.surrenderBonus);
+      const breedingCycle=typeof options.processBreedingCycle==="function"
+        ?await options.processBreedingCycle(lord,{day,globalTurn,cycleStartTurn:globalTurn,cycleEndTurn:globalTurn+8,maximumAP,availableTurns:SIMULATED_TURNS_PER_COHORT_CYCLE})
+        :null;
+      const breedingAPReserved=Math.max(0,Math.floor(Number(breedingCycle?.apReserved??breedingCycle)||0));
+      const constructionAPAdded=Math.max(0,constructionAllowance-breedingAPReserved);
       dungeonProgress.constructionSkipsPending=skipsPending-1;
       dungeonProgress.constructionSkipsConsumed=Math.max(0,Math.floor(Number(dungeonProgress.constructionSkipsConsumed)||0))+1;
-      dungeonProgress.constructionAPCredit=Math.max(0,Number(dungeonProgress.constructionAPCredit)||0)+constructionAllowance;
+      dungeonProgress.constructionAPCredit=Math.max(0,Number(dungeonProgress.constructionAPCredit)||0)+constructionAPAdded;
       dungeonProgress.lastConstructionSkipGlobalTurn=globalTurn;
       dungeonProgress.lastConstructionSkipDay=Math.ceil(globalTurn/3);
       lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
@@ -373,8 +379,14 @@
       lord.ap.lastUnusedAP=0;
       lord.ap.remainingSimulationAP=0;
       lord.ap.constructionAPCredit=Math.max(0,Number(dungeonProgress.constructionAPCredit)||0);
+      const constructionHistory=[{id:"dungeon_construction_skip",apCost:0,
+        result:"This Demon Lord used the entire nine-global-turn cohort opportunity to construct or reorganize the lair."}];
+      if(breedingAPReserved>0)constructionHistory.push({id:"hybrid_breeding_ap_reservation",apCost:breedingAPReserved,
+        result:"Hybrid gestation reserved AP before construction credit was allocated."});
+      lord.scheduler.lastSimulationHistory=constructionHistory;
       return {lordId:lord.id,globalTurn,actionsTaken:0,parentActionsTaken:0,groupActionsTaken:0,
-        remainingAPDiscarded:0,maximumAP:lord.ap.maxPerTurn,constructionSkip:true,constructionAPAdded:constructionAllowance,
+        remainingAPDiscarded:0,maximumAP:lord.ap.maxPerTurn,constructionSkip:true,constructionAPAdded,
+        breedingAPReserved,
         groupReview:{reviewed:false,retained:[],consolidated:[]},
         troopCommand:{commands:[],commandedGroups:0},history:[...lord.scheduler.lastSimulationHistory]};
     }
