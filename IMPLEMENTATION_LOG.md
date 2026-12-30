@@ -2750,3 +2750,15 @@ For a foreign rival Demon Lord reached through an external target snapshot, the 
 - Demon Lord UI only offers Vassal conversion for an identified human double agent; country UI only offers double-agent recruitment for human Adventurers.
 - Added deterministic detection-roll injection to misinformation operations for repeatable regression coverage; it is optional and additive.
 - Latest source/test changes are on this branch. CI verification for the latest head remains required; do not infer success from earlier intermediate green runs.
+
+
+### Latest CI verification — 2026-12-30
+
+- **Latest verified code/test head:** `e6d004c650ab6476561c3969176ff692149c3e6d` on `docs/counter-intelligence-implementation-guide-20261230`.
+- **GitHub Actions:** workflow run [#52690387537](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52690387537) completed successfully.
+- **Automated tests:** **699 passed, 0 failed**.
+- Main JavaScript syntax check and embedded dungeon UI script syntax check passed.
+- This run includes `tests/counter-intelligence.test.cjs` and the new rival shared-world-delta regression in `tests/rival-diplomacy-ai.test.cjs`.
+- The run predates this documentation-only log/guide update; the gameplay code and test files are unchanged by this doc commit. Keep checking CI against the PR head after subsequent source/test changes.
+- Country counter-intelligence exposures generated in rival simulations now return through `buildRivalDiplomacyDelta` and the existing `index.html` merge path, including the new `demonLords` dossier bucket. The reverse direction—an Adventurer party spying on a foreign rival Lord whose full record is available only through a target snapshot—remains unimplemented/unverified and is explicitly retained as a boundary in the guide.
+- PR #61 remains a draft and has not been merged. No gameplay changes have been applied to `main`.
