@@ -1,3 +1,48 @@
+## Current task — Named-character portrait rendering (2026-12-29)
+
+**Status:** Approved for implementation in this conversation.
+**Baseline:** latest `main` at `0b68da648f0244f3d1ed04d1e9b54818abab563e`, including the named-character portrait assets added in commit `1ffe8f3fc22539b096fd074337a30726e91a08cd`.
+**Authorization:** The user approved the exact implementation scope below.
+
+### Confirmed requirements
+
+1. Use the portrait images in `assets/creatures/named_characters/` for the matching named story characters only. Match by the existing stable `storyCharacterKey`, never by display name, class, race, or other inferred identity.
+2. Render registered portraits in the dungeon Combat UI anywhere an individual human Adventurer is represented (combat formation/map icon and target/member presentation); preserve existing glyphs and all existing status behavior for non-matching characters.
+3. Replace the placeholder artwork in the Adventuring Parties 20-member roster slots with the corresponding portrait for registered story characters. Keep existing placeholders for all other members and empty slots.
+4. Tang San uses `tang_san_pre50.png` below level 50 and `tang_san_post50.png` from level 50 onward.
+5. Long Haochen uses `long_haochan_pre50.png` both below and from level 50 onward for now. Keep the post-50 filename as a distinct, explicitly configurable mapping entry so adding his future post-50 image requires changing only that configuration value.
+6. Current available portraits:
+   - Vlad Soara — `vlad_soara.png`
+   - Holo William — `holo_william.png`
+   - Cellinia Texas — `cellinia_texas.png`
+   - Lappland Saluzzo — `lappland_saluzzo.png`
+   - Tang San — `tang_san_pre50.png`, `tang_san_post50.png`
+   - Long Haochen — `long_haochan_pre50.png` (temporary post-50 fallback)
+7. Sung Jin-Woo and Ryomen Sukuna remain on the existing placeholder/glyph presentation until their portrait assets are supplied. No other generated Adventurer should receive a portrait merely because their visible name matches a story character.
+8. Implement portrait selection in a small central client-side registry/helper. Keep the rendering changes in the current dungeon UI and load the helper before its UI code executes.
+9. No changes to combat simulation, story-character progression, party membership, save data, save versions, or migration behavior.
+
+### Acceptance criteria
+
+- Each of the six available named identities resolves to exactly the matching asset; unrelated characters and same-name non-story characters resolve to no portrait.
+- Tang San resolves to the pre-50 image at level 49 and the post-50 image at level 50 and above.
+- Long Haochen resolves to the pre-50 image at levels 49 and 50+; the post-50 mapping is a single central configuration value that can be replaced when his art is ready.
+- Combat portraits appear for the named Adventurers while existing downed/defeated/escaped behavior remains correct. Characters without portrait mappings retain their current combat glyphs.
+- Named portrait images appear in party member tiles; ordinary members and empty tiles retain their current placeholders.
+- No persisted fields, save schema/version, world roster logic, or engine combat logic change.
+- Focused automated tests cover identity-only matching, all available filenames, level-50 boundaries, missing-image fallback configuration, and UI integration hooks.
+
+### Planned implementation and validation
+
+- Add `named-character-portraits.js` as the single source of portrait mappings and level selection.
+- Update `dev.html` to use it for combat character rendering and Adventuring Parties member tiles, with CSS sized for both combat formation and roster usage.
+- Update the `index.html` embedded dungeon URL cache key and the helper script URL cache key.
+- Add `tests/named-character-portraits.test.cjs` and include it in the current GitHub Actions test command.
+- Update `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md` after implementation and validation.
+- Preserve all unrelated current-main behavior and existing tests.
+
+---
+
 ## Current task — World battle intelligence reports and witnessed leader reactions (2026-12-29)
 
 **Status:** Approved for implementation; this specification records only the user's current-chat authorization.
