@@ -1,6 +1,6 @@
 ## Current task — Long Haochen uses canonical C-rank Knight; verify protection for all eight story characters (2026-12-29)
 
-**Status:** Implemented and validated on `fix/story-roster-knight-and-protection-coverage-20261229`; PR #57 is open. Final PR-head GitHub Actions run [52644744706](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52644744706) passed **677 tests, 0 failed, 0 skipped**. Both JavaScript syntax checks passed.
+**Status:** Implemented and merged into `main` through PR [#57](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/57), merge commit `dc58ed359202a2ad10734e1bcbb21d513ed9d08a`. Final PR-head GitHub Actions run [52645008423](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52645008423) passed **677 tests, 0 failed, 0 skipped**. Both JavaScript syntax checks passed.
 **Baseline:** latest `main` at `35093e194068794a9ebea5f5b309b355e96765a2`.
 **Requirements source:** User's explicit correction: Long Haochen should use the existing C-rank Knight, and the separate E-rank story-only Knight should be removed; the full story-character roster must receive first-year autobattle protection.
 
