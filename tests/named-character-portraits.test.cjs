@@ -1,0 +1,61 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const portraits = require("../named-character-portraits.js");
+const devSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
+const worldSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
+
+const character = (storyCharacterKey, level = 1, extras = {}) => ({
+  storyCharacterKey,
+  level,
+  ...extras
+});
+
+test("only registered stable storyCharacterKey identities receive portraits", () => {
+  assert.equal(portraits.getPortraitFilename(character("vlad_soara")), "vlad_soara.png");
+  assert.equal(portraits.getPortraitFilename({ name: "Vlad Soara", displayName: "Vlad Soara", level: 90 }), null);
+  assert.equal(portraits.getPortraitFilename(character("unregistered_character", 90, { name: "Tang San" })), null);
+  assert.equal(portraits.getPortraitPath(null), null);
+  assert.equal(portraits.getPortraitPath({}), null);
+});
+
+test("all currently supplied static named-character portraits map to their exact assets", () => {
+  const expected = {
+    vlad_soara: "vlad_soara.png",
+    holo_william: "holo_william.png",
+    cellinia_texas: "cellinia_texas.png",
+    lappland_saluzzo: "lappland_saluzzo.png"
+  };
+  for (const [key, filename] of Object.entries(expected)) {
+    assert.equal(portraits.getPortraitFilename(character(key, 12)), filename, key);
+    assert.equal(
+      portraits.getPortraitPath(character(key, 12)),
+      portraits.PORTRAIT_DIRECTORY + filename + "?v=" + portraits.CACHE_VERSION,
+      key + " uses the central asset directory and cache key"
+    );
+  }
+});
+
+test("Tang San switches portraits exactly at level 50", () => {
+  assert.equal(portraits.getPortraitFilename(character("tang_san", 1)), "tang_san_pre50.png");
+  assert.equal(portraits.getPortraitFilename(character("tang_san", 49)), "tang_san_pre50.png");
+  assert.equal(portraits.getPortraitFilename(character("tang_san", 50)), "tang_san_post50.png");
+  assert.equal(portraits.getPortraitFilename(character("tang_san", 51)), "tang_san_post50.png");
+});
+
+test("Long Haochen currently uses his pre-50 image on both sides of level 50", () => {
+  assert.equal(portraits.getPortraitFilename(character("long_haochen", 49)), "long_haochan_pre50.png");
+  assert.equal(portraits.getPortraitFilename(character("long_haochen", 50)), "long_haochan_pre50.png");
+  assert.equal(portraits.getPortraitFilename(character("long_haochen", 100)), "long_haochan_pre50.png");
+  assert.equal(portraits.PORTRAITS.long_haochen.post50, "long_haochan_pre50.png");
+});
+
+test("combat and Adventuring Parties UIs both consume the central portrait resolver", () => {
+  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261229-1/);
+  assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(e\)/);
+  assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(c\)/);
+  assert.match(devSource, /named-character-combat-portrait/);
+  assert.match(devSource, /adventurer-portrait-image/);
+  assert.match(worldSource, /dev\.html\?v=named-character-portraits-20261229-1/);
+});
