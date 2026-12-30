@@ -475,9 +475,9 @@ Country intelligence dossiers may identify a living named Adventurer, Demon Lord
 
 Trap corridors use the same horizontal/vertical movement rules as ordinary corridors. Detection is checked lazily: a party only evaluates trap-detection chance when at least one living member is orthogonally adjacent to an active, still-unknown trap. If no unknown trap is adjacent, the engine does not calculate detection chance or spend random rolls on that turn.
 
-Every living individual checks independently. Rank is the base percentage; one strongest applicable stealth modifier is added, with a 99% cap. A party does not combine its members' chances into one group percentage. A stack with multiple creatures performs one separate detection roll per living creature.
+Every living individual checks independently. Overall combat rank determines the base detection percentage. The detecting unit's actual Knowledge stat rank supplies the only additional detection bonus, with a 99% final cap. A party does not combine its members' chances into one group percentage. A stack with multiple creatures performs one separate detection roll per living creature.
 
-| Rank | Base detection |
+| Overall rank | Base detection |
 |---|---:|
 | F | 10% |
 | E | 20% |
@@ -491,14 +491,19 @@ Every living individual checks independently. Rank is the base percentage; one s
 | SSR | 97% |
 | SSS | 99% |
 
-Stealth modifiers are:
-- +15 percentage points for dedicated stealth classes/roles such as Rogue, Assassin, Thief, Ninja, Shadow, Stalker, Infiltrator, and Spy.
-- +10 percentage points for Scout, Ranger, and Pathfinder roles when no stronger stealth classification applies.
-- +15 percentage points for creature types with stealth/ambush identities or profiles, including Imps/Cinder Imps, Rats, Bats, Goblins, Kobolds, and Dark Elves. Creature-catalogue definitions with both stealth and ambush preference at 55 or higher, or explicit stealth, ambush, burrowing, concealment, smoke, shadow, or mist abilities, also receive the specialist bonus.
+| Knowledge stat rank | Additional detection |
+|---|---:|
+| F | +0 percentage points |
+| E | +5 percentage points |
+| D | +10 percentage points |
+| C | +15 percentage points |
+| B | +20 percentage points |
+| A | +25 percentage points |
+| S | +40 percentage points |
 
-Bonuses do not stack. A Scout with a stronger stealth ability receives the +15 specialist modifier rather than +10. The check uses the member's own rank, class/role and creature profile.
+Missing Knowledge defaults to F. No additional detection chance is granted for class, role, creature/species identity, playstyle, stealth or ambush traits, or skill names/keywords. This is limited to trap-detection probability; separate stealth combat behavior is unchanged.
 
-When an individual detects a trap, that location becomes known to that party; unrelated parties keep their own knowledge and continue making their own checks. A party stops repeating detection checks for a trap it already knows. The knowledge is retained in the defending side's dungeon state or the invading party's persistent party record. Rogue Spy reconnaissance can also return trap observations to the party intelligence feed.
+When an individual detects a trap, that location becomes known to that party; unrelated parties keep their own knowledge and continue making their own checks. A party stops repeating detection checks for a trap it already knows. The knowledge is retained in the defending side's dungeon state or the invading party's persistent party record. Spy reconnaissance may still explicitly report trap observations through its existing intelligence action; that report is separate from the passive detection chance.
 
 Entering an unknown active trap triggers it. Each living person/creature rolls its existing individual evasion independently. Every failed evasion deals 33% of that individual's current maximum HP (rounded up to whole HP); successful evasion takes no trap damage. Multi-creature stacks retain per-creature HP so partial trap damage does not incorrectly count a still-living creature as a casualty. The stack count changes only when an individual reaches zero HP. Triggering records the trap for the party but does not consume, disable, or remove it; another party can encounter it later.
 

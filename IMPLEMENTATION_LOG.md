@@ -2637,3 +2637,27 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 **Implementation boundary**
 - This remains documentation/specification work only. Do not modify gameplay source or PR #35 from this log update. The normal source-change proposal and explicit approval gate still applies.
+
+
+---
+
+## 2026-12-29 — Knowledge-only dungeon trap detection and PR #35 timing acceptance corrections
+
+**Status:** Implementation committed on `feature/knowledge-only-trap-detection-20261229`; automated validation pending pull-request CI. No save-format or persistence changes.
+**Baseline:** `main` at `928c1c2381cb4b14409a144961587ed66846f34e`.
+**Requirements source:** User approval in the 2026-12-29 conversation, confirming construction skips cost three in-game days (nine global turns), autonomous dungeon assaults take 7–30 in-game days, and all trap-detection bonuses other than actual Knowledge must be removed.
+
+### Implemented
+
+- `engine.js`: removed the +15 stealth-specialist, +10 scout/ranger/pathfinder, creature identity, playstyle, and skill-keyword trap-detection bonuses. Trap detection now adds only the detecting unit's actual Knowledge stat-rank bonus: F/E/D/C/B/A/S = +0/+5/+10/+15/+20/+25/+40 percentage points. Missing or unrecognized Knowledge defaults to no added bonus (F). Existing overall-rank base chances and the 99% cap remain. Separate stealth/ambush combat mechanics were not changed.
+- `tests/dungeon-traps.test.cjs`: replaced the old stealth-bonus expectations with Knowledge-rank coverage, missing-Knowledge behavior, base chance/cap checks, and regressions proving classes, roles, creature identities, playstyles, and stealth skill keywords grant no extra trap-detection chance.
+- `SYSTEMS.md`: updated the canonical trap-detection explanation and tables; clarified that Spy reconnaissance reports remain a separate explicit intelligence action, not a passive chance bonus.
+- `IMPLEMENTATION_SPEC.md`: corrected the construction-skip acceptance criterion to three in-game days/nine global turns and autonomous dungeon assault acceptance to 7–30 in-game days.
+
+### Compatibility
+
+No new saved fields, save-format/version changes, IndexedDB changes, cloud-save changes, or migrations. Existing trap knowledge, individual detection rolls, adjacency, triggering, evasion, disarming, reuse, and XP handling remain unchanged.
+
+### Validation
+
+- Focused `tests/dungeon-traps.test.cjs`, full configured Node suite, JavaScript syntax checks, and embedded page-script checks: pending PR CI. Record observed outcomes here after the workflow completes.
