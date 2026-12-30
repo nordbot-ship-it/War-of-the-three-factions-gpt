@@ -1,3 +1,31 @@
+## Current task — Adventurer spawn ranks, refreshed Known Parties intel, and named portraits (2026-12-30)
+
+**Status:** Implementation committed on `fix/world-intel-spawn-portraits-20261230`; focused and full CI validation pending.
+**Baseline:** `main` commit `c283c306f733d7a39580c311f06f3027b5a81a5b` (PR #66 merged).
+**Specification:** Added the approved requirements and acceptance criteria at the top of `IMPLEMENTATION_SPEC.md` before gameplay/source edits.
+
+### Changes committed so far
+
+- `engine.js`: validates that each government head starts with an actual S-rank catalogue class and ordinary Adventurers start with actual F-A catalogue classes; XP level-up now initializes class progression for registered Adventurers and fails clearly if their class is missing; Reveal All dossier writes replace the current value for each fact key while preserving unrelated facts; confirmed story-character keys are recorded in the dossier.
+- `named-story-character-roster.js`: TEST level presets initialize and advance the actual catalogue progression for registered Adventurers instead of silently changing only the displayed level when progression data is missing.
+- `diplomacy-ui.js`: Known Parties reads the latest value for each fact and carries dossier-confirmed story keys through its member roster; existing PNGs are used only when the dossier confirms a stable key recognized by the portrait helper.
+- `index.html`: loads the portrait resolver in the parent page and rerenders Diplomacy after a successful Reveal All operation.
+- `dev.html`: Dungeon Adventuring Parties resolves older mapped characters by exact registry ID-to-story-key mapping, not by display name.
+- `named-character-portraits.js`, `diplomacy.css`: bumped portrait asset cache version and added the Known Parties portrait image dimensions.
+- Regression coverage added/updated in `tests/named-adventurers.test.cjs`, `tests/diplomacy-party-roster.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/named-character-portraits.test.cjs`.
+
+### Deliberately unchanged
+
+- World-turn advancement still does not grant character XP.
+- Legitimate later level-up specialization and registered story promotions remain enabled.
+- Authored class catalogue/stat-rank files, overall-rank calculations, combat formulas, and save schema/version/migrations remain unchanged.
+
+### Validation
+
+Pending focused tests, JavaScript/embedded-script syntax checks, and GitHub Actions full CI. Results will be appended here after the workflow completes.
+
+---
+
 ## 2026-12-30 — Enforce 12-invader cap and prevent generic substitution for story raids
 
 **Status:** Implemented on `fix/raid-12-cap-story-roster-20261230`; awaiting CI and review, not merged.
