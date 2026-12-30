@@ -1,7 +1,7 @@
 ## Current task — Creature breeding, hybrid Vassals, and forced-breeding rescue operations (2026-12-30)
 
 **Status:** User-approved for implementation on `feature/creature-breeding-hybrid-vassals`; do not merge or modify `main`.
-**Baseline:** latest verified `main` commit `0b68da648f0244f3d1ed04d1e9b54818abab563e`.
+**Baseline:** latest verified `main` commit `ff6a166b2817a01b775714fc708d1f929ccdc757`.
 **Requirements source:** The user's explicit design decisions in the 2026-12-30 conversation. This section is the standalone implementation contract; do not require a future agent to consult that conversation.
 **Scope:** Implement gameplay and tests, not documentation-only. Preserve existing save compatibility and reuse current food, prisoner rescue, Vassal, intelligence, adventurer mission, AP, dungeon tile, creature catalogue, and AI systems wherever possible.
 
@@ -115,6 +115,188 @@
 5. Integrate forced-breeding intelligence discovery and urgent human rescue missions.
 6. Integrate rival AI food forecasting, personality choices, and dungeon generation.
 7. Run targeted tests, full configured suite, JavaScript syntax checks, and embedded page-script checks; update log with actual results only.
+
+---
+
+
+## Current task — Correct Adventurer spawn ranks, refreshed Known Parties intelligence, and named portraits (2026-12-30)
+
+**Status:** Implemented and CI-validated on `fix/world-intel-spawn-portraits-20261230`; PR #68 is open for review and has not been merged.
+**Baseline:** latest `main` at `c283c306f733d7a39580c311f06f3027b5a81a5b` (PR #66 is merged).
+**Authorization:** User approved the combined implementation scope in this conversation. Work is limited to the initial spawn-rank guard, normal class progression integrity, Reveal All World Intel refresh, and rendering existing named-character portraits in Known Parties and Dungeon Adventuring Parties.
+
+### User-specified requirements
+
+1. New world initialization must create exactly one S-class government head per country. Ordinary generated Adventurers must start no higher than A class and must never start as S, S+, SS, or SSR. The actual catalogue class selected for a new character must agree with the stored `classRank`; validate the class definition rather than trusting a copied display field. This is a creation-time rule only: preserve legitimate later specialization and explicit story-character promotions.
+2. Do not grant XP merely because the world advances a turn. When a character actually gains enough XP to level up, normal progression should run and grant the applicable skill milestones/specialization. The TEST level presets should exercise the same progression system and synchronize the level/progression fields for the full set of registered named Adventurers and country heads.
+3. `Reveal All World Intel` must read current registry data every time and refresh the matching fact values in existing dossiers. A repeated reveal after a character levels up or changes class must not leave an older level/class fact ahead of the new one. A fresh game with characters raised to level 50 before the first reveal must also expose the current level/class on the first reveal.
+4. Diplomacy > Known Parties and Dungeon > Adventuring Parties must render the existing PNG portraits for the corresponding named story characters. Portrait identity must be grounded in the registered `storyCharacterKey` (or the exact `registry.storyCharacters` mapping by character ID), never inferred from display name, class, race, or similarity. Unknown characters and characters without supplied art keep the existing star/diamond placeholder.
+5. Keep the existing dossier-based intelligence visibility model. Known Parties continues to display the dossier's confirmed member information, not a live member registry. A reveal operation updates dossiers; the display must not silently consult live character stats to bypass intelligence.
+6. Preserve all other progression, combat, roster, diplomacy, and portrait-selection behavior. Preserve existing story-only portrait mappings and level-sensitive Tang San art selection.
+
+### Confirmed boundaries and exclusions
+
+- World-turn advancement alone does not grant character XP; this must remain unchanged.
+- Do not rewrite class catalogue files, class-skill profiles, authored stat-rank profiles, or the overall-rank calculation in this task. The spawn guard applies to the actual selected class definition and its stored class-rank fields. The existing catalogue-less F-rank fallback remains supported when the catalogue contains no F class; no such fallback is allowed for E–A ordinary classes. In reduced/incomplete runtime catalogues that contain no S class at all, the existing S-rank government-head role fallback remains available for test harnesses; the complete game catalogue must resolve each government head to an actual S-rank class. If derived `overallRank` from an authored stat profile disagrees, do not silently mutate the authored profile as part of this task.
+- Preserve normal post-spawn class specialization and registered story-character promotion rules. Do not globally cap later character progression at A or S.
+- No save schema/version changes, migrations, save compatibility layer, or historical-save reconstruction. Updating existing dossier fact values is an in-place refresh of the current dossier structure.
+- No edits to creature/class catalogue data, stat-investment profiles, combat XP formulas, strategic turn XP, guild intelligence ownership, or unrelated gameplay systems.
+- Do not change `DESIGN_DECISIONS.md`; this is a scoped correction to current implementations, not a new project-wide rule.
+
+### Repository-verified implementation gaps to address
+
+- `engine.js` selects a requested class from `adventurerClassRoster(classRank)` but only validates the rank postcondition for explicitly requested story classes. Add the same authoritative postcondition for random selection and ensure government-head and field-character creation preserve the one-S-head / F-A-field split.
+- `levelUpCharacter` skips `GameSkillSystem.advance` when a character's progression object or current class mapping is missing, and the test-level helper falls back to label-only synchronization when it cannot resolve a class. Harden these paths so valid registered Adventurers initialize/advance using their actual catalogue class; fail clearly when the required class definition is invalid rather than silently claiming progression succeeded.
+- `debugUpsertDossier` currently appends a new fact when a key's value changes. Make current Reveal All values authoritative per fact key so a dossier cannot retain multiple conflicting level/class values; preserve unrelated facts not refreshed by the reveal.
+- `index.html` handles the parent/iframe reveal request but does not explicitly refresh the open Diplomacy view after successful dossier mutation. Ensure the active Known Parties view is re-rendered from the updated dossier after reveal completion.
+- `diplomacy-ui.js` renders a hard-coded star/diamond for every dossier member. Include the registered story key in the confirmed dossier facts, preserve it while parsing/merging member records, and render an image only through the central stable-key portrait resolver. The parent page must load that helper before Diplomacy UI uses it.
+- `dev.html` already uses the central portrait helper for Adventuring Parties, but legacy/incomplete mapped records can lack the redundant per-character story key. Resolve the key through the exact `registry.storyCharacters` ID mapping for those tiles without matching by name.
+
+### Acceptance criteria
+
+- For every newly initialized country: there is exactly one government head, its catalogue class rank and stored `classRank` are both S, and every ordinary field Adventurer has a stored `classRank` in F-A. Where a catalogue class is available, its actual rank must match. Ordinary Adventurers may use only the existing catalogue-less F fallback; a country head may use its established S fallback only when an incomplete runtime catalogue contains no S class, while the complete game catalogue must provide an actual S-rank class. No E-A ordinary character may use a catalogue-less fallback. Later level-up/story specializations continue to work.
+- Level-up progression tests verify active/passive milestones and specialization on actual XP awards and TEST level presets. Advancing a world turn alone does not change character XP.
+- Tests cover an already-levelled registry before the first Reveal All, a second Reveal All after level/class changes, and dossier values showing exactly one current value per fact key.
+- The iframe-to-parent Reveal All flow refreshes the already-open Known Parties UI from updated dossier facts without changing the rule that ordinary rendering uses dossier facts only.
+- Available story portraits render as `<img>` in both Known Parties and Dungeon Adventuring Parties when the dossier/registry confirms the exact stable story identity. Names without registered art and ordinary same-name Adventurers continue to show placeholders.
+- Existing Tang San pre/post-50 selection, Long Haochen mapping, hostile raid roster, unrelated class stat profiles, and normal world-turn XP behavior remain unchanged.
+- Focused Node tests, JavaScript syntax checks, embedded `index.html`/`dev.html` syntax checks, and the configured full CI suite pass.
+- No save schema/version migration or edits to authored class/stat profile sources.
+
+### Planned files
+
+- `engine.js`: authoritative creation-time class-rank postcondition; robust XP level-up progression initialization; current-value dossier fact upsert; include stable story-character identity in Reveal All member facts.
+- `named-story-character-roster.js`: ensure TEST level changes advance the existing class progression system instead of silently falling back when the source class definition is unavailable.
+- `diplomacy-ui.js`: preserve dossier member IDs/story keys and render existing portrait images only from confirmed dossier identity.
+- `dev.html`: resolve portraits for mapped story members using the registry's exact ID-to-key mapping; bump the helper cache key.
+- `named-character-portraits.js`: bump the shared resolver cache version only; preserve all current mappings.
+- `index.html`: load the portrait resolver in the parent context, refresh Diplomacy after successful Reveal All, and bump changed browser asset cache keys.
+- `diplomacy.css`: size/fit the portrait image in Known Parties member rows.
+- Focused tests in `tests/named-adventurers.test.cjs`, `tests/named-story-character-raid.test.cjs`, `tests/diplomacy-party-roster.test.cjs`, and `tests/named-character-portraits.test.cjs`; update the workflow test list only if a new test file is added.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`.
+
+### Save impact
+
+No persisted schema or save version changes. Reveal All updates the existing dossier fact list in place, keeping the same dossier records and unrelated facts. No new required save fields are introduced; the story key is added only to newly generated intelligence facts and is optional for older dossiers.
+
+---
+
+## Current task — Named Adventurer test-level synchronization, combat class inspection, and Diplomacy searches (2026-12-30)
+
+**Status:** Implemented on `fix/named-adventurer-levels-diplomacy-search-20261230` (PR #66); the configured CI suite passed 722 / 722 tests on commit `a412cafc9ef300ab4c7424a4f4fc7b20cf6450be`. PR remains unmerged.
+**Baseline:** latest `main` at `9429095c104c64245d6d2a00cc22158c7dea8319`.
+**Authorization:** User approved the implementation in this conversation with one explicit exclusion: do not adjust or rewrite class catalogue/authored class stat ranks in this PR. The class-rank/stat-profile issue is deferred to a separate PR. The project is still in development; do not add save-preservation or migration work.
+
+### Included requirements
+
+1. Fix the development TEST page's named-Adventurer level presets so setting levels 50, 100, or 1 synchronizes character-level fields and the current class level, applies normal progression unlocks/specialization at the requested level, and ensures the resulting hostile story-character combat snapshots carry the selected level and class progression into the live combat Inspect screen.
+2. Preserve the existing separation between the TEST page's registry-wide named-character level presets and the hostile raid's authoritative eight-story-character roster. No unrelated/generic characters may enter the story-character raid.
+3. In Combat > Inspect > ⋯ > Skills, display the current class name clearly above the Active Skills and Passive Skills sections. Resolve the actual current class from the character's progression/class fields, including after specialization; do not substitute role/category text when a class name is available.
+4. Add independent, live search fields at the top of Diplomacy > Known Countries, Known Parties, and Demon Lords.
+   - Known Countries: match confirmed country name and confirmed country of origin (from the existing country dossier fact `country_origin`).
+   - Known Parties: match confirmed party name and identified member/character names in the existing party dossier.
+   - Demon Lords: match confirmed Lord name and the home tile identifier encoded by the existing rival record ID `rival-demon-lord:<tileId>` when known. Do not reveal undiscovered identities or invent tile data.
+5. Keep each tab's search state independent and retain the existing intelligence-limited visibility model. Empty results should have clear messages. Search updates must not reset selection or disturb unrelated tab state.
+6. Add focused regression coverage for TEST level presets through raid snapshots/combat, Inspect class rendering, and all three search behaviors. Update existing CI test commands only as required to include new tests.
+7. Update cache keys for edited browser-loaded scripts/styles as appropriate.
+8. Update implementation documentation with the final files, tests, and validation results.
+
+### Explicit exclusions
+
+- Do not edit `data/class_catalogue.json.gz.b64`, `class-skill-profiles.js`, `class-skill-design.test.cjs`, or any class-authored stat-rank baselines in this PR.
+- Do not attempt to clamp, normalize, or reassign Adventurer stat ranks as part of this PR. The user's observed lower-class/higher-stat mismatch is deferred to a separate class-rank PR.
+- No save compatibility layer, migration, persistence schema/version, cloud-save protocol, or historical-save reconstruction work.
+- No unrelated combat, XP formula, class design, diplomacy/intelligence, party, or world simulation behavior changes.
+
+### Acceptance criteria
+
+- Setting named characters to level 50, 100, and 1 produces matching `level`, `characterLevel`, `classProgression.characterLevel`, and applicable `currentClassLevel` values. Normal skill milestone unlocks and specialization rules are exercised rather than manually changing only labels.
+- The eight authoritative story snapshots retain the selected levels, current class, class progression, and unlocked skills when `startCombat` constructs `state.combat.enemies`.
+- A combat inspect Skills panel displays `Class: <current class name>` above both skill groups and shows the correct class after a level-50 specialization.
+- Country search matches dossier identity and country origin; ordinary Adventurer and Demon Lord/Vassal country reports include the origin fact used by the filter. Party search matches party identity and identified member names; Demon Lord search matches the dossier identity and the known home tile ID from the existing stable rival ID.
+- Search is case-insensitive, supports partial matches, is independent per tab, and only filters data already present in the player's dossiers.
+- Focused tests, JavaScript syntax checks, embedded `dev.html` script syntax, and the configured full CI suite pass.
+- The deferred class stat-rank issue remains untouched in the diff.
+
+### Planned files
+
+- `dev.html`: fix level presets; render current class above the skill list; update relevant cache versions.
+- `named-story-character-roster.js`: ensure selected level and class progression are reflected in raid snapshots without mutating source registry characters.
+- `engine.js`: include the confirmed `country_origin` fact in ordinary Adventurer and Demon Lord/Vassal country intelligence reports so origin search works for real reports, not only TEST Reveal All Intel; no stat-rank changes.
+- `diplomacy-ui.js`: independent country/party/Demon Lord searches and country-origin/tile-ID filtering grounded in existing dossiers.
+- `diplomacy.css`: shared search-field styling.
+- `index.html`: update iframe/script/style cache keys as needed.
+- Focused existing or new test files and the configured CI workflow.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`; do not change `DESIGN_DECISIONS.md` because this is a scoped UI/test progression correction, not a new lasting gameplay rule.
+
+---
+
+## Current task — Restore Uncaring Slime combat personality (2026-12-30)
+
+**Status:** Implemented and merged into `main` in PR #65 (merge commit `a6a1b613bb8c93d922649b64b9d9a8de3a90d422`).
+**Baseline:** PR #65 head `5bc68c15ae539d070adc37534030594c6176d3f1`.
+**Authorization:** User approved the proposed correction after CI failed the existing Uncaring Slime Devour preference test.
+
+### Confirmed requirements
+1. Slime creatures must use the `uncaring` personality assumed by the existing Uncaring Slime combat behavior and regression tests.
+2. Uncaring Slimes must ignore fear and retreat behavior and must not spend turns on support skills when an available feeding skill (such as Devour) can target prey in range.
+3. Keep the existing tactical skill-selection rules for other creature personalities unchanged.
+4. Do not change save formats, schema versions, migrations, persistence, or unrelated progression/gameplay systems.
+
+### Acceptance criteria
+- Newly summoned Slimes have `personality === "uncaring"`.
+- Regression tests explicitly assert the personality, and verify Devour is selected while Regenerate is not used when both are unlocked and prey is in range.
+- Existing Uncaring Slime fear/retreat tests continue to pass.
+- Run the focused creature-evolution tests, syntax checks, and full configured CI suite.
+- No save/schema/migration changes.
+
+### Planned files
+- `data/monster_catalogue.js`: declare the Slime's intended `uncaring` personality in its authoritative unit definition.
+- `tests/creature-evolution.test.cjs`: assert the Slime personality in the relevant uncaring-behavior tests and retain the Devour-versus-Regenerate regression.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: record scope, implementation, validation, and PR status.
+
+## Current task — Named-character portrait rendering (2026-12-29)
+
+**Status:** Approved for implementation in this conversation.
+**Baseline:** latest `main` at `0b68da648f0244f3d1ed04d1e9b54818abab563e`, including the named-character portrait assets added in commit `1ffe8f3fc22539b096fd074337a30726e91a08cd`.
+**Authorization:** The user approved the exact implementation scope below.
+
+### Confirmed requirements
+
+1. Use the portrait images in `assets/creatures/named_characters/` for the matching named story characters only. Match by the existing stable `storyCharacterKey`, never by display name, class, race, or other inferred identity.
+2. Render registered portraits in the dungeon Combat UI anywhere an individual human Adventurer is represented (combat formation/map icon and target/member presentation); preserve existing glyphs and all existing status behavior for non-matching characters.
+3. Replace the placeholder artwork in the Adventuring Parties 20-member roster slots with the corresponding portrait for registered story characters. Keep existing placeholders for all other members and empty slots.
+4. Tang San uses `tang_san_pre50.png` below level 50 and `tang_san_post50.png` from level 50 onward.
+5. Long Haochen uses `long_haochan_pre50.png` both below and from level 50 onward for now. Keep the post-50 filename as a distinct, explicitly configurable mapping entry so adding his future post-50 image requires changing only that configuration value.
+6. Current available portraits:
+   - Vlad Soara — `vlad_soara.png`
+   - Holo William — `holo_william.png`
+   - Cellinia Texas — `cellinia_texas.png`
+   - Lappland Saluzzo — `lappland_saluzzo.png`
+   - Tang San — `tang_san_pre50.png`, `tang_san_post50.png`
+   - Long Haochen — `long_haochan_pre50.png` (temporary post-50 fallback)
+7. Sung Jin-Woo and Ryomen Sukuna remain on the existing placeholder/glyph presentation until their portrait assets are supplied. No other generated Adventurer should receive a portrait merely because their visible name matches a story character.
+8. Implement portrait selection in a small central client-side registry/helper. Keep the rendering changes in the current dungeon UI and load the helper before its UI code executes.
+9. No changes to combat simulation, story-character progression, party membership, save data, save versions, or migration behavior.
+
+### Acceptance criteria
+
+- Each of the six available named identities resolves to exactly the matching asset; unrelated characters and same-name non-story characters resolve to no portrait.
+- Tang San resolves to the pre-50 image at level 49 and the post-50 image at level 50 and above.
+- Long Haochen resolves to the pre-50 image at levels 49 and 50+; the post-50 mapping is a single central configuration value that can be replaced when his art is ready.
+- Combat portraits appear for the named Adventurers while existing downed/defeated/escaped behavior remains correct. Characters without portrait mappings retain their current combat glyphs.
+- Named portrait images appear in party member tiles; ordinary members and empty tiles retain their current placeholders.
+- No persisted fields, save schema/version, world roster logic, or engine combat logic change.
+- Focused automated tests cover identity-only matching, all available filenames, level-50 boundaries, missing-image fallback configuration, and UI integration hooks.
+
+### Planned implementation and validation
+
+- Add `named-character-portraits.js` as the single source of portrait mappings and level selection.
+- Update `dev.html` to use it for combat character rendering and Adventuring Parties member tiles, with CSS sized for both combat formation and roster usage.
+- Update the `index.html` embedded dungeon URL cache key and the helper script URL cache key.
+- Add `tests/named-character-portraits.test.cjs` and include it in the current GitHub Actions test command.
+- Update `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md` after implementation and validation.
+- Preserve all unrelated current-main behavior and existing tests.
 
 ---
 
@@ -8205,11 +8387,11 @@ The original story-roster implementation temporarily described a separate E-rank
 
 ## Current task — PR #35 recovery: lazy rival dungeon generation, player invasions, and delayed world dungeon raids (2026-12-29)
 
-**Status:** Requirements and implementation plan clarified; gameplay implementation has not started.  
-**Verified baseline:** latest main ref inspected at commit c914b9701ae4712a0de0ab2d3697f3046b4cff03.  
+**Status:** Gameplay implementation is underway on `feature/pr35-full-rival-dungeon-lifecycle-20261229`; this section is the active acceptance scope.  
+**Verified baseline:** latest main commit `43176f149bec87671bd6181dfdf4b465c069e6ae`.  
 **Feature reference:** PR #35, “Add persistent terrain-aware rival dungeon defense foundation.” Treat that branch as a source of ideas and recoverable code only; it is not an implementation baseline.  
 **Authority:** Current main is the approved source of truth. Preserve its existing systems unless this section explicitly authorizes a narrowly scoped change.  
-**Approval gate:** This is a documentation update, not permission to edit gameplay source. Before source edits, present the exact files, behavior, tests, and save impact for explicit user approval.
+**Approval:** User explicitly approved actual gameplay implementation of the full PR #35 recovery scope in this conversation, including source changes, regressions, and persistence constraints. Do not make save-format/version changes or unrelated system replacements.
 
 ### 1. Core architecture — two different kinds of dungeon activity
 
@@ -8342,16 +8524,16 @@ Do not replace or wholesale merge: data/class_catalogue.json.gz.b64, skill-syste
 1. Every new rival Lord has exactly one pending initial construction skip; the skip is consumed once and suppresses that Lord's normal strategic actions only. Other Lords and world processing continue.
 2. Each level gained queues exactly one additional skip and exactly one additional floor. Multiple levels gained in one XP application queue the same number of skips/floors; retries and reloads do not duplicate them.
 3. During a skipped cycle, no ordinary troop recruitment, equipment crafting, currency crafting, intelligence, diplomacy, war, or other ordinary strategic actions execute for that Lord. No ordinary AP is spent or banked.
-4. The scheduler's actual calendar duration for the requested nine-day pause is explicitly verified. No global clock conversion is changed without approval.
+4. Each construction skip consumes one existing nine-global-turn cohort opportunity, equal to three in-game days under the current three-global-turns-per-day clock. No global clock conversion is changed.
 5. Normal rival cycles no longer offer/execute room placement, trap-room placement, wall/corridor placement, special dungeon conditions, lighting setup, or floor expansion. Existing troop, equipment, resource, intelligence, diplomacy, and warfare actions still work.
 6. Before the player's first invasion, an unraided rival has no saved tactical floor/room/tile layout. Its world dungeon target metadata and abstract trap/floor values still work.
 7. First player invasion generates a legal, traversable current-main layout with terrain-appropriate art, the intended routes, correct AP/DP accounting, and canonical current defenders. The generated layout is saved once.
 8. A second invasion without intervening level changes loads the same layout and room positions. Each later level adds one floor without changing prior floors or rerolling prior routes.
 9. Creation and Alchemy progression unlock only the relevant current-main unit/recipe tiers. Defender refresh uses the canonical persistent roster and produces no duplicate Vassals, proxies, or attached units.
 10. Abstract trap count and Demon Lord defensive contribution increase with floor progression and respect the centralized playstyle weighting. Existing +5% per trap / +35% cap remains. The 1.25 generic home-court factor applies only when the attacking party lacks good, current dungeon intelligence; it is removed when the attacking party has thoroughly investigated the dungeon. Any additional floor-scaled Demon Lord lair-defense factor remains distinct from the generic home-court factor.
-11. Trap detection tests prove F/E/D/C/B/A/S Knowledge bonuses of +0/+5/+10/+15/+20/+25/+40, preserve each unit's existing base-rank chance, ignore class/identity/skill labels for the added bonus, and cap at 99%.
+11. Trap detection tests prove F/E/D/C/B/A/S/SS Knowledge bonuses of +0/+5/+10/+15/+20/+25/+40/+45, preserve each unit's existing base-rank chance, ignore class/identity/skill labels for the added bonus, and cap at 99%.
 12. Dungeon intelligence tests prove it affects target discovery/selection and authorized autobattle success inputs, but does not create or reveal the player-facing room layout, hidden mobs, traps, or unsupported facts.
-13. World dungeon assault tests prove a 15–30 day floor-scaled wait, stationary/committed party state, no early outcome application, exactly-once completion, no reroll after reload, and safe handling of duplicate raids.
+13. World dungeon assault tests prove a 7–30 day floor-scaled wait (7 days for one floor, plus one day per additional floor, capped at 30), stationary/committed party state, no early outcome application, exactly-once completion, no reroll after reload, and safe handling of duplicate raids.
 14. Player tactical invasion tests prove three fog states, concealed enemy identity/log data, persistent mapped tiles, current trap behavior, correct roster reconciliation, separate prisoner ownership, restoration of the player's home dungeon/positions, and active-invasion save/recovery.
 15. Existing current-main dungeon, trap, cohort, rival-world-raid, scheduler, diplomacy/intelligence, combat, save/load, and configured regression suites pass. No existing approved main behavior changes outside the explicit scope above.
 
@@ -8374,3 +8556,152 @@ Do not port:
 - stale tests copied from the PR branch.
 
 Use only the PR's useful concepts (route-based layout generation, invasion lifecycle scaffolding, map fog/visibility, and world-map Invade entry) after reworking them around current main.
+
+
+---
+
+## New task: Strategic counter-intelligence, covert agents, and misinformation — requirements handoff (2026-12-30)
+
+**Status:** Gameplay implementation is in progress on PR #61's separate branch; not merged to main. The implementation snapshot and formulas are recorded in COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md, Section 15. This task is separate from the earlier intelligence-market implementation and its historical explicit non-goals.
+**Requirements source:** User's counter-intelligence design and clarification: human/ORDER ordinary dungeon/Lord scouting and investigation remain available from Day 1; only human counter-intelligence and human misinformation operations are restricted through Day 60.
+**Current-main baseline:** `43176f149bec87671bd6181dfdf4b465c069e6ae`.
+**Standalone implementation guide:** [COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md](COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md).
+
+### Critical opening-period distinction
+
+- Human/ORDER countries may continue ordinary Adventurer scouting/investigation of dungeons, Demon Lords, their known territories/armies/parties/Vassals, and other normal intelligence targets from Day 1. Existing `startAdventurerIntelOperation` scouting and existing dungeon exploration paths must not be disabled by the 60-day rule.
+- Human/ORDER countries cannot assign parties to the new counter-intelligence aggregate, run anti-Demon-Lord counter-espionage jobs, or run misinformation operations through Day 60. These operations unlock on Day 61.
+- Demon Lords may run counter-intelligence from Day 1.
+- During Days 1–60, ordinary human scouting may discover legitimate observable Demon Lord/dungeon facts, but it must not automatically reveal that a Demon Lord is conducting covert intelligence operations. Do not leak covert Vassal dispatch/target/result into public event feeds or turn ordinary scouting into a counter-intelligence detection roll.
+- Use in-game `meta.day` and test Day 60 versus Day 61. Do not gate all human intelligence/scouting behind Day 61.
+
+### Confirmed behavior requirements
+
+1. Human-disguise infiltration requires the agent's canonical creature definition to have both `isHumanoid === true` and `canUseWeapons === true`. A helmet/disguise cannot make a non-humanoid eligible. Dark Elf is the existing fallback humanoid and must be available to any Demon Lord race pool that otherwise lacks a qualifying humanoid; do not duplicate its catalogue entry or change unrelated summon/combat rules.
+2. Resolve detection with one opposed roll using all five pairs: agent Knowledge vs defender Knowledge; disguise quality vs investigation capability; stealth capability vs surveillance capability; agent experience vs counter-intelligence experience; infiltration method vs local security.
+3. Detection outcomes are Unknown, Suspicious Activity, Agent Identified, Employer Identified, and Network Exposed. Strong agents should overwhelmingly yield Unknown; overwhelmingly strong defenses should overwhelmingly yield Network Exposed. Use centralized tunable probabilities. Do not store progressive exposure stages or a per-Lord/per-country exposure history.
+4. Human Adventurer parties take counter-intelligence jobs through guilds. Their number, Knowledge rank and Knowledge stat investment, overall party rank, and completed counter-intelligence experience contribute to a country-wide aggregate. Missions have their own costs, durations and Knowledge outcomes. There is no per-tile security/party/mission tracking.
+5. Counter-intelligence jobs include Identify Spies, Investigate Suspects, Protect Intelligence, Hunt Informants, Intercept Agents, and Plant Double Agents. Jobs update the national counter score, investigative experience and/or information protection through bounded mission results.
+6. Exposure actions are attempts, not automatic success. Body is the primary stat for capture resistance. Knowledge is the primary stat for interrogation success and information depth/quality; reuse `intelligenceKnowledgeOutcome` and existing prisoner/report systems.
+7. Human factions can never turn a Demon Lord Vassal into a double agent. They can attempt to turn human agents. Demon Lords can turn a human double agent into a Vassal only when a Vassal slot is available. ORDER agents should never work with Demon Lords unless converted into Vassals; Neutrals may work for Demon Lords without Vassal status but at low probability. ORDER Adventurers captured while spying for a Demon Lord should be very rare.
+8. Misinformation can deceive in either direction, including exaggerating strength after losses or falsely claiming weakness to bait an attack. Demon Lord misinformation requires AP, currency, and an eligible Vassal. Human misinformation is blocked through Day 60 and available Day 61. False claims are stored as sourced, confidence-rated claims in the recipient's existing intelligence store and must not overwrite true source facts or verified recipient facts.
+9. Vampiric Demon Lords must be best at intelligence through Knowledge-rank adjustments, preserving their existing conditional Body/Magic effects. The user has not specified an exact numerical Knowledge-rank delta. A prior assistant suggestion of +2 rank steps is not an approved numeric rule; state the proposed rank change explicitly for approval before gameplay edits.
+
+### Architecture, performance, and compatibility
+
+- Keep one Demon Lord intelligence owner store and one authoritative intelligence dossier/report store per country. Guilds are funding/collection channels of the country, not separate report/dossier owners.
+- Use country-wide aggregate counter-intelligence; no per-tile surveillance/counter assignments, no every-turn tile scans, and no progressive exposure record per Lord/country pair.
+- Reuse existing timed intelligence operations, guild wallets, Vassal/AP/logistics, prisoner custody/interrogation, report provenance/freshness, bounded report/dossier limits, and rival unified-record/cohort lifecycle.
+- Persist only compact active operations, country-level aggregate/experience, bounded claims/reports, and real agent outcomes. No new parallel databases.
+- No save-format/schema version change, migration, IndexedDB/cloud protocol change, destructive conversion, or unrelated gameplay redesign.
+
+### Acceptance criteria and implementation gate
+
+The standalone guide contains the complete mission rules, formula inputs/qualitative probability requirements, action restrictions, performance boundaries, and required regression tests. In particular it tests Day 1/Day 60/Day 61, preserves normal human scouting, enforces humanoid anatomy, validates detection directionality, country-wide aggregation, capture/interrogation/turning, misinformation, save/load, and no duplicate reports.
+
+This branch/commit is documentation-only. Before gameplay edits, present the exact source/test file set, balance constants needing judgment, behavior, PR branch, test plan, and save impact for explicit user approval. Implement on a separate PR branch; do not merge without separate instruction.
+
+
+### Implementation updates on PR #61 (2026-12-30)
+
+Implementation is occurring in `engine.js`, `data/monster_catalogue.js`, `dev.html`, `index.html`, and the focused regression/CI files. The branch preserves Day 1 human scouting, gates only human counter-intelligence/misinformation until Day 61, and enables Demon Lord counter-intelligence from Day 1. The actual score/probability curves, mission cost formulas, reward deltas, capture/interrogation formulas, protection tiers, and current integration boundaries are recorded in Section 15 of `COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md`. Do not call this complete/verified until the latest PR-head workflow succeeds.
+
+## Current task — named Adventurer raid test controls (2026-12-30)
+
+**Status:** Approved for implementation in this conversation.
+**Target:** Existing PR #62 branch; no merge to `main` authorized.
+
+### Confirmed requirements
+1. Add development-only controls to the dungeon screen TEST tab.
+2. Add one action that summons **all named Adventurer characters registered in the current world**, not merely the six characters with supplied portrait images, as one hostile raid that opens in the normal combat screen.
+3. Add controls that set every registered named Adventurer to level 50, level 100, or level 1. The chosen level also applies to the next test raid.
+4. Determine the roster from the world's named Adventurer registry, including both Adventurer and government-head registries, deduplicated by character ID. Keep the existing story-character identity fields so portrait resolution remains intact where art exists.
+5. Keep these controls development-only. Do not change normal progression, save formats, migrations, or ordinary generated Adventurers.
+
+
+**Trap-detection SS edge case:** Effective SS Knowledge uses +45 percentage points, exactly five more than S. The regression must cover a race-chosen Demon Lord whose base S Knowledge becomes effective SS.
+
+
+## Current task — Story-character-only hostile raid test and freeze fix (2026-12-30)
+
+**Status:** Implemented on PR [#64](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/64); awaiting review/merge.
+**Baseline:** latest `main` at `c81c69248ac5b75aac2b3d541a79402f3557417d`.
+**Branch:** `fix/story-character-raid-unresponsive-20261230`; do not merge to `main` without separate approval.
+**Scope correction:** This supersedes the roster interpretation in the earlier “named Adventurer raid test controls” section. The hostile TEST raid is for the named story-character roster only, not every generated named Adventurer.
+
+### Confirmed requirements
+
+1. The TEST-tab hostile raid must summon only registered named story characters. It must not include ordinary generated named Adventurers, ordinary country Adventurers, or government heads merely because they are named.
+2. Use the existing authoritative `world.order.namedAdventurers.storyCharacters` ID mapping. Resolve each mapped ID against the existing `adventurers` / `governmentHeads` objects, deduplicate by character ID, and require its saved `storyCharacterKey` to match the mapping key. Do not infer story identity from display names, class, race, or `isNamedAdventurer`.
+3. The current story roster has eight canonical identities: `vlad_soara`, `holo_william`, `sung_jin_woo`, `cellinia_texas`, `long_haochen`, `tang_san`, `ryomen_sukuna`, and `lappland_saluzzo`. Preserve every `storyCharacterKey` on the combat snapshot so existing portrait resolution continues to work.
+4. A mapped story character's battle snapshot may be set to active for this isolated test encounter and use the selected test raid level. Do not change the source registry character's status, level, party, identity, or progression when making the snapshot.
+5. Preserve the existing level 50 / 100 / 1 test controls and their existing behavior; the selected debug level is the level applied to story-character snapshots in the next test raid.
+6. Avoid constructing generic fallback enemy records when `startCombat` has been supplied an explicit non-empty Adventurer roster that will replace those generic records. Normal encounters without a supplied roster retain their current generic-invader behavior.
+7. Open the raid in the existing normal Combat screen. No change to ordinary raid rules, tactical combat formulas, story progression, world roster, or portrait logic.
+8. Keep this tooling development-only. Do not alter save formats, schema versions, migrations, IndexedDB/cloud persistence, or ordinary Adventurer progression.
+
+### Acceptance criteria
+
+- An initialized world produces the eight expected canonical story-character mappings, and the raid contains those eight story identities exactly once.
+- Ordinary generated named Adventurers, non-story Adventurers, country leaders/government heads without a mapped story identity, and characters with a matching display name but no authoritative mapping are excluded.
+- A missing/dangling mapping or a character whose `storyCharacterKey` disagrees with its mapping key is not silently replaced with another character.
+- Source registry records remain unchanged when the raid snapshots are created.
+- The selected debug level is applied to each combat snapshot, and all original story identity fields survive into `state.combat.enemies`.
+- Supplying a roster does not build then discard a separate set of generic enemies; standard encounters without custom rosters behave as before.
+- Focused automated tests verify exact roster membership, deduplication, mismatched/missing mapping rejection, preservation of source records, combat integration, and UI wiring.
+- JavaScript syntax checks, embedded dungeon page syntax checks, and the configured test suite pass.
+
+### Planned files
+
+- Add `named-story-character-roster.js` as a small pure resolver over the existing authoritative registry mapping.
+- Update `dev.html` to load the resolver and use it only for the hostile story-character test raid. Keep the separate level presets' current registry-wide behavior.
+- Update `engine.js` to skip generic fallback enemy construction when a non-empty custom Adventurer roster is supplied.
+- Add `tests/named-story-character-raid.test.cjs` and include it in the existing CI workflow.
+- Update the TEST-tab description in `SYSTEMS.md`, the iframe/helper cache keys in `index.html` / `dev.html`, and append observed changes/results to `IMPLEMENTATION_LOG.md`.
+- Do not change `DESIGN_DECISIONS.md`; this is a scoped test-tool behavior correction, not a new lasting gameplay rule.
+
+
+### Implementation update — PR #64 (2026-12-30)
+
+Implemented on branch `fix/story-character-raid-unresponsive-20261230`, head `08695ef5994b42cf1c125fe0a95f45a0ad3b1768`.
+
+- Added the pure `named-story-character-roster.js` resolver; only IDs in the authoritative `storyCharacters` map are considered, with exact stable-key matching and ID deduplication.
+- The TEST raid now creates isolated snapshots of the eight mapped story characters; it rejects unresolved/dangling map entries instead of filling them with ordinary Adventurers.
+- The existing level 50 / 100 / 1 buttons keep their registry-wide behavior; the chosen level is applied to the next story-character raid snapshot.
+- `startCombat` now skips constructing generic fallback invaders when a non-empty custom roster is already supplied. Standard encounters without a custom roster retain the existing fallback path.
+- Updated the TEST-tab text, systems documentation, cache keys, and focused regression tests. No save format/schema, migration, normal progression, or world-roster changes.
+
+**Validation:** GitHub Actions run [52829181045](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52829181045), rerun attempt: JavaScript syntax checks passed, embedded `dev.html` script syntax passed, and **714 / 714 tests passed, 0 failures**. The first attempt had one known intermittent Aura Knight finisher assertion failure (713 / 714); rerunning the failed job passed the full suite without changing or weakening that unrelated assertion.
+
+**Merge status:** PR #64 remains open and unmerged; no merge was authorized in this conversation.
+
+
+## Current task — Enforce Limited Incursion and preserve explicit story raid roster (2026-12-30)
+
+**Status:** Implemented on branch `fix/raid-12-cap-story-roster-20261230`; awaiting CI and review. Not merged.
+**Baseline:** latest `main` at `8f01bf362ff3980b8a137c9124790d643ed34398`.
+
+### Confirmed requirements
+1. The Limited Incursion special condition (`invader_limit_12`) is a hard maximum of 12 invading combatants for every dungeon encounter, including development/test raids and any raid carrying legacy override flags.
+2. The TEST-tab named story-character raid summons only the eight authoritative story-character snapshots and must not bypass dungeon invader restrictions.
+3. If a caller explicitly supplies a custom roster, default party size is based on that roster's length rather than the generic 100-invader default.
+4. An explicitly supplied empty roster is an error; it must never fall back to generic unnamed enemies.
+5. Normal encounters without a supplied roster retain generic invader generation, capped by the active special condition.
+6. Do not change save formats, schema versions, migrations, or ordinary character progression.
+
+### Acceptance criteria
+- With Limited Incursion active, ordinary generic Start Battle creates exactly 12 or fewer enemies (12 for the standard default party).
+- With Limited Incursion active, a custom roster larger than 12 is truncated to 12, even if legacy override flags are passed.
+- The normal story raid passes the eight snapshots without any restriction-bypass flags and produces exactly those eight named story characters.
+- Empty explicit rosters fail visibly and create no generic enemies.
+- Browser cache keys are bumped so phone and desktop clients request the corrected scripts.
+- Focused tests, JS syntax checks, embedded UI syntax checks, and full configured CI suite pass.
+- No save/schema/migration changes.
+
+### Planned files
+- `engine.js`: make the 12-invader condition authoritative; size custom deployments from the supplied roster; reject explicitly empty rosters; generate generic fallbacks only when no roster was supplied.
+- `dev.html`: remove the story-raid restriction bypass and bump engine/helper cache keys.
+- `index.html`: bump dungeon iframe cache key.
+- `tests/named-story-character-raid.test.cjs`, `tests/named-character-portraits.test.cjs`: add hard-cap, empty-roster, story roster, and cache regression coverage.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: record requirements, implementation, tests, and merge status.
+
