@@ -735,9 +735,9 @@ test("rival AI exposes prisoner interrogation as an AP-costed strategic action",
 
 function initializeMarketWorld(state) {
   E.initializeAdventurerWorld(state, [
-    { id: "market-supplier", name: "Supplier Realm", origin: "Russian", startingAdventurerPopulation: 100000 },
+    { id: "market-supplier", name: "Supplier Realm", startingAdventurerPopulation: 100000 },
     { id: "market-target", name: "Target Realm", origin: "Japanese", startingAdventurerPopulation: 100000 },
-    { id: "market-third", name: "Third Realm", origin: "Italian", startingAdventurerPopulation: 100000 }
+    { id: "market-third", name: "Third Realm", startingAdventurerPopulation: 100000 }
   ]);
   return state.world.order.namedAdventurers.countries;
 }
