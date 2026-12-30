@@ -412,24 +412,57 @@
   if(incident.captiveRace==="human"&&prisoner){
    const registry=state.world?.order?.namedAdventurers,country=registry?.countries?.[countryId];
    if(country){
-    country.urgentRescueQuests=Array.isArray(country.urgentRescueQuests)?country.urgentRescueQuests:[];
-    if(!country.urgentRescueQuests.some(value=>value.incidentId===incident.id)){
-     country.urgentRescueQuests.push({id:incident.id,incidentId:incident.id,questType:"urgent_forced_breeding_rescue",
+    const existing=country.urgentRescueQuest;
+    if(!existing||existing.incidentId!==incident.id||["completed","cancelled"].includes(String(existing.status||""))){
+     country.urgentRescueQuest={id:incident.id,incidentId:incident.id,questType:"urgent_forced_breeding_rescue",
       title:"URGENT: Rescue "+incident.captiveName,priority:"urgent",objective:"rescue_captive",
       targetType:"prisoner",targetId:prisoner.id,targetName:incident.captiveName,
-      countryId,requiredRank:"B",minimumLevel:30,reward:25000,rewardCurrency:"gold",
-      fundingCountryId:countryId,status:"pending",createdTurn:state.meta?.turn||1,createdDay:state.meta?.day||1});
+      countryId,requiredRank:"B",minimumLevel:30,rewardAmount:25000,rewardCurrency:"gold",
+      fundingCountryId:countryId,status:"pending",autoAssignAfterDay:(state.meta?.day||1)+1,
+      createdTurn:state.meta?.turn||1,createdDay:state.meta?.day||1};
     }
    }
   }
   if(engine?.addEvent)engine.addEvent(state,"intelligence","A country discovered forced breeding of "+incident.captiveName+". A severe threat increase and urgent rescue quest were recorded.",{countryId,incidentId:incident.id});
   return incident;
  }
+ function processUrgentRescueAssignments(state,engine){
+  const registry=engine?.ensureOrderSystems?.(state)?.namedAdventurers||state.world?.order?.namedAdventurers;
+  if(!registry?.countries)return [];
+  const day=Math.max(1,Number(state.meta?.day)||1),assigned=[];
+  const rankOrder=engine?.CHARACTER_STAT_RANKS||["F","E","D","C","B","A","S"];
+  const rankScore=value=>Math.max(0,rankOrder.indexOf(String(value||"F").toUpperCase()));
+  for(const country of Object.values(registry.countries)){
+   const quest=country?.urgentRescueQuest;
+   if(!quest||quest.status!=="pending"||day<Number(quest.autoAssignAfterDay||Infinity))continue;
+   const parties=(country.partyIds||[]).map(id=>registry.parties?.[String(id)]).filter(party=>{
+    if(!party||party.status!=="active"||party.intelMissionId||party.raidMissionId||party.worldRaidExpeditionId)return false;
+    const members=(party.memberIds||[]).map(id=>registry.adventurers?.[String(id)]).filter(member=>
+     member&&member.status==="active"&&member.availableForAdventure!==false);
+    const bestRank=Math.max(-1,...members.map(member=>rankScore(member.overallRank||member.rank)));
+    const bestLevel=Math.max(0,...members.map(member=>Number(member.level)||0));
+    return bestRank>=rankScore(quest.requiredRank||"B")&&bestLevel>=Math.max(1,Number(quest.minimumLevel)||30);
+   }).map(party=>{
+    const members=(party.memberIds||[]).map(id=>registry.adventurers?.[String(id)]).filter(member=>
+     member&&member.status==="active"&&member.availableForAdventure!==false);
+    return {party,bestRank:Math.max(0,...members.map(member=>rankScore(member.overallRank||member.rank))),
+     bestLevel:Math.max(0,...members.map(member=>Number(member.level)||0)),roster:members.length};
+   }).sort((a,b)=>b.bestRank-a.bestRank||b.bestLevel-a.bestLevel||b.roster-a.roster||String(a.party.id).localeCompare(String(b.party.id)));
+   const selected=parties[0]?.party;
+   if(!selected)continue;
+   quest.assignedPartyId=String(selected.id);quest.assignedDay=day;quest.assignmentType="automatic";
+   quest.status="assigned";selected.urgentRescueQuestId=quest.id;
+   assigned.push({countryId:country.id,partyId:selected.id,questId:quest.id});
+   if(engine?.addEvent)engine.addEvent(state,"intelligence","A high-ranking Adventurer party was automatically assigned to the urgent rescue of "+quest.targetName+".",{countryId:country.id,partyId:selected.id,questId:quest.id});
+  }
+  return assigned;
+ }
  function processTurn(state,engine,options={}){
   const data=ensureBreedingState(state),turn=Math.max(1,Math.floor(Number(options.turn??state.meta?.turn)||1));
   if(data.lastProcessedTurn>=turn)return {processed:false,turn};
   data.lastProcessedTurn=turn;
   const normal=processNormalBreeding(state,engine,turn);
+  const rescueAssignments=processUrgentRescueAssignments(state,engine);
   const active=activeGestations(state),ap=calculateHybridApCommitment(Number(state.player?.apMax)||100,active);
   let progressed=0,pausedForFood=0,cancelled=0,births=0;
   for(const gestation of [...active]){
@@ -443,7 +476,7 @@
    if(gestation.remainingTurns<=0){createHybridOffspring(state,gestation,engine);births++;}
   }
   if(options.chargeAP!==false)state.player.ap=Math.max(0,(Number(state.player.ap)||0)-ap.ap);
-  return {processed:true,turn,normal,gestationsProgressed:progressed,gestationsPausedForFood:pausedForFood,cancelled,births,apCommitted:options.chargeAP===false?0:ap.ap,activeGestations:activeGestations(state).length};
+  return {processed:true,turn,normal,rescueAssignments,gestationsProgressed:progressed,gestationsPausedForFood:pausedForFood,cancelled,births,apCommitted:options.chargeAP===false?0:ap.ap,activeGestations:activeGestations(state).length};
  }
  function isVassalGestating(state,vassalId){return (state.vassals||[]).some(value=>value.id===String(vassalId)&&!!value.gestationId&&activeGestations(state).some(item=>item.id===value.gestationId));}
  function forecastFood(state,engine,turns=9){
@@ -501,7 +534,7 @@
   hybridApCommitmentRate,calculateHybridApCommitment,formatHybridRace,
   ensureBreedingState,startHybridGestation,cancelHybridGestation,cancelGestationsForPrisoner,
   assignToBreedingChamber,assignCreatureHousing,denHousingUsed,processTurn,isVassalGestating,
-  addPrisonerIntelFacts,discoverForcedBreeding,forecastFood,findEliteHybridPair,availableFoodCount
+  addPrisonerIntelFacts,discoverForcedBreeding,processUrgentRescueAssignments,forecastFood,findEliteHybridPair,availableFoodCount
  });
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
  if(root)root.GameBreedingSystem=api;
