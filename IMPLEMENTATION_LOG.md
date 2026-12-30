@@ -16,7 +16,7 @@
 ### Files changed
 
 - Runtime: engine.js, skill-system.js, class-skill-profiles.js, class-catalogue.js, dev.html.
-- Regression tests: tests/story-character-roster.test.cjs, tests/class-skill-design.test.cjs, tests/world-autoresolve.test.cjs.
+- Regression tests: tests/story-character-roster.test.cjs, tests/class-skill-design.test.cjs, tests/world-autoresolve.test.cjs, tests/player-character-creation.test.cjs.
 - Documentation: IMPLEMENTATION_SPEC.md, SYSTEMS.md, DESIGN_DECISIONS.md; this log records the implementation and will be updated with final CI results.
 
 ### Compatibility boundary
