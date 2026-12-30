@@ -7883,7 +7883,7 @@ function blockRatingFor(unit,category="melee") {
     s.inventory.rations-=rations;
     const id=uid("demon-misinformation"),operation={id,owner:"demonLord",objective:"misinformation",actorId:v.id,actorName:v.name,actorType:"vassal",recipientType:"country",recipientId:countryId,
       claimKey,claimValue,claimDirection:options.claimDirection==="strength"?"strength":"weakness",confidence:clamp(Number(options.confidence)||35,10,65),
-      durationDays,apPaid:apCost,costCurrency:currency,costAmount:cost,rationsSpent:rations,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active"};
+      durationDays,apPaid:apCost,costCurrency:currency,costAmount:cost,rationsSpent:rations,detectionRoll:options.detectionRoll===undefined?null:clamp(Number(options.detectionRoll)||0,0,.999999),startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active"};
     root.operations[id]=operation;v.intelMissionId=id;v.fieldLocation={type:"outside_territory",targetType:"country",targetId:countryId,targetName:country.name,disguised:false};
     addEvent(s,"intelligence",v.name+" departed to plant misinformation in "+country.name+". AP, currency, and rations were committed.",{knowledgeOwner:"demonLord"});
     return clone(operation);
@@ -7903,7 +7903,7 @@ function blockRatingFor(unit,category="melee") {
     party.status="misinformation_mission";party.counterIntelMissionId=id;
     const operation={id,owner:"order",objective:"misinformation",countryId,partyId:party.id,partyName:party.name,guildId:guild.id,guildName:guild.name,recipientType:"demonLord",recipientId:"player",
       claimKey,claimValue,claimDirection:options.claimDirection==="strength"?"strength":"weakness",confidence:clamp(Number(options.confidence)||35,10,65),
-      durationDays,costAmount:cost,costCurrency:currency,startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",memberIds:members};
+      durationDays,costAmount:cost,costCurrency:currency,detectionRoll:options.detectionRoll===undefined?null:clamp(Number(options.detectionRoll)||0,0,.999999),startTurn:s.meta?.turn||1,startDay:s.meta?.day||1,dueTurn:(s.meta?.turn||1)+durationDays*3,status:"active",memberIds:members};
     root.operations[id]=operation;addEvent(s,"intelligence",party.name+" departed to plant misinformation against the Demon Lord.",{knowledgeOwner:"order",countryId,partyId:party.id,guildId:guild.id});
     return clone(operation);
   }
@@ -7912,8 +7912,8 @@ function blockRatingFor(unit,category="melee") {
     const registry=operation.owner==="order"?ensureOrderSystems(s).namedAdventurers:null;
     const party=registry?.parties?.[operation.partyId]||null;
     const detection=operation.owner==="demonLord"
-      ?resolveCounterIntelligenceDetection(s,{attackerType:"demonLord",defenderType:"country",defenderId:operation.recipientId,agent:v,operation:{...operation,method:"informant",ownerFaction:"Chaos"}})
-      :resolveCounterIntelligenceDetection(s,{attackerType:"order",defenderType:"demonLord",agent:party||{},operation:{...operation,method:"infiltration",agentFaction:registry?.countries?.[operation.countryId]?.alignment||registry?.countries?.[operation.countryId]?.faction||"ORDER"},targetSnapshot:{id:s.player?.id||"player",isDemonLord:true,stats:{...(s.player?.stats||{})},statRanks:{...(s.player?.statRanks||{})},level:s.player?.level,rank:s.player?.rank,counterIntelligence:ensureDemonLordCounterIntelligence(s)}});
+      ?resolveCounterIntelligenceDetection(s,{attackerType:"demonLord",defenderType:"country",defenderId:operation.recipientId,agent:v,operation:{...operation,method:"informant",ownerFaction:"Chaos"},random:operation.detectionRoll!==undefined&&operation.detectionRoll!==null?()=>clamp(Number(operation.detectionRoll)||0,0,.999999):undefined})
+      :resolveCounterIntelligenceDetection(s,{attackerType:"order",defenderType:"demonLord",agent:party||{},operation:{...operation,method:"infiltration",agentFaction:registry?.countries?.[operation.countryId]?.alignment||registry?.countries?.[operation.countryId]?.faction||"ORDER"},targetSnapshot:{id:s.player?.id||"player",isDemonLord:true,stats:{...(s.player?.stats||{})},statRanks:{...(s.player?.statRanks||{})},level:s.player?.level,rank:s.player?.rank,counterIntelligence:ensureDemonLordCounterIntelligence(s)},random:operation.detectionRoll!==undefined&&operation.detectionRoll!==null?()=>clamp(Number(operation.detectionRoll)||0,0,.999999):undefined});
     operation.counterIntelResolution=clone(detection);
     if(detection.outcome==="Network Exposed"){
       if(v&&v.intelMissionId===operation.id){delete v.intelMissionId;v.fieldLocation={type:"home"};}
