@@ -35,7 +35,7 @@ test("every live class has a matching authored identity profile", () => {
     }))));
     console.log("LIVE_CLASS_ROWS_END");
   }
-  assert.equal(classes.length, 272, "the runtime catalogue contains 271 canonical and one story-only classes");
+  assert.equal(classes.length, 272, "the runtime catalogue contains 271 canonical classes plus one story-only class");
   assert.equal(Object.keys(profiles).length, 272, "the authored identity inventory has 272 rows");
   assert.deepEqual(missing.map(def => def.class_name || def.name), [], "every actual class ID must have an authored identity");
   assert.deepEqual(mismatched.map(def => def.class_name || def.name), [], "identity rows must refer to the exact shipped class name");
