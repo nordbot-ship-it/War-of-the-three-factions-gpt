@@ -1,37 +1,3 @@
-## Current task — World battle intelligence reports and witnessed leader reactions (2026-12-29)
-
-**Status:** Approved for implementation; this specification records only the user's current-chat authorization.
-**Baseline:** `main` at `928c1c2381cb4b14409a144961587ed66846f34e`.
-**Requirements source:** User explicitly approved recovering the world-battle intelligence-report integration and the witnessed-world-battle relationship reaction integration from PR #19, adapting both to the current `main` systems. The user expressly said all other main behavior must remain and must not be replaced, and no PR #19 regression tests are to be transferred.
-
-### Confirmed requirements
-
-1. Keep the current `GameEngine.resolveWorldRaidBattle` single-roll autoresolver, its casualty/progression/roster persistence behavior, the current world expedition/raid scheduler, and `world.wars.records` / War Management as the authoritative systems. Do not import PR #19's simplified `world-tile-combat.js` resolver or its parallel diplomacy model.
-2. On completion of a world battle, deliver a report for each side that has surviving witnesses to that side's existing intelligence owner:
-   - human country parties report to that country's one authoritative `world.intelligence.order.countries[countryId]` report and dossier store;
-   - the player Demon Lord reports to the existing `world.intelligence.demonLord` store;
-   - a rival Demon Lord reports to that Lord's existing saved simulation intelligence store.
-   - Keep adventurer-party field/tactical knowledge and operation history in the existing party/expedition records; do not create duplicate guild or party intelligence-owner stores.
-3. Use the existing `addOrderIntelReport` / `addDemonLordIntelReport` distribution path so existing Intelligence Sharing and Supplier agreements continue to govern report delivery. Update the relevant existing owner dossier with the confirmed opponent identity and visible battle facts. A newly witnessed Demon Lord identity must be written with the existing `demon_lord_identity` dossier fact so current country target-mark synchronization can use it.
-4. Reports must identify the world battle and owner perspective, carry outcome/casualty/location/terrain facts and source/confidence/staleness metadata, and be idempotent for a given battle and owner perspective. A side with no surviving witnesses receives no report and no relationship reaction.
-5. When a national leader receives a surviving-party report, use the existing directional Trust/Bond records and separate Fear store. Reactions are leader-to-opponent-leader (or leader-to-Demon-Lord), not a new relationship matrix. Routine battles should have restrained effects; Bond should change rarely and only for catastrophic losses.
-6. **Whenever a country's surviving witnesses fought a Demon Lord who was physically present in the battle, that country's leader's Fear toward that Demon Lord must increase, regardless of the battle winner.** The report records that the party witnessed the Demon Lord; do not require the Demon Lord to win or inflict casualties for this positive Fear change.
-7. For country-versus-country battles, witnessed hostility and the outcome/casualties may modestly lower Trust and increase the defeated side's Fear toward the victor. A Demon Lord's own surviving witnesses may also adjust that Lord's existing Trust toward an opposing national leader. Preserve directionality; do not force reciprocal values to match.
-8. Do not change formal war/peace declarations, war settlement, general route hostility, expedition durations/cooldowns, battle formulas, XP/veterancy, world populations/ownership, UI structure, or any other gameplay system.
-9. Do not transfer any regression tests from PR #19. Add only narrowly scoped, independently authored tests for this implementation if needed.
-10. No save-format/schema version change, migration, or destructive save rewrite. Use additive data in existing intelligence/report/dossier and relationship stores only.
-
-### Acceptance criteria
-
-- Main world autoresolve creates reports in the correct existing owner stores for witnessed country, player Demon Lord, and rival Demon Lord sides.
-- Country reports about a physically present Demon Lord populate the existing country `demonLords` dossier with `demon_lord_identity`; existing target-mark synchronization can consume it.
-- Existing sharing/supplier treaty delivery remains in control; reports are not globally broadcast.
-- A country that witnesses a Demon Lord has a strictly higher Fear value toward that Demon Lord after the battle even if the country wins.
-- Country-versus-country Trust/Fear effects are directional and modest; Bond is unchanged for routine encounters and only decreases slightly on catastrophic losses.
-- Duplicate processing for the same battle/owner perspective does not duplicate reports or apply relationship changes twice.
-- The current resolver, war management, expedition scheduler, party records, and save compatibility remain intact.
-- Existing full test suite and syntax checks pass. No PR #19 regression tests are brought over.
-
 ## Current task — Long Haochen uses canonical C-rank Knight; verify protection for all eight story characters (2026-12-29)
 
 **Status:** Implemented and merged into `main` through PR [#57](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/57), merge commit `dc58ed359202a2ad10734e1bcbb21d513ed9d08a`. Final PR-head GitHub Actions run [52645008423](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52645008423) passed **677 tests, 0 failed, 0 skipped**. Both JavaScript syntax checks passed.
@@ -8085,11 +8051,11 @@ The original story-roster implementation temporarily described a separate E-rank
 
 ## Current task — PR #35 recovery: lazy rival dungeon generation, player invasions, and delayed world dungeon raids (2026-12-29)
 
-**Status:** Gameplay implementation is underway on `feature/pr35-full-rival-dungeon-lifecycle-20261229`; this section is the active acceptance scope.  
-**Verified baseline:** latest main commit `43176f149bec87671bd6181dfdf4b465c069e6ae`.  
+**Status:** Requirements and implementation plan clarified; gameplay implementation has not started.  
+**Verified baseline:** latest main ref inspected at commit c914b9701ae4712a0de0ab2d3697f3046b4cff03.  
 **Feature reference:** PR #35, “Add persistent terrain-aware rival dungeon defense foundation.” Treat that branch as a source of ideas and recoverable code only; it is not an implementation baseline.  
 **Authority:** Current main is the approved source of truth. Preserve its existing systems unless this section explicitly authorizes a narrowly scoped change.  
-**Approval:** User explicitly approved actual gameplay implementation of the full PR #35 recovery scope in this conversation, including source changes, regressions, and persistence constraints. Do not make save-format/version changes or unrelated system replacements.
+**Approval gate:** This is a documentation update, not permission to edit gameplay source. Before source edits, present the exact files, behavior, tests, and save impact for explicit user approval.
 
 ### 1. Core architecture — two different kinds of dungeon activity
 
@@ -8222,7 +8188,7 @@ Do not replace or wholesale merge: data/class_catalogue.json.gz.b64, skill-syste
 1. Every new rival Lord has exactly one pending initial construction skip; the skip is consumed once and suppresses that Lord's normal strategic actions only. Other Lords and world processing continue.
 2. Each level gained queues exactly one additional skip and exactly one additional floor. Multiple levels gained in one XP application queue the same number of skips/floors; retries and reloads do not duplicate them.
 3. During a skipped cycle, no ordinary troop recruitment, equipment crafting, currency crafting, intelligence, diplomacy, war, or other ordinary strategic actions execute for that Lord. No ordinary AP is spent or banked.
-4. Each construction skip consumes one existing nine-global-turn cohort opportunity, equal to three in-game days under the current three-global-turns-per-day clock. No global clock conversion is changed.
+4. The scheduler's actual calendar duration for the requested nine-day pause is explicitly verified. No global clock conversion is changed without approval.
 5. Normal rival cycles no longer offer/execute room placement, trap-room placement, wall/corridor placement, special dungeon conditions, lighting setup, or floor expansion. Existing troop, equipment, resource, intelligence, diplomacy, and warfare actions still work.
 6. Before the player's first invasion, an unraided rival has no saved tactical floor/room/tile layout. Its world dungeon target metadata and abstract trap/floor values still work.
 7. First player invasion generates a legal, traversable current-main layout with terrain-appropriate art, the intended routes, correct AP/DP accounting, and canonical current defenders. The generated layout is saved once.
@@ -8231,7 +8197,7 @@ Do not replace or wholesale merge: data/class_catalogue.json.gz.b64, skill-syste
 10. Abstract trap count and Demon Lord defensive contribution increase with floor progression and respect the centralized playstyle weighting. Existing +5% per trap / +35% cap remains. The 1.25 generic home-court factor applies only when the attacking party lacks good, current dungeon intelligence; it is removed when the attacking party has thoroughly investigated the dungeon. Any additional floor-scaled Demon Lord lair-defense factor remains distinct from the generic home-court factor.
 11. Trap detection tests prove F/E/D/C/B/A/S Knowledge bonuses of +0/+5/+10/+15/+20/+25/+40, preserve each unit's existing base-rank chance, ignore class/identity/skill labels for the added bonus, and cap at 99%.
 12. Dungeon intelligence tests prove it affects target discovery/selection and authorized autobattle success inputs, but does not create or reveal the player-facing room layout, hidden mobs, traps, or unsupported facts.
-13. World dungeon assault tests prove a 7–30 day floor-scaled wait (7 days for one floor, plus one day per additional floor, capped at 30), stationary/committed party state, no early outcome application, exactly-once completion, no reroll after reload, and safe handling of duplicate raids.
+13. World dungeon assault tests prove a 15–30 day floor-scaled wait, stationary/committed party state, no early outcome application, exactly-once completion, no reroll after reload, and safe handling of duplicate raids.
 14. Player tactical invasion tests prove three fog states, concealed enemy identity/log data, persistent mapped tiles, current trap behavior, correct roster reconciliation, separate prisoner ownership, restoration of the player's home dungeon/positions, and active-invasion save/recovery.
 15. Existing current-main dungeon, trap, cohort, rival-world-raid, scheduler, diplomacy/intelligence, combat, save/load, and configured regression suites pass. No existing approved main behavior changes outside the explicit scope above.
 
