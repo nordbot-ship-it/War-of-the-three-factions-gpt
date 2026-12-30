@@ -2103,7 +2103,8 @@
         actions.push({id:"counter_intelligence_operation",type:"counter_intelligence_operation",vassalId:counterVassal.id,missionType:"protect_intelligence",durationDays,apCost,zennyCost,weight:1.05,preferredFor:["intel_broker","general","mastermind"]});
     }
         const misinformationVassal=(s.vassals||[]).find(v=>v?.status==="loyal"&&!v.intelMissionId&&Math.floor(Number(v.level)||1)>=10);
-    const misinformationTarget=targets.find(target=>target?.targetType==="country"&&target.targetId);
+    const misinformationTargets=Array.isArray(s.world?.rivalDemonLordIntelTargets)?s.world.rivalDemonLordIntelTargets:[];
+    const misinformationTarget=misinformationTargets.find(target=>target?.targetType==="country"&&target.targetId);
     if(misinformationVassal&&misinformationTarget){
       const durationDays=3,apCost=10,zennyCost=75+durationDays*25,rationsRequired=durationDays*2;
       if(apCost<=remaining&&zennyCost<=(Number(s.inventory.gold)||0)&&rationsRequired<=(Number(s.inventory.rations)||0)){
