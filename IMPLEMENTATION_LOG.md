@@ -1,3 +1,32 @@
+## 2026-12-30 — Creature breeding and hybrid Vassals (implementation in progress)
+
+**Status:** Approved; feature branch `feature/creature-breeding-hybrid-vassals`. Do not merge until gameplay implementation and validation are complete.
+**Baseline:** latest verified `main` commit `0b68da648f0244f3d1ed04d1e9b54818abab563e`.
+**Requirements-first specification:** The new top section of `IMPLEMENTATION_SPEC.md`, “Creature breeding, hybrid Vassals, and forced-breeding rescue operations”.
+**User authorization:** User explicitly requested implementation on a PR branch, not main, and a standalone guide that enables a future AI agent to implement/maintain the feature without chat history.
+**Documentation committed first:** `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` have been updated on this branch before gameplay-source changes. The implementation is not yet complete; do not treat the specification as proof that runtime behavior exists.
+
+### Confirmed implementation requirements
+- Breeding Chambers breed normal stacks without gender; Monster Dens are housing-only with 20 size-capacity. Max creature size is 10.
+- Normal breeding output is level 1, size/race interval based, quantity randomized, and food-efficient. Reuse the existing food check. Player food is consumed each turn; no food means no normal offspring and the timer resets.
+- Hybrid breeding requires male/female individual parents, allows every race combination, supports Demon Lord × Vassal and Vassal × Vassal as well as captured parent combinations, and automatically creates a Vassal beyond the normal cap.
+- Mother's race and physical baseline (size, movement speed) are inherited; display race as Mother • Father. Per-stat rank takes the better parent rank; half of each parent's skill pool is inherited as potential.
+- Size-1 Human × Human hybrid baseline is 270 turns. Racial modifiers: Human 0, Slime −30, Fairy −15, Elf +15, Dwarf +15, Beast +45, Vampiric +45, Oni +30, Demonic +30, Fallen Angel +80, Dragon +120 per Dragon parent. Initial size formula and examples are in the spec.
+- Hybrid food is expensive and consumed throughout gestation. AP cost per process is 20% maximum AP if Demon Lord is a parent, 10% for Vassal × Vassal; additive, maximum five concurrent gestations. Gestating Vassals cannot raid or run intelligence missions.
+- Rescue cancels gestation. Forced-breeding discovery applies major threat/relationship penalties through existing intelligence ownership. Only human-country discovery of a forcibly bred human creates an urgent, high-reward captive-rescue mission with high-ranking party priority and automatic high-level assignment if needed.
+- Zerger AI emphasizes Breeding Chambers, Monster Dens and food; elite AI seeks high-tier breeding stock. AI forecasts and purchases food during its decision turn.
+- No save schema/version migration, parallel intelligence, Vassal, food, mission or rescue systems.
+
+### Documentation changes completed
+- `IMPLEMENTATION_SPEC.md`: complete standalone requirements, formulas, AI behavior, rescue/intelligence behavior, acceptance criteria and implementation order.
+- `SYSTEMS.md`: standalone system guide.
+- `DESIGN_DECISIONS.md`: confirmed lasting design rules.
+
+### Runtime implementation and validation
+Gameplay-source changes, regression tests, CI updates, and final validation are pending. Record actual changed files, commit SHAs, test counts, syntax checks, and workflow results here as implementation proceeds. Do not claim tests pass until observed on the PR head.
+
+---
+
 ## 2026-12-29 — World-battle intelligence reports and witnessed leader reactions
 
 **Status:** Implemented and merged into `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
