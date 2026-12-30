@@ -992,10 +992,12 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     const lastTurn=Math.max(firstTurn-1,Math.floor(Number(cycle.cycleEndTurn)||firstTurn+8));
     let apReserved=0,turnsProcessed=0;
     const isZerger=String(lord.playstyle?.id||"")==="zerger";
-    const chamber=(sim.dungeon?.rooms||[]).find(room=>room.template==="breeding_chamber");
-    if(isZerger&&chamber){
+    const chambers=(sim.dungeon?.rooms||[]).filter(room=>room.template==="breeding_chamber");
+    if(isZerger&&chambers.length){
+     let chamberCursor=0;
      for(const unit of sim.units||[]){
       if(unit.status!=="active"||unit.vassal||unit.vassalId||!unit.unitKey||unit.breedingChamberId)continue;
+      const chamber=chambers[chamberCursor%chambers.length];chamberCursor++;
       try{breeding.assignToBreedingChamber(sim,unit.id,chamber.id);}catch(error){}
      }
     }
