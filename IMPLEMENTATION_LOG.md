@@ -2740,3 +2740,13 @@ All additions are optional/additive fields in existing country/Demon Lord intell
 ### Remaining integration check
 
 For a foreign rival Demon Lord reached through an external target snapshot, the opposed detection calculation can read that target's provided defensive profile. Verify that exposure outcomes are copied back into the foreign rival's unified record via the actual rival simulation persistence bridge before declaring cross-Lord exposure persistence complete. The user must not be told this boundary is complete until tested.
+
+
+### Follow-up implementation refinement — agent-held facts, misinformation interception, and embedded double agents
+
+- A detected agent exposure now stores a bounded copy of facts the agent actually gathered. Interrogation adds only facts whose authored report depth is met by the Knowledge result; it does not reveal the entire operation snapshot.
+- Misinformation dispatch completion now performs an opposed detection roll. Network Exposed intercepts the operation before the false claim is delivered. Other outcomes plant the sourced/unverified claim into the recipient's existing report and relevant dossier, preserving verified/source facts.
+- Country-turned human double agents remain active in their original Adventurer party with a concealed flag. The next detected party mission prioritizes the double agent as the identified individual. Capture removes the agent from the party; Demon Lord conversion into a Vassal completes the transfer.
+- Demon Lord UI only offers Vassal conversion for an identified human double agent; country UI only offers double-agent recruitment for human Adventurers.
+- Added deterministic detection-roll injection to misinformation operations for repeatable regression coverage; it is optional and additive.
+- Latest source/test changes are on this branch. CI verification for the latest head remains required; do not infer success from earlier intermediate green runs.
