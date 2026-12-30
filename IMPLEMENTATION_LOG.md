@@ -22,8 +22,17 @@
 - `SYSTEMS.md`: standalone system guide.
 - `DESIGN_DECISIONS.md`: confirmed lasting design rules.
 
-### Runtime implementation and validation
-Gameplay-source changes, regression tests, CI updates, and final validation are pending. Record actual changed files, commit SHAs, test counts, syntax checks, and workflow results here as implementation proceeds. Do not claim tests pass until observed on the PR head.
+### Runtime implementation completed so far (partial)
+
+- Added `breeding-system.js` as a shared deterministic rules module for hybrid gestation, broad-race modifiers, size scaling, normal breeding intervals, litter rolls, food-cost calculations, Monster Den capacity, hybrid AP commitment and Mother • Father race labels.
+- Initial gestation modifiers: Human 0, Slime −30, Fairy −15, Elf +15, Dwarf +15, Beast +45, Vampiric +45, Oni +30, Demonic +30, Fallen Angel +80, Dragon +120 per parent. Size-1 Human × Human = 270 turns; size-10 Dragon × Human = 570; size-10 Dragon × Dragon = 690.
+- Slime's default normal litter is 1–4. Normal breeding interval helper is size-led, with Dragon receiving an additional 90-turn delay.
+- Changed `ROOM_CATALOG.monster_den` to non-hostile housing with 20 capacity. Changed rival room-action selection so Monster Den is population housing and Breeding Chamber is a Zerger/general breeding-economy investment, rather than retaining the old Monster Den kill-room designation.
+- Loaded the new rules module before the engine in `dev.html`; exposed it through the engine API for subsequent runtime integration.
+- Added `tests/breeding-system.test.cjs`, extended `tests/dungeon-tiles.test.cjs`, and added the new test file to the existing CI command.
+
+### Still pending — do not treat this PR as complete
+The actual per-turn breeding processor, assignment/room occupancy integration, normal offspring creation, hybrid parent selection and gestation lifecycle, food consumption and starvation handling, AP deductions, Vassal-cap exception and inheritance persistence, rescue cancellation, gestating-Vassal mission blocking, forced-breeding intelligence discovery, urgent human rescue quest, AI food forecasting/purchasing, and full integration/regression tests remain to be implemented. No full test or syntax validation has yet been observed. Keep the PR in draft until all acceptance criteria in the spec are satisfied.
 
 ---
 
