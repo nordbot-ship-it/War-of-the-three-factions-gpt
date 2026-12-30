@@ -2810,7 +2810,7 @@ The existing combat code already gives `uncaring` creatures special handling: it
 - Left tactical skill scoring, other creature personalities, combat resources, and save structures unchanged.
 
 ### Validation
-- Pending focused creature-evolution test run and GitHub Actions full CI after this commit.
+- GitHub Actions run [52843730112](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52843730112) completed successfully on commit `1d27db45e34521e32e07fa1db5e483f104048023`: both JavaScript syntax checks passed, embedded dungeon UI syntax passed, and **716 / 716 tests passed, 0 failures**. The Uncaring Slime Devour regression passed with the corrected catalogue personality.
 
 ### Compatibility
 No save-format/schema version, migration, persistence, or ordinary progression changes. Existing summoned Slime records retain their saved personality; newly summoned Slimes receive the corrected personality from the catalogue.
