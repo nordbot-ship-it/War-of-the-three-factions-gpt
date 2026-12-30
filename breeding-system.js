@@ -442,14 +442,56 @@
    gestation.remainingTurns=Math.max(0,gestation.totalTurns-gestation.progressTurns);progressed++;
    if(gestation.remainingTurns<=0){createHybridOffspring(state,gestation,engine);births++;}
   }
-  state.player.ap=Math.max(0,(Number(state.player.ap)||0)-ap.ap);
-  return {processed:true,turn,normal,gestationsProgressed:progressed,gestationsPausedForFood:pausedForFood,cancelled,births,apCommitted:ap.ap,activeGestations:activeGestations(state).length};
+  if(options.chargeAP!==false)state.player.ap=Math.max(0,(Number(state.player.ap)||0)-ap.ap);
+  return {processed:true,turn,normal,gestationsProgressed:progressed,gestationsPausedForFood:pausedForFood,cancelled,births,apCommitted:options.chargeAP===false?0:ap.ap,activeGestations:activeGestations(state).length};
  }
  function isVassalGestating(state,vassalId){return (state.vassals||[]).some(value=>value.id===String(vassalId)&&!!value.gestationId&&activeGestations(state).some(item=>item.id===value.gestationId));}
- function forecastFood(state,engine){
-  const current=availableFoodCount(state,engine),gestationFood=activeGestations(state).reduce((sum,item)=>sum+Math.max(1,Number(item.foodPerTurn)||1),0);
-  const normalFood=(state.units||[]).filter(unit=>unit.status==="active"&&unit.breedingChamberId).reduce((sum,unit)=>sum+(Number(unit.breedingElapsedTurns||0)+1>=Number(unit.breedingIntervalTurns||calculateNormalBreedingInterval(unit))?normalBreedingFoodCost(unit.size,unit.pendingOffspringCount||1):0),0);
-  return {current,gestationFood,normalFood,forecast:gestationFood+normalFood,shortfall:Math.max(0,gestationFood+normalFood-current)};
+ function forecastFood(state,engine,turns=9){
+  const horizon=Math.max(1,Math.floor(Number(turns)||9)),current=availableFoodCount(state,engine);
+  const gestationFood=activeGestations(state).reduce((sum,item)=>sum+Math.max(1,Number(item.foodPerTurn)||1)*horizon,0);
+  let normalFood=0;
+  for(const unit of state.units||[]){
+   if(unit.status!=="active"||!unit.breedingChamberId)continue;
+   const interval=Math.max(1,Math.floor(Number(unit.breedingIntervalTurns)||calculateNormalBreedingInterval(unit)));
+   const due=Math.floor((Math.max(0,Number(unit.breedingElapsedTurns)||0)+horizon)/interval);
+   if(due<=0)continue;
+   const definition=engine?.catalogs?.units?.[unit.unitKey]||{};
+   const race=normalizeRace(definition.race||unit.race||"human");
+   const range=NORMAL_OFFSPRING_RANGES[race]||{min:1,max:1};
+   const minimum=Math.max(1,Math.floor(Number(unit.offspringMin??definition.offspringMin??range.min)));
+   const maximum=Math.max(minimum,Math.floor(Number(unit.offspringMax??definition.offspringMax??range.max)));
+   const expected=(minimum+maximum)/2;
+   normalFood+=due*normalBreedingFoodCost(unit.size||definition.size,expected);
+  }
+  return {current,gestationFood,normalFood,forecast:gestationFood+normalFood,shortfall:Math.max(0,gestationFood+normalFood-current),horizonTurns:horizon};
+ }
+ function findEliteHybridPair(state,engine){
+  if(activeGestations(state).length>=MAX_HYBRID_GESTATIONS)return null;
+  const candidates=[];
+  const add=(type,id)=>{
+   try{
+    const parent=resolveHybridParent(state,{type,id},engine);
+    if(!parent.gender||gestatingParent(state,parent.type,parent.id))return;
+    const rank=Math.max(rankIndex(engine,parent.rank),...Object.values(parent.statRanks||{}).map(value=>rankIndex(engine,value)));
+    const score=rank*100+Math.max(1,Number(parent.level)||1);
+    candidates.push({parent,reference:{type,id:String(id)},score,rank});
+   }catch(error){}
+  };
+  const player=state.player||{};
+  if(player.id&&normalizedGender(player.gender||player.sex))add("player","player");
+  for(const vassal of state.vassals||[])if(vassal.status==="loyal"&&!vassal.intelMissionId&&!vassal.expeditionId&&!vassal.gestationId)add("vassal",vassal.id);
+  for(const prisoner of state.prisoners||[])add("prisoner",prisoner.id);
+  for(const unit of [...(state.units||[]),...(state.combat?.enemies||[])])if(unit.status==="captured"&&Number(unit.count||1)===1)add("unit",unit.id);
+  let best=null;
+  for(const first of candidates)for(const second of candidates){
+   if(first===second||first.reference.type===second.reference.type&&first.reference.id===second.reference.id)continue;
+   if(first.parent.gender===second.parent.gender)continue;
+   if(Math.max(first.rank,second.rank)<5&&Math.max(Number(first.parent.level)||1,Number(second.parent.level)||1)<10)continue;
+   const mother=first.parent.gender==="Female"?first:second,father=first.parent.gender==="Male"?first:second;
+   const score=mother.score+father.score;
+   if(!best||score>best.score)best={motherRef:mother.reference,fatherRef:father.reference,score,mother:mother.parent,father:father.parent};
+  }
+  return best?{motherRef:best.motherRef,fatherRef:best.fatherRef,score:best.score,motherName:best.mother.name,fatherName:best.father.name}:null;
  }
  const api=Object.freeze({
   RACE_GESTATION_MODIFIERS,NORMAL_RACE_INTERVAL_MODIFIERS,NORMAL_OFFSPRING_RANGES,MAX_CREATURE_SIZE,MONSTER_DEN_CAPACITY,
@@ -459,7 +501,7 @@
   hybridApCommitmentRate,calculateHybridApCommitment,formatHybridRace,
   ensureBreedingState,startHybridGestation,cancelHybridGestation,cancelGestationsForPrisoner,
   assignToBreedingChamber,assignCreatureHousing,denHousingUsed,processTurn,isVassalGestating,
-  addPrisonerIntelFacts,discoverForcedBreeding,forecastFood,availableFoodCount
+  addPrisonerIntelFacts,discoverForcedBreeding,forecastFood,findEliteHybridPair,availableFoodCount
  });
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
  if(root)root.GameBreedingSystem=api;
