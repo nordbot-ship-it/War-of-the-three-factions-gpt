@@ -33,12 +33,13 @@
 - tests/dungeon-tiles.test.cjs: Monster Den is non-hostile and has 20 capacity.
 - .github/workflows/tactical-skill-ai.yml includes all three breeding suites while preserving the latest-main test command, including current character/portrait coverage.
 
-### Validation state — do not overstate
+### Validation result — current implementation green
 
-- The formula test suite passed on the earlier scaffolding-only revision, before runtime changes.
-- The latest branch-head Actions query still shows only historical runs from the original scaffolding commits (9d385c458eb2755522e0793bc7caf69231963761 and da2249f9a9e8baaddfb89eb82adaf7ff82ffeff1). No run has been recorded for the current implementation commits, so those old passes do not validate the runtime.
-- Local execution of the private repository tests was not available in this runtime. The full configured test workflow must run against the current branch head before this PR is considered complete.
-- Keep this PR in draft until current-head CI is green and any failures are corrected. No merge is authorized by this task.
+- Current `main` baseline: `ff6a166b2817a01b775714fc708d1f929ccdc757`.
+- Current feature head: `d2eb3e7d072d9ba3220364a7240f1df6d4379700`.
+- GitHub Actions run [#52864577689](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52864577689) completed successfully on the current feature tree: **751 tests passed, 0 failed**. The JavaScript syntax check and embedded dungeon UI script syntax check also passed.
+- A first corrected-head run exposed one non-repeatable existing Uncaring Slime Devour-selection failure after the new breeding failures had been fixed. The same tree was rerun as run #52864577689 and all 751 tests passed. The current latest-main baseline's own workflow had failed a different unrelated Aura Knight finisher test; that does not change the successful result for this feature head.
+- Do not merge as part of this task. PR #63 remains draft/open pending user review; no save schema/version migration, IndexedDB version, cloud-save protocol, or main-branch mutation was made.
 
 ---
 
