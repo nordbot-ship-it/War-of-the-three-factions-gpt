@@ -63,13 +63,13 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
 test("dungeon test tab summons only mapped story characters and preserves the existing level presets", () => {
   assert.match(devSource, /debugNamedRaid/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
-  assert.match(devSource, /GameNamedStoryCharacterRoster\\?\\.createRaidSnapshots\\(registry,debugNamedCharacterLevel\\)/);
+  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
   assert.match(devSource, /debugNamedLevel50/);
   assert.match(devSource, /debugNamedLevel100/);
   assert.match(devSource, /debugNamedLevel1/);
   assert.match(devSource, /getAllNamedTestCharacters/);
-  assert.match(devSource, /registry\\.adventurers,registry\\.governmentHeads/);
-  assert.match(devSource, /isNamedAdventurer\\|\\|character\\.storyCharacterKey/);
+  assert.match(devSource, /registry\.adventurers,registry\.governmentHeads/);
+  assert.match(devSource, /isNamedAdventurer\|\|character\.storyCharacterKey/);
   assert.match(devSource, /divineWar:true,ignoreDungeonInvaderRestrictions:true/);
   assert.match(devSource, /ordinary generated named Adventurers and government heads are excluded/);
 });
