@@ -393,3 +393,19 @@ This gate applies to every implementation task, including follow-up work in a lo
 
 
 **Decision:** Long Haochen starts in the existing canonical C-rank `knight` class. Do not create or retain a separate E-rank `story_knight` identity; the generic Knight class and its profile remain unchanged. The live runtime catalogue contains 271 canonical classes plus the single story-only F-rank The Weakest Hunter row. The existing first-year autobattle protection applies to all eight canonical story characters through their matching `registry.storyCharacters` entries and stable keys.
+
+
+## Rival Demon Lord dungeons: player-only layouts and construction pauses — 2026-12-29
+
+- World-map AI-versus-AI combat remains the existing strategic autobattler. Do not run the tactical combat engine for autonomous faction battles.
+- Rival Demon Lords continue their ordinary world strategy, including troop recruitment and equipment development, but do not construct room-by-room dungeon layouts, floors, traps, special conditions, or lighting during normal strategic turns.
+- Do not save a rival's player-facing dungeon layout until the player first invades that Lord. A world-map dungeon target may exist as metadata, including an abstract floor estimate and defense profile, without saved tiles, rooms, or coordinates.
+- Each rival Lord has one initial construction/reorganization strategic skip. Each individual level gained queues one additional skip. During a queued skip, that Lord performs no ordinary strategic actions; other Lords and world systems continue. Each level gained adds one dungeon floor.
+- After the player-facing layout is first generated, its existing floors and room positions remain stable. New levels append floors rather than rerolling old geometry. Before first invasion, only compact construction/progression bookkeeping may be stored, not a dungeon layout.
+- Construction allowance is separate from ordinary strategic AP. Use the existing effective AP calculation and nine-turn simulation budget as the construction-time reference; do not spend or bank normal strategic AP. Preserve current room AP/DP costs and DP capacity.
+- Dungeon intelligence governs whether autonomous parties know a dungeon exists/where it is, select it as a target, and receive an authorized success-chance advantage in the world autobattler. It does not create or reveal a tactical dungeon map.
+- World-map parties that enter a dungeon assault remain committed on that tile for a floor-scaled 15–30 in-game-day delay. The world result is one autobattle, not a tactical simulation; the result is applied once at completion. The player-controlled tactical invasion is separate and does not use this waiting period.
+- Abstract dungeon trap quantities and Demon Lord lair defense increase with floor progression and are weighted by Lord playstyle. Preserve current main's +5% power per counted trap (capped at +35%) and the existing 1.25 Demon Lord home-court baseline unless a separately approved balance change is specified.
+- Trap detection's additional bonus is based on the detecting unit's Knowledge rank, not class, creature identity, playstyle, or skill labels: F +0, E +5, D +10, C +15, B +20, A +25, S +40 percentage points. Add this to the existing base chance determined by the unit's normal rank and cap at 99%.
+- **Clock note:** The requested construction pause is intended to represent nine in-game days. Current main schedules nine global simulation turns per cohort cycle but maps three global turns to one in-game day. Resolve that mismatch without silently changing the shared world clock before implementing the pause.
+- No duplicate Demon Lord database, troop roster, trap system, or save pipeline is introduced. New persistent fields must be additive; no save-format version change, destructive migration, or cloud/IndexedDB protocol change is authorized by this decision.
