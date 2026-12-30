@@ -7085,7 +7085,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function finishDemonLordIntelOperation(s,operation){
     const root=ensureIntelligenceSystems(s),v=releaseIntelOperationVassal(s,operation),vassalKnowledge=knowledgeRankIndex(v),demonLordKnowledge=knowledgeRankIndex(s.player),observerKnowledge=Math.round((vassalKnowledge+demonLordKnowledge)/2),targetKnowledge=demonLordIntelTargetKnowledgeIndex(s,operation),knowledge=intelligenceKnowledgeOutcome(observerKnowledge,targetKnowledge,operation.durationDays),protection=operation.targetType==="country"?Math.max(0,Number(ensureCountryCounterIntelligence(s,operation.targetId).informationProtection)||0):0,level=Math.max(1,knowledge.intelligenceLevel-Math.floor(protection/40)),confidence=knowledge.confidence,facts=collectDemonLordTargetFacts(s,operation,level,confidence);
-    const detection=operation.targetType==="country"&&(operation.method==="infiltration"||operation.method==="informant")?resolveCounterIntelligenceDetection(s,{attackerType:"demonLord",defenderType:"country",defenderId:operation.targetId,agent:v,operation,random:operation.detectionRandom}):null;
+    const detection=operation.targetType==="country"&&(operation.disguiseAsHuman===true||operation.method==="infiltration"||operation.method==="informant")?resolveCounterIntelligenceDetection(s,{attackerType:"demonLord",defenderType:"country",defenderId:operation.targetId,agent:v,operation,random:operation.detectionRandom}):null;
     if(detection)operation.counterIntelResolution=clone(detection);
     const summary=operation.actorName+" returned from a "+operation.durationDays+"-day "+operation.method+" expedition to "+operation.targetName+". The report contains "+facts.length+" observed fact(s); unvisited or unidentified details remain unknown."+(detection&&detection.outcome!=="Unknown"?" Counter-intelligence outcome: "+detection.outcome+".":"");
     const report=addDemonLordIntelReport(s,{type:"field_survey",title:operation.targetName+" field report",summary,source:operation.actorName,sourceType:"vassal expedition",confidence,verified:false,intelligenceLevel:level,observerKnowledgeRank:knowledge.observerKnowledgeRank,targetKnowledgeRank:knowledge.targetKnowledgeRank,knowledgeAdvantage:knowledge.knowledgeAdvantage,targetType:operation.targetType,targetId:operation.targetId,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)});
@@ -7659,7 +7659,7 @@ function blockRatingFor(unit,category="melee") {
       agentName:result.outcome==="Agent Identified"||result.outcome==="Network Exposed"?agent.name:null,
       agentRace:result.outcome==="Agent Identified"||result.outcome==="Network Exposed"?agent.race:null,
       agentFaction:agent.sourceFaction,employerIdentified:["Employer Identified","Network Exposed"].includes(result.outcome),
-      employerId:["Employer Identified","Network Exposed"].includes(result.outcome)?String(operation.ownerDemonLordId||operation.ownerFaction||"unknown"):null,
+      employerId:["Employer Identified","Network Exposed"].includes(result.outcome)?String(operation.owner==="demonLord"?(operation.ownerDemonLordId||operation.ownerFaction||"Chaos"):(operation.countryId||operation.agentFaction||"ORDER")):null,
       status:"exposed",identified:["Agent Identified","Network Exposed"].includes(result.outcome),
       bodyRankIndex:agent.bodyRankIndex,knowledgeRankIndex:agent.knowledgeRankIndex,
       captureChance:null,interrogationReportId:null
@@ -7674,6 +7674,18 @@ function blockRatingFor(unit,category="melee") {
     if(attackerType==="demonLord"&&defenderType==="country"&&day<=60)
       return {outcome:"Unknown",suppressed:true,reason:"Human counter-intelligence is unavailable through Day 60.",score:null,probabilities:[100,0,0,0,0],exposure:null};
     const agentProfile=counterIntelAgentProfile(agent,operation,attackerType==="demonLord"?"vassal":"adventurer",s);
+    let identifiedAgentProfile={...agentProfile};
+    if(attackerType==="order"){
+      const registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties[String(operation.partyId||agent.id||"")];
+      const leader=party?(registry.adventurers[party.leaderId]||registry.governmentHeads?.[party.leaderId]):null;
+      const representative=leader||counterIntelPartyMembers(s,party)[0]||null;
+      if(representative){
+        identifiedAgentProfile={...agentProfile,id:String(representative.id),name:String(representative.name||representative.displayName||party?.name||"Adventurer"),race:String(representative.race||"human"),
+          knowledgeRankIndex:knowledgeRankIndex(representative),bodyRankIndex:counterIntelRankIndex(representative,"Body"),agentType:"adventurer"};
+        const country=registry.countries[String(operation.countryId||party?.countryId||"")];
+        identifiedAgentProfile.sourceFaction=String(country?.alignment||country?.faction||country?.name||"ORDER");
+      }
+    }
     const defender=defenderType==="country"?getCountryCounterIntelligenceProfile(s,defenderId):getDemonLordCounterIntelligenceProfile(s);
     const knowledgeDiff=agentProfile.knowledge-defender.knowledgeRankIndex;
     const disguiseDiff=agentProfile.disguiseQuality-defender.investigation;
@@ -7683,8 +7695,8 @@ function blockRatingFor(unit,category="melee") {
     const score=knowledgeDiff*8+disguiseDiff*.28+stealthDiff*.28+experienceDiff*.22+methodDiff*.22;
     const probabilities=counterIntelDetectionProbabilities(score),random=typeof options.random==="function"?options.random():Math.random();
     const outcome=chooseCounterIntelOutcome(probabilities,random);
-    const result={outcome,score,probabilities,agent:agentProfile,defender,components:{knowledgeDiff,disguiseDiff,stealthDiff,experienceDiff,methodDiff},suppressed:false};
-    result.exposure=storeCounterIntelExposure(s,defenderType,defenderId,operation,agentProfile,result);
+    const result={outcome,score,probabilities,agent:identifiedAgentProfile,defender,components:{knowledgeDiff,disguiseDiff,stealthDiff,experienceDiff,methodDiff},suppressed:false};
+    result.exposure=storeCounterIntelExposure(s,defenderType,defenderId,operation,identifiedAgentProfile,result);
     if(result.exposure){
       if(defenderType==="country"){
         addOrderIntelReport(s,defenderId,{type:"counter_intelligence_detection",title:"Covert activity detected",summary:outcome==="Suspicious Activity"?"The country's counter-intelligence personnel noticed suspicious covert activity but could not identify its source.":outcome==="Agent Identified"?"The country's counter-intelligence personnel identified an infiltrating agent.":outcome==="Employer Identified"?"The country's counter-intelligence personnel identified the hostile employer behind a covert operation.":"The country's counter-intelligence personnel exposed a hostile intelligence network.",source:"National counter-intelligence",sourceType:"counter-intelligence",confidence:clamp(55+Math.max(0,-score)*.35,20,95),verified:false,targetType:operation.targetType,targetId:operation.targetId,exposureId:result.exposure.id,outcome,staleAfterTurns:90});
@@ -7885,7 +7897,7 @@ function blockRatingFor(unit,category="melee") {
       exposure.lastActionTurn=s.meta?.turn||1;exposure.lastAction="execute";exposure.executionChance=chance;
       if(success){
         exposure.status="executed";
-        if(vassal){vassal.status="dead";vassal.hp=0;}
+        if(vassal)recordVassalDeath(s,vassal.id,{reason:"executed after counter-intelligence capture"});
         if(human){human.status="dead";human.availableForAdventure=false;recordAdventurerDeaths(s,[human.id],{witnessedByPartyMembers:false});}
         const prisoner=exposure.prisonerId?s.prisoners.find(item=>item.id===exposure.prisonerId):null;
         if(prisoner){setPrisonerFate(s,prisoner,"executed",{executedDay:s.meta?.day||1});s.prisoners=s.prisoners.filter(item=>item.id!==prisoner.id);}
