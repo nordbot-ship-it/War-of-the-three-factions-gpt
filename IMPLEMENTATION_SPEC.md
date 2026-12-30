@@ -40,6 +40,7 @@
 - `class-skill-profiles.js`: remove the `story_knight` profile/row and update the extension's exact runtime count to 272.
 - `class-catalogue.js`: update the loader's post-extension count validation and failure message to require exactly 272 rows.
 - `tests/story-character-roster.test.cjs`: assert Long Haochen starts as canonical C-rank Knight and update the runtime catalogue/story-only row counts.
+- `tests/player-character-creation.test.cjs`: update bundled-fallback and remote-loader class count expectations to 272, and verify the refreshed loader cache key.
 - `tests/class-skill-design.test.cjs`: update 273-to-272 catalogue assertions; assert only The Weakest Hunter is story-only and the canonical Knight remains C-rank.
 - `tests/world-autoresolve.test.cjs`: add explicit first-year protection coverage for all eight actual registered story keys; retain existing boundary, ordinary named Adventurer, and tactical-death regressions.
 - `dev.html`: bump cache keys for the modified runtime scripts and catalogue loader so the browser loads the corrected class metadata and spawn behavior.
