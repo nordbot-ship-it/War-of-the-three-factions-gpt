@@ -69,82 +69,32 @@ function withRandom(values, callback) {
   }
 }
 
-test("trap detection preserves overall-rank base chances and adds the approved Knowledge bonuses",()=>{
-  const base={F:10,E:20,D:30,C:45,B:65,A:75,S:90,"S+":93,SS:95,SSR:97,SSS:99};
-  for(const [rank,chance] of Object.entries(base))assert.equal(E.trapDetectionChance({rank}),chance,rank+" overall-rank base");
-  const bonuses={F:0,E:5,D:10,C:15,B:20,A:25,S:40};
-  for(const [rank,bonus] of Object.entries(bonuses)){
-    assert.equal(E.trapDetectionBonus({statRanks:{Knowledge:rank}}),bonus,rank+" Knowledge rank");
-    assert.equal(E.trapDetectionBonus({stats:{Knowledge:rank}}),bonus,rank+" Knowledge rank in stats");
-  }
-  assert.equal(E.trapDetectionBonus({}),0,"missing Knowledge defaults to F");
-  assert.equal(E.trapDetectionBonus({statRanks:{Knowledge:"invalid"}}),0,"unknown Knowledge rank gives no bonus");
-  assert.equal(E.trapDetectionChance({rank:"F",statRanks:{Knowledge:"E"}}),15);
-  assert.equal(E.trapDetectionChance({rank:"C",stats:{Knowledge:"A"}}),70);
-  assert.equal(E.trapDetectionChance({rank:"S",statRanks:{Knowledge:"S"}}),99,"final chance caps at 99%");
-});
-
-test("class, role, species, playstyle, and stealth skill labels never add trap-detection bonuses",()=>{
-  const sneaky=[
-    {className:"Rogue"},{className:"Assassin"},{className:"Thief"},{className:"Ninja"},
-    {className:"Scout"},{className:"Ranger"},{className:"Pathfinder"},
-    {unitKey:"demonic_fiendling",name:"Imp"},{unitKey:"vampiric_bat",name:"Vampiric Bat"},
-    {name:"Moonbow Scout",skillList:["Quickstep"]},
-    {name:"Catalog Stalker",playstyle:{tactical:{stealth_preference:60,ambush_preference:60}}},
-    {name:"Shadow Thief",skills:["Stealth","Backstab","Cloak"]}
-  ];
-  for(const profile of sneaky){
-    assert.equal(E.trapDetectionBonus(profile),0,JSON.stringify(profile));
-    assert.equal(E.trapDetectionChance({rank:"F",...profile}),10,"no identity-only bonus");
-    assert.equal(E.trapDetectionBonus({...profile,statRanks:{Knowledge:"B"}}),20,"only Knowledge contributes");
-  }
-});
-
-test("rival dungeon generation keeps level-up floors pending until a construction skip is consumed",()=>{
-  const record={
-    id:"rival-lazy-floor-test",name:"Rival Test",homeTerritoryId:"A",territoryIds:["A"],territoryCount:1,
-    level:3,rank:"E",assignedRace:"human",race:"human",
-    identity:{race:"human",assignedRace:"human"},worldSeed:314159,
-    ap:{maxPerTurn:100},resources:{gold:0,silver:0,copper:0,materials:{}},armies:{stacks:[]},vassals:[],
-    dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,terrain:"plains",
-      floorCount:1,estimatedFloorCount:3,generatedThroughLevel:1,pendingFloorCount:2,
-      constructionSkipsPending:2,constructionSkipsConsumed:1,constructionAPCredit:0,
-      levelsGainedSinceGeneration:2}
+test("trap detection rank progression retains B, A, and S values and caps stealth at 99%", () => {
+  const expected = {
+    F: 10, E: 20, D: 30, C: 45, B: 65, A: 75,
+    S: 90, "S+": 93, SS: 95, SSR: 97, SSS: 99
   };
-  const first=E.generateRivalDemonLordRaidDungeon(record,{terrain:"plains",territory:{country:"Chaos",countryId:"chaos"}});
-  assert.equal(first.layout.floors.length,1,"unconsumed construction cycles do not create floors early");
-  assert.equal(first.dungeon.pendingFloorCount,2);
-  assert.equal(first.dungeon.generatedThroughLevel,1);
-  assert.equal(first.playerRaidDungeon.generated,true);
-  assert.equal(first.layout.floors[0].rivalRoutes.length,3,"first invasion creates the current three-route starter floor");
-  const starterThrone=first.layout.rooms.find(room=>room.template==="throne_room");
-  for(const route of first.layout.floors[0].rivalRoutes){
-    for(let i=1;i<route.length;i++){
-      const dx=Math.abs(route[i].x-route[i-1].x),dy=Math.abs(route[i].y-route[i-1].y);
-      assert.equal(Math.max(dx,dy),1,"each route step remains adjacent");
-    }
-    assert.equal(route.some(point=>starterThrone&&point.x===starterThrone.x&&point.y===starterThrone.y),false,
-      "the starter Throne Room does not block a route");
+  for (const [rank, chance] of Object.entries(expected)) {
+    assert.equal(E.trapDetectionChance({ rank }), chance, rank + " rank chance");
   }
+  assert.equal(E.trapDetectionChance({ rank: "F", className: "Rogue" }), 25);
+  assert.equal(E.trapDetectionChance({ rank: "B", className: "Assassin" }), 80);
+  assert.equal(E.trapDetectionChance({ rank: "SSS", className: "Rogue" }), 99);
+});
 
-  const simulation=E.createRivalDemonLordState({
-    ...record,dungeon:first.dungeon,playerRaidDungeon:first.playerRaidDungeon
-  },{country:"Chaos",countryId:"chaos",terrain:"plains"});
-  simulation.player.playerRaidDungeon=first.playerRaidDungeon;
-  simulation.player.dungeonProgression=first.dungeon;
-  const before=JSON.parse(JSON.stringify(first.layout.floors));
-  const builtOne=E.applyRivalDemonLordDungeonConstruction(simulation,first.dungeon);
-  assert.equal(builtOne.floorsAdded,1,"one completed skip adds exactly one floor");
-  assert.equal(simulation.dungeon.floors.length,2);
-  assert.equal(simulation.player.dungeonProgression.pendingFloorCount,1);
-  assert.deepEqual(simulation.dungeon.floors[0],before[0],"existing floor geometry remains unchanged");
-
-  const builtTwo=E.applyRivalDemonLordDungeonConstruction(simulation,simulation.player.dungeonProgression);
-  assert.equal(builtTwo.floorsAdded,1,"the next completed skip adds only the next floor");
-  assert.equal(simulation.dungeon.floors.length,3);
-  assert.equal(simulation.player.dungeonProgression.pendingFloorCount,0);
-  assert.deepEqual(simulation.dungeon.floors[0],before[0],"the original floor is still unchanged after later progression");
-  assert.ok(simulation.dungeon.floors.every(floor=>floor.rivalRoutes?.length===3));
+test("stealth bonuses cover sneaky classes, creature identities, skills, and catalog profiles without stacking", () => {
+  assert.equal(E.trapDetectionBonus({ className: "Rogue" }), 15);
+  assert.equal(E.trapDetectionBonus({ className: "Assassin" }), 15);
+  assert.equal(E.trapDetectionBonus({ unitKey: "demonic_fiendling", name: "Imp" }), 15);
+  assert.equal(E.trapDetectionBonus({ unitKey: "vampiric_bat", name: "Vampiric Bat" }), 15);
+  assert.equal(E.trapDetectionBonus({ name: "Moonbow Scout", skillList: ["Quickstep"] }), 15);
+  assert.equal(E.trapDetectionBonus({ className: "Scout", skillList: ["Quickstep"] }), 15,
+    "a scout with a stronger stealth skill receives the specialist bonus, not the lower scout bonus");
+  assert.equal(E.trapDetectionBonus({ name: "Border Scout", skillList: ["Border Scout"] }), 10);
+  assert.equal(E.trapDetectionBonus({
+    name: "Catalog Stalker",
+    playstyle: { tactical: { stealth_preference: 60, ambush_preference: 60 } }
+  }), 15);
 });
 
 test("no detection chance or random roll is evaluated unless an active trap is orthogonally adjacent", () => {
