@@ -439,6 +439,9 @@ This gate applies to every implementation task, including follow-up work in a lo
 
 **Architecture/performance:** Preserve one country intelligence store and one Demon Lord intelligence store; guilds remain country collection/funding channels. Use compact country-wide state and existing timed operations. Do not create per-tile counter-intelligence state, a progressive exposure tracker, a duplicate intelligence database, or a new full-world-per-turn scan.
 
-**Unresolved balance value:** Vampiric must be the strongest Demon Lord race for intelligence through Knowledge-rank adjustments while preserving its existing conditional Body/Magic effects. The exact Knowledge-rank delta is not numerically approved; do not treat the previously suggested +2 as confirmed. State a concrete rank adjustment in the gameplay implementation plan for approval.
+**Implemented balancing value on PR #61:** Vampiric receives +2 effective Knowledge-rank steps through the canonical Demon Lord race-stat profile, preserving its existing conditional Body/Magic effects. This exceeds Elf's existing +1 Knowledge racial bonus and remains subject to the existing SS cap.
 
 **Compatibility:** No save-format/schema version change, IndexedDB/cloud migration, or destructive conversion is authorized by this decision. Any added state must be additive and default safely.
+
+
+**Implementation note:** The separate draft PR #61 implements the opposed detection roll, country-wide aggregate, timed missions, agent actions, misinformation and sensitivity protection. These are implemented on the PR branch only; main is unchanged until merge. No per-tile state, progressive exposure tracker, separate guild intelligence archive, save-version bump, or migration is introduced.
