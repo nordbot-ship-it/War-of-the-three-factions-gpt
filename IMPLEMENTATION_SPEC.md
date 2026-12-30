@@ -8045,3 +8045,178 @@ The original story-roster implementation temporarily described a separate E-rank
 - GitHub Actions run #2150: **676 passed, 0 failed, 0 skipped**; JavaScript syntax and embedded dungeon UI syntax checks passed.
 - The merged source and new roster integration test were fetched successfully from `main`.
 - The original roster implementation left the already-merged first-year protection behavior unchanged. The subsequent approved roster-correction task adds an integration regression proving all eight canonical story identities receive that protection through the existing registry/key contract.
+
+
+---
+
+## Current task — PR #35 recovery: lazy rival dungeon generation, player invasions, and delayed world dungeon raids (2026-12-29)
+
+**Status:** Requirements and implementation plan clarified; gameplay implementation has not started.  
+**Verified baseline:** latest main ref inspected at commit c914b9701ae4712a0de0ab2d3697f3046b4cff03.  
+**Feature reference:** PR #35, “Add persistent terrain-aware rival dungeon defense foundation.” Treat that branch as a source of ideas and recoverable code only; it is not an implementation baseline.  
+**Authority:** Current main is the approved source of truth. Preserve its existing systems unless this section explicitly authorizes a narrowly scoped change.  
+**Approval gate:** This is a documentation update, not permission to edit gameplay source. Before source edits, present the exact files, behavior, tests, and save impact for explicit user approval.
+
+### 1. Core architecture — two different kinds of dungeon activity
+
+Keep these systems separate:
+
+1. **World-map AI versus AI:** Every battle between autonomous Adventurer parties, rival Demon Lords, ORDER forces, and other NPC forces remains the existing strategic autobattler. It is a power calculation and outcome roll, not a tactical battle simulation. Do not run the tactical combat engine for AI-versus-AI warfare.
+2. **Player versus a rival Demon Lord:** Only when the player chooses to invade a rival Demon Lord does the game generate/load that Lord's actual tiled dungeon and enter the tactical combat screen. Tactical enemy movement, combat decisions, tile fog of war, and enemy visibility operate only during this player-controlled invasion.
+3. **World map and dungeon combat map:** They are separate screens and representations. The world map identifies the target and launches the invasion; it must not render or simulate the rival's room-by-room dungeon.
+
+Do not implement PR #35's continuous per-world-turn tactical defense simulation. No rival dungeon defenders perform tactical turns while the player is elsewhere. During an active player invasion, defenders use the existing tactical combat AI on normal combat turns.
+
+### 2. Remove dungeon construction from normal rival strategic turns
+
+Current main already offers rival actions for room placement, floor expansion, defensive conditions, and lighting. This task explicitly changes that behavior:
+
+- Remove room placement, corridor/wall/trap-room construction, special dungeon-condition placement, lighting configuration, and dungeon floor expansion from the normal rival Demon Lord cohort action list and execution path.
+- Do not replace those actions with another background room-layout generator.
+- Do not create or persist tile arrays, room coordinates, floor geometry, or per-room trap placements for an unraided rival.
+- Refactor world dungeon-site synchronization so an unraided Demon Lord can still have a world-map dungeon target record without copying or creating a dungeon layout. A site may retain strategic metadata such as owner, territory/tile, rank, terrain, estimated floor count, and abstract defense values; it must not contain a generated room/floor layout before the player's first invasion.
+- In particular, stop normal-turn synchronization from copying territory-group dungeonLayouts/rooms into a saved world dungeon site for an unraided Lord. Preserve territory groups and their unrelated ownership, AP, overseer, and military behavior.
+- Continue the other approved rival strategic actions: recruit/summon troops, improve/equip troops, craft equipment and resources, run intelligence operations, trade/diplomacy, and participate in existing world strategy and warfare. Troop recruitment must not require a tactical room coordinate; deployment positions are assigned when the player-raid layout is generated.
+- Do not remove or replace the approved room catalogue, terrain atlas catalogue, tile art, room legality checks, room costs, tactical combat engine, or player-dungeon functionality.
+
+### 3. Initial construction pause and level-up reorganization pause
+
+Use the existing rival cohort scheduler to represent the time Demon Lords spend building/reorganizing their lairs. Do not execute their ordinary strategic actions during the skipped opportunity.
+
+**Initial construction:**
+- Every newly initialized rival Demon Lord receives one pending initial dungeon-construction skip.
+- On that Lord's first due strategic cohort opportunity, skip the Lord's entire ordinary strategic action cycle once. The Lord does not use that cycle to summon/recruit troops, craft/equip, trade, perform intelligence operations, conduct diplomacy, or take other ordinary strategic actions.
+- This pause represents initial dungeon construction. It does not create a tile layout. The actual player-facing layout remains lazy-generated on the player's first invasion.
+
+**Level-up:**
+- Each individual Demon Lord level gained queues one additional construction/reorganization skip. If an XP application grants multiple levels, queue one skip for each level gained; do not collapse several level-ups into one skip.
+- When the queued skip is due, suppress that Lord's entire ordinary strategic action cycle once. Other Demon Lords and the rest of the world continue normally.
+- The skip is a time/construction representation, not a grant of ordinary strategic AP and not an AP debt. Do not let unused normal strategic AP accumulate into a later cycle.
+- A level gained also represents one additional dungeon floor. If no player-facing dungeon has yet been generated, store only compact construction/progression bookkeeping (level reached, pending build-cycle count/AP construction credit); do not save a layout. If a player-facing dungeon already exists, add exactly one new floor for each gained level when the saved dungeon is next updated. Preserve all existing floors, room coordinates, routes, and previously discovered map data; do not reroll or rearrange the old dungeon.
+- The initial level-one construction represents the initial floor. Thereafter, each level gained adds one floor. The saved dungeon's generated-through level/floor count must make updates idempotent.
+
+**Construction allowance:**
+- Use the current canonical AP calculation, including current level, territory count, territory-group count, and surrender bonus. The current simulation helper returns a nine-simulation-turn cycle budget equal to effective maximum AP multiplied by SIMULATED_TURNS_PER_COHORT_CYCLE (currently 9).
+- Treat the AP budget represented by each skipped construction cycle as dungeon-construction allowance only. It is not the Lord's current remaining strategic AP, does not debit the Lord's ordinary AP balance, and must not be banked as ordinary AP. Keep dungeon construction AP accounting separate from the normal strategic AP ledger.
+- Apply the existing DP capacity and authoritative room/condition DP costs when generating the layout. Track dungeon DP usage on the saved raid-dungeon record; do not corrupt the Lord's ordinary troop/strategy state or count the same DP twice.
+- A skipped construction cycle may build/reorganize dungeon structures and defenses when a player-facing layout exists. It must not regenerate or randomize existing floors. Numeric room/trap allocation weights should remain centralized and tunable.
+
+**Clock-semantics blocker — resolve before implementing the pause duration:**
+- Main currently defines SIMULATED_TURNS_PER_COHORT_CYCLE as 9, but its scheduler converts three global simulation turns into one in-game day (day = ceil(globalTurn / 3), with each day starting at (day - 1) * 3 + 1). Therefore one current nine-global-turn cohort cycle spans three in-game days, not nine calendar days.
+- The user intends each construction/reorganization pause to represent nine in-game days. Do not change the shared world clock or claim that one current cohort cycle already lasts nine days. Before implementing the timing, reconcile the intended nine-day pause with the current three-global-turns-per-day mapping. The pause must not accidentally be reduced to three days or silently change the global calendar. Keep this as an explicit blocker for the source implementation if it cannot be resolved from an approved current-main rule.
+
+### 4. Generate and save the player-facing dungeon only on first player invasion
+
+- On the player's first invasion of a particular rival Demon Lord, generate that Lord's player-facing dungeon using the Lord's current progression and the construction allowance accumulated from the initial/level-up construction cycles.
+- Store the resulting layout additively on that Lord's existing unified persistent Demon Lord record (for example, a dedicated player-raid-dungeon field). Do not create a parallel Demon Lord database, a second troop roster, or a separate source of truth.
+- No player-facing dungeon geometry is saved before this first invasion. The small counters/credits needed to represent skipped construction cycles are allowed; they are not dungeon layouts.
+- Use current main's approved terrain-to-atlas mappings, tile sets, art variants, room catalogue, fixed room AP/DP costs, legal-placement checks, and supported room types. Do not import outdated PR terrain pools, room costs, room templates, class data, or asset/catalogue replacements.
+- The three-route starter-layout concept from PR #35 may be adapted, but its placement must use current-main tile legality and room definitions. Routes must be traversable and avoid overlapping/illegal placements.
+- Use the Lord's current race, playstyle/personality, level, Creation, Alchemy, AP construction allowance, DP capacity, and current actual troop roster when designing/filling the dungeon.
+- Use current troop/character identities and canonical Vassal/proxy/attached-stack projection. Assign tactical room/floor positions only at invasion generation or when adding a new floor. Do not duplicate a Vassal or attached stack as both a strategic roster member and a second tactical defender.
+- Store a generated-through-level/floor marker and stable layout identity. Re-invading the same Lord must load the same saved geometry, room locations, routes, and prior floor identities. Normal world turns must not reroll it.
+
+### 5. Level, Creation, Alchemy, floor, and defense progression
+
+- Each level gained adds one floor to an already generated player-facing dungeon. New floors are appended; existing floors remain unchanged.
+- A Lord who reaches a new Creation rank may recruit the newly eligible unit tiers using the existing main rank restrictions. A new Alchemy rank may unlock the recipes/equipment tiers already governed by the current alchemy rules. These progression changes must not replace current catalogues or invent parallel rank systems.
+- When the player next invades, refresh the tactical defender roster from the Lord's current canonical units, Vassals, proxies, and attached units. Existing surviving troops and their current progression/equipment remain authoritative. Newly available recruits may be included only through the existing recruitment rules and the dungeon's construction allowance.
+- Each additional floor must increase the dungeon's abstract trap count and its Demon Lord lair/defensive contribution used by world autobattles. The exact per-floor and playstyle coefficients are balance values not numerically specified by the user; centralize them as tunable constants and document the selected defaults. Trickster/mastermind-style Lords should receive a stronger trap emphasis than straightforward fighter/head-on styles. Do not generate actual room coordinates to calculate these world-autobattle values.
+- Preserve current main's world-autoresolve model. It already applies a 5% defender power increase per counted trap, capped at +35%, and an existing 1.25 Demon Lord home-court multiplier when the defender is a Demon Lord in its lair. Use the existing trap-count input and formula; add only the required abstract progression/playstyle source and any separately approved floor-derived Demon Lord bonus. Do not silently remove, replace, or double-count the existing multipliers.
+
+### 6. Replace class-based trap-detection bonuses with Knowledge-based bonuses
+
+The current main trap system is authoritative for detection, party-specific trap knowledge, triggering, evasion, damage, disarming, reuse, and trap-owner XP. Keep those mechanics.
+
+Change only the source of the additional detection bonus:
+- Remove the current +15 stealth-specialist and +10 scout/class/identity/skill bonuses. Do not use class names, creature names, playstyle, or skill keywords to calculate this added bonus.
+- Calculate the added bonus from the detecting unit's actual Knowledge stat rank. F gives +0 percentage points; each rank above F adds +5 percentage points; S receives an additional +10 percentage points. The resulting Knowledge bonuses are: F +0, E +5, D +10, C +15, B +20, A +25, S +40.
+- Keep the existing base detection chance determined by the unit's normal rank, then add the Knowledge bonus and cap the final detection chance at 99%.
+- Read Knowledge through the canonical current-main stat/rank data for the combatant. Missing Knowledge defaults to F. Do not add a new creature catalogue attribute or skill-system field.
+
+All other current trap rules remain unchanged: active traps are detected only at orthogonal adjacency; each eligible individual gets its independent roll; detection is party-specific; a known trap is not blindly re-entered; failed evasion takes the existing 33% maximum-HP damage per individual; and existing disarm/reuse/XP handling stays authoritative.
+
+### 7. Dungeon intelligence: targeting and autobattle only
+
+- Existing dungeon intelligence reports/dossiers may determine whether an Adventurer/invading party knows a dungeon exists, knows its world-map location, selects it as a target, or is willing to attack it.
+- Report quality, confidence, freshness, and available facts may affect the party's success chance in the existing world autobattle when that party attacks the dungeon.
+- Dungeon intelligence must not generate, save, reveal, or synchronize a tactical room layout. Knowing a dungeon's location is not the same as mapping its rooms.
+- Do not expose tile positions, hidden mobs, trap locations, floor contents, or defender identities from an intelligence report unless that specific fact is actually present and authorized by the existing report/intel rules.
+- The player's tactical floor map and its exploration state are separate from the world intelligence target dossier.
+
+### 8. World-autobattle dungeon assault duration
+
+Dungeon assaults by autonomous world-map parties must no longer resolve as though a multi-floor dungeon were cleared in one day.
+
+- Apply the delay to world-map dungeon assault missions that resolve through the existing autobattler (including Dungeon Clear and any equivalent mission that actually performs a dungeon battle). Do not apply it to the player's separate tactical invasion. Do not delay ordinary travel, pure intelligence gathering, or unrelated world battles.
+- Keep the party on the dungeon's world-map tile for the assault duration. Mark it as committed/in-dungeon so it cannot receive another mission, move away, or be counted as available elsewhere before completion.
+- Duration must be between 15 and 30 in-game days and scale with the dungeon's floor count. Before a player-facing layout exists, use the Lord's level as the floor-count estimate (one floor per level); this must not generate a layout. After a layout exists, use its generated floor count.
+- Initial tunable default: durationDays = min(30, 15 + max(0, floorCount - 1)). Thus a one-floor dungeon takes 15 days, and each additional floor adds one day until the 30-day cap. Keep the mapping centralized so it can be rebalanced without changing operation lifecycle code.
+- Preferred lifecycle: calculate and snapshot the existing world-autobattle result once when the party begins the dungeon assault, store it as a pending result with start day and completion day, and apply it only when the waiting period ends. Do not reroll on later days or after reload. If implementation instead resolves the roll at the end, it must still snapshot the relevant attacker/defender/trap inputs so the result is deterministic and cannot change opportunistically during the wait.
+- At completion, apply the existing autobattle's outcome exactly once: casualties, surviving counts, injuries, XP/progression, loot/clear/retreat status, and resulting party/world position. Until completion, do not apply the pending casualties or mark the dungeon cleared.
+- Persist the pending assault in the existing world scheduler/operation state. A save/reload during the wait must resume the same raid and completion date. Prevent two parties from resolving duplicate simultaneous assaults against the same dungeon unless the existing scheduler explicitly supports separate concurrent engagements.
+- This remains an autobattler: no individual tactical turns, skills, animations, or tactical movement are simulated during the wait.
+
+### 9. Player invasion lifecycle, fog of war, and reconciliation
+
+- The player selects a known rival Dungeon target on the world map and explicitly chooses to invade. The world map launches the separate tactical dungeon screen.
+- First invasion generates and saves the dungeon as specified above. Later invasions load the saved layout and append only floors/progression that have accumulated since its last generated level.
+- Use the existing player tactical combat engine and current trap mechanics. The defender AI acts only during this active tactical battle; do not add PR #35's per-world-turn defender refresh or defense AP debt.
+- Implement three tile visibility states: visible, mapped-but-not-visible, and unexplored. Persist the player's mapped tiles per rival dungeon/floor in the player's existing dungeon intelligence dossier. Do not store player exploration knowledge in the rival Lord's private layout record.
+- Hidden enemy units/mobs, trap locations, names, ranks, and combat-log details must remain concealed until legitimately observed. Previously mapped geometry remains mapped; current visibility may change with the player's observers and movement.
+- At battle completion, reconcile the canonical Demon Lord, Vassal, proxy, and attached-unit records through current main's normal ownership/progression paths. Prevent missing or double-counted defenders. Keep player and rival prisoner ownership/custody stores separate.
+- Restore the player's original dungeon/session and allied starting positions after the invasion. Clear the active-invasion lock and index entry on success, retreat, abort, or failed start.
+- Saving/autosaving must not be disabled merely because an invasion is active. Persist enough active-invasion/session state through the existing save pipeline to recover safely after reload. Keep the existing save architecture; do not create a parallel save or database.
+- Do not import PR #35's duplicate trap functions. Reuse current main's trap detection, triggering, evasion, disarming, XP, and ownership helpers.
+
+### 10. Expected source/test scope for a later approved implementation
+
+Expected files to inspect and likely touch (the implementation agent must revalidate against its exact latest-main baseline):
+
+- demon-lord-simulation.js — initial and level-up construction-skip queue, pause consumption, and preservation of the existing nine-turn AP calculation/cohort behavior.
+- engine.js — remove normal-turn room/floor/condition/lighting action offers and execution; retain troop/equipment/world actions; add/extend lazy raid-dungeon generation and stable floor progression; replace only the class-based trap-detection bonus with Knowledge-based calculation; connect abstract trap/floor defense values to existing world-autoresolve inputs.
+- index.html — player world-map invasion entry/exit, active invasion persistence/recovery, canonical roster projection/reconciliation, and separation of player session from target dungeon state.
+- dev.html — iframe bridge and tactical renderer support for three-state floor fog of war and legitimate enemy-visibility updates.
+- world-raid-scheduler.js — metadata-only rival dungeon site registration, dungeon intelligence target behavior, and persistent delayed dungeon-autobattle operation lifecycle.
+- New/current-main tests — add fresh tests based on current main. Do not reuse PR #35's stale test files or overwrite current tests with the PR versions.
+- SYSTEMS.md — update only after implementation is actually complete, and clearly describe implemented behavior rather than presenting planned behavior as live.
+
+Do not replace or wholesale merge: data/class_catalogue.json.gz.b64, skill-system.js, data/monster_catalogue.js, data/race_monster_catalogue.js, current room/tile catalogues, current main tests, current trap implementation, current world-war/autobattle logic, or current save infrastructure. Any necessary narrow edit to an approved main file must implement the explicit behavior above and preserve all unrelated main behavior.
+
+### 11. New tests and acceptance criteria
+
+1. Every new rival Lord has exactly one pending initial construction skip; the skip is consumed once and suppresses that Lord's normal strategic actions only. Other Lords and world processing continue.
+2. Each level gained queues exactly one additional skip and exactly one additional floor. Multiple levels gained in one XP application queue the same number of skips/floors; retries and reloads do not duplicate them.
+3. During a skipped cycle, no ordinary troop recruitment, equipment crafting, currency crafting, intelligence, diplomacy, war, or other ordinary strategic actions execute for that Lord. No ordinary AP is spent or banked.
+4. The scheduler's actual calendar duration for the requested nine-day pause is explicitly verified. No global clock conversion is changed without approval.
+5. Normal rival cycles no longer offer/execute room placement, trap-room placement, wall/corridor placement, special dungeon conditions, lighting setup, or floor expansion. Existing troop, equipment, resource, intelligence, diplomacy, and warfare actions still work.
+6. Before the player's first invasion, an unraided rival has no saved tactical floor/room/tile layout. Its world dungeon target metadata and abstract trap/floor values still work.
+7. First player invasion generates a legal, traversable current-main layout with terrain-appropriate art, the intended routes, correct AP/DP accounting, and canonical current defenders. The generated layout is saved once.
+8. A second invasion without intervening level changes loads the same layout and room positions. Each later level adds one floor without changing prior floors or rerolling prior routes.
+9. Creation and Alchemy progression unlock only the relevant current-main unit/recipe tiers. Defender refresh uses the canonical persistent roster and produces no duplicate Vassals, proxies, or attached units.
+10. Abstract trap count and Demon Lord defensive contribution increase with floor progression and respect the centralized playstyle weighting. Existing +5% per trap / +35% cap and 1.25 home-court baseline are neither lost nor double-counted.
+11. Trap detection tests prove F/E/D/C/B/A/S Knowledge bonuses of +0/+5/+10/+15/+20/+25/+40, preserve each unit's existing base-rank chance, ignore class/identity/skill labels for the added bonus, and cap at 99%.
+12. Dungeon intelligence tests prove it affects target discovery/selection and authorized autobattle success inputs, but does not create or reveal the player-facing room layout, hidden mobs, traps, or unsupported facts.
+13. World dungeon assault tests prove a 15–30 day floor-scaled wait, stationary/committed party state, no early outcome application, exactly-once completion, no reroll after reload, and safe handling of duplicate raids.
+14. Player tactical invasion tests prove three fog states, concealed enemy identity/log data, persistent mapped tiles, current trap behavior, correct roster reconciliation, separate prisoner ownership, restoration of the player's home dungeon/positions, and active-invasion save/recovery.
+15. Existing current-main dungeon, trap, cohort, rival-world-raid, scheduler, diplomacy/intelligence, combat, save/load, and configured regression suites pass. No existing approved main behavior changes outside the explicit scope above.
+
+### 12. Persistence and compatibility constraints
+
+- Use the existing unified Demon Lord record for the persistent player-facing dungeon and compact construction bookkeeping. Do not create a parallel Lord database or duplicate troops.
+- Use the existing world scheduler/operation persistence for pending world-autobattle assaults.
+- Use the existing player's dungeon intelligence dossier for mapped tile/trap observations. Keep attacker knowledge separate from the owner's saved layout.
+- New fields must be additive and default safely for existing saves. Do not delete old fields, rewrite existing dungeon layouts, change save-format versions, run migrations, or alter IndexedDB/cloud-save protocols without separate explicit approval.
+- Existing unraided legacy group dungeon-layout fields must not be destructively deleted as part of this task. The new path must stop creating/depending on room layouts for unraided Lords; handle legacy data conservatively and do not expose it as the new canonical player-raid layout.
+- If the implementation cannot preserve these constraints without a schema migration or destructive conversion, stop and request approval before proceeding.
+
+### 13. Explicit exclusions from PR #35
+
+Do not port:
+- per-world-turn runLordDefenseTurn processing, defense AP replenishment/debt, or normal-cycle skip logic based on the PR's stale AP calculation;
+- PR #35's duplicate trap-detection formula/helpers or GameTrapDetectionStats creature attributes;
+- PR #35's randomized room AP/DP costs;
+- stale class catalogue, skill-system, monster/race catalogue, or obsolete room/tile definitions;
+- stale tests copied from the PR branch.
+
+Use only the PR's useful concepts (route-based layout generation, invasion lifecycle scaffolding, map fog/visibility, and world-map Invade entry) after reworking them around current main.
