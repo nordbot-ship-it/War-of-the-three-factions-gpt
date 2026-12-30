@@ -1,6 +1,6 @@
 ## Current task — Restore Uncaring Slime combat personality (2026-12-30)
 
-**Status:** Approved for implementation in this conversation; being fixed on the existing PR #65 branch.
+**Status:** Implemented on the existing PR #65 branch; awaiting final post-documentation CI confirmation.
 **Baseline:** PR #65 head `5bc68c15ae539d070adc37534030594c6176d3f1`.
 **Authorization:** User approved the proposed correction after CI failed the existing Uncaring Slime Devour preference test.
 
