@@ -598,39 +598,44 @@ function playerCombatSkills(){
  for(const skill of skills){if(skill&&skill.id&&skill.kind!=="passive")unique.set(String(skill.id),skill);}
  return [...unique.values()].filter(skill=>["physical","ranged","spell","control","debuff","support"].includes(String(skill.actionType||"physical").toLowerCase()));
 }
-function combatMap(b){
-const f=state.dungeon.floors.find(z=>z.id===b.floorId);let cells='';
-function invasionFog(){
+function rivalDungeonFogState(b){
  const active=state.world?.activeRivalInvasion;
- if(!active?.active||!b.rivalDungeonInvasion)return null;
+ if(!active?.active||!b?.rivalDungeonInvasion)return null;
  const root=E.ensureIntelligenceSystems(state);
  const bucket=root.demonLord.dossiers.dungeons||(root.demonLord.dossiers.dungeons={});
  const dossier=bucket[String(active.dungeonId)]||(bucket[String(active.dungeonId)]={dungeonId:String(active.dungeonId),reports:[]});
  dossier.mappedTilesByFloor=dossier.mappedTilesByFloor&&typeof dossier.mappedTilesByFloor==="object"?dossier.mappedTilesByFloor:{};
+ const floor=state.dungeon?.floors?.find(item=>String(item.id)===String(b.floorId));
  const floorKey=String(b.floorId),mapped=new Set((dossier.mappedTilesByFloor[floorKey]||[]).map(String)),visible=new Set();
  const observers=[{position:b.playerPosition},...(state.units||[]).filter(u=>u.status==="active"&&Number(u.hp)>0&&u.floorId===b.floorId&&u.position)];
  for(const observer of observers){
   if(!observer.position)continue;
   const radius=Math.max(0,Math.floor(Number(E.visibilityRangeAt(state,observer.position,b.floorId))||0));
   for(let y=observer.position.y-radius;y<=observer.position.y+radius;y++)for(let x=observer.position.x-radius;x<=observer.position.x+radius;x++){
-   if(x<0||y<0||x>=f.width||y>=f.height||Math.max(Math.abs(x-observer.position.x),Math.abs(y-observer.position.y))>radius)continue;
+   if(x<0||y<0||x>=Number(floor?.width||0)||y>=Number(floor?.height||0)||Math.max(Math.abs(x-observer.position.x),Math.abs(y-observer.position.y))>radius)continue;
    visible.add(x+","+y);mapped.add(x+","+y);
   }
  }
  dossier.mappedTilesByFloor[floorKey]=[...mapped];
- return {visible,mapped,knownTraps:new Set(state.dungeon?.trapKnowledge?.player?.knownTrapIds||[])};
+ return {visible,mapped,knownTraps:new Set(state.dungeon?.trapKnowledge?.player?.knownTrapIds||[]),dossier};
 }
-const fog=invasionFog();
+function isRivalDungeonEnemyVisible(enemy,b,fog=rivalDungeonFogState(b)){
+ return !fog||!!enemy?.position&&fog.visible.has(enemy.position.x+","+enemy.position.y);
+}
+function maskedRivalDungeonCombatLog(b){
+ const fog=rivalDungeonFogState(b);
+ return (b.log||[]).slice(0,12).map(entry=>{
+  let line=String(entry);
+  if(fog)for(const enemy of b.enemies||[])if(!isRivalDungeonEnemyVisible(enemy,b,fog)&&enemy.name)
+   line=line.split(String(enemy.name)).join("an unseen defender");
+  return line;
+ });
+}
+function combatMap(b){
+const f=state.dungeon.floors.find(z=>z.id===b.floorId);let cells='';
+const fog=rivalDungeonFogState(b);
 const tileVisibility=(x,y)=>!fog?"visible":fog.visible.has(x+","+y)?"visible":fog.mapped.has(x+","+y)?"mapped":"unexplored";
-const enemyVisible=enemy=>!fog||!!enemy?.position&&fog.visible.has(enemy.position.x+","+enemy.position.y);
-const logLines=(b.log||[]).slice(0,12).map(entry=>{
- let line=String(entry);
- if(fog)for(const enemy of b.enemies||[])if(!enemyVisible(enemy)&&enemy.name)line=line.split(String(enemy.name)).join("an unseen defender");
- return line;
-});
-
-const selectedPlayerSkill=playerCombatSkills().find(skill=>skill.id===selectedAttackStyle)||null;const attackRange=Math.max(1,Number(selectedPlayerSkill?.range)||1),showTargets=combatMenu==='targets',hideStandingEnemies=combatMenu==='party'&&combatPartyTab==='prisoners';
-const faceArrow={N:'↑',E:'→',S:'↓',W:'←'};
+const enemyVisible=enemy=>isRivalDungeonEnemyVisible(enemy,b,fog);
 function kind(u){if(['frontline','backline'].includes(u.stackPosition))return u.stackPosition;const bs=u.behaviors||[];if(['frontline','midline','backline','flanker','backstab'].includes(u.formation))return u.formation;if(bs.includes('backstab'))return 'backstab';if(bs.includes('flanker'))return 'flanker';if(bs.includes('frontline')||bs.includes('head_on')||u.role==='tank'||u.role==='melee')return 'frontline';if(bs.includes('midline'))return 'midline';if(bs.includes('backline')||['ranged','mage','healer'].includes(u.role))return 'backline';return 'midline'}
 function autoFace(pos,targets){const t=targets.slice().sort((a,c)=>Math.max(Math.abs(a.position.x-pos.x),Math.abs(a.position.y-pos.y))-Math.max(Math.abs(c.position.x-pos.x),Math.abs(c.position.y-pos.y)))[0];if(!t)return 'N';const dx=t.position.x-pos.x,dy=t.position.y-pos.y;return Math.abs(dx)>Math.abs(dy)?(dx>=0?'E':'W'):(dy>=0?'S':'N')}
 function slot(role,index,face){
@@ -655,8 +660,8 @@ const c=f.cells.find(z=>z.x===x&&z.y===y),r=state.dungeon.rooms.find(z=>z.floorI
 const visibility=tileVisibility(x,y),unexplored=visibility==="unexplored",mappedOnly=visibility==="mapped";
 const trapRoom=!!r&&(/^trap_/.test(String(r.template||""))||r.kind==="trap");
 const displayRoom=trapRoom&&(!fog||!fog.knownTraps.has(String(r.id)))?null:r;
-const humans=unexplored||mappedOnly?[]:b.enemies.filter(e=>(e.status==='downed'||(e.status==='active'&&!hideStandingEnemies))&&e.position?.x===x&&e.position?.y===y&&enemyVisible(e)&&!E.stealthTargetHidden(state.player,e)&&(!showTargets||Math.max(Math.abs(e.position.x-b.playerPosition.x),Math.abs(e.position.y-b.playerPosition.y))<=attackRange));
-const own=unexplored||mappedOnly?[]:state.units.filter(u=>u.status==='active'&&u.floorId===f.id&&u.position?.x===x&&u.position?.y===y),invaderHere=!unexplored&&!mappedOnly&&b.enemies.some(e=>['active','downed'].includes(e.status)&&e.position?.x===x&&e.position?.y===y&&enemyVisible(e));
+const humans=unexplored||mappedOnly?[]:b.enemies.filter(e=>(e.status==='downed'||(e.status==='active'&&!hideStandingEnemies))&&e.position?.x===x&&e.position?.y===y&&isRivalDungeonEnemyVisible(e,b)&&!E.stealthTargetHidden(state.player,e)&&(!showTargets||Math.max(Math.abs(e.position.x-b.playerPosition.x),Math.abs(e.position.y-b.playerPosition.y))<=attackRange));
+const own=unexplored||mappedOnly?[]:state.units.filter(u=>u.status==='active'&&u.floorId===f.id&&u.position?.x===x&&u.position?.y===y),invaderHere=!unexplored&&!mappedOnly&&b.enemies.some(e=>['active','downed'].includes(e.status)&&e.position?.x===x&&e.position?.y===y&&isRivalDungeonEnemyVisible(e,b));
 const enemyGroups=humans.length?stackGroup(humans,humans[0].facing||autoFace({x,y},[{position:b.playerPosition}]),'enemy'):'';
 const ownGroups=own.map(u=>{const face=u.facing||autoFace({x,y},b.enemies.filter(e=>e.status==='active'));const count=Math.max(1,Math.min(50,u.count||1));return stackGroup(Array.from({length:count},()=>u),face,'ally')}).join('');
 const stackCount=humans.length+own.reduce((n,u)=>n+Math.max(1,Math.min(50,u.count||1)),0);
@@ -969,7 +974,7 @@ const range=selectedSkill?.range||1;
 const supportTargets=[{...state.player,position:b.playerPosition},...state.units.filter(unit=>unit.status==="active"&&Number(unit.hp)>0&&unit.floorId===b.floorId&&unit.position)];
 const targets=selectedSkill?.actionType==="support"
  ?supportTargets.filter(target=>Math.max(Math.abs((target.position?.x??0)-b.playerPosition.x),Math.abs((target.position?.y??0)-b.playerPosition.y))<=range)
- :b.enemies.filter(enemy=>["active","downed"].includes(enemy.status)&&enemyVisible(enemy)&&!E.stealthTargetHidden(state.player,enemy)&&Math.max(Math.abs(enemy.position.x-b.playerPosition.x),Math.abs(enemy.position.y-b.playerPosition.y))<=range);
+ :b.enemies.filter(enemy=>["active","downed"].includes(enemy.status)&&isRivalDungeonEnemyVisible(enemy,b)&&!E.stealthTargetHidden(state.player,enemy)&&Math.max(Math.abs(enemy.position.x-b.playerPosition.x),Math.abs(enemy.position.y-b.playerPosition.y))<=range);
 const targetRows=targets.map(e=>`<div class="listitem"><div class="row between"><b><span class="human-list-icon">${humanIcon(e)}</span> ${esc(e.name)} ${e.id===b.partyState?.leaderId?'<span class="pill">LEADER</span>':''}</b><span class="pill hp-pill">${hpIcon(e.hp,e.maxHp,e.status)} ${e.status==='active'?(e.retreating?'Retreating · ':'')+e.hp+'/'+e.maxHp+' HP':e.status==='downed'?'Downed · awaiting rescue':'Defeated'}</span></div><div class="row between"><div class="label">${esc(e.rank||'F')} · ${esc((e.elementalAffinity||'').replace(/^./,c=>c.toUpperCase()))} ${esc(({tank:'Tank',melee:'Melee',ranged:'Ranged',mage:'Mage',healer:'Healer',support:'Support'}[e.role]||e.role))} · Size ${e.size||1}</div><button type="button" class="info-toggle" data-human-info="${e.id}" aria-label="More information" aria-expanded="false">⋯</button></div><div class="human-info hidden" id="human-info-${e.id}"><div class="label">Race: ${esc(e.race||'Human')}</div><div class="label">Behaviors: ${(e.behaviors||[]).map(v=>esc(E.catalogs.humanBehaviors?.[v]||v)).join(' + ')}</div><div class="label">Personality: ${esc(e.personality||'brave')}</div><div class="label">Sex: ${esc(e.sex||'Unknown')}</div><div class="label">Age: ${esc(e.age??'Unknown')}</div></div><div class="actions">${e.status==='active'?'<button data-attack="'+e.id+'" '+(b.bp<1?'disabled':'')+'>Use skill</button>':''}${e.status==='downed'?'<button data-execute="'+e.id+'" '+(b.bp<3?'disabled':'')+'>Execute · 3 BP</button><button data-capture="'+e.id+'" '+(b.bp<8?'disabled':'')+'>Capture · 8 BP</button>':''}</div></div>`).join('');
 const itemRows=state.inventory.items.length?state.inventory.items.map(i=>`<div class="listitem row between"><div><b>${esc(i.name)}</b><div class="label">${esc(i.category||i.kind||'item')} · Owned × ${i.count}</div></div><button type="button" data-use-item="${i.id}" title="Use item" aria-label="Use ${esc(i.name)}" ${b.bp<1||i.kind!=='consumable'?'disabled':''}>➤</button></div>`).join(''):'<div class="empty">You do not currently own any items.</div>';
 const floorUnits=state.units.filter(u=>u.status==='active'&&u.floorId===b.floorId&&u.count>0);
@@ -994,7 +999,7 @@ ${combatMenu==='items'?'<div class="card"><h3>Owned Items</h3><p class="small mu
 ${combatMenu==='party'?'<div class="card"><div class="row between"><h3>Party</h3><span class="pill">'+floorUnits.length+' unit stacks</span></div><div class="combat-actions"><button data-party-tab="party" class="'+(combatPartyTab==='party'?'active':'')+'">Units</button><button data-party-tab="inspect" class="'+(combatPartyTab==='inspect'?'active':'')+'">Inspect</button><button data-party-tab="summon" class="'+(combatPartyTab==='summon'?'active':'')+'">Summon</button><button data-party-tab="prisoners" class="'+(combatPartyTab==='prisoners'?'active':'')+'">Prisoners</button></div>'+(combatPartyTab==='summon'?combatSummonPanel():combatPartyTab==='inspect'?'<h3>Hostile Units</h3>'+inspectRows:combatPartyTab==='prisoners'?'<h3>Capture targets</h3><p class="small muted">Capture chance is currently 50%. Capturing costs 8 BP and requires an adjacent target.</p>'+(captureRows||'<div class="empty">No enemies remain available for capture.</div>')+'<h3 style="margin-top:14px">Captured this battle ('+captured.length+')</h3>'+(captured.map(e=>'<div class="listitem row between"><b>'+esc(e.name)+'</b><span class="pill">Captured</span></div>').join('')||'<div class="empty">No enemies captured yet.</div>'):'<p class="small muted">Change each deployed unit stack’s attack strategy at any time during this battle.</p>'+partyRows)+'</div>':''}
 ${combatMenu==='disarm'?'<div class="card"><h3>Disarm a discovered trap</h3><p class="small muted">The selected character spends all remaining Battle Points on the first turn and all Battle Points again on the following turn. On completion, the trap becomes a normal corridor.</p>'+(disarmRows||'<div class="empty">Your party has no known active traps on this floor.</div>')+'</div>':''}
 ${combatMenu==='retreat'?'<div class="card"><h3>Retreat from battle?</h3><p class="muted">When engaged: 20% success chance; failure consumes all remaining BP. When outside engagement range: 100% success and no BP cost.</p><button id="confirmRetreat" class="danger">Confirm retreat</button><button data-combat-menu="none">Cancel</button></div>':''}
-<div class="combat-pad" aria-label="Battle turn and movement controls"><button type="button" id="battleNext" class="turn-button">${b.enemies.every(e=>['defeated','captured','escaped','dead'].includes(e.status))?'End Battle':'Next Battle Turn'}</button><button type="button" data-dir="up" aria-label="Move up" ${E.demonLordIsInCombat(state,b)&&b.bp<1?"disabled":""}>↑</button><button type="button" data-dir="left" aria-label="Move left" ${E.demonLordIsInCombat(state,b)&&b.bp<1?"disabled":""}>←</button><button type="button" data-dir="right" aria-label="Move right" ${E.demonLordIsInCombat(state,b)&&b.bp<1?"disabled":""}>→</button><button type="button" data-dir="down" aria-label="Move down" ${E.demonLordIsInCombat(state,b)&&b.bp<1?"disabled":""}>↓</button></div><div class="card"><h3>Battle log</h3>${b.log.length?logLines(b).map(x=>'<div class="listitem">'+esc(x)+'</div>').join(''):'<div class="empty">The encounter has begun.</div>'}</div></div>`}function events(){const visibleEvents=state.events.filter(e=>e.knowledgeOwner!=="order");return `<div class="card"><h3>Recent Events</h3>${visibleEvents.length?visibleEvents.map(e=>`<div class="listitem"><div class="row between"><b>${esc(e.type)}</b><span class="label">Day ${e.day||state.meta.day} · Turn ${e.turn}</span></div><div>${esc(e.text)}</div></div>`).join(''):'<div class="empty">No events.</div>'}</div><div class="card"><h3>Testing Controls</h3><p class="muted small">Restore the Demon Lord to full health without spending AP.</p><div class="row between"><span><b>Demon Lord HP</b> ${state.player.hp}/${state.player.maxHp}</span><button class="primary" id="healPlayerFull">Heal to full</button></div></div><div class="card"><h3>Turn Control</h3><p class="muted small">${state.combat?.active?'Passing the world turn resolves eight automatic combat turns. The Demon Lord and invading party act automatically.':'End the world turn to restore AP and apply basic unit recovery.'}</p><button class="primary wide" id="endTurn">${state.combat?.active?'Pass World Turn':'End Turn'}</button></div>`}
+<div class="combat-pad" aria-label="Battle turn and movement controls"><button type="button" id="battleNext" class="turn-button">${b.enemies.every(e=>['defeated','captured','escaped','dead'].includes(e.status))?'End Battle':'Next Battle Turn'}</button><button type="button" data-dir="up" aria-label="Move up" ${E.demonLordIsInCombat(state,b)&&b.bp<1?"disabled":""}>↑</button><button type="button" data-dir="left" aria-label="Move left" ${E.demonLordIsInCombat(state,b)&&b.bp<1?"disabled":""}>←</button><button type="button" data-dir="right" aria-label="Move right" ${E.demonLordIsInCombat(state,b)&&b.bp<1?"disabled":""}>→</button><button type="button" data-dir="down" aria-label="Move down" ${E.demonLordIsInCombat(state,b)&&b.bp<1?"disabled":""}>↓</button></div><div class="card"><h3>Battle log</h3>${b.log.length?maskedRivalDungeonCombatLog(b).map(x=>'<div class="listitem">'+esc(x)+'</div>').join(''):'<div class="empty">The encounter has begun.</div>'}</div></div>`}function events(){const visibleEvents=state.events.filter(e=>e.knowledgeOwner!=="order");return `<div class="card"><h3>Recent Events</h3>${visibleEvents.length?visibleEvents.map(e=>`<div class="listitem"><div class="row between"><b>${esc(e.type)}</b><span class="label">Day ${e.day||state.meta.day} · Turn ${e.turn}</span></div><div>${esc(e.text)}</div></div>`).join(''):'<div class="empty">No events.</div>'}</div><div class="card"><h3>Testing Controls</h3><p class="muted small">Restore the Demon Lord to full health without spending AP.</p><div class="row between"><span><b>Demon Lord HP</b> ${state.player.hp}/${state.player.maxHp}</span><button class="primary" id="healPlayerFull">Heal to full</button></div></div><div class="card"><h3>Turn Control</h3><p class="muted small">${state.combat?.active?'Passing the world turn resolves eight automatic combat turns. The Demon Lord and invading party act automatically.':'End the world turn to restore AP and apply basic unit recovery.'}</p><button class="primary wide" id="endTurn">${state.combat?.active?'Pass World Turn':'End Turn'}</button></div>`}
 
 function intel(){
  const dashboard=E.getIntelligenceDashboard(state),knowledge=dashboard.knowledge,rank=knowledge.rank,rankIndex=knowledge.rankIndex;
