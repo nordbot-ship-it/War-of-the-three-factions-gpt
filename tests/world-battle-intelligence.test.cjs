@@ -207,8 +207,9 @@ test("a Demon Lord stores the opposing country's witnessed battle report in its 
   assert.ok(result?.report);
   assert.ok(stored);
   assert.equal(stored.observerOwnerType, "demon_lord");
-  assert.equal(stored.targetType, "country");
-  assert.equal(stored.targetId, "source");
+  assert.equal(stored.targetType, "party");
+  assert.equal(stored.targetId, registry.countries.source.partyIds[0]);
+  assert.ok(state.world.intelligence.demonLord.dossiers.parties[stored.targetId].facts.some(fact => fact.key === "country_identity"));
   assert.ok(after.trust < before.trust);
 });
 
@@ -284,4 +285,34 @@ test("the main world autoresolver automatically delivers a surviving country's D
   assert.ok(stored, "the autoresolver should deliver the report without a separate caller");
   assert.equal(stored.targetType, "demon_lord");
   assert.ok(afterFear > beforeFear, "the report should increase Fear even when the country wins");
+});
+
+
+test("faction labels without a registered human country do not create a duplicate country intel owner", () => {
+  const { state } = createState();
+  const report = {
+    worldBattleId: "unowned-faction-report",
+    attackerCountryId: "chaos",
+    attackerWitnesses: 3,
+    attackerCount: 3,
+    attackerDeaths: 0,
+    attackerOutcome: "Domination",
+    attackerDeathIds: [],
+    attackerMemberIdentities: [],
+    defenderName: "Unidentified rival",
+    defenderWitnesses: 1,
+    defenderCount: 1,
+    defenderDeaths: 0,
+    defenderOutcome: "Defeat",
+    defenderDeathIds: [],
+    defenderMemberIdentities: [],
+    winner: "attacker"
+  };
+
+  const result = E.recordWorldBattleIntelForPerspective(state, report, {
+    ownerType: "country", ownerId: "chaos", side: "attacker"
+  });
+
+  assert.equal(result, null);
+  assert.equal(state.world.intelligence.order.countries.chaos, undefined);
 });
