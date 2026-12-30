@@ -463,6 +463,7 @@
   return incident;
  }
  function processUrgentRescueAssignments(state,engine){
+  if(state.player?.isRivalDemonLord===true)return [];
   const registry=engine?.ensureOrderSystems?.(state)?.namedAdventurers||state.world?.order?.namedAdventurers;
   if(!registry?.countries)return [];
   const day=Math.max(1,Number(state.meta?.day)||1),turn=Math.max(1,Number(state.meta?.turn)||1),assigned=[];
