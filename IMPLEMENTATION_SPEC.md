@@ -8299,3 +8299,15 @@ Do not port:
 - stale tests copied from the PR branch.
 
 Use only the PR's useful concepts (route-based layout generation, invasion lifecycle scaffolding, map fog/visibility, and world-map Invade entry) after reworking them around current main.
+
+## Current task — named Adventurer raid test controls (2026-12-30)
+
+**Status:** Approved for implementation in this conversation.
+**Target:** Existing PR #62 branch; no merge to `main` authorized.
+
+### Confirmed requirements
+1. Add development-only controls to the dungeon screen TEST tab.
+2. Add one action that summons **all named Adventurer characters registered in the current world**, not merely the six characters with supplied portrait images, as one hostile raid that opens in the normal combat screen.
+3. Add controls that set every registered named Adventurer to level 50, level 100, or level 1. The chosen level also applies to the next test raid.
+4. Determine the roster from the world's named Adventurer registry, including both Adventurer and government-head registries, deduplicated by character ID. Keep the existing story-character identity fields so portrait resolution remains intact where art exists.
+5. Keep these controls development-only. Do not change normal progression, save formats, migrations, or ordinary generated Adventurers.
