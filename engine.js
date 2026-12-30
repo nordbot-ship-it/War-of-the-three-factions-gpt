@@ -2205,6 +2205,20 @@
       actions.push({id:preference.id,type:"summon_unit",unitKey:key,count,position:{x:position.x,y:position.y},
         apCost:cost*count,weight:Math.max(.5,12/Math.max(1,cost)),preferredFor:preference.preferredFor});
     }
+    const breeding=window.GameBreedingSystem;
+    if(breeding){
+      const foodForecast=breeding.forecastFood(s,window.GameEngine,9);
+      const foodItem=window.GameItemCatalog?.get?.("ration_pack");
+      const foodUnitAP=Math.max(1,Number(foodItem?.apCost)||1);
+      const foodCount=Math.min(99,Math.max(0,Math.ceil(foodForecast.shortfall)),Math.floor(remaining/foodUnitAP));
+      if(foodCount>0)actions.push({id:"food_procurement",type:"purchase_food",itemKey:"ration_pack",count:foodCount,
+        apCost:foodUnitAP*foodCount,weight:2.25,preferredFor:["zerger","general","crafter","fighter","mage"]});
+      const elitePair=breeding.findEliteHybridPair(s,window.GameEngine);
+      if(elitePair&&["fighter","crafter","mage","general","intel_broker"].includes(String(options.playstyleId||""))&&remaining>=1){
+        actions.push({id:"elite_hybrid_breeding",type:"hybrid_gestation",motherRef:elitePair.motherRef,fatherRef:elitePair.fatherRef,
+          parentScore:elitePair.score,apCost:1,weight:1.2,preferredFor:["fighter","crafter","mage","general","intel_broker"]});
+      }
+    }
     for(const [key,recipe] of Object.entries(RECIPES||{})){
       const apCost=Number(recipe?.ap)||0;
       if(apCost<=0||apCost>remaining)continue;
@@ -2326,6 +2340,8 @@
     const before=Math.max(0,Number(s.player.ap)||0);let result=null;
     if(action.type==="place_room")result=placeRoom(s,action.floorId||"floor-1",action.roomKey,action.x,action.y);
     else if(action.type==="summon_unit")result=summonUnit(s,action.unitKey,action.count,action.position);
+    else if(action.type==="purchase_food")result=purchaseFoodItems(s,Math.max(1,Math.floor(Number(action.count)||1)));
+    else if(action.type==="hybrid_gestation"){result=window.GameBreedingSystem?.startHybridGestation?.(s,action.motherRef,action.fatherRef,window.GameEngine);spendAP(s,Math.max(1,Math.floor(Number(action.apCost)||1)));}
     else if(action.type==="craft_item")result=craftItem(s,action.recipeKey,action.count);
     else if(action.type==="craft_currency")result=craftItem(s,action.recipeKey,action.count);
     else if(action.type==="craft_and_equip"){
@@ -4648,6 +4664,26 @@ function blockRatingFor(unit,category="melee") {
     if(face==="backstab"&&(atk==="frontline"||atk==="backstab"))multiplier=1.25;
     if(face==="backstab"&&atk==="backline")multiplier=1.75;
     return {damage:multiplier,face,reason:null};
+  }
+  function purchaseCatalogItem(s,key,count=1){
+    const item=window.GameItemCatalog?.get?.(String(key||""));
+    if(!item)throw new Error("That item is not in the catalogue.");
+    if(!Number.isInteger(count)||count<1||count>99)throw new Error("Choose between 1 and 99 items.");
+    const unitCost=Math.max(0,Number(item.apCost)||0),total=unitCost*count;
+    if(total<=0)throw new Error("That item cannot be purchased through the Alchemy inventory.");
+    spendAP(s,total);
+    const instance=window.GameItemCatalog?.createInstance?.(item.id);
+    if(!instance)throw new Error("The catalogue item could not be instantiated.");
+    const existing=(s.inventory.items||[]).find(value=>String(value.catalogId||value.key||value.id)===String(item.id));
+    if(existing)existing.count=Math.max(0,Number(existing.count)||0)+count;
+    else s.inventory.items.push({...instance,key:item.id,catalogId:item.id,count});
+    addEvent(s,"alchemy","Purchased "+count+" × "+item.name+" for "+total+" AP.",{itemId:item.id,count});
+    return clone(s.inventory.items.find(value=>String(value.catalogId||value.key||value.id)===String(item.id)));
+  }
+  function purchaseFoodItems(s,count=1){
+    const item=window.GameItemCatalog?.get?.("ration_pack");
+    if(!item||String(item.category||"").toLowerCase()!=="food")throw new Error("Ration Packs are not available in the Food catalogue.");
+    return purchaseCatalogItem(s,"ration_pack",count);
   }
   function craftItem(s,key,count=1) {
     const r=RECIPES[key];if(!r)throw new Error("Unknown recipe.");
@@ -9956,7 +9992,7 @@ function blockRatingFor(unit,category="melee") {
     if(character){character.status="active";character.availableForAdventure=true;character.hp=Math.max(1,Math.ceil((Number(character.maxHp)||Number(character.hp)||1)*.1));}
     updateCapturedCharacterStatus(s,p,"active",{hp:character?.hp,available:true});prisonerRelationChanges(s,p,scale);s.prisoners=s.prisoners.filter(item=>item.id!==p.id);return {prisonerId:p.id,capturedFromId:targetId,name:p.name,reason};
   }
-  function voluntaryReleasePrisoner(s,id){const p=prisonerForAction(s,id);if(p.activeGestationId||window.GameBreedingSystem?.ensureBreedingState?.(s)?.gestations?.some(g=>g.status==="gestating"&&[g.motherRef,g.fatherRef].some(ref=>ref?.type==="prisoner"&&ref.id===p.id)))throw new Error("A captive cannot be voluntarily released while a hybrid gestation is active.");const result=releasePrisonerInternal(s,p,"released",3.5);addEvent(s,"prisoner",p.name+" was voluntarily released; relations improved with the adventurer, their party, and their country.",{prisonerId:p.id});return result;}
+  function voluntaryReleasePrisoner(s,id){const p=prisonerForAction(s,id);const result=releasePrisonerInternal(s,p,"released",3.5);addEvent(s,"prisoner",p.name+" was voluntarily released; relations improved with the adventurer, their party, and their country.",{prisonerId:p.id});return result;}
   function executePrisoner(s,id){
     const p=prisonerForAction(s,id);p.status="executed";setPrisonerFate(s,p,"executed",{executedDay:s.meta.day||1});recordPrisonerDeath(s,p,"executed");
     if(p.captureWitnessed)applyPrisonerPoliticalConsequences(s,p,"executed");s.prisoners=s.prisoners.filter(item=>item.id!==p.id);addEvent(s,"prisoner",p.name+" was executed.",{prisonerId:p.id,witnessed:p.captureWitnessed});return {prisonerId:p.id,name:p.name,status:"executed",witnessed:p.captureWitnessed};
@@ -14674,7 +14710,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     return classIdOfUnit(unit)==="shadow_monarch"?Math.max(1,Math.round(base*2)):base;
   }
   window.GameEngine = Object.freeze({
-XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,consumeFoodItems,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,consumeFoodItems,purchaseCatalogItem,purchaseFoodItems,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     combatSkillCostsFor,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,pruneDefaultDiplomacyFear,getDiplomacyRelation,adjustDiplomacyFear,recordWorldBattleIntelForPerspective,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,CURRENCY_VALUE_COPPER,convertCountryCurrency,convertGuildCurrency,convertWalletCurrency,processCountryEconomy,ensureCountryGuilds,assignPartyToCountryGuild,desiredCountryGuildCount,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,settleGuildDungeonEarnings,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,rightHandItem,leftHandItem,isDualWielding,effectiveHandRating,skillWeaponForHand,skillWeaponAvailable,arbiterAttackAllowed,applyArbiterSkillTerms,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
