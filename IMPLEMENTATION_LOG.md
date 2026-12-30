@@ -1,3 +1,24 @@
+## 2026-12-30 — Enforce 12-invader cap and prevent generic substitution for story raids
+
+**Status:** Implemented on `fix/raid-12-cap-story-roster-20261230`; awaiting CI and review, not merged.
+**Baseline:** `8f01bf362ff3980b8a137c9124790d643ed34398`.
+
+### Implemented
+- Made Limited Incursion an unconditional 12-combatant ceiling in `startCombat`, including calls carrying legacy `divineWar` / `ignoreDungeonInvaderRestrictions` flags.
+- Custom rosters now default to their own roster length rather than the generic 100-invader default.
+- An explicitly supplied empty roster now throws a clear error rather than silently generating unnamed generic combatants.
+- Generic fallback combatants are generated only when no explicit roster was supplied.
+- Removed the bypass flags from the TEST-tab story raid; it now submits only its eight canonical story snapshots.
+- Bumped engine, helper, and iframe cache keys to force browsers to load the fix.
+
+### Validation
+- Pending GitHub Actions on this branch. Focused tests cover the eight-character story roster, ordinary 12-enemy deployment, custom rosters larger than 12 even with legacy bypass flags, and empty-roster failure.
+
+### Compatibility
+No save-format/schema version, migration, persistence, or ordinary progression changes.
+
+---
+
 ## 2026-12-30 — Restrict hostile TEST raid to named story characters and avoid redundant enemy setup
 
 **Status:** Implemented on PR [#64](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/64); open and not merged.
