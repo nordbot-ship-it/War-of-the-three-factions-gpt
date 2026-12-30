@@ -464,7 +464,7 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   cohortId:lord.cohortId||null,subCohortId:lord.subCohortId||null,
   level:Math.max(1,Math.floor(Number(lord.level)||1)),rank:String(lord.rank||"E"),
   dungeonLayoutGenerated:lord.playerRaidDungeon?.generated===true,
-  dungeonFloorCount:Math.max(1,Math.floor(Number(lord.playerRaidDungeon?.floorCount||lord.dungeon?.estimatedFloorCount||lord.level)||1)),
+  dungeonFloorCount:Math.max(1,Math.floor(Number(lord.playerRaidDungeon?.floorCount||lord.dungeon?.floorCount||1)||1)),
   dungeonTrapCount:Math.max(0,Math.floor(Number(lord.playerRaidDungeon?.trapCount||lord.dungeon?.trapCount)||0)),
   dungeonTerrain:String(lord.playerRaidDungeon?.terrain||lord.dungeon?.terrain||"plains"),
   dungeonIntelligence:cloneRivalData(persistedSimulationState?.world?.intelligence?.demonLord?.dossiers?.dungeons||{}),
