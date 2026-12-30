@@ -128,7 +128,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <section id="generating" class="screen generation-screen" aria-live="polite"><div class="generation-card"><div class="generation-spinner" aria-hidden="true"></div><h1>Generating World...</h1><p>This may take a few minutes. Please wait.</p><p class="small">Calculating territories, terrain, factions, and borders.</p></div></section>
 <section id="game" class="screen">
 
-<div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><button type="button" id="countryInfoMarker" class="claim-marker" aria-label="Open country information" title="Country information" hidden></button></div></div><div class="panel world-map-info"><div class="world-map-toolbar"><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><div class="mapcontrols mapcontrols-inline" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p><div class="row world-action-buttons"><button type="button" id="invadeSelectedDemonLord" disabled>Invade Rival Dungeon</button><span id="rivalInvasionStatus" class="small" aria-live="polite">Select a known rival dungeon to invade.</span></div></div>
+<div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><button type="button" id="countryInfoMarker" class="claim-marker" aria-label="Open country information" title="Country information" hidden></button></div></div><div class="panel world-map-info"><div class="world-map-toolbar"><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><div class="mapcontrols mapcontrols-inline" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
 <div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 </section>
 <section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><h1>Diplomacy</h1></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
@@ -2493,13 +2493,6 @@ window.addEventListener('message',async event=>{
  }else if(data.type==='dungeon-save-request'&&state?.started){requestSaveGame();
   }else if(data.type==='dungeon-save-snapshot'&&state?.started){state.dungeonState=data.engineState;state.globalTurn=Number(data.globalTurn)||state.globalTurn;state.day=Number(data.day)||state.day;state.turn=((state.globalTurn-1)%3)+1;state.level=data.engineState?.player?.level??state.level;state.ap=data.engineState?.player?.ap??state.ap;state.apMax=data.engineState?.player?.apMax??state.apMax;const slot=pendingSaveSlot; if(slot)saveWorldAndDungeonToSlot(slot).catch(error=>console.error('Save failed:',error));
   }else if(data.type==='dungeon-state'&&state?.started){
-  if(data.engineState?.world?.activeRivalInvasion?.active===true&&
-    data.engineState.world.activeRivalInvasion.battleStarted===true&&data.engineState.combat?.active!==true){
-   try{
-    const restored=await finishActiveRivalDungeonInvasion(data.engineState);
-    if(restored)return;
-   }catch(error){console.error("Rival dungeon finish/restore failed:",error);}
-  }
   const previousDay=Number(state.day)||1;
   const previousGlobalTurn=Math.max(0,Math.floor(Number(state.globalTurn)||0));
   state.dungeonState=data.engineState;
@@ -2638,7 +2631,7 @@ function setGameMapMode(mode){
  document.querySelectorAll('[data-map-mode]').forEach(b=>{const active=b.dataset.mapMode===mode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
  drawMap('game');
 }
-$('newGame').onclick=()=>{pendingPlayerProfile=null;selectedStartingSkillId='';auraKnightStartingSkills=[];show('faction')};$('continueGame').onclick=()=>continueMostRecentSave();$('loadCloudSave').onclick=()=>resolveLoadCloudConflict();$('overwriteCloudSave').onclick=()=>resolveOverwriteCloudConflict();$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('loadMenu').addEventListener('click',()=>refreshCloudSaveHistory());$('chooseChaos').onclick=()=>beginCharacterCreation();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('invadeSelectedDemonLord').onclick=()=>startSelectedRivalDungeonInvasion().catch(error=>{console.error('Rival dungeon invasion failed:',error);const status=$('rivalInvasionStatus');if(status)status.textContent=String(error?.message||error);refreshRivalDungeonInvadeControl()});$('dispatchWorldExpedition').onclick=dispatchSelectedExpedition;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openRaidParties;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
+$('newGame').onclick=()=>{pendingPlayerProfile=null;selectedStartingSkillId='';auraKnightStartingSkills=[];show('faction')};$('continueGame').onclick=()=>continueMostRecentSave();$('loadCloudSave').onclick=()=>resolveLoadCloudConflict();$('overwriteCloudSave').onclick=()=>resolveOverwriteCloudConflict();$('loadMenu').onclick=async()=>{show('saves');try{await renderSaves()}catch(error){console.error('Save list could not be loaded:',error);$('saveList').innerHTML='<div class="notice">Save list could not be loaded: '+String(error?.message||error)+'</div>'}};$('loadMenu').addEventListener('click',()=>refreshCloudSaveHistory());$('chooseChaos').onclick=()=>beginCharacterCreation();$('gameMenu').onclick=()=>show('menu');$('returnGame').onclick=()=>show('game');$('quitGame').onclick=()=>show('home');$('endTurn').onclick=()=>advanceTurn();$('dispatchWorldExpedition').onclick=dispatchSelectedExpedition;$('recallWorldExpedition').onclick=recallPlayerExpedition;$('claimTerritoryBtn').onclick=()=>{if(pendingStart)startGame()};$('saveGame').onclick=requestSaveGame;$('saveFromMenu').onclick=requestSaveGame;$('countryInfoMarker').onclick=openRaidParties;$('countryInfoClose').onclick=closeCountryInfo;$('countryInfoModal').onclick=event=>{if(event.target===$('countryInfoModal'))closeCountryInfo()};document.addEventListener('keydown',event=>{if(event.key==='Escape')closeCountryInfo()});
 $('characterName').addEventListener('input',refreshCharacterContinue);
 document.querySelectorAll('input[name="characterGender"]').forEach(input=>input.addEventListener('change',refreshCharacterContinue));
 $('startingSkillChoices').addEventListener('change',event=>{if(event.target?.name==='startingSkill'){selectedStartingSkillId=event.target.value;refreshCharacterContinue()}});
@@ -3346,9 +3339,6 @@ async function initializeRivalDemonLordCohorts(){
    if(!country?.origin)throw new Error("Cannot generate Demon Lord names: home territory "+territoryId+" has no country with a valid cultural origin.");
    originByTerritory[territoryId]=String(country.origin);
   }
-  const terrainByTerritory=Object.fromEntries(territoryIds.map(id=>[
-   String(id),String(tiles.find(tile=>String(tile.id)===String(id))?.terrain||"plains")
-  ]));
   const characterNameData=dungeonWindow?.GameCharacterNameData||
    (dungeonWindow?.GameCharacterNameDataReady?await dungeonWindow.GameCharacterNameDataReady:null);
   if(!characterNameData)throw new Error("Cannot generate Demon Lord names: the origin-specific character-name data has not loaded.");
@@ -3358,7 +3348,6 @@ async function initializeRivalDemonLordCohorts(){
   renderGame();
   const generated=await generator.generateCohorts({
    territoryIds,seed:state.seed,databaseId:setId,batchSize:50,day:state.day||1,globalTurn:Math.max(1,Number(state.globalTurn)||1),
-   terrainByTerritory,
    creatureDefinitions:engine.catalogs?.characterTemplates||{},
    originByTerritory,characterNameData,
    createLeadershipProfile:id=>engine.createDemonLordLeadershipProfile(state.seed,id,state.day||1),
@@ -3574,7 +3563,7 @@ function renderWarManagementPanel(){
   }catch(error){groupFeedback(error.message);}
  });
 }
-function renderGame(){refreshRivalDungeonInvadeControl();if(!state)return;if($('diplomacy')?.classList.contains('active'))renderWarManagementPanel();$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver||!!(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed));const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}
+function renderGame(){if(!state)return;if($('diplomacy')?.classList.contains('active'))renderWarManagementPanel();$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver||!!(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed));const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}
 
 function getPlayerOutgoingMarchRoster(){
  const source=state?.dungeonState||{},player=source.player;
@@ -4093,202 +4082,6 @@ function attachMapControls(){
    clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>drawMap(which),120);
   };
 }
-function selectedRivalDungeonTarget(){
- if(!state?.started||!selectedTileId)return null;
- const tile=tiles.find(item=>String(item.id)===String(selectedTileId));
- if(!tile||String(state.world?.owners?.[selectedTileId]||"").toLowerCase()!=="chaos")return null;
- const cohorts=state.world?.demonLordCohorts;
- if(!cohorts?.ready)return null;
- const lordId=String(cohorts.territoryToDemonLordId?.[String(selectedTileId)]||"");
- if(!lordId)return null;
- const dungeonId="dungeon-"+String(selectedTileId);
- const intel=state.dungeonState?.world?.intelligence?.demonLord||{};
- const dossier=intel.dossiers?.dungeons?.[dungeonId]||null;
- const reports=Array.isArray(intel.reports)?intel.reports:[];
- const known=!!dossier&&(
-   Number(dossier.level)>0||Array.isArray(dossier.facts)&&dossier.facts.length>0
-  )||reports.some(report=>String(report.targetType||"")==="dungeon"&&String(report.targetId||"")===dungeonId);
- return {tile,lordId,dungeonId,dossier,known};
-}
-function refreshRivalDungeonInvadeControl(){
- const button=$("invadeSelectedDemonLord");if(!button)return;
- const target=selectedRivalDungeonTarget(),active=state?.dungeonState?.world?.activeRivalInvasion?.active===true;
- button.disabled=!target?.known||active;
- const status=$("rivalInvasionStatus");
- if(status)status.textContent=active
-  ?"A rival dungeon invasion is in progress."
-  :target?.known
-   ?"Discovered dungeon · "+(target.tile.id)
-   :"Select a rival Demon Lord territory whose dungeon is already discovered.";
-}
-async function startSelectedRivalDungeonInvasion(){
- const button=$("invadeSelectedDemonLord"),status=$("rivalInvasionStatus");
- const target=selectedRivalDungeonTarget();
- if(!target?.known)throw new Error("You must discover this rival dungeon through intelligence before invading it.");
- const frame=$("dungeonFrame"),engine=frame?.contentWindow?.GameEngine;
- if(!engine?.generateRivalDemonLordRaidDungeon||!engine?.startCombat)throw new Error("The tactical dungeon engine is not ready.");
- const cohorts=state.world.demonLordCohorts;
- const databaseId=String(cohorts.databaseId||cohorts.storageSetId||"");
- if(!databaseId)throw new Error("The unified Demon Lord database is unavailable.");
- if(!state.dungeonState)throw new Error("The player's dungeon session has not initialized.");
- if(state.dungeonState.combat?.active)throw new Error("Finish the current combat before entering a rival dungeon.");
- if(state.dungeonState.world?.activeRivalInvasion?.active)throw new Error("A rival dungeon invasion is already active.");
- const [record]=await loadDemonLordRecordsByIds(databaseId,[target.lordId]);
- if(!record||["dead","vassalized","surrendered","inactive"].includes(String(record.status||"active").toLowerCase()))
-  throw new Error("That Demon Lord is no longer an active invasion target.");
- const terrain=String(target.tile.terrain||record.dungeon?.terrain||"plains");
- const homeState=engine.save(state.dungeonState);
- button.disabled=true;if(status)status.textContent="Preparing "+(record.name||"Rival Demon Lord")+"'s dungeon…";
- try{
-  let generated;
-  if(record.playerRaidDungeon?.generated===true&&record.playerRaidDungeon.layout){
-   generated={playerRaidDungeon:record.playerRaidDungeon,dungeon:record.dungeon,layout:record.playerRaidDungeon.layout};
-  }else{
-   generated=engine.generateRivalDemonLordRaidDungeon(record,{
-    terrain,day:Math.max(1,Number(state.day)||1),
-    territory:{id:String(target.tile.id),country:target.tile.region||"Chaos",
-     countryId:String(state.world?.countries?.territoryCountry?.[target.tile.id]||"chaos"),
-     lat:Number(target.tile.lat)||0,lng:Number(target.tile.lng)||0}
-   });
-   record.playerRaidDungeon=generated.playerRaidDungeon;
-   record.dungeon={...(record.dungeon||{}),...(generated.dungeon||{})};
-   await saveDemonLordCohort(databaseId,[record]);
-  }
-  const raidSim=engine.createRivalDemonLordState(record,{
-   id:String(target.tile.id),country:"Chaos",countryId:String(state.world?.countries?.territoryCountry?.[target.tile.id]||"chaos"),
-   terrain,lat:Number(target.tile.lat)||0,lng:Number(target.tile.lng)||0
-  });
-  engine.prepareRivalDemonLordSimulationState(raidSim,record.assignedRace||record.identity?.assignedRace||record.race);
-  if(typeof hydrateRivalWorldOwnedStateIntoSimulation==="function")
-   hydrateRivalWorldOwnedStateIntoSimulation(record,raidSim,engine);
-  raidSim.dungeon=JSON.parse(JSON.stringify(generated.layout));
-  raidSim.player.playerRaidDungeon=JSON.parse(JSON.stringify(generated.playerRaidDungeon));
-  raidSim.player.dungeonProgression=JSON.parse(JSON.stringify(record.dungeon||{}));
-  const defenders=buildRivalDemonLordRaidRoster(record,raidSim,{marching:false});
-  if(!Array.isArray(defenders)||!defenders.length)throw new Error("This rival dungeon has no living defenders.");
-  const playerState=state.dungeonState;
-  playerState.world=playerState.world||{};
-  playerState.world.activeRivalInvasion={
-   version:1,active:true,battleStarted:false,
-   dungeonId:target.dungeonId,tileId:String(target.tile.id),
-   ownerDemonLordId:String(record.id),ownerName:String(record.name||"Rival Demon Lord"),
-   outerGlobalTurn:Math.max(1,Number(state.globalTurn)||1),
-   outerDay:Math.max(1,Number(state.day)||1),outerTurn:Math.max(1,Number(state.turn)||1),
-   homeDungeonState:homeState,
-   layoutGeneratedThroughLevel:Math.max(1,Number(generated.playerRaidDungeon.generatedThroughLevel)||Number(record.level)||1)
-  };
-  playerState.dungeon=JSON.parse(JSON.stringify(generated.layout));
-  playerState.player.position={x:0,y:0};
-  playerState.meta=playerState.meta||{};
-  playerState.meta.day=Math.max(1,Number(state.day)||1);
-  const result=engine.startCombat(playerState,(record.name||"Rival Demon Lord")+" Dungeon",{
-   objective:"dungeon_clear",adventurers:defenders,rivalDungeonInvasion:true,
-   dungeonOwnerDemonLordId:String(record.id),dungeonOwnerName:String(record.name||"Rival Demon Lord"),
-   dungeonId:target.dungeonId
-  });
-  playerState.world.activeRivalInvasion.battleStarted=true;
-  playerState.world.activeRivalInvasion.battleId=String(result?.id||playerState.combat?.id||"rival-invasion");
-  state.dungeonState=playerState;
-  dungeonInitializedForFrame=false;dungeonInitSentFor=null;
-  sendDungeonInit();
-  show("dungeon");
-  if(status)status.textContent="Invading "+(record.name||"Rival Demon Lord")+"'s dungeon.";
- }catch(error){
-  try{state.dungeonState=engine.load(homeState);}catch(restoreError){console.error("Could not restore the home dungeon after failed invasion start:",restoreError);}
-  dungeonInitializedForFrame=false;dungeonInitSentFor=null;sendDungeonInit();
-  refreshRivalDungeonInvadeControl();
-  throw error;
- }
-}
-async function finishActiveRivalDungeonInvasion(engineState){
- const active=engineState?.world?.activeRivalInvasion;
- if(!active?.active||!active.battleStarted||engineState.combat?.active===true||!active.homeDungeonState)return false;
- const frame=$("dungeonFrame"),engine=frame?.contentWindow?.GameEngine;
- if(!engine?.load)throw new Error("The home dungeon restore engine is unavailable.");
- const index=state.world?.demonLordCohorts,databaseId=String(index?.databaseId||index?.storageSetId||"");
- let settlementError=null;
- try{
-  if(databaseId){
-   const [record]=await loadDemonLordRecordsByIds(databaseId,[String(active.ownerDemonLordId)]);
-   if(record){
-    const battleEnemies=Array.isArray(engineState.combat?.enemies)?engineState.combat.enemies:[];
-    record.playerRaidDungeon=record.playerRaidDungeon||{generated:true,layoutId:"rival-raid-dungeon:"+record.id};
-    record.playerRaidDungeon.generated=true;
-    record.playerRaidDungeon.layout=JSON.parse(JSON.stringify(engineState.dungeon));
-    record.playerRaidDungeon.floorCount=engineState.dungeon?.floors?.length||record.playerRaidDungeon.floorCount||1;
-    record.playerRaidDungeon.generatedThroughLevel=Math.max(1,Number(record.playerRaidDungeon.generatedThroughLevel)||Number(active.layoutGeneratedThroughLevel)||Number(record.level)||1);
-    record.playerRaidDungeon.roomCount=engineState.dungeon?.rooms?.length||0;
-    record.playerRaidDungeon.dpUsed=Math.max(0,Number(engineState.player?.dpUsed)||0);
-    record.playerRaidDungeon.trapCount=(engineState.dungeon?.rooms||[]).filter(room=>room&&!room.disabled&&!room.destroyed&&
-      (String(room.template||"").startsWith("trap_")||room.kind==="trap")).length;
-    const updatedEnemies=new Map(battleEnemies.map(member=>[String(member.id),member]));
-    const demonLordSnapshot=battleEnemies.find(member=>member?.isDemonLord===true||String(member?.id||"")===String(record.id));
-    if(demonLordSnapshot){
-     record.hp=Math.max(0,Number(demonLordSnapshot.hp)||0);
-     record.maxHp=Math.max(1,Number(demonLordSnapshot.maxHp)||record.maxHp||1);
-     record.status=record.hp<=0?"dead":"active";
-     record.injuries=JSON.parse(JSON.stringify(demonLordSnapshot.injuries||record.injuries||[]));
-     record.equipment=JSON.parse(JSON.stringify(demonLordSnapshot.equipment||record.equipment||{}));
-    }
-    for(const member of battleEnemies){
-     if(member?._raidMemberType==="vassal"||member?.isVassal===true||member?.vassal===true){
-      const id=String(member.vassalId||member.id||"");
-      const target=(record.vassals||[]).find(item=>String(item.id)===id);
-      if(target)Object.assign(target,JSON.parse(JSON.stringify(member)));
-     }else if(member?._raidMemberType==="unit"){
-      const target=(record.armies?.stacks||[]).find(item=>String(item.id)===String(member.id));
-      if(target)Object.assign(target,JSON.parse(JSON.stringify(member)));
-     }
-    }
-    record.dungeon={...(record.dungeon||{}),generated:true,layoutGenerated:true,
-     floorCount:record.playerRaidDungeon.floorCount,estimatedFloorCount:Math.max(1,Number(record.level)||1),
-     roomCount:record.playerRaidDungeon.roomCount,trapCount:record.playerRaidDungeon.trapCount,
-     generatedThroughLevel:record.playerRaidDungeon.generatedThroughLevel};
-    await saveDemonLordCohort(databaseId,[record]);
-   }
-  }
- }catch(error){settlementError=error;console.error("Rival dungeon settlement failed:",error);}
- const home=engine.load(active.homeDungeonState);
- // Keep the player's home dungeon, allied positions, and prisoner ownership intact.
- const copyKeys=["hp","maxHp","stamina","maxStamina","mana","maxMana","xp","totalXP","rank","stats","sp","equipment","injuries","skills","activeSkills","startingSkill","status","gold","silver","copper"];
- for(const key of copyKeys)if(engineState.player?.[key]!==undefined)home.player[key]=JSON.parse(JSON.stringify(engineState.player[key]));
- if(engineState.inventory)home.inventory=JSON.parse(JSON.stringify(engineState.inventory));
- if(engineState.player?.position)home.player.position=JSON.parse(JSON.stringify(active.homePlayerPosition||home.player.position));
- const homeUnits=new Map((home.units||[]).map(unit=>[String(unit.id),unit]));
- for(const updated of engineState.units||[]){
-  const target=homeUnits.get(String(updated.id));if(!target)continue;
-  const position=target.position&&JSON.parse(JSON.stringify(target.position)),floorId=target.floorId,guardPosition=target.guardPosition&&JSON.parse(JSON.stringify(target.guardPosition));
-  Object.assign(target,JSON.parse(JSON.stringify(updated)));
-  if(position)target.position=position;if(floorId)target.floorId=floorId;if(guardPosition)target.guardPosition=guardPosition;
- }
- const homeVassals=new Map((home.vassals||[]).map(vassal=>[String(vassal.id),vassal]));
- for(const updated of engineState.vassals||[]){
-  const target=homeVassals.get(String(updated.id));if(target)Object.assign(target,JSON.parse(JSON.stringify(updated)));
- }
- const sourceIntel=engineState.world?.intelligence?.demonLord?.dossiers?.dungeons?.[String(active.dungeonId)]||null;
- if(sourceIntel){
-  home.world=home.world||{};home.world.intelligence=home.world.intelligence||{};
-  home.world.intelligence.demonLord=home.world.intelligence.demonLord||{reports:[],dossiers:{}};
-  const root=home.world.intelligence.demonLord;
-  root.reports=Array.isArray(root.reports)?root.reports:[];
-  root.dossiers=root.dossiers&&typeof root.dossiers==="object"?root.dossiers:{};
-  root.dossiers.dungeons=root.dossiers.dungeons&&typeof root.dossiers.dungeons==="object"?root.dossiers.dungeons:{};
-  root.dossiers.dungeons[String(active.dungeonId)]=JSON.parse(JSON.stringify(sourceIntel));
- }
- if(home.world?.activeRivalInvasion)delete home.world.activeRivalInvasion;
- state.dungeonState=home;
- state.globalTurn=Math.max(1,Number(active.outerGlobalTurn)||Number(state.globalTurn)||1);
- state.day=Math.max(1,Number(active.outerDay)||Number(state.day)||1);
- state.turn=Math.max(1,Number(active.outerTurn)||((state.globalTurn-1)%3)+1);
- dungeonInitializedForFrame=false;dungeonInitSentFor=null;
- sendDungeonInit();show("game");
- const invadeStatus=$("rivalInvasionStatus");
- if(invadeStatus)invadeStatus.textContent=settlementError
-  ?"Invasion ended; home dungeon restored, but rival results could not be saved: "+String(settlementError.message||settlementError)
-  :"Rival dungeon invasion completed. Home dungeon restored.";
- refreshRivalDungeonInvadeControl();
- return true;
-}
 function selectTileAt(x,y,which){
  if(x<0||y<0||x>=MAP_W||y>=MAP_H)return;
  const tile=tileAt(x,y);
@@ -4303,7 +4096,7 @@ function selectTileAt(x,y,which){
   const country=countryForTerritory(tile.id),feature=getWorldTileSet(tile),population=state?.world?.population,pop=population?.populationByTile?.[tile.id]||0,isDemonLord=population?.demonLordAssignments?.includes(tile.id),settlementName=country?.settlementNamesByTerritory?.[tile.id];
   $('territoryInfo').textContent=tile.id+' · '+tile.region+' · '+ownerFor(tile).toUpperCase()+' · '+(TERRAIN_TYPES[tile.terrain]?.name||'Unknown Terrain').toUpperCase()+' · '+(feature?.name||'No Building Feature')+(settlementName?' · '+settlementName:'')+' · Population: '+pop.toLocaleString()+(isDemonLord?' · Demon Lord assigned':'')+' · '+tile.neighbors.length+' bordering territories'+(country?' · * '+window.GameCountryNaming.formatCountryName(country)+(country.origin?' · Origin: '+country.origin:''):'');
  }
- drawMap(which);if(which==='game'){refreshRivalDungeonInvadeControl();renderExpeditionPanel();}
+ drawMap(which);if(which==='game')renderExpeditionPanel();
 }
 function migrateSave(s){if(!s)return s;if(s.saveFormat==='three-factions-world-state'&&s.saveFormatVersion>=2&&s.version>=7&&s.world?.mapId===MAP_ID)return s;if(s.version>=7&&s.world?.mapId===MAP_ID)return {...s,saveFormat:'three-factions-world-state',saveFormatVersion:1};const oldDay=s.day||1,oldTurn=s.turn||1,oldLevel=s.level||1,oldAp=s.ap??100,oldApMax=s.apMax||100,seed=s.seed||1;return {...s,version:7,day:oldDay,turn:oldTurn,level:oldLevel,ap:oldAp,apMax:oldApMax,seed,faction:s.faction||'Chaos',territory:'The Heartlands · FR-10000',startTerritoryId:'FR-10000',started:true,world:{schemaVersion:2,mapId:MAP_ID,territoryCount:TILE_TARGET,landThreshold:LAND_THRESHOLD,owners:{'FR-10000':'you'}},migrationNotice:'Your save was moved to the Mythic Continents atlas. Day, turn, level, and action points were preserved.'}}
 function createSaveSnapshot(){
