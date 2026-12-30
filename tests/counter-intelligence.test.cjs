@@ -431,7 +431,7 @@ test("interrogation is a Knowledge-based attempt and can fail without creating a
   });
   assert.equal(failed.success, false);
   assert.equal(failed.intelligenceLevel, 0);
-  assert.equal(exposed.interrogationReportId, undefined);
+  assert.equal(exposed.interrogationReportId, null);
   const succeeded = E.resolveCounterIntelAgentAction(state, {
     defenderType: "country", defenderId: country.id, exposureId: exposed.id, action: "interrogate", random: () => 0
   });
