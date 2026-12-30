@@ -1,6 +1,6 @@
-## 2026-12-30 — Creature breeding, hybrid Vassals, and forced-breeding rescue (implementation integrated; validation pending)
+## 2026-12-30 — Creature breeding, hybrid Vassals, and forced-breeding rescue (implementation complete; pre-merge review passed)
 
-**Status:** User-approved implementation on feature/creature-breeding-hybrid-vassals. Keep PR #63 in draft until the full configured tests pass. Do not merge or modify main.
+**Status:** Implementation complete on `feature/creature-breeding-hybrid-vassals`. The user requested merge of PR #63 after review; the current feature-head workflow passed and the PR is ready for merge.
 **Latest-main baseline:** ff6a166b2817a01b775714fc708d1f929ccdc757. The feature branch's changed files have been reapplied to this latest main snapshot; the branch must retain this commit as an ancestor before PR review.
 **Requirements-first source:** The complete standalone contract at the top of IMPLEMENTATION_SPEC.md, preserved above the latest-main spec content.
 **Save compatibility:** No save schema/version bump, migration, IndexedDB version, cloud-save protocol, or parallel storage system was introduced. Breeding records are additive fields under the existing state.world, with parent/unit/Vassal metadata on existing records.
@@ -36,10 +36,11 @@
 ### Validation result — current implementation green
 
 - Current `main` baseline: `ff6a166b2817a01b775714fc708d1f929ccdc757`.
-- Current feature head: `d2eb3e7d072d9ba3220364a7240f1df6d4379700`.
-- GitHub Actions run [#52864577689](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52864577689) completed successfully on the current feature tree: **751 tests passed, 0 failed**. The JavaScript syntax check and embedded dungeon UI script syntax check also passed.
-- A first corrected-head run exposed one non-repeatable existing Uncaring Slime Devour-selection failure after the new breeding failures had been fixed. The same tree was rerun as run #52864577689 and all 751 tests passed. The current latest-main baseline's own workflow had failed a different unrelated Aura Knight finisher test; that does not change the successful result for this feature head.
-- Do not merge as part of this task. PR #63 remains draft/open pending user review; no save schema/version migration, IndexedDB version, cloud-save protocol, or main-branch mutation was made.
+- Validated source head: `9ea58da55820114d8d30680aa373f6c5b59f838c`.
+- GitHub Actions run [#52865016664](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52865016664) completed successfully on validated source head `9ea58da55820114d8d30680aa373f6c5b59f838c`: **751 tests passed, 0 failed**. The JavaScript syntax check and embedded dungeon UI script syntax check also passed.
+- The preceding retry reported one non-repeatable existing Uncaring Slime Devour-selection failure; the successful current-head run #52865016664 subsequently passed the complete configured suite. The latest-main baseline's own separate Aura Knight finisher failure is unrelated to this feature's passing run.
+- Review against `main` at `ff6a166b2817a01b775714fc708d1f929ccdc757` confirmed that this source head was 86 commits ahead and 0 behind, with the merge base equal to current `main`; GitHub also reported the PR as mergeable. No source-level conflict resolution was required.
+- No save schema/version migration, IndexedDB version, cloud-save protocol, or destructive migration was introduced.
 
 ---
 
