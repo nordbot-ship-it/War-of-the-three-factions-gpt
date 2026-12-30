@@ -70,5 +70,5 @@ test("dungeon test tab exposes all-named-character raid and level presets", () =
   assert.match(devSource, /registry\.adventurers,registry\.governmentHeads/);
   assert.match(devSource, /isNamedAdventurer\|\|character\.storyCharacterKey/);
   assert.match(devSource, /divineWar:true,ignoreDungeonInvaderRestrictions:true/);
-  assert.match(devSource, /A raid uses every named Adventurer in the world registry/);
+  assert.match(devSource, /The raid uses every named Adventurer in the world registry/);
 });
