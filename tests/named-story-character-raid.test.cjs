@@ -198,12 +198,12 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   const indexSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
 
   assert.match(devSource, /named-story-character-roster\.js\?v=adventurer-progression-20261230-1/);
-  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
+  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,null\)/);
+  assert.doesNotMatch(devSource, /debugNamedCharacterLevel/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
   assert.match(devSource, /getAllNamedTestCharacters\(\)/);
   assert.match(devSource, /setAllNamedTestCharacterLevels/);
   assert.match(devSource, /GameNamedStoryCharacterRoster\?\.applyTestLevel\(character,level\)/);
-  assert.match(devSource, /debugNamedCharacterLevel=null/);
   assert.match(devSource, /Class: '\+esc\(className\)/);
   assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/i);
   assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
