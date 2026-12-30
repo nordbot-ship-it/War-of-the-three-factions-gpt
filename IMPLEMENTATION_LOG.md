@@ -1,6 +1,6 @@
 ## Current task — Adventurer spawn ranks, refreshed Known Parties intel, and named portraits (2026-12-30)
 
-**Status:** Implementation committed on `fix/world-intel-spawn-portraits-20261230`; focused and full CI validation pending.
+**Status:** Implemented on `fix/world-intel-spawn-portraits-20261230`; GitHub Actions passed 726 / 726 tests on code commit `0d5992366e3af635628be054f619d1ebf0e04409`. PR #68 remains open and unmerged.
 **Baseline:** `main` commit `c283c306f733d7a39580c311f06f3027b5a81a5b` (PR #66 merged).
 **Specification:** Added the approved requirements and acceptance criteria at the top of `IMPLEMENTATION_SPEC.md` before gameplay/source edits.
 
@@ -22,7 +22,16 @@
 
 ### Validation
 
-Initial CI exposed compatibility cases in older reduced-catalogue test harnesses (no F/S class definitions) and retained Known Parties search state between UI tests. The implementation now preserves the established F and limited S-government-head fallback behavior for those incomplete harnesses and explicitly resets the party search filter in the render test helper. A new CI run is pending; final results will be appended after it completes.
+- GitHub Actions workflow: **passed** on commit `0d5992366e3af635628be054f619d1ebf0e04409`.
+- Full Node test suite: **726 passed, 0 failed**.
+- JavaScript syntax check: passed.
+- Embedded Dungeon UI script syntax check: passed.
+- Workflow run: https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52861388429
+- The first two CI attempts revealed reduced-catalogue test fixtures without F/S definitions and a test-only retained Known Parties search query. The implementation preserves the established F fallback and limited S government-head fallback for incomplete catalogues; the complete game catalogue selects an actual S-rank class. The Known Parties test helper now clears its search filter before inspecting rendered dossier rows. Final full CI passed after these corrections.
+
+### Final status
+
+The approved changes are implemented and validated. PR #68 remains open for review; no merge has been performed.
 
 ---
 

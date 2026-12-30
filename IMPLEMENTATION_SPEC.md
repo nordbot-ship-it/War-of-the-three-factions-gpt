@@ -1,6 +1,6 @@
 ## Current task — Correct Adventurer spawn ranks, refreshed Known Parties intelligence, and named portraits (2026-12-30)
 
-**Status:** Approved; implementation in progress on `fix/world-intel-spawn-portraits-20261230`.
+**Status:** Implemented and CI-validated on `fix/world-intel-spawn-portraits-20261230`; PR #68 is open for review and has not been merged.
 **Baseline:** latest `main` at `c283c306f733d7a39580c311f06f3027b5a81a5b` (PR #66 is merged).
 **Authorization:** User approved the combined implementation scope in this conversation. Work is limited to the initial spawn-rank guard, normal class progression integrity, Reveal All World Intel refresh, and rendering existing named-character portraits in Known Parties and Dungeon Adventuring Parties.
 
