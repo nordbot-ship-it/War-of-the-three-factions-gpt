@@ -6987,9 +6987,9 @@ function blockRatingFor(unit,category="melee") {
     if(v.intelMissionId)throw new Error("That vassal is already away on an intelligence expedition.");
     if(knowledgeRankIndex(s.player)<2&&Math.max(1,Math.floor(Number(s.player.level)||1))<3)throw new Error("D-rank Knowledge or Demon Lord level 3 is required to learn how to send a Vassal on a field-intelligence expedition.");
     if(Math.floor(Number(v.level)||1)<10)throw new Error("This vassal is not yet capable of undertaking an expedition beyond your territory.");
-    const disguiseAsHuman=!!options.disguiseAsHuman,combatReady=options.combatReady!==false;
+    const disguiseAsHuman=!!options.disguiseAsHuman,combatReady=options.combatReady!==false,alreadyHuman=/human/i.test(String(v.race||""));
     if(disguiseAsHuman&&!vassalCanPassAsHuman(v))throw new Error("Human-disguise infiltration requires a humanoid Vassal whose canonical creature definition allows weapons; Dark Elf is the universal humanoid fallback.");
-    if(disguiseAsHuman&&!activeEquipment(v.equipment?.helmet||v.equipment?.Helmet||v.equipment?.headCovering||v.equipment?.HeadCovering))throw new Error("A human-disguise infiltrator needs intact disguise head covering.");
+    if(disguiseAsHuman&&!alreadyHuman&&!activeEquipment(v.equipment?.helmet||v.equipment?.Helmet||v.equipment?.headCovering||v.equipment?.HeadCovering))throw new Error("A non-human humanoid infiltrator needs intact disguise head covering.");
     if(combatReady&&!activeEquipment(v.equipment?.weapon||v.equipment?.Weapon)&&!activeEquipment(v.equipment?.staff||v.equipment?.Staff))throw new Error("A field expedition that may encounter combat requires an equipped weapon or staff.");
     const targetType=["country","dungeon","guild","party","world"].includes(String(options.targetType||"world"))?String(options.targetType||"world"):"world";
     const targetId=String(options.targetId||"world").trim()||"world",targetName=String(options.targetName||targetId).trim()||targetId;
