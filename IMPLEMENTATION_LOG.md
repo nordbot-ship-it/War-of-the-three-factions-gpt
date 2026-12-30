@@ -2671,3 +2671,27 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 **Implementation boundary**
 - This remains documentation/specification work only. Do not modify gameplay source or PR #35 from this log update. The normal source-change proposal and explicit approval gate still applies.
+
+
+---
+
+## 2026-12-30 — Document strategic counter-intelligence, covert agents, misinformation, and the Day-60 correction
+
+**Status:** Documentation-only requirements handoff. No gameplay source files or tests changed.
+**Baseline:** `main` commit `43176f149bec87671bd6181dfdf4b465c069e6ae`.
+**Branch:** `docs/counter-intelligence-implementation-guide-20261230`.
+**User correction:** Human/ORDER countries remain able to scout and investigate dungeons, Demon Lords, and other normal targets from Day 1. The first-60-day restriction applies only to human counter-intelligence operations and human misinformation; these unlock on Day 61. Demon Lords may conduct counter-intelligence from Day 1.
+
+### Documents created/updated
+
+- `COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md` — created a standalone handoff for a future agent, including current code anchors, existing system boundaries, infiltration eligibility, Dark Elf fallback, five-factor detection, five outcomes, country-wide party aggregation, mission objectives, exposure/capture/interrogation/turning rules, faction restrictions, misinformation, intelligence protection, Vampiric Knowledge requirement, performance/save boundaries, and required acceptance tests. Commit: `631330328882851feea179d75cd8e6c294b4346b`.
+- `IMPLEMENTATION_SPEC.md` — appended the new task requirements, explicit Day 1 normal-scouting exception, Day-61 counter-intelligence/misinformation unlock, implementation gate, and guide link. Commit: `4cb1a26b2d1794d2c4ba2e853e3726dbf22c76a4`.
+- `SYSTEMS.md` — clarified that this is a future integration and linked the standalone implementation guide; documents the correct human scouting versus counter-intelligence distinction. Commit: `1ff54bb98eec6479c0b5fc57bff07103ae3c44f3`.
+- `DESIGN_DECISIONS.md` — recorded the user-confirmed durable design and compatibility/performance constraints. The exact Vampiric Knowledge-rank delta remains unresolved; the earlier proposed +2 is explicitly not treated as approved. Commit: `8cce74566919a7d7c50d618f8f2840275bfa98c8`.
+
+### Validation and implementation boundary
+
+- Verified the new guide and all linked docs are on this separate branch.
+- No gameplay implementation was attempted, no automated tests were run, and no save state/schema was changed.
+- The repo's earlier intelligence-market scope exclusions remain historical scope boundaries for that earlier task; this new, separate user-approved task is documented here.
+- Any gameplay implementation must be proposed with exact source/test files, balance constants, behavior, validation plan, and save impact; then implemented on a separate PR branch. Do not merge without a separate user instruction.
