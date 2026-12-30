@@ -82,6 +82,10 @@ Tactical dungeon traps award **100% of normal kill XP for each individual killed
 
 World autoresolve does not execute individual active Veteran skills, passive effects, learned-behavior choices, tactical buffs, healing, control or debuffs. Those remain tactical-combat systems; the strategic Veterancy multiplier is the aggregate power representation for any combatant category with earned stars. Stamina, mana and status effects are not read or changed by the autoresolver. HP and injury records are persisted for affected members. The seven attacker-perspective outcomes are Domination, Decisive, Pyrrhic Victory, Draw, Defeat, Crushing Defeat, and Wipe; a Domination has no deaths on the winning side, while Wipe means the losing party is entirely killed. The battle report records both sides' power breakdowns, terrain/home-court/trap modifiers, estimated odds, the random variance, outcomes, deaths, and injuries.
 
+**World-battle intelligence and witnessed diplomacy:** When a side has survivors, its completed world battle is filed as a report in that side's existing intelligence owner: the country's authoritative ORDER report/dossier store, the player Demon Lord's report/dossier store, or the participating rival Demon Lord's saved simulation store. These use the same report-ingestion and treaty-sharing functions as other intelligence. The report is added to the relevant opponent dossier with visible identity, outcome, casualty, terrain, and last-seen facts; a personally witnessed Demon Lord is recorded with the existing `demon_lord_identity` fact so country target-mark synchronization can recognize the target. Party field/tactical discoveries and the full battle report remain in the existing expedition/operation records; no guild or party-level duplicate intelligence owner is created. A side with no surviving witnesses delivers no report.
+
+When a surviving country party returns with a credible battle report, its national leader's existing directional Trust/Bond/Fear relationship toward the opposing country leader or Demon Lord is adjusted once for that battle. Routine battles make small Trust changes; Bond only falls after a catastrophic loss or the national leader's death. A defeated country's leader may gain Fear toward the victor. A country that personally encounters a Demon Lord always gains Fear toward that Demon Lord, even when it wins; casualties and defeat amplify the increase. Rival Demon Lord reports and reactions are written into that Lord's existing saved simulation so no separate diplomacy or intelligence state is introduced.
+
 
 **First-year named story-character protection:** During global turns 1–1,095 inclusive, a story character explicitly registered in the existing named-Adventurer `storyCharacters` registry (and carrying its matching stable `storyCharacterKey`) cannot die in world autoresolve. This covers the complete canonical story roster: Vlad Soara, Holo William, Sung Jin-Woo, Cellinia Texas, Long Haochen, Tang San, Ryomen Sukuna and Lappland Saluzzo. It does not extend to every generated named Adventurer. Victory, Draw, and ordinary **Defeat** retain the normal HP-loss and injury calculations, but the registered story character survives any rolled lethal casualty; ordinary Defeat does not force an escape. If the story character's side suffers **Crushing Defeat** or **Wipe**, that character escapes regardless of the rest of the party's losses, remains alive/available, retains no more than 5% maximum HP, and receives a severe battle wound. Other members continue to use the normal casualty calculation. Beginning at global turn 1,096, story characters are subject to ordinary world-autoresolve deaths again. This rule affects only the world-autoresolve calculation and its persistent roster sync: a player-controlled Dungeon combat can still kill a story character during the first year.
 The player's lair defense uses the actual player, active units, vassals, and installed trap rooms. An interception of the player's travelling party uses only the selected expedition roster and leaves home reserves and unrelated prisoners alone. Party-on-party encounters use persistent rosters on both sides. Remote country dungeons use a supplied defender roster when available, otherwise a lightweight rank-based garrison; their full custom dungeon layouts and bespoke guardian rosters are not yet loaded from a country-owned dungeon simulation. The precise power weights, terrain coefficients, garrison templates, and casualty rates remain balance values to refine with playtesting.
@@ -475,9 +479,9 @@ Country intelligence dossiers may identify a living named Adventurer, Demon Lord
 
 Trap corridors use the same horizontal/vertical movement rules as ordinary corridors. Detection is checked lazily: a party only evaluates trap-detection chance when at least one living member is orthogonally adjacent to an active, still-unknown trap. If no unknown trap is adjacent, the engine does not calculate detection chance or spend random rolls on that turn.
 
-Every living individual checks independently. Rank is the base percentage; one strongest applicable stealth modifier is added, with a 99% cap. A party does not combine its members' chances into one group percentage. A stack with multiple creatures performs one separate detection roll per living creature.
+Every living individual checks independently. The detecting unit's overall combat rank determines the base detection percentage. Its actual Knowledge stat rank is the only additional passive detection modifier, with a 99% final cap. A party does not combine its members' chances into one group percentage. A stack with multiple creatures performs one separate detection roll per living creature.
 
-| Rank | Base detection |
+| Overall rank | Base detection |
 |---|---:|
 | F | 10% |
 | E | 20% |
@@ -491,14 +495,19 @@ Every living individual checks independently. Rank is the base percentage; one s
 | SSR | 97% |
 | SSS | 99% |
 
-Stealth modifiers are:
-- +15 percentage points for dedicated stealth classes/roles such as Rogue, Assassin, Thief, Ninja, Shadow, Stalker, Infiltrator, and Spy.
-- +10 percentage points for Scout, Ranger, and Pathfinder roles when no stronger stealth classification applies.
-- +15 percentage points for creature types with stealth/ambush identities or profiles, including Imps/Cinder Imps, Rats, Bats, Goblins, Kobolds, and Dark Elves. Creature-catalogue definitions with both stealth and ambush preference at 55 or higher, or explicit stealth, ambush, burrowing, concealment, smoke, shadow, or mist abilities, also receive the specialist bonus.
+| Knowledge stat rank | Additional detection |
+|---|---:|
+| F | +0 percentage points |
+| E | +5 percentage points |
+| D | +10 percentage points |
+| C | +15 percentage points |
+| B | +20 percentage points |
+| A | +25 percentage points |
+| S | +40 percentage points |
 
-Bonuses do not stack. A Scout with a stronger stealth ability receives the +15 specialist modifier rather than +10. The check uses the member's own rank, class/role and creature profile.
+Missing Knowledge defaults to F. Class, role, creature/species identity, playstyle, stealth/ambush traits, and skill names/keywords add no passive trap-detection chance. This changes only the additional detection bonus; separate stealth combat behavior remains unchanged.
 
-When an individual detects a trap, that location becomes known to that party; unrelated parties keep their own knowledge and continue making their own checks. A party stops repeating detection checks for a trap it already knows. The knowledge is retained in the defending side's dungeon state or the invading party's persistent party record. Rogue Spy reconnaissance can also return trap observations to the party intelligence feed.
+When an individual detects a trap, that location becomes known to that party; unrelated parties keep their own knowledge and continue making their own checks. A party stops repeating detection checks for a trap it already knows. The knowledge is retained in the defending side's dungeon state or the invading party's persistent party record. Spy reconnaissance may still explicitly report trap observations through its existing intelligence action; that report is separate from passive trap-detection probability.
 
 Entering an unknown active trap triggers it. Each living person/creature rolls its existing individual evasion independently. Every failed evasion deals 33% of that individual's current maximum HP (rounded up to whole HP); successful evasion takes no trap damage. Multi-creature stacks retain per-creature HP so partial trap damage does not incorrectly count a still-living creature as a casualty. The stack count changes only when an individual reaches zero HP. Triggering records the trap for the party but does not consume, disable, or remove it; another party can encounter it later.
 

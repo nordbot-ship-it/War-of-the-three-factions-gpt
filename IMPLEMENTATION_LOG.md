@@ -1,3 +1,37 @@
+## 2026-12-29 — World-battle intelligence reports and witnessed leader reactions
+
+**Status:** Implemented and merged into `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
+**Baseline:** `main` at `928c1c2381cb4b14409a144961587ed66846f34e`.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “World battle intelligence reports and witnessed leader reactions”.
+**User authorization:** User approved only these two additive integrations and explicitly required all other `main` systems to remain unchanged. User also explicitly prohibited transferring PR #19 regression tests.
+
+### Implemented
+
+- Reused the existing `GameEngine.resolveWorldRaidBattle` result; the full world autoresolver, its battle/progression/casualty rules, and the operation's existing `battleReport` remain authoritative.
+- Added an idempotent owner-perspective report path through `addOrderIntelReport` and `addDemonLordIntelReport`. Surviving country sides write to their one existing country report/dossier store; the player Demon Lord writes to the existing Demon Lord store; rival Demon Lord reports are persisted into the participating Lord's existing simulation save.
+- World-battle facts update the existing opponent dossier. Directly witnessing a Demon Lord records `demon_lord_identity` and the visible encounter facts, allowing existing country target-mark synchronization to consume the report.
+- Added directional reactions through the current Trust/Bond relationship records and separate Fear store. Ordinary battles have restrained Trust effects; Bond changes only on a catastrophic loss or national-leader death. A country that witnesses a physically present Demon Lord always gains Fear toward that Demon Lord, regardless of the winner.
+- Added a narrow, independently authored `tests/world-battle-intelligence.test.cjs`; no PR #19 test file or regression case was transferred. Added this test file to the existing CI test command.
+
+### Files changed
+
+- Runtime: `engine.js`, `world-raid-scheduler.js`, `index.html`.
+- New tests: `tests/world-battle-intelligence.test.cjs`.
+- CI: `.github/workflows/tactical-skill-ai.yml`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this log.
+
+### Compatibility and scope
+
+No save schema/version, IndexedDB schema, cloud-save protocol, migration, or destructive save rewrite was introduced. Report/dossier data is additive within the current intelligence stores; relationship changes use the existing directional records. No change was made to formal war/peace state, expedition duration/cooldown, route hostility rules, combat resolution, XP/veterancy, or other world systems.
+
+### Validation
+
+- Final PR-head GitHub Actions run [#52674088599](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52674088599) on `b74e7db1177f7426d52a0428421435257d63e287`: **684 passed, 0 failed, 0 skipped**. JavaScript source syntax and embedded dungeon UI script syntax checks both passed.
+- An initial run exposed the existing intermittent Aura Knight finisher assertion at `tests/player-character-creation.test.cjs:184`; the same PR head passed the complete suite on the successful run above. All seven newly added world-battle intelligence tests passed.
+- Merged to `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
+
+---
+
 ## 2026-12-29 — Correct Long Haochen to canonical Knight and verify protection for all story characters
 
 **Status:** Implemented and merged into `main` through PR [#57](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/57), merge commit `dc58ed359202a2ad10734e1bcbb21d513ed9d08a`.
@@ -2637,3 +2671,30 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 **Implementation boundary**
 - This remains documentation/specification work only. Do not modify gameplay source or PR #35 from this log update. The normal source-change proposal and explicit approval gate still applies.
+
+
+---
+
+## 2026-12-29 — Rival Demon Lord dungeon construction, lazy layouts, invasions, delayed assaults, and Knowledge-only trap detection
+
+**Status:** Gameplay implementation is on `feature/pr35-full-rival-dungeon-lifecycle-20261229`; pull-request validation remains pending. No save-format/version change, migration, or new database.
+**Verified baseline:** `main` at `43176f149bec87671bd6181dfdf4b465c069e6ae`.
+**Approval:** User explicitly approved the full gameplay implementation in this conversation.
+
+### Gameplay changes in this branch
+
+- `demon-lord-simulation.js`: each new Lord receives one initial construction skip. A skipped Lord consumes its ordinary nine-global-turn cohort opportunity and receives separate construction AP credit; ordinary strategic actions do not run for that Lord during the skip.
+- `rival-runner.js`: each actual level gain queues one additional skip and floor. A completed skip advances only one pending floor. Unraided Lords persist compact construction metadata; generated geometry lives on the same unified Demon Lord record and is hydrated back into the runtime simulation.
+- `engine.js`: normal rival strategic actions cannot place rooms, floors, special conditions, or lighting. The first player invasion explicitly creates a legal layout with current-main room costs/placement rules, AP/DP limits, actual territory terrain, three traversable route sets, and canonical defenders. Re-entry reuses geometry. Each consumed level-up skip appends at most one floor. Trap detection uses Knowledge only. World defense preserves the existing +5% per counted trap/+35% cap, makes generic home-court conditional on thoroughly current intelligence, and adds a separate floor-scaled lair-defense factor.
+- `world-raid-scheduler.js`: rival lairs are metadata-only before invasion. The existing intelligence confidence/freshness gate is reused; a qualifying current dossier at depth 5 is marked thoroughly investigated. Autonomous world dungeon assaults snapshot one autobattle result and commit the party for `min(30, 7 + max(0, floorCount - 1))` in-game days. The result is reused at completion; duplicate assaults queue.
+- `index.html`: adds a world-map Invade action for a rival dungeon already discovered in the player's existing dossier. It loads the unified Lord record, creates or reuses the layout, launches tactical combat, writes the rival layout/roster result back into that record, and restores the player's saved dungeon session. Actual home-territory terrain is supplied to cohort generation.
+- `dev.html`: player invasion maps have visible, mapped-but-not-visible, and unexplored states. Mapped tiles stay in the player's existing dungeon intelligence dossier. Unseen enemies, target/inspection data, battle-context identities, combat-log names, and unrecognized traps are concealed until observed. Rival-invasion capture UI is disabled to avoid mixing prisoner ownership.
+- Current-main regressions cover the construction skip, Knowledge-only detection, lazy layout/pending floor progression, and delayed 7–30-day assault settlement.
+
+### Persistence and compatibility
+
+Construction counters and credits, plus the generated player-facing dungeon, are additive properties on the existing unified Demon Lord record. Pending world assaults remain in the current scheduler operation state. Mapped tiles remain in the player's existing dungeon intelligence dossier. Rival simulation placeholder geometry is omitted from its compact simulation-state snapshot and safely recreated on load. No save-format/version, IndexedDB/cloud protocol, migration, or parallel roster/database change is made. Legacy layout fields are not destructively deleted.
+
+### Validation
+
+The current-main regression suite, syntax checks, and pull-request CI still require execution/verification. Do not mark this implementation complete until their actual results are green and any failures are fixed.
