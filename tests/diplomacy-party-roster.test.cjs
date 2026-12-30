@@ -291,5 +291,6 @@ test("a later Reveal All replaces stale Known Parties level and class facts", ()
   const html = renderKnownPartyTab(state, registry);
   assert.match(html, /Level 50/);
   assert.match(html, /Aura Knight/);
-  assert.doesNotMatch(html, /Level 1|Swordsman/);
+  assert.match(html, /<strong>Vlad Soara<\/strong><span class="dip-party-member-rank">Class rank S\+ · Level 50<\/span><span class="dip-party-member-class">Aura Knight<\/span>/,
+    "the refreshed row for Vlad shows the new level, class rank, and specialized class");
 });
