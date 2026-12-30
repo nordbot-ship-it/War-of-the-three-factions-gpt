@@ -315,6 +315,14 @@ This gate applies to every implementation task, including follow-up work in a lo
 - The promotion preserves Vlad's earned Power/Body ranks, lifetime investments, and partial progress; it does not apply Aura Knight's generic stat floors. Mana is granted S at promotion as a free named-character stat baseline, with no SP investment fabricated; any existing lifetime Mana investment is preserved and Mana progress is cleared. Vlad receives 1 SP per level before specialization, then 3 total SP per level after Aura Knight specialization (two additional SP per level, Vlad only). The 150 post-specialization SP is invested immediately in alternating 10-point Power and Body blocks, beginning with Power: +80 Power and +70 Body by level 100. His pre-specialization automatic allocation remains Power-first with Body catching up. Reuse the existing saved rotation state and copy it between persistent, tactical, and world-battle character representations.
 - The exception does not alter generic class specialization, normal one-SP-per-level growth, or the future event/Veterancy SP-award model.
 
+## Named-story Adventurer portraits
+
+- Portrait assignment is keyed exclusively by the existing stable `storyCharacterKey`; never infer identity from a visible name, class, race, country, or generated character attributes. Ordinary generated Adventurers with a matching display name do not receive named-story artwork.
+- The client-side `named-character-portraits.js` registry is the sole source of portrait filenames and level-based selection. It does not add persisted character fields or modify the authoritative roster.
+- Tang San uses the pre-50 portrait below level 50 and the post-50 portrait from level 50 onward.
+- Long Haochen uses his pre-50 portrait at all levels until a post-50 portrait is provided. His `post50` filename remains a separate registry setting so the later asset can be switched in without changing rendering logic.
+- Characters without supplied portraits continue to use the existing UI glyphs/placeholders. Portrait selection has no effect on combat, progression, save data, or party membership.
+
 ## Demon Lord surrender — permanent rules
 
 - Accepted Demon Lord surrender always settles as a divided territory group; it never offers Absorb. The surrendering Demon Lord becomes the A-rank Vassal overseer of that group, and every surviving army unit is retained under the recipient.
@@ -420,6 +428,39 @@ This gate applies to every implementation task, including follow-up work in a lo
 - The exact depth/confidence/freshness threshold that qualifies as good dungeon intelligence for bypassing the generic home-court factor is not numerically specified. Use an existing canonical threshold if one exists; otherwise keep the threshold centralized and obtain explicit user approval before implementing the numeric cutoff.
 - No duplicate Demon Lord database, troop roster, trap system, or save pipeline is introduced. New persistent fields must be additive; no save-format version change, destructive migration, or cloud/IndexedDB protocol change is authorized by this decision.
 
+
+---
+
+## Strategic counter-intelligence, covert agents, and misinformation — 2026-12-30
+
+**Decision:** The 60-day opening restriction applies only to human/ORDER counter-intelligence and human/ORDER misinformation operations. Human/ORDER countries retain ordinary Adventurer scouting and investigation of dungeons, Demon Lords, and other normal targets from Day 1. The restricted counter-intelligence/misinformation operations unlock on Day 61. Demon Lords may perform counter-intelligence from Day 1.
+
+**Decision:** A human-disguise infiltrator must be humanoid and weapon-capable according to both existing canonical catalogue flags (`isHumanoid` and `canUseWeapons`). Disguise equipment does not override non-humanoid anatomy. Dark Elf is the existing fallback humanoid for Demon Lord pools without another qualifying humanoid.
+
+**Decision:** Detection is resolved by one opposed roll using agent Knowledge, disguise quality, stealth capability, agent experience, and infiltration method against defender Knowledge, investigation, surveillance, counter-intelligence experience, and local security. Its possible outcomes are Unknown, Suspicious Activity, Agent Identified, Employer Identified, and Network Exposed. Do not track progressive exposure stages or per-Lord/per-country exposure histories.
+
+**Decision:** Human counter-intelligence is a country-wide aggregate strengthened by Adventurer parties assigned through guild jobs. Party count, Knowledge ranks/investment, overall party rank, and completed counter-intelligence experience contribute. Individual missions have their own costs, durations, and Knowledge outcomes; no per-tile assignments or local party activity map is created.
+
+**Decision:** Capture, execution, and turning are attempts, not guaranteed exposure consequences. Body is the main capture-resistance stat; Knowledge is the main interrogation/statistic for intelligence depth and quality. Humans can never turn Demon Lord Vassals into double agents; they may turn human agents. Demon Lords may turn a human double agent into a Vassal only when capacity is available. ORDER agents work with Demon Lords only through Vassal conversion; Neutrals may cooperate without Vassal status at low probability. ORDER Adventurers captured while spying for Demon Lords should be very rare.
+
+**Decision:** A human turned into a double agent by a country remains embedded in the original Adventurer party with a hidden double-agent flag so the agent can continue covertly; if the Demon Lord later captures and converts them, the person leaves that party and becomes a Vassal. Misinformation can claim either exaggerated weakness or exaggerated strength and is stored as a sourced/confidence-rated claim in the receiving side's existing intelligence records. Demon Lord misinformation requires AP, currency, and a qualifying Vassal. Human misinformation is subject to the Day-61 unlock.
+
+**Architecture/performance:** Preserve one country intelligence store and one Demon Lord intelligence store; guilds remain country collection/funding channels. Use compact country-wide state and existing timed operations. Do not create per-tile counter-intelligence state, a progressive exposure tracker, a duplicate intelligence database, or a new full-world-per-turn scan.
+
+**Implemented balancing value on PR #61:** Vampiric receives +2 effective Knowledge-rank steps through the canonical Demon Lord race-stat profile, preserving its existing conditional Body/Magic effects. This exceeds Elf's existing +1 Knowledge racial bonus and remains subject to the existing SS cap.
+
+**Compatibility:** No save-format/schema version change, IndexedDB/cloud migration, or destructive conversion is authorized by this decision. Any added state must be additive and default safely.
+
+
+**Implementation note:** The separate draft PR #61 implements the opposed detection roll, country-wide aggregate, timed missions, agent actions, misinformation and sensitivity protection. These are implemented on the PR branch only; main is unchanged until merge. No per-tile state, progressive exposure tracker, separate guild intelligence archive, save-version bump, or migration is introduced.
+
+
+**Implementation detail:** A human successfully turned into a double agent remains active in the original Adventurer party with a hidden double-agent flag. On a later detected party operation, the planted double agent is prioritized as the identified agent. Capture removes the character from the party; successful Demon Lord Vassal conversion completes the transfer.
+
+
+## 2026-12-30 — Effective SS Knowledge trap bonus
+
+An effective SS Knowledge rank receives +45 percentage points for passive trap detection: the existing S bonus of +40 plus five. This covers race-enhanced Demon Lord stats such as an Elf Lord whose base S Knowledge resolves to SS.
 
 ## Creature breeding, hybrid Vassals, and forced-breeding response — 2026-12-30
 
