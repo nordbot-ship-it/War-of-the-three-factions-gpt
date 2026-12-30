@@ -1114,7 +1114,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
      sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
      const actions=engine.getRivalDemonLordAvailableActions(sim,{
-      remainingAP:context.remainingAP,playstyleId:overseer.playstyle?.id||group.playstyleId
+      remainingAP:context.remainingAP,playstyleId:overseer.playstyle?.id||group.playstyleId,allowDungeonConstruction:true
      }).filter(action=>["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
      return actions.map(action=>({...action,groupTerritoryId:tileId,id:String(action.id)+"@"+tileId}));
     }finally{
