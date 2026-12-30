@@ -840,7 +840,13 @@
       publicKnowledge:!!site.publicKnowledge,
       failedVengeanceRaids:Math.max(0,Math.floor(number(site.failedVengeanceRaids))),
       quests:list(site.quests),
-      updatedDay:Math.max(1,Math.floor(number(site.updatedDay,1)))
+      updatedDay:Math.max(1,Math.floor(number(site.updatedDay,1))),
+      isDemonLordLair:site.isDemonLordLair===true,
+      dungeonLayoutGenerated:site.dungeonLayoutGenerated===true,
+      floorCount:Math.max(1,Math.floor(number(site.floorCount||site.estimatedFloorCount,1))),
+      estimatedFloorCount:Math.max(1,Math.floor(number(site.estimatedFloorCount||site.floorCount,1))),
+      trapCount:Math.max(0,Math.floor(number(site.trapCount))),
+      lairDefensePercent:clamp(number(site.lairDefensePercent),0,30)
     };
     if(!RANKS.includes(incoming.rank))incoming.rank="E";
     if(existing)Object.assign(existing,incoming);
@@ -4421,39 +4427,61 @@
     }
     return processed;
   }
+  const RIVAL_DUNGEON_DEFENSE_BALANCE=Object.freeze({
+    baseTrapsPerFloor:1,tricksterTrapWeight:1.5,ambusherTrapWeight:1.25,
+    lairDefensePerExtraFloor:.03,lairDefenseCap:.30,maxCountedTraps:7
+  });
   function syncRivalTerritoryGroupDungeons(world,state,day){
     for(const rival of list(state.rivalDemonLords)){
       if(!rival||["dead","vassalized","surrendered","inactive"].includes(String(rival.status||"active").toLowerCase()))continue;
       const ownedTerritories=new Set(list(rival.territoryIds).map(String));
-      for(const group of list(rival.territoryGroups)){
-        for(const territoryId of list(group.territoryIds).map(String)){
-          const layout=group.dungeonLayouts&&group.dungeonLayouts[territoryId];
-          if(!layout||typeof layout!=="object"||!ownedTerritories.has(territoryId))continue;
-          let site=state.dungeonSites.find(item=>String(item.tileId)===territoryId);
-          if(site&&site.ownerDemonLordId&&String(site.ownerDemonLordId)!==String(rival.id))continue;
-          if(!site){
-            site=registerDungeon(world,{
-              id:"dungeon-"+territoryId,tileId:territoryId,name:"Demon Lord Dungeon",
-              ownerDemonLordId:rival.id,ownerFaction:"chaos",rank:rival.rank||"E",
-              resourceImpact:100,xpZone:true,lootPotential:20,updatedDay:day
-            });
-            site=state.dungeonSites.find(item=>String(item.tileId)===territoryId&&
-              String(item.ownerDemonLordId||"")===String(rival.id))||site;
-          }
-          site.ownerDemonLordId=String(rival.id);
-          site.ownerFaction="chaos";
-          site.territoryGroupId=String(group.id);
-          site.groupOverseerVassalId=group.id==="main"?null:String(group.overseerVassalId||"");
-          site.rooms=clone(list(layout.rooms));
-          site.dungeon=clone(layout);
-          site.trapCount=site.rooms.filter(room=>room&&!room.disabled&&!room.destroyed&&
-            (String(room.template||"").startsWith("trap_")||room.kind==="trap")).length;
-          site.updatedDay=Math.max(1,Math.floor(number(day,1)));
+      const groups=list(rival.territoryGroups);
+      const groupForTerritory=territoryId=>groups.find(group=>list(group.territoryIds).map(String).includes(String(territoryId)))||groups.find(group=>group.id==="main")||null;
+      for(const territoryId of ownedTerritories){
+        const group=groupForTerritory(territoryId);
+        let site=state.dungeonSites.find(item=>String(item.tileId)===territoryId);
+        if(site&&site.ownerDemonLordId&&String(site.ownerDemonLordId)!==String(rival.id))continue;
+        const floorCount=Math.max(1,Math.floor(number(rival.dungeonFloorCount||rival.level,1)));
+        const style=String(rival.playstyle?.id||"").toLowerCase();
+        const trapWeight=style==="trickster"||style==="mastermind"
+          ?RIVAL_DUNGEON_DEFENSE_BALANCE.tricksterTrapWeight
+          :style==="ambusher"?RIVAL_DUNGEON_DEFENSE_BALANCE.ambusherTrapWeight:1;
+        const abstractTraps=Math.min(RIVAL_DUNGEON_DEFENSE_BALANCE.maxCountedTraps,
+          Math.max(1,Math.ceil(floorCount*RIVAL_DUNGEON_DEFENSE_BALANCE.baseTrapsPerFloor*trapWeight)));
+        const generated=rival.dungeonLayoutGenerated===true;
+        const trapCount=generated?Math.max(abstractTraps,Math.floor(number(rival.dungeonTrapCount))):abstractTraps;
+        const metadata={
+          id:site?.id||"dungeon-"+territoryId,tileId:territoryId,name:(rival.name||"Demon Lord")+" Dungeon",
+          ownerDemonLordId:String(rival.id),ownerFaction:"chaos",territoryGroupId:String(group?.id||"main"),
+          groupOverseerVassalId:group?.id==="main"?null:String(group?.overseerVassalId||""),
+          rank:String(rival.rank||"E"),resourceImpact:100,xpZone:true,lootPotential:20,
+          isDemonLordLair:true,dungeonLayoutGenerated:generated,floorCount,estimatedFloorCount:floorCount,
+          trapCount,lairDefensePercent:Math.min(RIVAL_DUNGEON_DEFENSE_BALANCE.lairDefenseCap*100,
+            Math.max(0,floorCount-1)*RIVAL_DUNGEON_DEFENSE_BALANCE.lairDefensePerExtraFloor*100),
+          updatedDay:Math.max(1,Math.floor(number(day,1)))
+        };
+        if(!site){
+          site=registerDungeon(world,{...metadata,rooms:[],dungeon:null});
+          site=state.dungeonSites.find(item=>String(item.tileId)===territoryId&&
+            String(item.ownerDemonLordId||"")===String(rival.id))||site;
+        }else{
+          // Update only strategic metadata; preserve any legacy site layout verbatim.
+          site.ownerDemonLordId=metadata.ownerDemonLordId;
+          site.ownerFaction=metadata.ownerFaction;
+          site.territoryGroupId=metadata.territoryGroupId;
+          site.groupOverseerVassalId=metadata.groupOverseerVassalId;
+          site.rank=metadata.rank;
+          site.isDemonLordLair=true;
+          site.dungeonLayoutGenerated=generated;
+          site.floorCount=floorCount;
+          site.estimatedFloorCount=floorCount;
+          site.trapCount=trapCount;
+          site.lairDefensePercent=metadata.lairDefensePercent;
+          site.updatedDay=metadata.updatedDay;
         }
       }
     }
   }
-
   function processDay(world,engineState,tiles,day,options={}){
     const target=Math.max(1,Math.floor(number(day,1))),state=ensure(world,target);
     world.schedulerSeed=Math.max(1,Math.floor(number(options.seed,number(world.seed,1))));
