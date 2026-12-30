@@ -77,7 +77,7 @@ test("trap detection preserves overall-rank base chances and adds the approved K
     assert.equal(E.trapDetectionBonus({statRanks:{Knowledge:rank}}),bonus,rank+" Knowledge rank");
     assert.equal(E.trapDetectionBonus({stats:{Knowledge:rank}}),bonus,rank+" Knowledge rank in stats");
   }
-  const elfDemonLord={raceChosen:true,race:"elf",stats:{Knowledge:"S"}};
+  const elfDemonLord={id:"player",raceChosen:true,race:"elf",stats:{Knowledge:"S"}};
   assert.equal(E.effectiveDemonLordStatRank(elfDemonLord,"Knowledge"),"SS",
     "the Elf racial Knowledge increase raises base S to effective SS");
   assert.equal(E.trapDetectionBonus(elfDemonLord),45,
