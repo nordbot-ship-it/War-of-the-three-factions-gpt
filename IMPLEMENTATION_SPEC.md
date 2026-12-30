@@ -1,3 +1,48 @@
+## Current task — Named-character portrait rendering (2026-12-29)
+
+**Status:** Approved for implementation in this conversation.
+**Baseline:** latest `main` at `0b68da648f0244f3d1ed04d1e9b54818abab563e`, including the named-character portrait assets added in commit `1ffe8f3fc22539b096fd074337a30726e91a08cd`.
+**Authorization:** The user approved the exact implementation scope below.
+
+### Confirmed requirements
+
+1. Use the portrait images in `assets/creatures/named_characters/` for the matching named story characters only. Match by the existing stable `storyCharacterKey`, never by display name, class, race, or other inferred identity.
+2. Render registered portraits in the dungeon Combat UI anywhere an individual human Adventurer is represented (combat formation/map icon and target/member presentation); preserve existing glyphs and all existing status behavior for non-matching characters.
+3. Replace the placeholder artwork in the Adventuring Parties 20-member roster slots with the corresponding portrait for registered story characters. Keep existing placeholders for all other members and empty slots.
+4. Tang San uses `tang_san_pre50.png` below level 50 and `tang_san_post50.png` from level 50 onward.
+5. Long Haochen uses `long_haochan_pre50.png` both below and from level 50 onward for now. Keep the post-50 filename as a distinct, explicitly configurable mapping entry so adding his future post-50 image requires changing only that configuration value.
+6. Current available portraits:
+   - Vlad Soara — `vlad_soara.png`
+   - Holo William — `holo_william.png`
+   - Cellinia Texas — `cellinia_texas.png`
+   - Lappland Saluzzo — `lappland_saluzzo.png`
+   - Tang San — `tang_san_pre50.png`, `tang_san_post50.png`
+   - Long Haochen — `long_haochan_pre50.png` (temporary post-50 fallback)
+7. Sung Jin-Woo and Ryomen Sukuna remain on the existing placeholder/glyph presentation until their portrait assets are supplied. No other generated Adventurer should receive a portrait merely because their visible name matches a story character.
+8. Implement portrait selection in a small central client-side registry/helper. Keep the rendering changes in the current dungeon UI and load the helper before its UI code executes.
+9. No changes to combat simulation, story-character progression, party membership, save data, save versions, or migration behavior.
+
+### Acceptance criteria
+
+- Each of the six available named identities resolves to exactly the matching asset; unrelated characters and same-name non-story characters resolve to no portrait.
+- Tang San resolves to the pre-50 image at level 49 and the post-50 image at level 50 and above.
+- Long Haochen resolves to the pre-50 image at levels 49 and 50+; the post-50 mapping is a single central configuration value that can be replaced when his art is ready.
+- Combat portraits appear for the named Adventurers while existing downed/defeated/escaped behavior remains correct. Characters without portrait mappings retain their current combat glyphs.
+- Named portrait images appear in party member tiles; ordinary members and empty tiles retain their current placeholders.
+- No persisted fields, save schema/version, world roster logic, or engine combat logic change.
+- Focused automated tests cover identity-only matching, all available filenames, level-50 boundaries, missing-image fallback configuration, and UI integration hooks.
+
+### Planned implementation and validation
+
+- Add `named-character-portraits.js` as the single source of portrait mappings and level selection.
+- Update `dev.html` to use it for combat character rendering and Adventuring Parties member tiles, with CSS sized for both combat formation and roster usage.
+- Update the `index.html` embedded dungeon URL cache key and the helper script URL cache key.
+- Add `tests/named-character-portraits.test.cjs` and include it in the current GitHub Actions test command.
+- Update `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md` after implementation and validation.
+- Preserve all unrelated current-main behavior and existing tests.
+
+---
+
 ## Current task — World battle intelligence reports and witnessed leader reactions (2026-12-29)
 
 **Status:** Approved for implementation; this specification records only the user's current-chat authorization.
@@ -8085,11 +8130,11 @@ The original story-roster implementation temporarily described a separate E-rank
 
 ## Current task — PR #35 recovery: lazy rival dungeon generation, player invasions, and delayed world dungeon raids (2026-12-29)
 
-**Status:** Requirements and implementation plan clarified; gameplay implementation has not started.  
-**Verified baseline:** latest main ref inspected at commit c914b9701ae4712a0de0ab2d3697f3046b4cff03.  
+**Status:** Gameplay implementation is underway on `feature/pr35-full-rival-dungeon-lifecycle-20261229`; this section is the active acceptance scope.  
+**Verified baseline:** latest main commit `43176f149bec87671bd6181dfdf4b465c069e6ae`.  
 **Feature reference:** PR #35, “Add persistent terrain-aware rival dungeon defense foundation.” Treat that branch as a source of ideas and recoverable code only; it is not an implementation baseline.  
 **Authority:** Current main is the approved source of truth. Preserve its existing systems unless this section explicitly authorizes a narrowly scoped change.  
-**Approval gate:** This is a documentation update, not permission to edit gameplay source. Before source edits, present the exact files, behavior, tests, and save impact for explicit user approval.
+**Approval:** User explicitly approved actual gameplay implementation of the full PR #35 recovery scope in this conversation, including source changes, regressions, and persistence constraints. Do not make save-format/version changes or unrelated system replacements.
 
 ### 1. Core architecture — two different kinds of dungeon activity
 
@@ -8222,16 +8267,16 @@ Do not replace or wholesale merge: data/class_catalogue.json.gz.b64, skill-syste
 1. Every new rival Lord has exactly one pending initial construction skip; the skip is consumed once and suppresses that Lord's normal strategic actions only. Other Lords and world processing continue.
 2. Each level gained queues exactly one additional skip and exactly one additional floor. Multiple levels gained in one XP application queue the same number of skips/floors; retries and reloads do not duplicate them.
 3. During a skipped cycle, no ordinary troop recruitment, equipment crafting, currency crafting, intelligence, diplomacy, war, or other ordinary strategic actions execute for that Lord. No ordinary AP is spent or banked.
-4. The scheduler's actual calendar duration for the requested nine-day pause is explicitly verified. No global clock conversion is changed without approval.
+4. Each construction skip consumes one existing nine-global-turn cohort opportunity, equal to three in-game days under the current three-global-turns-per-day clock. No global clock conversion is changed.
 5. Normal rival cycles no longer offer/execute room placement, trap-room placement, wall/corridor placement, special dungeon conditions, lighting setup, or floor expansion. Existing troop, equipment, resource, intelligence, diplomacy, and warfare actions still work.
 6. Before the player's first invasion, an unraided rival has no saved tactical floor/room/tile layout. Its world dungeon target metadata and abstract trap/floor values still work.
 7. First player invasion generates a legal, traversable current-main layout with terrain-appropriate art, the intended routes, correct AP/DP accounting, and canonical current defenders. The generated layout is saved once.
 8. A second invasion without intervening level changes loads the same layout and room positions. Each later level adds one floor without changing prior floors or rerolling prior routes.
 9. Creation and Alchemy progression unlock only the relevant current-main unit/recipe tiers. Defender refresh uses the canonical persistent roster and produces no duplicate Vassals, proxies, or attached units.
 10. Abstract trap count and Demon Lord defensive contribution increase with floor progression and respect the centralized playstyle weighting. Existing +5% per trap / +35% cap remains. The 1.25 generic home-court factor applies only when the attacking party lacks good, current dungeon intelligence; it is removed when the attacking party has thoroughly investigated the dungeon. Any additional floor-scaled Demon Lord lair-defense factor remains distinct from the generic home-court factor.
-11. Trap detection tests prove F/E/D/C/B/A/S Knowledge bonuses of +0/+5/+10/+15/+20/+25/+40, preserve each unit's existing base-rank chance, ignore class/identity/skill labels for the added bonus, and cap at 99%.
+11. Trap detection tests prove F/E/D/C/B/A/S/SS Knowledge bonuses of +0/+5/+10/+15/+20/+25/+40/+45, preserve each unit's existing base-rank chance, ignore class/identity/skill labels for the added bonus, and cap at 99%.
 12. Dungeon intelligence tests prove it affects target discovery/selection and authorized autobattle success inputs, but does not create or reveal the player-facing room layout, hidden mobs, traps, or unsupported facts.
-13. World dungeon assault tests prove a 15–30 day floor-scaled wait, stationary/committed party state, no early outcome application, exactly-once completion, no reroll after reload, and safe handling of duplicate raids.
+13. World dungeon assault tests prove a 7–30 day floor-scaled wait (7 days for one floor, plus one day per additional floor, capped at 30), stationary/committed party state, no early outcome application, exactly-once completion, no reroll after reload, and safe handling of duplicate raids.
 14. Player tactical invasion tests prove three fog states, concealed enemy identity/log data, persistent mapped tiles, current trap behavior, correct roster reconciliation, separate prisoner ownership, restoration of the player's home dungeon/positions, and active-invasion save/recovery.
 15. Existing current-main dungeon, trap, cohort, rival-world-raid, scheduler, diplomacy/intelligence, combat, save/load, and configured regression suites pass. No existing approved main behavior changes outside the explicit scope above.
 
@@ -8254,3 +8299,18 @@ Do not port:
 - stale tests copied from the PR branch.
 
 Use only the PR's useful concepts (route-based layout generation, invasion lifecycle scaffolding, map fog/visibility, and world-map Invade entry) after reworking them around current main.
+
+## Current task — named Adventurer raid test controls (2026-12-30)
+
+**Status:** Approved for implementation in this conversation.
+**Target:** Existing PR #62 branch; no merge to `main` authorized.
+
+### Confirmed requirements
+1. Add development-only controls to the dungeon screen TEST tab.
+2. Add one action that summons **all named Adventurer characters registered in the current world**, not merely the six characters with supplied portrait images, as one hostile raid that opens in the normal combat screen.
+3. Add controls that set every registered named Adventurer to level 50, level 100, or level 1. The chosen level also applies to the next test raid.
+4. Determine the roster from the world's named Adventurer registry, including both Adventurer and government-head registries, deduplicated by character ID. Keep the existing story-character identity fields so portrait resolution remains intact where art exists.
+5. Keep these controls development-only. Do not change normal progression, save formats, migrations, or ordinary generated Adventurers.
+
+
+**Trap-detection SS edge case:** Effective SS Knowledge uses +45 percentage points, exactly five more than S. The regression must cover a race-chosen Demon Lord whose base S Knowledge becomes effective SS.

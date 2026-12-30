@@ -1,3 +1,24 @@
+## 2026-12-30 — Consolidate rival dungeon lifecycle, named Adventurer portraits, and trap detection
+
+**Status:** Integrated the full PR #60 dungeon lifecycle work and PR #62 named-character portrait/test-control work into the PR #58 branch. The consolidation is based on current `main` at `0b68da648f0244f3d1ed04d1e9b54818abab563e`; legacy work is retained as merge parents. No save format/version change, migration, second database, or cloud protocol change.
+
+### Implemented and synchronized
+- Rival dungeon construction pauses, separate construction AP, lazy legal-layout generation, persistent first-invasion geometry, floor progression, player tactical invasions and three-state fog, metadata-only lairs, and delayed 7–30-day autonomous assault settlement are carried over from PR #60.
+- Named-character portraits by stable `storyCharacterKey`, Tang San's level-50 portrait switch, Long Haochen's current portrait mapping, and TEST-tab controls to summon every named Adventurer and set their levels to 50, 100, or 1 are carried over from PR #62.
+- Passive trap detection remains Knowledge-only. Effective SS Knowledge now receives **+45 percentage points** (the S bonus plus the requested additional five points). The regression uses an Elf Demon Lord with base S Knowledge and verifies that the racial increase produces effective SS and a +45 trap bonus.
+- The rival integration regression now asserts that the world-autoresolved battle is snapshotted on arrival, held for seven days for a one-floor site, and settled from the stored result at the completion day without a second battle roll.
+- The named-portrait regression file is included explicitly in the GitHub Actions test command.
+
+### Actual validation records
+- PR #60 head `fbac9b1c7b54d977c3c74c474b7e9fb027ed67d8`, Actions run [52685702127](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52685702127): JavaScript syntax checks passed; 686 / 688 tests passed. The two failures were the Aura Knight finisher assertion and the strategic integration assertion that expected same-day settlement. The Aura Knight assertion also failed on contemporaneous main run [52686180293](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52686180293).
+- PR #62 head `5680ebe5d9253431f7bc42d9ddc4ca3f0f2c1dc6`, Actions run [52688553668](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52688553668): both JavaScript syntax checks passed; 690 / 690 tests passed on that separate branch.
+- The combined branch changes described above were not rerun after consolidation. No all-green claim is made for the combined tree; the recorded runs above are the actual observed results.
+
+### Save impact
+Additive use of the existing unified Demon Lord record, existing raid scheduler operation state, existing player intelligence dossier, and existing named-character registries. No save-schema/version migration, destructive conversion, new database, or cloud-save protocol change.
+
+---
+
 ## 2026-12-29 — World-battle intelligence reports and witnessed leader reactions
 
 **Status:** Implemented and merged into `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
@@ -2670,4 +2691,31 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 - DESIGN_DECISIONS.md: updated the durable 7–30 day duration, intelligence-based removal of the generic 1.25 home-court factor, and three-day construction skip rule. Correction commit: 91029540c8d81443340b7238484f8b62f23bb9d3.
 
 **Implementation boundary**
-- This remains documentation/specification work only. Do not modify gameplay source or PR #35 from this log update. The normal source-change proposal and explicit approval gate still applies.
+- This was the original planning-only documentation entry before the user's later explicit approval of source implementation. It is superseded by the implementation entry below; current gameplay work is tracked on `feature/pr35-full-rival-dungeon-lifecycle-20261229`.
+
+
+---
+
+## 2026-12-29 — Rival Demon Lord dungeon construction, lazy layouts, invasions, delayed assaults, and Knowledge-only trap detection
+
+**Status:** Gameplay source and regression tests are committed on `feature/pr35-full-rival-dungeon-lifecycle-20261229`; pull-request validation remains pending. No save-format/version change, migration, or new database.
+**Verified baseline:** `main` at `43176f149bec87671bd6181dfdf4b465c069e6ae`.
+**Approval:** User explicitly approved the full gameplay implementation in this conversation.
+
+### Implemented gameplay
+
+- `demon-lord-simulation.js`: each new Lord receives one initial construction skip. A skip consumes that Lord's nine-global-turn cohort opportunity (three in-game days) and credits construction AP separately, with no normal strategic actions during the skip.
+- `rival-runner.js`: each actual level gained queues one further skip and one floor. A completed skip advances at most one pending floor. Unraided Lords persist compact construction metadata; generated geometry lives on the same unified Demon Lord record and is hydrated back into the runtime simulation.
+- `engine.js`: ordinary rival turns cannot place rooms, floors, special conditions, or lighting. First player invasion generates a legal layout through current-main room costs/placement rules, AP/DP limits, actual territory terrain, three traversable route sets, and the canonical roster. Re-entry reuses geometry. Each consumed level-up skip appends at most one floor. Trap detection uses Knowledge only. World defense preserves the existing +5% per counted trap/+35% cap, makes generic home-court conditional on thoroughly current intelligence, and adds a separate floor-scaled lair factor.
+- `world-raid-scheduler.js`: rival lairs are metadata-only before invasion. It reuses the existing confidence/freshness intelligence gate; a qualifying current dossier at depth 5 is marked thoroughly current. Autonomous world dungeon assaults snapshot one autobattle result and commit the party for `min(30, 7 + max(0, floorCount - 1))` in-game days. The result is reused at completion; duplicate assaults queue.
+- `index.html`: adds a world-map Invade action for a rival dungeon already discovered in the player's existing dossier. It loads the unified Lord record, creates or reuses the layout, launches tactical combat, persists the rival layout/roster result, and restores the player's saved dungeon session. Actual territory terrain is supplied to rival generation.
+- `dev.html`: player invasion maps have visible, mapped-but-not-visible, and unexplored states. Mapped tiles stay in the player's existing dungeon intelligence dossier. Unseen enemies, target/inspection data, battle-context identities, combat-log names, and unrecognized traps are hidden until observed. Capture UI is suppressed in rival invasions to avoid mixing prisoner ownership.
+- Current-main regressions cover construction skips and separate AP credit, one-floor-per-skip lazy progression and route invariants, Knowledge-only trap detection, separate home-court/trap/floor defense factors, and the 7–30-day assault delay/snapshot/reuse lifecycle. Legacy tests were updated to respect the initial construction skip, no normal-turn room placement, and delayed rival roster settlement.
+
+### Persistence and compatibility
+
+Construction counters/credits and the player-facing layout are additive properties on the existing unified Demon Lord record. Pending world assaults remain in the existing scheduler operation state. Player-mapped tiles remain in the existing dungeon intelligence dossier. Rival simulation placeholder geometry is omitted from compact simulation saves and safely recreated on load. Legacy layout fields are not destructively removed. No save-format/version, IndexedDB/cloud protocol, migration, or parallel roster/database change is made.
+
+### Validation
+
+The first CI run had 5 test failures; after the legacy tests were updated, the remaining 3 failures were caused by the scheduler file being omitted from the branch tree. A final consolidated tree restores the scheduler and corrects its player-dungeon exclusion predicate. The latest observed PR #60 Actions run was `52685702127`: both JavaScript syntax checks passed; the configured suite reported 686 passed / 688 total. The two failures were the Aura Knight finisher assertion (also failing on contemporaneous main run `52686180293`) and the strategic lifecycle assertion that expected immediate battle settlement rather than the required seven-day delayed assault. The delayed-settlement assertion is corrected in the consolidated branch. PR #62's latest separate-branch run `52688553668` passed syntax checks and 690 / 690 configured tests. These are historical results; the consolidated tree has not been rerun and is not represented as green.
