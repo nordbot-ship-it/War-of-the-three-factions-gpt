@@ -1,6 +1,6 @@
 ## Current task — Long Haochen uses canonical C-rank Knight; verify protection for all eight story characters (2026-12-29)
 
-**Status:** Requirements documented first on `fix/story-roster-knight-and-protection-coverage-20261229`; gameplay implementation awaits approval of the exact change set below.
+**Status:** Implemented on `fix/story-roster-knight-and-protection-coverage-20261229`; PR #57 is open and configured CI validation is pending. The user approved the exact gameplay change set before implementation.
 **Baseline:** latest `main` at `35093e194068794a9ebea5f5b309b355e96765a2`.
 **Requirements source:** User's explicit correction: Long Haochen should use the existing C-rank Knight, and the separate E-rank story-only Knight should be removed; the full story-character roster must receive first-year autobattle protection.
 
