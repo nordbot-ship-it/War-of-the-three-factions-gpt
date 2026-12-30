@@ -76,6 +76,26 @@ test("urgent rescue auto-assignment selects a high-ranking available party and f
  assert.equal(B.ensureBreedingState(state).gestations[0].status,"gestating","the raid does not prematurely cancel gestation before rescue succeeds");
 });
 
+
+test("a Demon Lord owner records forced-breeding intel in its existing prisoner dossier",()=>{
+ const state=createState(),prisoner=addCapturedHuman(state);
+ state.player.id="original-lord";
+ prisoner.originalOwnerType="demonLord";prisoner.originalOwnerId="original-lord";prisoner.originalOwnerName="Original Lord";
+ const gestation=B.startHybridGestation(state,{type:"prisoner",id:prisoner.id},{type:"player",id:"player"},E);
+ const incident=B.ensureBreedingState(state).incidents[0];
+ incident.originalOwnerType="demonLord";incident.originalOwnerId="original-lord";
+ incident.responsibleDemonLordId="captor-lord";
+ gestation.ownerDemonLordId="captor-lord";
+ const discovered=B.discoverForcedBreedingForDemonLord(state,"original-lord",prisoner.id,E);
+ assert.ok(discovered);
+ const dossier=state.world.intelligence.demonLord.dossiers.prisoners[prisoner.id];
+ assert.ok(dossier?.facts.some(fact=>fact.key==="forced_breeding_incident"));
+ assert.equal(B.discoverForcedBreedingForDemonLord(state,"original-lord",prisoner.id,E),null);
+ const relation=E.getRelationship(state,"original-lord","captor-lord");
+ assert.ok(relation.trust<50);
+ assert.ok(E.getDiplomacyRelation(state,"original-lord","captor-lord")!==undefined||state.world.diplomacy.fearRelations);
+});
+
 test("nonhuman captive discovery does not create the human-country urgent rescue mission",()=>{
  const state=createState(),country=state.world.order.namedAdventurers.countries["test-country"];
  const prisoner={id:"captured-slime",capturedFromId:"slime-target",name:"Captured Slime",status:"prisoner",
