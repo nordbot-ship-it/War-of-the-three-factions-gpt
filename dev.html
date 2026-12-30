@@ -156,7 +156,7 @@
 <script src="named-story-character-roster.js?v=adventurer-progression-20261230-1"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;
-let embeddedMode=window.parent!==window,embeddedInitialized=false,state=null,debugNamedCharacterLevel=null,selectedDemonLordRace='human',tab='dungeon',selected={x:2,y:2},selectedDungeonFloorId='floor-1',selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='',selectedSummonTile=null,combatMenu='',combatPartyTab='party',combatSummonCount=1,selectedInspectEnemyId='',inspectDetailOpenId='',inspectDetailTab='gear',message='',alchemyMenu='',alchemyView='alchemy',vaultDeleteItemId='',vaultDeleteAmount='all',vaultActionType='delete',gearRank='F',gearMaterial='Unique',gearPiece='Helmet',gearAmount=1,itemRank='E',itemType='Resource',itemPiece='Zenny',itemAmount=1,weaponRank='F',weaponMaterial='Unique',weaponPiece='Dagger',weaponAmount=1,vassalCeremony=null,vassalCeremonyCloseTimer=null,vassalProcessTargetId="",vassalProcessResult=null,pendingDemonLordSurrenderOffer=null,pendingDemonLordSurrenderError="",debugInfiniteAPEnabled=false,debugIntelPendingRequestId=null,debugIntelRequestSequence=0;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let embeddedMode=window.parent!==window,embeddedInitialized=false,state=null,selectedDemonLordRace='human',tab='dungeon',selected={x:2,y:2},selectedDungeonFloorId='floor-1',selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='',selectedSummonTile=null,combatMenu='',combatPartyTab='party',combatSummonCount=1,selectedInspectEnemyId='',inspectDetailOpenId='',inspectDetailTab='gear',message='',alchemyMenu='',alchemyView='alchemy',vaultDeleteItemId='',vaultDeleteAmount='all',vaultActionType='delete',gearRank='F',gearMaterial='Unique',gearPiece='Helmet',gearAmount=1,itemRank='E',itemType='Resource',itemPiece='Zenny',itemAmount=1,weaponRank='F',weaponMaterial='Unique',weaponPiece='Dagger',weaponAmount=1,vassalCeremony=null,vassalCeremonyCloseTimer=null,vassalProcessTargetId="",vassalProcessResult=null,pendingDemonLordSurrenderOffer=null,pendingDemonLordSurrenderError="",debugInfiniteAPEnabled=false,debugIntelPendingRequestId=null,debugIntelRequestSequence=0;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function humanIcon(e){
  const portrait=window.GameNamedCharacterPortraits?.getPortraitPath(e);
  if(portrait&&!["defeated","escaped"].includes(e.status)){
@@ -1155,7 +1155,6 @@ function setAllNamedTestCharacterLevels(level){
  const applyTestLevel=window.GameNamedStoryCharacterRoster?.applyTestLevel;
  if(typeof applyTestLevel!=="function")throw new Error("Named-character progression helper is unavailable.");
  for(const character of characters)applyTestLevel(character,level);
- debugNamedCharacterLevel=level;
  message='Set '+characters.length+' named Adventurers to level '+level+'.';
  render();publishState();
 }
@@ -1168,11 +1167,10 @@ on('debugNamedRaid',()=>{
    if(state?.combat?.active)throw new Error('A combat encounter is already active.');
    const registry=state?.world?.order?.namedAdventurers||{};
    const registeredStoryCount=Object.keys(registry.storyCharacters||{}).length;
-   const roster=window.GameNamedStoryCharacterRoster?.createRaidSnapshots(registry,debugNamedCharacterLevel)||[];
+   const roster=window.GameNamedStoryCharacterRoster?.createRaidSnapshots(registry,null)||[];
    if(!roster.length)throw new Error('No named story characters are registered in this world yet.');
    if(roster.length!==registeredStoryCount)throw new Error('One or more registered story-character identities could not be resolved safely. No raid was started.');
    E.startCombat(state,'Named Story Character Test Raid',{adventurers:roster,partySize:roster.length});
-   debugNamedCharacterLevel=null;
    message='Summoned '+roster.length+' named story characters as a hostile raid.';
    tab='combat';initializeBattleAgent();render();
   }catch(error){notify(error?.message||String(error));}
