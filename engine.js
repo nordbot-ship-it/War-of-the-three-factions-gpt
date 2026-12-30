@@ -7528,10 +7528,21 @@ function blockRatingFor(unit,category="melee") {
     return Math.max(0,INTEL_RANKS.indexOf(rank));
   }
   function counterIntelInvestment(member,stat="Knowledge"){
-    const values=[member?.statInvestment?.[stat],member?.statInvestments?.[stat],member?.statPointInvestment?.[stat],
-      member?.investment?.[stat],member?.statProgress?.[stat]?.investedPoints,member?.statProgress?.[stat]?.pointsInvested];
-    for(const value of values){const n=Number(value);if(Number.isFinite(n)&&n>0)return Math.min(100,n);}
-    return 0;
+    const key=String(stat||"Knowledge").toLowerCase();
+    const pools=[member?.statPoints,member?.statProgress,member?.statInvestment,member?.statInvestments,
+      member?.statPointInvestment,member?.investment,member?.allocatedStats,member?.attributes,member?.stats];
+    const values=[];
+    for(const pool of pools){
+      const value=pool?.[stat]??pool?.[key];
+      if(value!==""&&Number.isFinite(Number(value))&&Number(value)>0)values.push(Number(value));
+    }
+    for(const nested of [member?.statProgress?.[stat],member?.statProgress?.[key]]){
+      if(nested&&typeof nested==="object"){
+        for(const field of ["investedPoints","pointsInvested","points","value"])if(Number.isFinite(Number(nested[field]))&&Number(nested[field])>0)values.push(Number(nested[field]));
+      }
+    }
+    for(const field of ["knowledgeSPLevel","knowledgeSP","knowledgeLevel"])if(Number.isFinite(Number(member?.[field]))&&Number(member[field])>0)values.push(Number(member[field]));
+    return values.length?Math.min(100,Math.max(...values)):0;
   }
   function counterIntelPartyMembers(s,party){
     const registry=ensureOrderSystems(s).namedAdventurers;
