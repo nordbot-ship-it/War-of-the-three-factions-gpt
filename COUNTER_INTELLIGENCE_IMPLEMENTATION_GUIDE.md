@@ -1,10 +1,11 @@
 # Counter-intelligence, covert operations, and misinformation — implementation guide
 
-**Status:** Approved design requirements recorded for a future gameplay implementation. This file is a standalone handoff for an agent who has not read the design conversation.
-**Documentation baseline:** `main` at `43176f149bec87671bd6181dfdf4b465c069e6ae` (2026-12-29/30 repository head).
-**Implementation status at baseline:** The existing intelligence foundation is implemented; the strategic counter-intelligence, agent exposure/capture/turning, and misinformation systems described here are not implemented.
-**Branch rule:** Gameplay implementation must be done on a separate PR branch based on the latest `main`. Do not merge that PR to `main` without a separate explicit instruction.
-**Scope of this documentation change:** Requirements only. No gameplay source, save data, balance values, or runtime behavior are changed by adding this guide.
+**Status:** Requirements approved; gameplay implementation is in progress on PR #61. This file remains the standalone handoff for an agent who has not read the design conversation.
+**Implementation branch:** `docs/counter-intelligence-implementation-guide-20261230` (PR #61, targeting `main`, draft, not merged).
+**Implementation baseline:** `main` commit `0b68da648f0244f3d1ed04d1e9b54818abab563e`, merged into the working branch before gameplay implementation.
+**Existing foundation:** The ordinary intelligence/report/dossier, guild wallet, timed-operation, Adventurer registry, Vassal, prisoner, and rival-Demon-Lord pipelines were already implemented. The new strategic counter-intelligence, exposure/capture/turning and misinformation layers are being added on this branch.
+**Branch rule:** Continue implementation on this PR branch or a successor implementation branch. Do not merge to `main` without a separate explicit user instruction.
+**Save scope:** New fields are additive inside existing country/Demon Lord intelligence and operation state. No schema/version bump, migration, or cloud-save protocol change is planned.
 
 ---
 
@@ -288,7 +289,7 @@ The Vampiric Demon Lord race must be the strongest of the Demon Lord races at in
 
 Preserve the Vampiric race's existing conditional Body/Magic racial effects. Do not remove or rewrite them to make room for Knowledge. The Vampiric Knowledge adjustment should make its effective Knowledge superior to other Demon Lord race profiles for otherwise equal stat investment, while respecting the existing rank/SS rules and not adding another stat/resource system.
 
-**Unresolved numerical tuning:** The user specified the relative goal (Vampiric is best at intelligence through Knowledge-rank adjustment) but did not approve an exact number of rank steps. A previous assistant suggested +2 effective ranks, but that numeric value was not expressly approved. Before gameplay edits, the implementation proposal must state the exact canonical base-rank/racial-rank adjustment it recommends and how it compares with the Elf's existing +1 Knowledge race bonus. Do not misrepresent the unapproved +2 suggestion as a confirmed rule. The source implementation must use the existing canonical Demon Lord stat-rank path, not a hidden multiplier that applies only to intelligence calculations.
+**Implemented balancing value on PR #61:** Vampiric receives +2 effective Knowledge rank steps through the existing canonical Demon Lord race-stat profile. The race's current conditional Body/Magic effects remain unchanged. This is stronger than Elf's existing +1 Knowledge racial bonus. Effective ranks remain clamped by the existing canonical stat-rank/SS rules; no covert-intelligence-only multiplier is used.
 
 ---
 
@@ -384,3 +385,92 @@ Likely source integration points include `engine.js`, current guild/adventurer a
 Before changing gameplay code, the implementing agent must provide the user the exact proposed source/test file set, behavior, test plan, balance constants requiring judgment, PR branch, and save impact for approval. Update this guide/spec if the approved implementation plan changes a requirement. Implement and validate only on a separate PR branch. Do not merge.
 
 No gameplay code or tests are changed by this specification/guide PR.
+
+
+---
+
+## 15. Implementation snapshot on PR #61 (2026-12-30)
+
+This section records the actual current branch behavior and supersedes earlier statements in this guide that described these systems as entirely future work. Keep the status accurate as code/tests evolve.
+
+### Engine entry points added
+
+- `vassalCanPassAsHuman(vassal)`: resolves the canonical creature definition and requires both anatomy flags.
+- `getCountryCounterIntelligenceProfile(state, countryId)` and `getDemonLordCounterIntelligenceProfile(state)`: derive aggregate defender capabilities on demand.
+- `startOrderCounterIntelligenceMission` / `startDemonLordCounterIntelligenceMission`: guild-funded national jobs or Vassal/AP/Zenny/ration Demon Lord jobs.
+- `startOrderMisinformationOperation` / `startDemonLordMisinformationOperation`: timed, funded misinformation dispatches.
+- `resolveCounterIntelligenceDetection`: a single five-factor roll and one of five terminal outcomes. It writes a compact exposure only when the outcome is not Unknown.
+- `resolveCounterIntelAgentAction`: capture, execution, interrogation, release and double-agent actions, each with preconditions and attempt results.
+- `getCounterIntelligenceDashboard`: existing-owner status/profile/report UI data.
+- `intelligenceFactSensitivity` / `applyIntelligenceProtectionToFacts`: filter high-sensitivity facts without replacing the Knowledge-derived report depth.
+- Existing `tickIntelOperations` now dispatches the new objective types through the existing due-turn pipeline; normal turn advancement calls the same tick.
+- Rival Demon Lord strategic actions can choose counter-intelligence and paid misinformation when an eligible Vassal, AP, Zenny and rations are available.
+
+### Actual detection math
+
+For rank index F=0 through S=6, the opposed component differences are:
+
+`knowledgeDiff = agentKnowledgeIndex - defenderKnowledgeIndex`
+
+`disguiseDiff = disguiseQuality - investigation`
+
+`stealthDiff = stealthCapability - surveillance`
+
+`experienceDiff = agentExperience - counterIntelligenceExperience`
+
+`methodDiff = infiltrationMethodCapability - localSecurity`
+
+The centralized score is:
+
+`score = knowledgeDiff*8 + disguiseDiff*0.28 + stealthDiff*0.28 + experienceDiff*0.22 + methodDiff*0.22`
+
+The absolute score divided by 60 (clamped to 0–1) linearly interpolates between the neutral and extreme distributions:
+
+| Outcome | Neutral | Overwhelming agent advantage | Overwhelming defender advantage |
+|---|---:|---:|---:|
+| Unknown | 40% | 97% | 0.05% |
+| Suspicious Activity | 30% | 2.5% | 0.15% |
+| Agent Identified | 17% | 0.4% | 1.5% |
+| Employer Identified | 8% | 0.08% | 8.3% |
+| Network Exposed | 5% | 0.02% | 90% |
+
+These are centralized tuning values, not a per-country progression tracker. One roll occurs per applicable completed agent operation. Days 1–60 suppress human-country detection of Demon Lord covert operations; normal human scouting is not suppressed. Demon Lord detection of human covert operations remains active from Day 1.
+
+### Actual country-wide aggregation
+
+An active country counter-intelligence operation contributes approximately:
+
+`12 + partyKnowledgeIndex*5 + partyOverallRankIndex*3 + min(12, averageKnowledgeInvestment*0.5)`
+
+The country score adds completed experience and bounded investigation/surveillance/local-security bonuses, then clamps to 0–100. Defender Knowledge is derived from the national leader and active-party Knowledge, with experience progression. Investigation, surveillance and local security are derived centrally from that score, national Knowledge/security and the relevant capability bonuses. No tile-level assignments or scans are stored.
+
+Demon Lord defensive profiles use active Vassal assignments, Demon Lord Knowledge, counter-intelligence experience, existing trap counts/floors and bounded bonuses. The current local Demon Lord profile is authoritative; foreign target snapshots can supply the target Lord's Knowledge/experience/security inputs to an Adventurer operation.
+
+### Mission costs and completion rewards
+
+- Human counter-intelligence: only Day 61+; guild wallet pays. Default copper-equivalent price is `250 + durationDays*125 + guild mission rank surcharge`, converted to the guild denomination by existing helpers. Duration is 1–14 days (UI offers 2/3/5/7).
+- Demon Lord counter-intelligence: Day 1+; loyal, available, level-10+ Vassal; AP `8 + floor(durationDays/2)`; Zenny `35 + durationDays*15`; two rations per day.
+- Demon Lord misinformation: requires AP (default 10), Gold/Silver/Copper (default `75 + durationDays*25`), two rations per day, and a loyal available level-10+ Vassal.
+- Human misinformation: only Day 61+; requires an active home-country party and guild wallet; default copper-equivalent cost `500 + durationDays*200`.
+- Completion uses Knowledge outcome/depth and grants `experienceGain = clamp(2 + level + floor(durationDays/2), 2, 12)`; capability increment uses `scale = clamp(4 + level*2 + floor(durationDays/2), 5, 22)`. Identify Spies/Investigate Suspects improve investigation; Hunt Informants/Intercept Agents improve surveillance; Protect Intelligence increases fact protection; Intercept Agents also improves local security; Plant Double Agents increases double-agent experience.
+- Interception of a fully exposed misinformation network marks the operation intercepted and does not deliver the false claim. Other outcomes permit delivery as an explicitly false, unverified, confidence-rated claim. A delivered claim is written to the recipient's existing report and relevant country/Demon Lord dossier; it does not overwrite source truth.
+
+### Actual agent action math and restrictions
+
+- Capture chance: `clamp(50 + (defenderBodyRankIndex - agentBodyRankIndex)*11, 5, 95)`. ORDER Adventurers caught spying against a Demon Lord receive an additional very-low cap (1–8%) so their capture/prisoner outcome is rare.
+- Execution can only be attempted after capture; chance `clamp(60 + bodyDifference*7, 10, 95)`. Successful Vassal death uses the canonical Vassal death lifecycle.
+- Interrogation is an attempt. Success chance is `clamp(50 + KnowledgeAdvantage*10, 5, 95)`; information depth/confidence comes from the existing `intelligenceKnowledgeOutcome`. Identity is shallow; Knowledge rank, affiliation, employer and operation details are included only when the resolved depth supports them.
+- Human countries cannot turn a Vassal. They can turn eligible human agents into double agents. Demon Lords can turn only an already recruited human double agent into a Vassal and only if capacity exists. Neutral human cooperation without Vassal status is a separate 12% chance.
+- A turned/captured human is removed from the old party; a released human can return to the original party if there is room. Double-agent status is persisted on the character.
+
+### Actual information protection tiers
+
+Fact sensitivity 0 is generic, 1 is ordinary strength/rank/leader/population, 2 is military composition/forces, 3 is precise location/plans/reinforcements/Vassal command data, and 4 is hidden traps/secrets/hidden dungeon defenses. Protection score removes one highest sensitivity tier for each 25 points: 0 permits tiers 0–4; 25 permits 0–3; 50 permits 0–2; 75 permits 0–1; 100 permits only tier 0. Knowledge report depth remains separately Knowledge-derived.
+
+### Known integration boundaries to verify before closing the PR
+
+- The country UI and local Demon Lord UI expose the new missions and captured-agent actions. Ordinary Adventurer scouting has a Day-1 target selector including Demon Lord.
+- Rival Demon Lord CI and misinformation decisions use the current per-Lord simulated engine state and existing unified-record/cohort persistence. Re-run end-to-end rival cohort/save-load tests after the final code changes.
+- For a foreign rival Lord reached only through an external snapshot, the detection formula can use that snapshot, but confirm whether its newly generated exposure is copied back through the rival unified-record bridge. Do not claim that foreign rival exposure persistence is complete until this is verified.
+- No database/schema/version migration or cloud-save protocol change is present.
+- The configured GitHub Actions run must be green on the latest PR head before marking this implementation verified. Earlier successful runs predate the most recent updates and do not certify the current head.
