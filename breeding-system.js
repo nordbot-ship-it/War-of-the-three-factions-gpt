@@ -147,8 +147,10 @@
   const race=normalizeRace(source.race||source.raceFamily||source.species||"human");
   let combatProfile=source.baseCombatProfile?JSON.parse(JSON.stringify(source.baseCombatProfile)):{};
   if(type==="vassal"&&engine?.vassalCombatStats){
-   const stats=engine.vassalCombatStats(source);
-   combatProfile={hp:stats.hp,damage:stats.damage,speed:stats.speed,range:stats.range,size:stats.size,role:stats.role};
+   const stats=engine.vassalCombatStats(source),base=source.baseCombatProfile||{};
+   combatProfile={hp:Number(base.hp||stats.hp),damage:Number(base.damage||stats.damage),
+    speed:Number(base.speed||stats.speed),range:Number(base.range||stats.range),
+    size:normalizeSize(base.size??stats.size),role:base.role||stats.role};
   }
   if(type==="player"){
    combatProfile={hp:Number(source.maxHp||source.hp)||100,damage:Number(source.damage)||5,speed:Number(source.baseSpeed||source.speed)||10,range:Number(source.range)||1,size:Number(source.size)||1,role:source.role||"melee"};
@@ -180,7 +182,7 @@
    prisonerId:prisoner?.id||null,
    capturedFromId:prisoner?.capturedFromId||source.capturedFromId||null,
    isCaptured:!!prisoner||type==="unit",
-   displayRace:String(source.displayRace||source.title||source.name||race.replace(/_/g," ")),
+   displayRace:String(source.displayRace||source.title||source.characterTitle||race.replace(/_/g," ")),
    sourceSnapshot:JSON.parse(JSON.stringify(source))
   };
  }
