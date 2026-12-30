@@ -1,3 +1,35 @@
+## 2026-12-29 — World-battle intelligence reports and witnessed leader reactions
+
+**Status:** Implemented on feature branch; validation pending.
+**Baseline:** `main` at `928c1c2381cb4b14409a144961587ed66846f34e`.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “World battle intelligence reports and witnessed leader reactions”.
+**User authorization:** User approved only these two additive integrations and explicitly required all other `main` systems to remain unchanged. User also explicitly prohibited transferring PR #19 regression tests.
+
+### Implemented
+
+- Reused the existing `GameEngine.resolveWorldRaidBattle` result; the full world autoresolver, its battle/progression/casualty rules, and the operation's existing `battleReport` remain authoritative.
+- Added an idempotent owner-perspective report path through `addOrderIntelReport` and `addDemonLordIntelReport`. Surviving country sides write to their one existing country report/dossier store; the player Demon Lord writes to the existing Demon Lord store; rival Demon Lord reports are persisted into the participating Lord's existing simulation save.
+- World-battle facts update the existing opponent dossier. Directly witnessing a Demon Lord records `demon_lord_identity` and the visible encounter facts, allowing existing country target-mark synchronization to consume the report.
+- Added directional reactions through the current Trust/Bond relationship records and separate Fear store. Ordinary battles have restrained Trust effects; Bond changes only on a catastrophic loss or national-leader death. A country that witnesses a physically present Demon Lord always gains Fear toward that Demon Lord, regardless of the winner.
+- Added a narrow, independently authored `tests/world-battle-intelligence.test.cjs`; no PR #19 test file or regression case was transferred. Added this test file to the existing CI test command.
+
+### Files changed
+
+- Runtime: `engine.js`, `world-raid-scheduler.js`, `index.html`.
+- New tests: `tests/world-battle-intelligence.test.cjs`.
+- CI: `.github/workflows/tactical-skill-ai.yml`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this log.
+
+### Compatibility and scope
+
+No save schema/version, IndexedDB schema, cloud-save protocol, migration, or destructive save rewrite was introduced. Report/dossier data is additive within the current intelligence stores; relationship changes use the existing directional records. No change was made to formal war/peace state, expedition duration/cooldown, route hostility rules, combat resolution, XP/veterancy, or other world systems.
+
+### Validation
+
+- Pending final PR-head syntax and automated test run. Record exact passing/failing totals and merge reference here after CI completes.
+
+---
+
 ## 2026-12-29 — Correct Long Haochen to canonical Knight and verify protection for all story characters
 
 **Status:** Implemented and merged into `main` through PR [#57](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/57), merge commit `dc58ed359202a2ad10734e1bcbb21d513ed9d08a`.
