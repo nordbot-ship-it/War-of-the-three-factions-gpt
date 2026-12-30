@@ -8300,6 +8300,55 @@ Do not port:
 
 Use only the PR's useful concepts (route-based layout generation, invasion lifecycle scaffolding, map fog/visibility, and world-map Invade entry) after reworking them around current main.
 
+
+---
+
+## New task: Strategic counter-intelligence, covert agents, and misinformation — requirements handoff (2026-12-30)
+
+**Status:** Gameplay implementation is in progress on PR #61's separate branch; not merged to main. The implementation snapshot and formulas are recorded in COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md, Section 15. This task is separate from the earlier intelligence-market implementation and its historical explicit non-goals.
+**Requirements source:** User's counter-intelligence design and clarification: human/ORDER ordinary dungeon/Lord scouting and investigation remain available from Day 1; only human counter-intelligence and human misinformation operations are restricted through Day 60.
+**Current-main baseline:** `43176f149bec87671bd6181dfdf4b465c069e6ae`.
+**Standalone implementation guide:** [COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md](COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md).
+
+### Critical opening-period distinction
+
+- Human/ORDER countries may continue ordinary Adventurer scouting/investigation of dungeons, Demon Lords, their known territories/armies/parties/Vassals, and other normal intelligence targets from Day 1. Existing `startAdventurerIntelOperation` scouting and existing dungeon exploration paths must not be disabled by the 60-day rule.
+- Human/ORDER countries cannot assign parties to the new counter-intelligence aggregate, run anti-Demon-Lord counter-espionage jobs, or run misinformation operations through Day 60. These operations unlock on Day 61.
+- Demon Lords may run counter-intelligence from Day 1.
+- During Days 1–60, ordinary human scouting may discover legitimate observable Demon Lord/dungeon facts, but it must not automatically reveal that a Demon Lord is conducting covert intelligence operations. Do not leak covert Vassal dispatch/target/result into public event feeds or turn ordinary scouting into a counter-intelligence detection roll.
+- Use in-game `meta.day` and test Day 60 versus Day 61. Do not gate all human intelligence/scouting behind Day 61.
+
+### Confirmed behavior requirements
+
+1. Human-disguise infiltration requires the agent's canonical creature definition to have both `isHumanoid === true` and `canUseWeapons === true`. A helmet/disguise cannot make a non-humanoid eligible. Dark Elf is the existing fallback humanoid and must be available to any Demon Lord race pool that otherwise lacks a qualifying humanoid; do not duplicate its catalogue entry or change unrelated summon/combat rules.
+2. Resolve detection with one opposed roll using all five pairs: agent Knowledge vs defender Knowledge; disguise quality vs investigation capability; stealth capability vs surveillance capability; agent experience vs counter-intelligence experience; infiltration method vs local security.
+3. Detection outcomes are Unknown, Suspicious Activity, Agent Identified, Employer Identified, and Network Exposed. Strong agents should overwhelmingly yield Unknown; overwhelmingly strong defenses should overwhelmingly yield Network Exposed. Use centralized tunable probabilities. Do not store progressive exposure stages or a per-Lord/per-country exposure history.
+4. Human Adventurer parties take counter-intelligence jobs through guilds. Their number, Knowledge rank and Knowledge stat investment, overall party rank, and completed counter-intelligence experience contribute to a country-wide aggregate. Missions have their own costs, durations and Knowledge outcomes. There is no per-tile security/party/mission tracking.
+5. Counter-intelligence jobs include Identify Spies, Investigate Suspects, Protect Intelligence, Hunt Informants, Intercept Agents, and Plant Double Agents. Jobs update the national counter score, investigative experience and/or information protection through bounded mission results.
+6. Exposure actions are attempts, not automatic success. Body is the primary stat for capture resistance. Knowledge is the primary stat for interrogation success and information depth/quality; reuse `intelligenceKnowledgeOutcome` and existing prisoner/report systems.
+7. Human factions can never turn a Demon Lord Vassal into a double agent. They can attempt to turn human agents. Demon Lords can turn a human double agent into a Vassal only when a Vassal slot is available. ORDER agents should never work with Demon Lords unless converted into Vassals; Neutrals may work for Demon Lords without Vassal status but at low probability. ORDER Adventurers captured while spying for a Demon Lord should be very rare.
+8. Misinformation can deceive in either direction, including exaggerating strength after losses or falsely claiming weakness to bait an attack. Demon Lord misinformation requires AP, currency, and an eligible Vassal. Human misinformation is blocked through Day 60 and available Day 61. False claims are stored as sourced, confidence-rated claims in the recipient's existing intelligence store and must not overwrite true source facts or verified recipient facts.
+9. Vampiric Demon Lords must be best at intelligence through Knowledge-rank adjustments, preserving their existing conditional Body/Magic effects. The user has not specified an exact numerical Knowledge-rank delta. A prior assistant suggestion of +2 rank steps is not an approved numeric rule; state the proposed rank change explicitly for approval before gameplay edits.
+
+### Architecture, performance, and compatibility
+
+- Keep one Demon Lord intelligence owner store and one authoritative intelligence dossier/report store per country. Guilds are funding/collection channels of the country, not separate report/dossier owners.
+- Use country-wide aggregate counter-intelligence; no per-tile surveillance/counter assignments, no every-turn tile scans, and no progressive exposure record per Lord/country pair.
+- Reuse existing timed intelligence operations, guild wallets, Vassal/AP/logistics, prisoner custody/interrogation, report provenance/freshness, bounded report/dossier limits, and rival unified-record/cohort lifecycle.
+- Persist only compact active operations, country-level aggregate/experience, bounded claims/reports, and real agent outcomes. No new parallel databases.
+- No save-format/schema version change, migration, IndexedDB/cloud protocol change, destructive conversion, or unrelated gameplay redesign.
+
+### Acceptance criteria and implementation gate
+
+The standalone guide contains the complete mission rules, formula inputs/qualitative probability requirements, action restrictions, performance boundaries, and required regression tests. In particular it tests Day 1/Day 60/Day 61, preserves normal human scouting, enforces humanoid anatomy, validates detection directionality, country-wide aggregation, capture/interrogation/turning, misinformation, save/load, and no duplicate reports.
+
+This branch/commit is documentation-only. Before gameplay edits, present the exact source/test file set, balance constants needing judgment, behavior, PR branch, test plan, and save impact for explicit user approval. Implement on a separate PR branch; do not merge without separate instruction.
+
+
+### Implementation updates on PR #61 (2026-12-30)
+
+Implementation is occurring in `engine.js`, `data/monster_catalogue.js`, `dev.html`, `index.html`, and the focused regression/CI files. The branch preserves Day 1 human scouting, gates only human counter-intelligence/misinformation until Day 61, and enables Demon Lord counter-intelligence from Day 1. The actual score/probability curves, mission cost formulas, reward deltas, capture/interrogation formulas, protection tiers, and current integration boundaries are recorded in Section 15 of `COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md`. Do not call this complete/verified until the latest PR-head workflow succeeds.
+
 ## Current task — named Adventurer raid test controls (2026-12-30)
 
 **Status:** Approved for implementation in this conversation.

@@ -633,7 +633,7 @@ Copies retain a canonical original-report ID, immediate source report ID, origin
 
 ### Implementation boundary
 
-The event/report store, timed Vassal and adventurer operations, automated rival Vassal operation selection and completion, prisoner interrogation, country/guild treasury debits, the real exploration-raid entry, Knowledge-gated disclosure, intelligence-sharing and supplier agreements, and target-specific one-off intelligence trading are implemented. Guilds deliberately have no separate lifecycle, management UI, promotions, member simulation, or intelligence archive; they reuse the country/adventurer systems. The future world-event calendar and mature counterintelligence/misinformation systems remain future integrations. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
+The event/report store, timed Vassal and adventurer operations, automated rival Vassal operation selection and completion, prisoner interrogation, country/guild treasury debits, the real exploration-raid entry, Knowledge-gated disclosure, intelligence-sharing and supplier agreements, and target-specific one-off intelligence trading are implemented. Guilds deliberately have no separate lifecycle, management UI, promotions, member simulation, or intelligence archive; they reuse the country/adventurer systems. The future world-event calendar remains a future integration. Strategic counter-intelligence, covert-agent exposure/actions, guild-funded counter-espionage missions, and misinformation are implemented on PR #61's separate draft branch; they are not included in main until that PR is merged. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
 
 
 ### Additional report and guild-exploration details
@@ -840,6 +840,35 @@ No save schema or migration change is required; existing story identity and prog
 
 
 The 271-class canonical catalogue remains unchanged. One story-only runtime row is added separately: The Weakest Hunter (F-rank) for Sung Jin-Woo. Long Haochen starts in the existing canonical C-rank `knight` class; no duplicate story-only Knight is registered. Thus the live runtime/test catalogue is 272 rows (271 canonical plus one story-only), while the approved S-rank extension remains exactly 31.
+
+
+---
+
+### Strategic counter-intelligence and misinformation — design handoff (not implemented)
+
+The current engine has the ordinary intelligence foundation described above, but does not yet implement the mature strategic counter-intelligence and misinformation design. The complete handoff for a future implementation is in [COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md](COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md).
+
+**Opening-period rule:** Human/ORDER countries can continue ordinary Adventurer scouting and investigation of dungeons, Demon Lords, and other normal targets from Day 1. The Day 1–60 restriction applies only to human/ORDER counter-intelligence operations (including country-wide party assignments and anti-Demon-Lord counter-espionage jobs) and human/ORDER misinformation operations. Those unlock on Day 61. Demon Lords may conduct counter-intelligence from Day 1. Ordinary scouting does not automatically reveal that a Demon Lord is conducting covert intelligence operations.
+
+The new system is designed around one opposed five-factor detection roll, five non-progressive detection outcomes, country-wide party-based defensive strength, guild-funded timed jobs, the existing prisoner/Vassal/report lifecycle, and false claims stored in the receiving owner's existing intelligence records. It explicitly excludes per-tile counter-intelligence tracking, progressive exposure histories, and duplicate guild intelligence stores.
+
+**Implementation status:** Specification only. Do not describe these mechanics as implemented until the source code and required tests have been completed on a separate PR branch.
+
+
+## Strategic counter-intelligence, covert agents, and misinformation (PR #61)
+
+This system is implemented on the separate draft branch `docs/counter-intelligence-implementation-guide-20261230` and is not part of `main` until PR #61 is merged.
+
+- Human/ORDER Adventurer scouting/investigation of dungeons, Demon Lords and other normal targets remains available from Day 1.
+- Only human/ORDER counter-intelligence assignments/jobs and misinformation operations are blocked on Days 1–60; they unlock on Day 61. Demon Lords can run counter-intelligence from Day 1.
+- Infiltration as a human requires both canonical `isHumanoid` and `canUseWeapons` flags. Dark Elf already satisfies both and remains universally summonable.
+- A single opposed five-factor roll returns Unknown, Suspicious Activity, Agent Identified, Employer Identified, or Network Exposed. There is no progressive exposure stage tracker.
+- Human defensive strength is aggregated country-wide from guild-funded Adventurer party jobs, Knowledge, stat investment, party rank and completed counter-intelligence experience. Country counter-intelligence/exposure state generated by rival Demon Lord simulations returns through the existing shared-world diplomacy/intelligence delta and is merged into the country owner store. No tile-level counter-intelligence tracking is created.
+- Capture/execution/interrogation/turning are attempted actions, and information reveal is Knowledge-gated. A human turned by a country remains embedded in the original party as a hidden double agent; capture or Vassal conversion removes them from that party. Humans cannot turn Vassals; Demon Lords may turn only human double agents into Vassals when capacity exists; Neutral cooperation remains low probability.
+- Misinformation is delivered as an unverified claim with provenance/confidence into existing report/dossier owners. A fully exposed operation network is intercepted before the claim is planted. Intelligence protection filters sensitive facts without changing the underlying Knowledge report-depth calculation.
+- Country and Demon Lord reports remain in the existing authoritative stores; guilds are funding and mission channels, not parallel dossier owners.
+
+See `COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md` for the actual formulas, costs, rewards, data fields, action rules, tests, and unresolved integration boundaries. The PR must remain draft until tests pass on its latest head; do not merge without separate user approval.
 
 
 **Effective SS Knowledge:** +45 percentage points to passive trap detection (S's +40 plus five for the race-enhanced SS effective rank).

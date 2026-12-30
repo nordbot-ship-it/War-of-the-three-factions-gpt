@@ -854,11 +854,12 @@ function buildRivalDiplomacyDelta(context,baseline,deltaId){
  for(const [id,current] of Object.entries(context.orderIntelCountries||{})){
   const before=baseline.countryIntel[id]||{reports:[],dossiers:{}},oldReports=new Set((before.reports||[]).map(x=>String(x.id)));
   const reports=(current.reports||[]).filter(x=>!oldReports.has(String(x.id))),dossiers={};
-  for(const bucket of ["countries","parties","dungeons","prisoners","guilds"]){
+  for(const bucket of ["countries","parties","dungeons","prisoners","guilds","demonLords"]){
    const now=current.dossiers?.[bucket]||{},old=before.dossiers?.[bucket]||{};
    for(const [targetId,dossier] of Object.entries(now))if(JSON.stringify(dossier)!==JSON.stringify(old[targetId]))(dossiers[bucket]||(dossiers[bucket]={}))[targetId]=cloneRivalData(dossier);
   }
-  if(reports.length||Object.keys(dossiers).length)countryIntel.push({countryId:id,reports:cloneRivalData(reports),dossiers});
+  const counterIntelligence=JSON.stringify(current.counterIntelligence||null)!==JSON.stringify(before.counterIntelligence||null)?cloneRivalData(current.counterIntelligence||null):null;
+  if(reports.length||Object.keys(dossiers).length||counterIntelligence)countryIntel.push({countryId:id,reports:cloneRivalData(reports),dossiers,counterIntelligence});
  }
  const market=context.market||{},transactions=(market.transactions||[]).filter(item=>!baseline.transactionIds.has(String(item.id))),deliveryLedger={};
  for(const [key,value] of Object.entries(market.deliveryLedger||{}))if(JSON.stringify(value)!==JSON.stringify(baseline.deliveryLedger?.[key]))deliveryLedger[key]=cloneRivalData(value);

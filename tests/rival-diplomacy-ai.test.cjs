@@ -685,3 +685,54 @@ test("rival diplomatic country deltas preserve aid, actor-owned embassy/pacts, O
   assert.equal(context.diplomacy.countries.neighbor.protectionPactsByActor[first.sim.player.id], true);
   assert.equal(context.diplomacy.countries.neighbor.protectionPactsByActor[second.sim.player.id], true);
 });
+
+test("rival shared-world delta persists country counter-intelligence exposures and Demon Lord dossiers", () => {
+  const report = { id: "rival-ci-report", type: "counter_intelligence_detection", title: "Foreign Vassal detected" };
+  const exposure = { id: "rival-ci-exposure", operationId: "spy-operation", outcome: "Network Exposed", day: 67, status: "exposed" };
+  const context = {
+    namedAdventurers: { countries: { neighbor: { intelTreasury: 10, intelSilver: 20, intelCopper: 30 } } },
+    orderIntelCountries: {
+      neighbor: {
+        countryId: "neighbor",
+        reports: [report],
+        dossiers: {
+          countries: {}, parties: {}, dungeons: {}, prisoners: {}, guilds: {},
+          demonLords: { "rival-demon-lord:T-17": { id: "rival-demon-lord:T-17", facts: [{ key: "misinformation", value: "false" }] } }
+        },
+        counterIntelligence: {
+          experience: 12,
+          investigationBonus: 5,
+          surveillanceBonus: 7,
+          localSecurityBonus: 2,
+          informationProtection: 10,
+          missionsCompleted: 1,
+          exposures: [exposure]
+        }
+      }
+    },
+    orderCountries: {},
+    market: { transactions: [], deliveryLedger: {}, nextTransaction: 1 },
+    diplomacy: {}
+  };
+  const baseline = {
+    balances: { neighbor: { gold: 10, silver: 20, copper: 30 } },
+    countryIntel: {
+      neighbor: {
+        countryId: "neighbor", reports: [],
+        dossiers: { countries: {}, parties: {}, dungeons: {}, prisoners: {}, guilds: {}, demonLords: {} },
+        counterIntelligence: { experience: 0, missionsCompleted: 0, exposures: [] }
+      }
+    },
+    transactionIds: new Set(),
+    deliveryLedger: {},
+    nextTransaction: 1,
+    orderCountries: {},
+    diplomacy: {}
+  };
+  const delta = RivalRunner.buildRivalDiplomacyDelta(context, baseline, "rival-ci-delta");
+  const country = delta.countryIntel.find(item => item.countryId === "neighbor");
+  assert.ok(country);
+  assert.equal(country.counterIntelligence.experience, 12);
+  assert.equal(country.counterIntelligence.exposures[0].id, exposure.id);
+  assert.equal(country.dossiers.demonLords["rival-demon-lord:T-17"].facts[0].key, "misinformation");
+});

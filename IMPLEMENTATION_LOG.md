@@ -1,3 +1,31 @@
+## 2026-12-30 — Strategic counter-intelligence, covert operations, and misinformation
+
+**Status:** Integrated PR #61's strategic counter-intelligence and misinformation implementation onto the post-PR #58 `main`. The implementation preserves the consolidated rival-dungeon lifecycle, portrait registry, and Knowledge-only trap detection. No save-format/version change or migration was introduced.
+
+### Implemented
+- Country-wide, party-based counter-intelligence and timed guild-funded defensive jobs.
+- Demon Lord Vassal counter-intelligence, disguise eligibility using canonical humanoid and weapon-use flags, and five-outcome opposed detection.
+- Capture, execution, interrogation, release, double-agent recruitment, and faction-allegiance restrictions.
+- Demon Lord and ORDER misinformation operations, report/dossier integration, and fact-sensitivity protection.
+- Vampiric Demon Lord +2 effective Knowledge-rank advantage through the canonical race-stat calculation.
+- Day 1 ordinary human scouting remains available; only human counter-intelligence jobs and misinformation are blocked through Day 60 and unlock on Day 61. Demon Lord counter-intelligence remains available from Day 1.
+- Rival shared-world delta returns country counter-intelligence exposure state and Demon Lord dossiers to the authoritative country intelligence store.
+- Player UI for Demon Lord counter-intelligence/misinformation and national counter-intelligence/misinformation; Adventurer scouting now supports dungeon, country, Demon Lord, and wider-world targets.
+- Focused tests and the implementation guide are included, and the CI test list includes `tests/counter-intelligence.test.cjs`.
+
+### Validation history
+- Corrected synchronized PR #61 head `9f56559d77b3358790b6f925b2f54d9a3498d8d3`, Actions run [52727176225](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52727176225), retry attempt 3: JavaScript and embedded dungeon script syntax checks passed; **709 / 709 tests passed, 0 failures**.
+- Retry attempt 1 of that run failed only the intermittent `Uncaring Slimes prefer Devour` test (708 / 709). Retry attempt 2 failed only the Aura Knight finisher assertion (708 / 709). Both failed tests were outside PR #61's changed scope. Attempt 3 passed the full suite. The post-PR #58 `main` Actions runs [52725645897](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52725645897) and [52725644020](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52725644020) also completed successfully.
+- First synchronized PR #61 Actions run [52726678120](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52726678120): both JavaScript syntax checks passed; 708 / 709 tests passed. The sole failure was the existing named-character portrait UI test still expecting the pre-counter-intelligence iframe cache token. The runtime retains the portrait script and now uses the newer `counter-intel-20261230-3` iframe token; the regression assertion is updated accordingly. A fresh full run is required after this test-only correction.
+- Original PR #61 head `28232e6b60daffe04895f64fb23359b176ad4208`, Actions run [52690680591](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52690680591): syntax checks passed; **699 / 699 tests passed**.
+- That result predates synchronization with PR #58. A fresh Actions run is required on the combined post-#58 tree before merging.
+- Known integration boundary retained from PR #61: when an Adventurer party spies on a foreign rival Demon Lord using only an external target snapshot, detection math runs, but the resulting exposure is not yet written back to that foreign Lord's unified record. This boundary remains documented; it is not claimed as solved.
+
+### Compatibility
+The implementation reuses existing country and Demon Lord intelligence owners, operation lifecycle, guild wallets, Adventurer/Vassal/prisoner records, and the rival unified-record simulation. It adds no per-tile exposure tracker, duplicate intelligence archive, new database, save version, migration, or cloud-save protocol change.
+
+---
+
 ## 2026-12-30 — Consolidate rival dungeon lifecycle, named Adventurer portraits, and trap detection
 
 **Status:** Integrated the full PR #60 dungeon lifecycle work and PR #62 named-character portrait/test-control work into the PR #58 branch. The consolidation is based on current `main` at `0b68da648f0244f3d1ed04d1e9b54818abab563e`; legacy work is retained as merge parents. No save format/version change, migration, second database, or cloud protocol change.
