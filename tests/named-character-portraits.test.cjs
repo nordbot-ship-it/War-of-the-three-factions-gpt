@@ -57,13 +57,13 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(c\)/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=raid-cap-fix-20261230-1/);
+  assert.match(worldSource, /dev\\.html\\?v=adventurer-diplomacy-search-20261230-1/);
 });
 
 test("dungeon test tab summons only mapped story characters and preserves the existing level presets", () => {
   assert.match(devSource, /debugNamedRaid/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
-  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
+  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\\(registry,null\\)/);
   assert.match(devSource, /debugNamedLevel50/);
   assert.match(devSource, /debugNamedLevel100/);
   assert.match(devSource, /debugNamedLevel1/);
