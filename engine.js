@@ -12565,17 +12565,6 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     const leader=registry.governmentHeads?.[country.leaderId]||registry.adventurers?.[country.leaderId]||null;
     return leader?{country,leader}:null;
   }
-  function worldBattleIntelDemonLord(member,party){
-    const candidate=(member&&member.id)?member:(party&&party.id?party:null);
-    if(!candidate)return null;
-    const isLord=candidate.isDemonLord===true||candidate._raidMemberType==="demon_lord"||
-      candidate._raidMemberType==="player"||String(candidate.id)==="player";
-    if(!isLord)return null;
-    return {id:String(candidate.id),name:String(candidate.name||"Demon Lord"),
-      rank:String(candidate.overallRank||candidate.rank||"E"),
-      level:Math.max(1,Math.floor(Number(candidate.level)||1)),
-      members:Math.max(1,Math.floor(Number(candidate.count)||1))};
-  }
   function worldBattleIntelSide(report,side){
     const prefix=side==="attacker"?"attacker":"defender";
     return {
@@ -12595,11 +12584,11 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
   }
   function worldBattleIntelTarget(s,opponent,report){
     if(opponent.demonLordId)return {type:"demon_lord",id:opponent.demonLordId,name:opponent.demonLordName||"Demon Lord"};
+    if(opponent.partyId)return {type:"party",id:opponent.partyId,name:opponent.partyName||opponent.name||opponent.partyId};
     if(opponent.countryId){
       const country=s?.world?.order?.namedAdventurers?.countries?.[opponent.countryId];
       return {type:"country",id:opponent.countryId,name:country?.name||opponent.name||opponent.countryId};
     }
-    if(opponent.partyId)return {type:"party",id:opponent.partyId,name:opponent.partyName||opponent.name||opponent.partyId};
     const siteId=String(report.targetSiteId||"");
     if(siteId)return {type:"dungeon",id:siteId,name:String(report.targetName||"World site")};
     return {type:null,id:null,name:opponent.name||"Unknown force"};
@@ -12623,15 +12612,14 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     if(opponent.countryId)opponentLeaderId=String(worldBattleIntelCountryLeader(s,opponent.countryId)?.leader?.id||"");
     else if(opponent.demonLordId)opponentLeaderId=String(opponent.demonLordId);
     if(!opponentLeaderId||opponentLeaderId===ownLeaderId)return null;
-    const won=String(report.winner||"")===side;
-    const drawn=String(report.winner||"")==="draw";
+    const drawn=report.winner===null||report.winner===undefined||String(report.winner)===""||String(report.winner)==="draw";
+    const won=!drawn&&String(report.winner)===side;
     const ownLossRate=clamp(own.deaths/Math.max(1,own.count+own.deaths),0,1);
     const ownOutcome=String(report[side+"Outcome"]||"");
     const catastrophic=ownOutcome==="Crushing Defeat"||ownLossRate>=.75;
-    let trustDelta=opponent.demonLordId
-      ?(won?-1:-2)-(own.deaths>0?1:0)
-      :-1-(won?0:1)-(ownLossRate>=.25?1:0)-(catastrophic?1:0);
-    if(drawn)trustDelta=Math.min(-1,trustDelta);
+    const trustDelta=opponent.demonLordId
+      ?(drawn?-1:won?-1:-2)-(own.deaths>0?1:0)
+      : -1-(drawn?0:won?0:1)-(ownLossRate>=.25?1:0)-(catastrophic?1:0);
     const leaderKilled=own.deathIds.includes(ownLeaderId);
     const bondDelta=(catastrophic||leaderKilled)?-1:0;
     const reason=opponent.demonLordId
@@ -12646,10 +12634,11 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       }
       // A face-to-face Demon Lord encounter is inherently terrifying. This increase
       // is unconditional on the winner; losses only amplify the reaction.
-      fearDelta=8+Math.min(4,Math.ceil(ownLossRate*4))+(!won?3:0)+(catastrophic?2:0);
+      fearDelta=8+Math.min(4,Math.ceil(ownLossRate*4))+(!won&&!drawn?3:0)+(catastrophic?2:0);
       adjustDiplomacyFear(s,ownLeaderId,opponentLeaderId,fearDelta);
     }else if(opponent.countryId){
-      fearDelta=won?(ownLossRate>=.35?1:0):2+Math.min(4,Math.ceil(ownLossRate*4))+(catastrophic?2:0);
+      fearDelta=drawn?(ownLossRate>=.35?1:0):
+        won?(ownLossRate>=.35?1:0):2+Math.min(4,Math.ceil(ownLossRate*4))+(catastrophic?2:0);
       if(fearDelta)adjustDiplomacyFear(s,ownLeaderId,opponentLeaderId,fearDelta);
     }
     recordDiplomacyHistory(s,{
@@ -12702,15 +12691,19 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       facts.push({key:"demon_lord_observed_rank",value:opponent.memberIdentities.find(item=>String(item.id)===opponent.demonLordId)?.rank||"Unknown"});
       facts.push({key:"demon_lord_battle_presence",value:"Personally witnessed in a world battle"});
       facts.push({key:"demon_lord_last_seen_territory",value:location});
-    }else if(opponent.countryId){
-      facts.push({key:"country_identity",value:target.name});
-      if(opponent.leaderId)facts.push({key:"country_ruler_identity",value:opponent.leaderId});
     }else if(opponent.partyId){
       facts.push({key:"party_identity",value:target.name});
+      if(opponent.countryId){
+        const country=s?.world?.order?.namedAdventurers?.countries?.[opponent.countryId];
+        facts.push({key:"country_identity",value:country?.name||opponent.countryId});
+      }
       for(const member of opponent.memberIdentities.slice(0,30)){
         if(!member?.id)continue;
         facts.push({key:"member_"+String(member.id)+"_identity",value:String(member.name||member.id)});
       }
+    }else if(opponent.countryId){
+      facts.push({key:"country_identity",value:target.name});
+      if(opponent.leaderId)facts.push({key:"country_ruler_identity",value:opponent.leaderId});
     }
     const source=String(own.partyName||own.name||ownerId);
     const reportEntry={
