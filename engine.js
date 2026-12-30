@@ -3382,7 +3382,8 @@
         const fallbackClassId=String(character.classId||"");
         const initialClass=catalogue.classes[savedClassId]||catalogue.classes[fallbackClassId]||null;
         if(!initialClass){
-          if(String(character.classRank||"F").toUpperCase()!=="F")
+          const missingClassRank=String(character.classRank||"F").toUpperCase();
+          if(missingClassRank!=="F"&&!(character.governmentHead===true&&missingClassRank==="S"))
             throw new Error("Adventurer "+String(character.name||character.id||"")+
               " cannot progress because its current class is missing from the loaded catalogue.");
         }else{
@@ -5509,7 +5510,7 @@ function blockRatingFor(unit,category="melee") {
       throw new Error("Story class rank does not match the requested rank for "+String(options.className||options.classId)+".");
     if(cls&&String(cls.rank||"F").toUpperCase()!==requestedRank)
       throw new Error("Selected Adventurer catalogue class rank does not match the requested rank "+requestedRank+".");
-    if(window.GameSkillCatalogue?.classes&&!cls&&requestedRank!=="F")
+    if(window.GameSkillCatalogue?.classes&&!cls&&requestedRank!=="F"&&!governmentHead)
       throw new Error("No eligible catalogue class exists for the requested "+requestedRank+"-rank Adventurer.");
     const id=String(options.id||uid("adventurer"));
     const generatedName=adventurerName(country,registry.nextNameIndex++);

@@ -6,7 +6,7 @@
 
 ### Changes committed so far
 
-- `engine.js`: validates that each government head starts with an actual S-rank catalogue class and ordinary Adventurers use a matching F-A catalogue class when available; preserves the existing catalogue-less F fallback but does not allow that fallback for E-A or the government head. XP level-up initializes class progression for catalogue-backed registered Adventurers and fails clearly for invalid non-F classes; Reveal All dossier writes replace the current value for each fact key while preserving unrelated facts; confirmed story-character keys are recorded in the dossier.
+- `engine.js`: validates that each government head starts with an actual S-rank catalogue class and ordinary Adventurers use a matching F-A catalogue class when available; preserves the existing catalogue-less F fallback for ordinary Adventurers and the pre-existing government-head S fallback only when an incomplete runtime catalogue contains no S class; with the complete game catalogue, each head uses an actual S class. XP level-up initializes class progression for catalogue-backed registered Adventurers and fails clearly for invalid non-F classes; Reveal All dossier writes replace the current value for each fact key while preserving unrelated facts; confirmed story-character keys are recorded in the dossier.
 - `named-story-character-roster.js`: TEST level presets initialize and advance the actual catalogue progression for catalogue-backed registered Adventurers instead of silently changing only the displayed level when progression data is missing; the existing catalogue-less F fallback remains non-fatal.
 - `diplomacy-ui.js`: Known Parties reads the latest value for each fact and carries dossier-confirmed story keys through its member roster; existing PNGs are used only when the dossier confirms a stable key recognized by the portrait helper.
 - `index.html`: loads the portrait resolver in the parent page and rerenders Diplomacy after a successful Reveal All operation.
@@ -22,7 +22,7 @@
 
 ### Validation
 
-Pending focused tests, JavaScript/embedded-script syntax checks, and GitHub Actions full CI. Results will be appended here after the workflow completes.
+Initial CI exposed compatibility cases in older reduced-catalogue test harnesses (no F/S class definitions) and retained Known Parties search state between UI tests. The implementation now preserves the established F and limited S-government-head fallback behavior for those incomplete harnesses and explicitly resets the party search filter in the render test helper. A new CI run is pending; final results will be appended after it completes.
 
 ---
 

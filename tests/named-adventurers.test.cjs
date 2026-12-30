@@ -122,6 +122,7 @@ test("country rosters use the 0.05% field-population test setting and one year-o
     return allowedRank && (definition ? definition.rank === member.classRank : member.classRank === "F");
   }), "ordinary field Adventurers must use matching F–A catalogue classes; only the documented catalogue-less F fallback is exempt");
   assert.equal(head.overallRank, E.calculateCharacterOverallRank(head));
+  assert.equal(head.overallRank, "S", "the country head's initial overall rank is S, not S+/SS/SSR");
   assert.equal(head.rank, head.overallRank);
   assert.deepEqual(head.statRanks, { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "A" },
     "the government-head role keeps its separately defined S/S/A/A/A baseline");

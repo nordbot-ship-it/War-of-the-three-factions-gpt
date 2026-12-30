@@ -113,7 +113,13 @@ function renderDiplomacyTab(state, registry, tab) {
 }
 
 function renderKnownPartyTab(state, registry) {
-  return renderDiplomacyTab(state, registry, "parties").content.innerHTML;
+  const view = renderDiplomacyTab(state, registry, "parties");
+  const search = view.elements.get("dipPartySearch");
+  if (search && typeof search.oninput === "function") {
+    search.value = "";
+    search.oninput();
+  }
+  return view.content.innerHTML;
 }
 
 test("Vlad survives spawn, party membership, Give All Intel, and the Diplomacy Known Parties roster", () => {

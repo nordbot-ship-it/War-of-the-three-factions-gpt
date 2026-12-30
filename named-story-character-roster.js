@@ -44,7 +44,9 @@
     const initialClass = catalogue?.classes?.[classId] || null;
     const isPersistentAdventurer = character.isAdventurer === true || character.isNamedAdventurer === true;
     const canAdvance = !!initialClass && typeof skillSystem?.advance === "function";
-    if (isPersistentAdventurer && !canAdvance && String(character.classRank || "F").toUpperCase() !== "F") {
+    const missingClassRank = String(character.classRank || "F").toUpperCase();
+    const limitedCatalogueGovernmentHead = character.governmentHead === true && missingClassRank === "S";
+    if (isPersistentAdventurer && !canAdvance && missingClassRank !== "F" && !limitedCatalogueGovernmentHead) {
       throw new Error("Named Adventurer " + String(character.name || character.id || "") +
         " cannot be set to a test level because its current class is missing from the loaded skill catalogue.");
     }
