@@ -812,13 +812,13 @@ function saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim){
   delete world.rivalDemonLordHomeCountry;delete world.rivalDemonLordDiplomacyContacts;
   const serialized=engine.save(sim);
   try{
-   const parsed=JSON.parse(serialized);
+   const parsed=typeof serialized==="string"?JSON.parse(serialized):cloneRivalData(serialized);
    const savedState=parsed?.format==="three-factions-dungeon-state"&&parsed.state?parsed.state:parsed;
-   if(sim.world?.isRivalDemonLordSimulation===true){
+   if(sim.world?.isRivalDemonLordSimulation===true&&savedState&&typeof savedState==="object"){
     delete savedState.dungeon;
     savedState.rivalDungeonLayoutOmitted=true;
    }
-   return JSON.stringify(parsed);
+   return typeof serialized==="string"?JSON.stringify(parsed):parsed;
   }catch(error){throw new Error("Could not safely serialize the compact rival Demon Lord simulation state: "+String(error?.message||error));}
  }finally{
   if(saved.namedAdventurers!==undefined)order.namedAdventurers=saved.namedAdventurers;

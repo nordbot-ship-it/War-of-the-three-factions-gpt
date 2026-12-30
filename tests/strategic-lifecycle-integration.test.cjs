@@ -351,7 +351,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     engine: E,
     simulation: Simulation,
     index: generated.index,
-    targetGlobalTurn: 10,
+    targetGlobalTurn: 28,
     seed,
     io: firstReloadAdapter,
     intelligenceTargets: [targetSnapshot]
@@ -375,13 +375,13 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   // A legal strategic choice may use a 2-, 3-, or 5-day mission. If that mission
   // is still underway after its first cohort window, run the rival's next due
   // A1 cohort turn so the real operation completion path returns the Vassal.
-  let nextStrategicTurn = 19;
+  let nextStrategicTurn = 55;
   if (initiallyDispatchedIntelOperation.status === "active") {
     const completionTurn = await runRivalTurns({
       engine: E,
       simulation: Simulation,
       index: generated.index,
-      targetGlobalTurn: 19,
+      targetGlobalTurn: 55,
       seed,
       io: firstReloadAdapter,
       intelligenceTargets: [targetSnapshot]
@@ -389,7 +389,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     assert.equal(completionTurn.processed, true);
     const [afterCompletionWindow] = await firstReloadAdapter.loadRecords([lord.id]);
     strategicRecord = afterCompletionWindow;
-    nextStrategicTurn = 28;
+    nextStrategicTurn = 82;
     strategicSim = E.load(strategicRecord.simulationState);
     operations = Object.values(strategicSim.world.intelligence.operations || {});
   }
