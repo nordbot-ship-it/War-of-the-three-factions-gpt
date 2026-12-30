@@ -8367,7 +8367,7 @@ Implementation is occurring in `engine.js`, `data/monster_catalogue.js`, `dev.ht
 
 ## Current task — Story-character-only hostile raid test and freeze fix (2026-12-30)
 
-**Status:** Approved for implementation in this conversation.
+**Status:** Implemented on PR [#64](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/64); awaiting review/merge.
 **Baseline:** latest `main` at `c81c69248ac5b75aac2b3d541a79402f3557417d`.
 **Branch:** `fix/story-character-raid-unresponsive-20261230`; do not merge to `main` without separate approval.
 **Scope correction:** This supersedes the roster interpretation in the earlier “named Adventurer raid test controls” section. The hostile TEST raid is for the named story-character roster only, not every generated named Adventurer.
@@ -8402,3 +8402,18 @@ Implementation is occurring in `engine.js`, `data/monster_catalogue.js`, `dev.ht
 - Add `tests/named-story-character-raid.test.cjs` and include it in the existing CI workflow.
 - Update the TEST-tab description in `SYSTEMS.md`, the iframe/helper cache keys in `index.html` / `dev.html`, and append observed changes/results to `IMPLEMENTATION_LOG.md`.
 - Do not change `DESIGN_DECISIONS.md`; this is a scoped test-tool behavior correction, not a new lasting gameplay rule.
+
+
+### Implementation update — PR #64 (2026-12-30)
+
+Implemented on branch `fix/story-character-raid-unresponsive-20261230`, head `08695ef5994b42cf1c125fe0a95f45a0ad3b1768`.
+
+- Added the pure `named-story-character-roster.js` resolver; only IDs in the authoritative `storyCharacters` map are considered, with exact stable-key matching and ID deduplication.
+- The TEST raid now creates isolated snapshots of the eight mapped story characters; it rejects unresolved/dangling map entries instead of filling them with ordinary Adventurers.
+- The existing level 50 / 100 / 1 buttons keep their registry-wide behavior; the chosen level is applied to the next story-character raid snapshot.
+- `startCombat` now skips constructing generic fallback invaders when a non-empty custom roster is already supplied. Standard encounters without a custom roster retain the existing fallback path.
+- Updated the TEST-tab text, systems documentation, cache keys, and focused regression tests. No save format/schema, migration, normal progression, or world-roster changes.
+
+**Validation:** GitHub Actions run [52829181045](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52829181045), rerun attempt: JavaScript syntax checks passed, embedded `dev.html` script syntax passed, and **714 / 714 tests passed, 0 failures**. The first attempt had one known intermittent Aura Knight finisher assertion failure (713 / 714); rerunning the failed job passed the full suite without changing or weakening that unrelated assertion.
+
+**Merge status:** PR #64 remains open and unmerged; no merge was authorized in this conversation.
