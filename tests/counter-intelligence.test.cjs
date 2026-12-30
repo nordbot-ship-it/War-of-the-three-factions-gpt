@@ -467,8 +467,8 @@ test("only human double agents can be converted into Demon Lord Vassals", () => 
   });
   assert.equal(countryTurn.success, true);
   assert.equal(human.counterIntelDoubleAgent, true);
-  assert.equal(human.status, "double_agent");
-  assert.ok(!party.memberIds.includes(human.id), "The turned double agent cannot remain in its old active party.");
+  assert.equal(human.status, "active");
+  assert.ok(party.memberIds.includes(human.id), "The double agent remains embedded in the original party so it can later be encountered and turned by a Demon Lord.");
 
   E.getCounterIntelligenceDashboard(state);
   const demonLordCI = state.world.intelligence.demonLord.counterIntelligence;
@@ -487,6 +487,7 @@ test("only human double agents can be converted into Demon Lord Vassals", () => 
 
   human.counterIntelDoubleAgent = true;
   human.status = "captured";
+  party.memberIds = party.memberIds.filter(id => String(id) !== String(human.id));
   const conversion = E.resolveCounterIntelAgentAction(state, {
     defenderType: "demonLord", exposureId: demonLordExposure.id, action: "turn", random: () => 0
   });
