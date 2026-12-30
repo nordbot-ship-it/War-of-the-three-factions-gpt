@@ -63,7 +63,7 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
 test("dungeon test tab summons only mapped story characters and preserves the existing level presets", () => {
   assert.match(devSource, /debugNamedRaid/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
-  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\\(registry,null\\)/);
+  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,null\)/);
   assert.match(devSource, /debugNamedLevel50/);
   assert.match(devSource, /debugNamedLevel100/);
   assert.match(devSource, /debugNamedLevel1/);
