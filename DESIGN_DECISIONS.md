@@ -315,6 +315,14 @@ This gate applies to every implementation task, including follow-up work in a lo
 - The promotion preserves Vlad's earned Power/Body ranks, lifetime investments, and partial progress; it does not apply Aura Knight's generic stat floors. Mana is granted S at promotion as a free named-character stat baseline, with no SP investment fabricated; any existing lifetime Mana investment is preserved and Mana progress is cleared. Vlad receives 1 SP per level before specialization, then 3 total SP per level after Aura Knight specialization (two additional SP per level, Vlad only). The 150 post-specialization SP is invested immediately in alternating 10-point Power and Body blocks, beginning with Power: +80 Power and +70 Body by level 100. His pre-specialization automatic allocation remains Power-first with Body catching up. Reuse the existing saved rotation state and copy it between persistent, tactical, and world-battle character representations.
 - The exception does not alter generic class specialization, normal one-SP-per-level growth, or the future event/Veterancy SP-award model.
 
+## Named-story Adventurer portraits
+
+- Portrait assignment is keyed exclusively by the existing stable `storyCharacterKey`; never infer identity from a visible name, class, race, country, or generated character attributes. Ordinary generated Adventurers with a matching display name do not receive named-story artwork.
+- The client-side `named-character-portraits.js` registry is the sole source of portrait filenames and level-based selection. It does not add persisted character fields or modify the authoritative roster.
+- Tang San uses the pre-50 portrait below level 50 and the post-50 portrait from level 50 onward.
+- Long Haochen uses his pre-50 portrait at all levels until a post-50 portrait is provided. His `post50` filename remains a separate registry setting so the later asset can be switched in without changing rendering logic.
+- Characters without supplied portraits continue to use the existing UI glyphs/placeholders. Portrait selection has no effect on combat, progression, save data, or party membership.
+
 ## Demon Lord surrender — permanent rules
 
 - Accepted Demon Lord surrender always settles as a divided territory group; it never offers Absorb. The surrendering Demon Lord becomes the A-rank Vassal overseer of that group, and every surviving army unit is retained under the recipient.
