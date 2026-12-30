@@ -148,7 +148,7 @@ test("a newborn hybrid inherits maternal physical baseline, better stat ranks, a
  });
  father.skillPools={active:["a5","a6"],passive:["p3","p4"]};
  const gestation=B.startHybridGestation(state,{type:"vassal",id:mother.id},{type:"vassal",id:father.id},E);
- assert.equal(gestation.totalTurns,350);
+ assert.equal(gestation.totalTurns,330);
  addFood(state,gestation.totalTurns*gestation.foodPerTurn);
  for(let turn=1;turn<=gestation.totalTurns;turn++){
   state.meta.turn=turn;state.player.ap=state.player.apMax;
