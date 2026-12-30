@@ -7689,7 +7689,7 @@ function blockRatingFor(unit,category="melee") {
     const score=clamp(Number(protection)||0,0,100),maximumSensitivity=4-Math.floor(score/25);
     return (Array.isArray(facts)?facts:[]).filter(fact=>intelligenceFactSensitivity(fact)<=maximumSensitivity).map(fact=>({...fact,sensitivity:intelligenceFactSensitivity(fact)}));
   }
-  function function counterIntelAgentProfile(agent,operation={},agentType="vassal",s=null){
+  function counterIntelAgentProfile(agent,operation={},agentType="vassal",s=null){
     const members=agentType==="adventurer"&&s?counterIntelPartyMembers(s,agent):[];
     const knowledge=agentType==="adventurer"&&s?partyKnowledgeIndex(s,agent):knowledgeRankIndex(agent);
     const level=members.length?members.reduce((sum,member)=>sum+Math.max(1,Number(member.level)||1),0)/members.length:Math.max(1,Number(agent?.level||agent?.characterLevel)||1);
