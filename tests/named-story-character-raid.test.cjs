@@ -1,0 +1,210 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const zlib = require("node:zlib");
+
+global.window = {
+  GameItemCatalog: {
+    get: () => null,
+    list: () => [],
+    register: () => null,
+    createInstance: () => null,
+    recipes: {}
+  }
+};
+
+require("../data/monster_catalogue.js");
+require("../data/race_monster_catalogue.js");
+require("../class-skill-profiles.js");
+require("../skill-system.js");
+
+const encoded = fs.readFileSync(require.resolve("../data/class_catalogue.json.gz.b64"), "utf8").trim();
+const classDefinitions = JSON.parse(zlib.gunzipSync(Buffer.from(encoded, "base64")).toString("utf8"));
+window.GameClassCatalogueExtension.apply(classDefinitions);
+window.GameClassCatalog = classDefinitions;
+window.GameSkillCatalogue = window.GameSkillSystem.build(classDefinitions);
+
+const rosterResolver = require("../named-story-character-roster.js");
+require("../engine.js");
+
+const E = window.GameEngine;
+const countries = [
+  { id: "story-russia", name: "Russian Realm", origin: "Russian", startingAdventurerPopulation: 20000 },
+  { id: "story-japan", name: "Japanese Realm", origin: "Japanese", startingAdventurerPopulation: 20000 },
+  { id: "story-korea", name: "Korean Realm", origin: "Korean", startingAdventurerPopulation: 20000 },
+  { id: "story-italy", name: "Italian Realm", origin: "Italian", startingAdventurerPopulation: 20000 }
+];
+
+const expectedStoryKeys = [
+  "cellinia_texas",
+  "holo_william",
+  "lappland_saluzzo",
+  "long_haochen",
+  "ryomen_sukuna",
+  "sung_jin_woo",
+  "tang_san",
+  "vlad_soara"
+];
+
+function createState() {
+  return E.createInitialState({
+    id: "story-only-raid-test",
+    country: "Test",
+    countryId: "story-test",
+    lat: 0,
+    lng: 0
+  });
+}
+
+function initializeWorld() {
+  const state = createState();
+  const result = E.initializeAdventurerWorld(state, countries);
+  assert.equal(result.initialized, true);
+  return state;
+}
+
+function storyKeys(characters) {
+  return characters.map(character => character.storyCharacterKey).sort();
+}
+
+test("the authoritative story-character mapping resolves the eight canonical story characters only", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const roster = rosterResolver.getStoryCharacterRoster(registry);
+
+  assert.deepEqual(Object.keys(registry.storyCharacters).sort(), expectedStoryKeys);
+  assert.deepEqual(storyKeys(roster), expectedStoryKeys);
+  assert.equal(new Set(roster.map(character => character.id)).size, 8);
+
+  const rosterIds = new Set(roster.map(character => character.id));
+  const ordinaryNamed = Object.values(registry.adventurers).filter(character =>
+    character.isNamedAdventurer && !character.storyCharacterKey
+  );
+  assert.ok(ordinaryNamed.length > 0, "the world fixture must include ordinary named Adventurers");
+  assert.ok(ordinaryNamed.every(character => !rosterIds.has(character.id)),
+    "ordinary generated named Adventurers must not enter the test raid");
+
+  const ordinaryGovernmentHeads = Object.values(registry.governmentHeads).filter(character =>
+    !character.storyCharacterKey
+  );
+  assert.ok(ordinaryGovernmentHeads.every(character => !rosterIds.has(character.id)),
+    "ordinary country government heads must not enter the test raid");
+});
+
+test("raid snapshots preserve stable story identity, use the selected level, and never mutate source records", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const tangSan = registry.adventurers[registry.storyCharacters.tang_san];
+  tangSan.status = "dead";
+  tangSan.level = 7;
+  tangSan.characterLevel = 7;
+
+  const sourceBefore = JSON.stringify(Object.values(registry.adventurers));
+  const snapshots = rosterResolver.createRaidSnapshots(registry, 100);
+
+  assert.deepEqual(storyKeys(snapshots), expectedStoryKeys);
+  for (const character of snapshots) {
+    assert.equal(character.status, "active");
+    assert.equal(character.level, 100);
+    assert.equal(character.characterLevel, 100);
+    assert.ok(character.storyCharacterKey);
+  }
+
+  const tangSnapshot = snapshots.find(character => character.storyCharacterKey === "tang_san");
+  assert.equal(tangSnapshot.status, "active");
+  assert.equal(tangSnapshot.level, 100);
+  assert.equal(tangSan.status, "dead", "the source story character remains dead");
+  assert.equal(tangSan.level, 7, "the source story character's level remains unchanged");
+  assert.equal(tangSan.characterLevel, 7);
+  assert.equal(JSON.stringify(Object.values(registry.adventurers)), sourceBefore,
+    "building battle snapshots must not mutate any source Adventurer record");
+});
+
+test("missing or mismatched story mappings are rejected, IDs are deduplicated, and mapped government-head identities can resolve", () => {
+  const mapped = {
+    id: "story-vlad",
+    name: "Vlad Soara",
+    storyCharacterKey: "vlad_soara",
+    isNamedAdventurer: true
+  };
+  const governmentStory = {
+    id: "story-head",
+    name: "Story Government Head",
+    storyCharacterKey: "story_head_identity",
+    isNamedAdventurer: true
+  };
+  const registry = {
+    storyCharacters: {
+      vlad_soara: "story-vlad",
+      legacy_alias: "story-vlad",
+      tang_san: "wrong-story-key",
+      holo_william: "missing-character",
+      story_head_identity: "story-head"
+    },
+    adventurers: {
+      "story-vlad": mapped,
+      "wrong-story-key": {
+        id: "wrong-story-key",
+        name: "Tang San",
+        storyCharacterKey: "sung_jin_woo"
+      },
+      "unmapped-story": {
+        id: "unmapped-story",
+        name: "Unmapped Story Character",
+        storyCharacterKey: "unmapped_story"
+      },
+      "ordinary-name": {
+        id: "ordinary-name",
+        name: "Vlad Soara",
+        isNamedAdventurer: true
+      }
+    },
+    governmentHeads: {
+      "story-head": governmentStory,
+      "ordinary-head": {
+        id: "ordinary-head",
+        name: "Country Leader",
+        isNamedAdventurer: true
+      }
+    }
+  };
+
+  const roster = rosterResolver.getStoryCharacterRoster(registry);
+  assert.deepEqual(storyKeys(roster), ["story_head_identity", "vlad_soara"]);
+  assert.deepEqual(roster.map(character => character.id).sort(), ["story-head", "story-vlad"]);
+});
+
+test("the hostile test raid enters combat with only the eight story-character snapshots", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const snapshots = rosterResolver.createRaidSnapshots(registry, 50);
+
+  E.startCombat(state, "Named Story Character Test Raid", {
+    adventurers: snapshots,
+    partySize: snapshots.length,
+    divineWar: true,
+    ignoreDungeonInvaderRestrictions: true
+  });
+
+  assert.equal(state.combat.active, true);
+  assert.equal(state.combat.name, "Named Story Character Test Raid");
+  assert.equal(state.combat.enemies.length, 8);
+  assert.deepEqual(storyKeys(state.combat.enemies), expectedStoryKeys);
+  assert.equal(new Set(state.combat.enemies.map(character => character.id)).size, 8);
+  assert.ok(state.combat.enemies.every(character => character.level === 50));
+});
+
+test("TEST-tab raid uses story snapshots while the existing level presets retain their named-registry scope", () => {
+  const devSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
+  const engineSource = fs.readFileSync(require.resolve("../engine.js"), "utf8");
+  const indexSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
+
+  assert.match(devSource, /named-story-character-roster\.js\?v=story-character-raid-20261230-1/);
+  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
+  assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
+  assert.match(devSource, /getAllNamedTestCharacters\(\)/);
+  assert.match(devSource, /setAllNamedTestCharacterLevels/);
+  assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/i);
+  assert.match(engineSource, /if\(!Array\.isArray\(options\.adventurers\)\|\|options\.adventurers\.length===0\)\{/);
+  assert.match(indexSource, /dev\.html\?v=story-character-raid-20261230-1/);
+});

@@ -7,7 +7,7 @@
 - Alchemy & Inventory: crafting and material tracking.
 - Demon Lord: attributes, stat points, and provisional level requirements.
 - Vassals & Prisoners: roster display and release; race-specific recruitment and prisoner systems remain incomplete.
-- Combat: controlled test encounters with fixed participating rosters, Battle Points, target attacks, enemy retaliation, and retreat. The dungeon TEST tab can summon every named Adventurer in the current world registry as a hostile raid and set all registered named Adventurers to level 50, 100, or 1.
+- Combat: controlled test encounters with fixed participating rosters, Battle Points, target attacks, enemy retaliation, and retreat. The dungeon TEST tab can summon the eight registered named story characters as one hostile raid; ordinary generated named Adventurers and non-story government heads are excluded. The separate level presets still set all registered named Adventurers to level 50, 100, or 1, and that selected level is applied to story-character raid snapshots.
 - Event Log: recent events, end-turn control, and three local save slots.
 - Diplomacy: national leader profiles, directional Trust/Bond/Fear, country-to-country relationships, proposals, treaties, aid, embassies, and political vassalage.
 

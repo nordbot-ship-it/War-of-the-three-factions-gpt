@@ -57,12 +57,13 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(c\)/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=counter-intel-20261230-3/);
+  assert.match(worldSource, /dev\.html\?v=story-character-raid-20261230-1/);
 });
 
-test("dungeon test tab exposes all-named-character raid and level presets", () => {
+test("dungeon test tab summons only mapped story characters and preserves the existing level presets", () => {
   assert.match(devSource, /debugNamedRaid/);
-  assert.match(devSource, /Summon All Named Characters as Hostile Raid/);
+  assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
+  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
   assert.match(devSource, /debugNamedLevel50/);
   assert.match(devSource, /debugNamedLevel100/);
   assert.match(devSource, /debugNamedLevel1/);
@@ -70,5 +71,5 @@ test("dungeon test tab exposes all-named-character raid and level presets", () =
   assert.match(devSource, /registry\.adventurers,registry\.governmentHeads/);
   assert.match(devSource, /isNamedAdventurer\|\|character\.storyCharacterKey/);
   assert.match(devSource, /divineWar:true,ignoreDungeonInvaderRestrictions:true/);
-  assert.match(devSource, /The raid uses every named Adventurer in the world registry/);
+  assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/);
 });
