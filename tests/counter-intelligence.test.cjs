@@ -422,6 +422,10 @@ test("interrogation is a Knowledge-based attempt and can fail without creating a
     random: () => 0.999999
   }).exposure;
   assert.ok(exposed);
+  const capture = E.resolveCounterIntelAgentAction(state, {
+    defenderType: "country", defenderId: country.id, exposureId: exposed.id, action: "capture", random: () => 0
+  });
+  assert.equal(capture.success, true);
   const failed = E.resolveCounterIntelAgentAction(state, {
     defenderType: "country", defenderId: country.id, exposureId: exposed.id, action: "interrogate", random: () => 0.999999
   });
@@ -476,6 +480,7 @@ test("only human double agents can be converted into Demon Lord Vassals", () => 
     status: "captured", bodyRankIndex: 0, knowledgeRankIndex: 1
   };
   demonLordCI.exposures.push(demonLordExposure);
+  human.counterIntelDoubleAgent = false;
   assert.throws(() => E.resolveCounterIntelAgentAction(state, {
     defenderType: "demonLord", exposureId: demonLordExposure.id, action: "turn", random: () => 0
   }), /only a human agent already recruited as a double agent/i);
