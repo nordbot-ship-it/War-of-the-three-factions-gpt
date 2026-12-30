@@ -52,12 +52,15 @@ test("Long Haochen currently uses his pre-50 image on both sides of level 50", (
 });
 
 test("combat and Adventuring Parties UIs both consume the central portrait resolver", () => {
-  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261229-1/);
+  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-2/);
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(e\)/);
-  assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(c\)/);
+  assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(portraitIdentity\)/);
+  assert.match(devSource, /mappedStoryKey=Object\.entries\(world\.storyCharacters/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=adventurer-diplomacy-search-20261230-1/);
+  assert.match(worldSource, /dev\.html\?v=world-intel-portraits-20261230-1/);
+  assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-2/);
+  assert.match(worldSource, /dip-party-portrait-image/);
 });
 
 test("dungeon test tab summons only mapped story characters and preserves the existing level presets", () => {

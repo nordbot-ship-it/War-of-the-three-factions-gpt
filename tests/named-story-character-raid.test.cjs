@@ -210,7 +210,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
   assert.match(engineSource, /const configuredPartyLimit=hasTwelveInvaderLimit\?12:100/);
   assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
-  assert.match(indexSource, /dev\.html\?v=adventurer-diplomacy-search-20261230-1/);
+  assert.match(indexSource, /dev\.html\?v=world-intel-portraits-20261230-1/);
 });
 
 
@@ -245,6 +245,39 @@ test("TEST level presets synchronize class progression, milestones, and story sp
   assert.equal(vlad.characterLevel, 1);
   assert.equal(vlad.classProgression.characterLevel, 1);
   assert.equal(vlad.classProgression.currentClassLevel, 1);
+});
+
+test("TEST level preset initializes progression from the actual class when a registered Adventurer has no progression object", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["story-russia"];
+  const member = registry.adventurers[country.adventurerIds[0]];
+  const classId = member.classId;
+  member.classProgression = null;
+  rosterResolver.applyTestLevel(member, 20, {
+    skillSystem: window.GameSkillSystem,
+    catalogue: window.GameSkillCatalogue
+  });
+  assert.equal(member.level, 20);
+  assert.equal(member.characterLevel, 20);
+  assert.equal(member.classProgression.currentClassId, classId);
+  assert.equal(member.classProgression.characterLevel, 20);
+  assert.ok(member.classProgression.unlockedSkills.length > 0);
+  assert.ok(member.classProgression.unlockedPassives.length > 0);
+});
+
+test("XP-level-up initializes missing progression for a registered Adventurer", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["story-russia"];
+  const member = registry.adventurers[country.adventurerIds[0]];
+  member.classProgression = null;
+  const earned = E.grantCharacterXP(member, 1000000, { type: "adventurer" });
+  assert.ok(earned.levelsGained > 0);
+  assert.equal(member.classProgression.characterLevel, member.level);
+  assert.ok(window.GameSkillCatalogue.classes[member.classProgression.currentClassId]);
+  assert.ok(member.classProgression.unlockedSkills.length > 0);
+  assert.ok(member.classProgression.unlockedPassives.length > 0);
 });
 
 test("XP-levelled story characters keep their earned level in the next combat snapshot", () => {
