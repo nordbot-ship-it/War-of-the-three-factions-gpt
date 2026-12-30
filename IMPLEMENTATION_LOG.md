@@ -1,7 +1,7 @@
 ## 2026-12-30 — Creature breeding and hybrid Vassals (implementation in progress)
 
 **Status:** Approved; feature branch `feature/creature-breeding-hybrid-vassals`. Do not merge until gameplay implementation and validation are complete.
-**Baseline:** latest verified `main` commit `0b68da648f0244f3d1ed04d1e9b54818abab563e`.
+**Baseline:** latest verified `main` commit `ff6a166b2817a01b775714fc708d1f929ccdc757`.
 **Requirements-first specification:** The new top section of `IMPLEMENTATION_SPEC.md`, “Creature breeding, hybrid Vassals, and forced-breeding rescue operations”.
 **User authorization:** User explicitly requested implementation on a PR branch, not main, and a standalone guide that enables a future AI agent to implement/maintain the feature without chat history.
 **Documentation committed first:** `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` have been updated on this branch before gameplay-source changes. The implementation is not yet complete; do not treat the specification as proof that runtime behavior exists.
@@ -33,6 +33,141 @@
 
 ### Still pending — do not treat this PR as complete
 The actual per-turn breeding processor, assignment/room occupancy integration, normal offspring creation, hybrid parent selection and gestation lifecycle, food consumption and starvation handling, AP deductions, Vassal-cap exception and inheritance persistence, rescue cancellation, gestating-Vassal mission blocking, forced-breeding intelligence discovery, urgent human rescue quest, AI food forecasting/purchasing, and full integration/regression tests remain to be implemented. Validation observed so far: local Node.js run of the seven new breeding formula tests passed (7 passed, 0 failed). The initial GitHub Actions attempt passed JavaScript and embedded dungeon UI syntax checks but failed because the CI command accidentally contained a duplicated `node --test`; that command was corrected in commit `15da941c5a2bc103f00d85a78e1f2d4bce22e4fb`. A fresh PR-head workflow is running for commit `9d385c458eb2755522e0793bc7caf69231963761`; record its final result after completion. Full integration validation remains pending. Keep the PR in draft until all acceptance criteria in the spec are satisfied.
+
+---
+
+
+---
+
+## Current task — Adventurer spawn ranks, refreshed Known Parties intel, and named portraits (2026-12-30)
+
+**Status:** Implemented on `fix/world-intel-spawn-portraits-20261230`; GitHub Actions passed 726 / 726 tests on code commit `0d5992366e3af635628be054f619d1ebf0e04409`. PR #68 remains open and unmerged.
+**Baseline:** `main` commit `c283c306f733d7a39580c311f06f3027b5a81a5b` (PR #66 merged).
+**Specification:** Added the approved requirements and acceptance criteria at the top of `IMPLEMENTATION_SPEC.md` before gameplay/source edits.
+
+### Changes committed so far
+
+- `engine.js`: validates that each government head starts with an actual S-rank catalogue class and ordinary Adventurers use a matching F-A catalogue class when available; preserves the existing catalogue-less F fallback for ordinary Adventurers and the pre-existing government-head S fallback only when an incomplete runtime catalogue contains no S class; with the complete game catalogue, each head uses an actual S class. XP level-up initializes class progression for catalogue-backed registered Adventurers and fails clearly for invalid non-F classes; Reveal All dossier writes replace the current value for each fact key while preserving unrelated facts; confirmed story-character keys are recorded in the dossier.
+- `named-story-character-roster.js`: TEST level presets initialize and advance the actual catalogue progression for catalogue-backed registered Adventurers instead of silently changing only the displayed level when progression data is missing; the existing catalogue-less F fallback remains non-fatal.
+- `diplomacy-ui.js`: Known Parties reads the latest value for each fact and carries dossier-confirmed story keys through its member roster; existing PNGs are used only when the dossier confirms a stable key recognized by the portrait helper.
+- `index.html`: loads the portrait resolver in the parent page and rerenders Diplomacy after a successful Reveal All operation.
+- `dev.html`: Dungeon Adventuring Parties resolves older mapped characters by exact registry ID-to-story-key mapping, not by display name.
+- `named-character-portraits.js`, `diplomacy.css`: bumped portrait asset cache version and added the Known Parties portrait image dimensions.
+- Regression coverage added/updated in `tests/named-adventurers.test.cjs`, `tests/diplomacy-party-roster.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/named-character-portraits.test.cjs`.
+
+### Deliberately unchanged
+
+- World-turn advancement still does not grant character XP.
+- Legitimate later level-up specialization and registered story promotions remain enabled.
+- Authored class catalogue/stat-rank files, overall-rank calculations, combat formulas, and save schema/version/migrations remain unchanged.
+
+### Validation
+
+- GitHub Actions workflow: **passed** on commit `0d5992366e3af635628be054f619d1ebf0e04409`.
+- Full Node test suite: **726 passed, 0 failed**.
+- JavaScript syntax check: passed.
+- Embedded Dungeon UI script syntax check: passed.
+- Workflow run: https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52861388429
+- The first two CI attempts revealed reduced-catalogue test fixtures without F/S definitions and a test-only retained Known Parties search query. The implementation preserves the established F fallback and limited S government-head fallback for incomplete catalogues; the complete game catalogue selects an actual S-rank class. The Known Parties test helper now clears its search filter before inspecting rendered dossier rows. Final full CI passed after these corrections.
+
+### Final status
+
+The approved changes are implemented and validated. PR #68 remains open for review; no merge has been performed.
+
+---
+
+## 2026-12-30 — Enforce 12-invader cap and prevent generic substitution for story raids
+
+**Status:** Implemented on `fix/raid-12-cap-story-roster-20261230`; awaiting CI and review, not merged.
+**Baseline:** `8f01bf362ff3980b8a137c9124790d643ed34398`.
+
+### Implemented
+- Made Limited Incursion an unconditional 12-combatant ceiling in `startCombat`, including calls carrying legacy `divineWar` / `ignoreDungeonInvaderRestrictions` flags.
+- Custom rosters now default to their own roster length rather than the generic 100-invader default.
+- An explicitly supplied empty roster now throws a clear error rather than silently generating unnamed generic combatants.
+- Generic fallback combatants are generated only when no explicit roster was supplied.
+- Removed the bypass flags from the TEST-tab story raid; it now submits only its eight canonical story snapshots.
+- Bumped engine, helper, and iframe cache keys to force browsers to load the fix.
+
+### Validation
+- Pending GitHub Actions on this branch. Focused tests cover the eight-character story roster, ordinary 12-enemy deployment, custom rosters larger than 12 even with legacy bypass flags, and empty-roster failure.
+
+### Compatibility
+No save-format/schema version, migration, persistence, or ordinary progression changes.
+
+---
+
+## 2026-12-30 — Restrict hostile TEST raid to named story characters and avoid redundant enemy setup
+
+**Status:** Implemented on PR [#64](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/64); open and not merged.
+**Baseline:** latest `main` at `c81c69248ac5b75aac2b3d541a79402f3557417d`.
+**Branch head validated:** `08695ef5994b42cf1c125fe0a95f45a0ad3b1768`.
+
+### Implemented
+- Added `named-story-character-roster.js`, which builds the test roster only from `world.order.namedAdventurers.storyCharacters`. Each ID must resolve to a record whose `id` and `storyCharacterKey` match the map entry; duplicate IDs are emitted once and missing/mismatched records are excluded.
+- Changed the TEST-tab action to summon the eight canonical registered story characters only: Vlad Soara, Holo William, Sung Jin-Woo, Cellinia Texas, Long Haochen, Tang San, Ryomen Sukuna, and Lappland Saluzzo. Ordinary generated named Adventurers and non-story government heads are not included.
+- Built isolated raid snapshots at the selected test level without modifying the source story-character records or their progression, status, identity, or party links.
+- Preserved the existing level 50 / 100 / 1 preset scope across the named-Adventurer registry; only the hostile raid roster was narrowed to story identities.
+- Updated `GameEngine.startCombat` to avoid constructing generic fallback invaders when an explicit non-empty custom roster is supplied. Encounters without a supplied roster retain the normal generic fallback behavior.
+- Updated TEST-tab text, the systems/spec documentation, cache keys, CI syntax checking, and focused regressions for roster membership, deduplication, invalid mappings, snapshot isolation, and combat integration.
+
+### Validation
+- GitHub Actions run [52829181045](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52829181045), rerun attempt: both JavaScript syntax stages passed (including embedded `dev.html` scripts); **714 / 714 tests passed, 0 failed**.
+- The first attempt on this head reported 713 / 714 because the existing Aura Knight finisher test failed once. That same assertion is a previously observed intermittent failure outside this task; rerunning the failed job passed all 714 tests. No test assertion was weakened or removed.
+
+### Compatibility and merge state
+No save-format/schema version, migration, IndexedDB/cloud protocol, ordinary progression, or world roster changes. PR #64 remains open and unmerged; merging was not authorized in this conversation.
+
+---
+
+## 2026-12-30 — Strategic counter-intelligence, covert operations, and misinformation
+
+**Status:** Integrated PR #61's strategic counter-intelligence and misinformation implementation onto the post-PR #58 `main`. The implementation preserves the consolidated rival-dungeon lifecycle, portrait registry, and Knowledge-only trap detection. No save-format/version change or migration was introduced.
+
+### Implemented
+- Country-wide, party-based counter-intelligence and timed guild-funded defensive jobs.
+- Demon Lord Vassal counter-intelligence, disguise eligibility using canonical humanoid and weapon-use flags, and five-outcome opposed detection.
+- Capture, execution, interrogation, release, double-agent recruitment, and faction-allegiance restrictions.
+- Demon Lord and ORDER misinformation operations, report/dossier integration, and fact-sensitivity protection.
+- Vampiric Demon Lord +2 effective Knowledge-rank advantage through the canonical race-stat calculation.
+- Day 1 ordinary human scouting remains available; only human counter-intelligence jobs and misinformation are blocked through Day 60 and unlock on Day 61. Demon Lord counter-intelligence remains available from Day 1.
+- Rival shared-world delta returns country counter-intelligence exposure state and Demon Lord dossiers to the authoritative country intelligence store.
+- Player UI for Demon Lord counter-intelligence/misinformation and national counter-intelligence/misinformation; Adventurer scouting now supports dungeon, country, Demon Lord, and wider-world targets.
+- Focused tests and the implementation guide are included, and the CI test list includes `tests/counter-intelligence.test.cjs`.
+
+### Validation history
+- Corrected synchronized PR #61 head `9f56559d77b3358790b6f925b2f54d9a3498d8d3`, Actions run [52727176225](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52727176225), retry attempt 3: JavaScript and embedded dungeon script syntax checks passed; **709 / 709 tests passed, 0 failures**.
+- Retry attempt 1 of that run failed only the intermittent `Uncaring Slimes prefer Devour` test (708 / 709). Retry attempt 2 failed only the Aura Knight finisher assertion (708 / 709). Both failed tests were outside PR #61's changed scope. Attempt 3 passed the full suite. The post-PR #58 `main` Actions runs [52725645897](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52725645897) and [52725644020](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52725644020) also completed successfully.
+- First synchronized PR #61 Actions run [52726678120](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52726678120): both JavaScript syntax checks passed; 708 / 709 tests passed. The sole failure was the existing named-character portrait UI test still expecting the pre-counter-intelligence iframe cache token. The runtime retains the portrait script and now uses the newer `counter-intel-20261230-3` iframe token; the regression assertion is updated accordingly. A fresh full run is required after this test-only correction.
+- Original PR #61 head `28232e6b60daffe04895f64fb23359b176ad4208`, Actions run [52690680591](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52690680591): syntax checks passed; **699 / 699 tests passed**.
+- That result predates synchronization with PR #58. A fresh Actions run is required on the combined post-#58 tree before merging.
+- Known integration boundary retained from PR #61: when an Adventurer party spies on a foreign rival Demon Lord using only an external target snapshot, detection math runs, but the resulting exposure is not yet written back to that foreign Lord's unified record. This boundary remains documented; it is not claimed as solved.
+
+### Compatibility
+The implementation reuses existing country and Demon Lord intelligence owners, operation lifecycle, guild wallets, Adventurer/Vassal/prisoner records, and the rival unified-record simulation. It adds no per-tile exposure tracker, duplicate intelligence archive, new database, save version, migration, or cloud-save protocol change.
+
+---
+
+## 2026-12-30 — Consolidate rival dungeon lifecycle, named Adventurer portraits, and trap detection
+
+**Status:** Integrated the full PR #60 dungeon lifecycle work and PR #62 named-character portrait/test-control work into the PR #58 branch. The consolidation is based on current `main` at `0b68da648f0244f3d1ed04d1e9b54818abab563e`; legacy work is retained as merge parents. No save format/version change, migration, second database, or cloud protocol change.
+
+### Implemented and synchronized
+- Rival dungeon construction pauses, separate construction AP, lazy legal-layout generation, persistent first-invasion geometry, floor progression, player tactical invasions and three-state fog, metadata-only lairs, and delayed 7–30-day autonomous assault settlement are carried over from PR #60.
+- Named-character portraits by stable `storyCharacterKey`, Tang San's level-50 portrait switch, Long Haochen's current portrait mapping, and TEST-tab controls to summon every named Adventurer and set their levels to 50, 100, or 1 are carried over from PR #62.
+- Passive trap detection remains Knowledge-only. Effective SS Knowledge now receives **+45 percentage points** (the S bonus plus the requested additional five points). The regression uses an Elf Demon Lord with base S Knowledge and verifies that the racial increase produces effective SS and a +45 trap bonus.
+- The rival integration regression now asserts that the world-autoresolved battle is snapshotted on arrival, held for seven days for a one-floor site, and settled from the stored result at the completion day without a second battle roll.
+- The named-portrait regression file is included explicitly in the GitHub Actions test command.
+
+### Actual validation records
+- PR #60 head `fbac9b1c7b54d977c3c74c474b7e9fb027ed67d8`, Actions run [52685702127](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52685702127): JavaScript syntax checks passed; 686 / 688 tests passed. The two failures were the Aura Knight finisher assertion and the strategic integration assertion that expected same-day settlement. The Aura Knight assertion also failed on contemporaneous main run [52686180293](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52686180293).
+- PR #62 head `5680ebe5d9253431f7bc42d9ddc4ca3f0f2c1dc6`, Actions run [52688553668](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52688553668): both JavaScript syntax checks passed; 690 / 690 tests passed on that separate branch.
+- Consolidated PR #58 head `84c01c9dec28c8bd137cc2ec2d661000951277dc`, Actions run [52725013653](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52725013653): syntax checks passed; retry attempt 2 passed **694 / 694 tests, 0 failures**.
+- The first attempt of that run passed both syntax checks but reported 693 / 694 after the unrelated `Uncaring Slimes prefer Devour` test failed. That same test passed on the earlier PR #60 run [52685702127](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52685702127) and passed on retry attempt 2. The earlier trap-test failure was corrected by limiting the generic rank loop to ordinary creature ranks; the separate Elf Demon Lord regression still verifies the real effective-SS +45 path.
+- The successful retry is the actual validation result for the consolidated gameplay tree. It supersedes the earlier statement that the combined tree had not been rerun.
+
+### Save impact
+Additive use of the existing unified Demon Lord record, existing raid scheduler operation state, existing player intelligence dossier, and existing named-character registries. No save-schema/version migration, destructive conversion, new database, or cloud-save protocol change.
 
 ---
 
@@ -2708,4 +2843,88 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 - DESIGN_DECISIONS.md: updated the durable 7–30 day duration, intelligence-based removal of the generic 1.25 home-court factor, and three-day construction skip rule. Correction commit: 91029540c8d81443340b7238484f8b62f23bb9d3.
 
 **Implementation boundary**
-- This remains documentation/specification work only. Do not modify gameplay source or PR #35 from this log update. The normal source-change proposal and explicit approval gate still applies.
+- This was the original planning-only documentation entry before the user's later explicit approval of source implementation. It is superseded by the implementation entry below; current gameplay work is tracked on `feature/pr35-full-rival-dungeon-lifecycle-20261229`.
+
+
+---
+
+## 2026-12-29 — Rival Demon Lord dungeon construction, lazy layouts, invasions, delayed assaults, and Knowledge-only trap detection
+
+**Status:** Gameplay source and regression tests are committed on `feature/pr35-full-rival-dungeon-lifecycle-20261229`; pull-request validation remains pending. No save-format/version change, migration, or new database.
+**Verified baseline:** `main` at `43176f149bec87671bd6181dfdf4b465c069e6ae`.
+**Approval:** User explicitly approved the full gameplay implementation in this conversation.
+
+### Implemented gameplay
+
+- `demon-lord-simulation.js`: each new Lord receives one initial construction skip. A skip consumes that Lord's nine-global-turn cohort opportunity (three in-game days) and credits construction AP separately, with no normal strategic actions during the skip.
+- `rival-runner.js`: each actual level gained queues one further skip and one floor. A completed skip advances at most one pending floor. Unraided Lords persist compact construction metadata; generated geometry lives on the same unified Demon Lord record and is hydrated back into the runtime simulation.
+- `engine.js`: ordinary rival turns cannot place rooms, floors, special conditions, or lighting. First player invasion generates a legal layout through current-main room costs/placement rules, AP/DP limits, actual territory terrain, three traversable route sets, and the canonical roster. Re-entry reuses geometry. Each consumed level-up skip appends at most one floor. Trap detection uses Knowledge only. World defense preserves the existing +5% per counted trap/+35% cap, makes generic home-court conditional on thoroughly current intelligence, and adds a separate floor-scaled lair factor.
+- `world-raid-scheduler.js`: rival lairs are metadata-only before invasion. It reuses the existing confidence/freshness intelligence gate; a qualifying current dossier at depth 5 is marked thoroughly current. Autonomous world dungeon assaults snapshot one autobattle result and commit the party for `min(30, 7 + max(0, floorCount - 1))` in-game days. The result is reused at completion; duplicate assaults queue.
+- `index.html`: adds a world-map Invade action for a rival dungeon already discovered in the player's existing dossier. It loads the unified Lord record, creates or reuses the layout, launches tactical combat, persists the rival layout/roster result, and restores the player's saved dungeon session. Actual territory terrain is supplied to rival generation.
+- `dev.html`: player invasion maps have visible, mapped-but-not-visible, and unexplored states. Mapped tiles stay in the player's existing dungeon intelligence dossier. Unseen enemies, target/inspection data, battle-context identities, combat-log names, and unrecognized traps are hidden until observed. Capture UI is suppressed in rival invasions to avoid mixing prisoner ownership.
+- Current-main regressions cover construction skips and separate AP credit, one-floor-per-skip lazy progression and route invariants, Knowledge-only trap detection, separate home-court/trap/floor defense factors, and the 7–30-day assault delay/snapshot/reuse lifecycle. Legacy tests were updated to respect the initial construction skip, no normal-turn room placement, and delayed rival roster settlement.
+
+### Persistence and compatibility
+
+Construction counters/credits and the player-facing layout are additive properties on the existing unified Demon Lord record. Pending world assaults remain in the existing scheduler operation state. Player-mapped tiles remain in the existing dungeon intelligence dossier. Rival simulation placeholder geometry is omitted from compact simulation saves and safely recreated on load. Legacy layout fields are not destructively removed. No save-format/version, IndexedDB/cloud protocol, migration, or parallel roster/database change is made.
+
+### Validation
+
+The first CI run had 5 test failures; after the legacy tests were updated, the remaining 3 failures were caused by the scheduler file being omitted from the branch tree. A final consolidated tree restores the scheduler and corrects its player-dungeon exclusion predicate. The latest observed PR #60 Actions run was `52685702127`: both JavaScript syntax checks passed; the configured suite reported 686 passed / 688 total. The two failures were the Aura Knight finisher assertion (also failing on contemporaneous main run `52686180293`) and the strategic lifecycle assertion that expected immediate battle settlement rather than the required seven-day delayed assault. The delayed-settlement assertion is corrected in the consolidated branch. PR #62's latest separate-branch run `52688553668` passed syntax checks and 690 / 690 configured tests. These are historical results; the consolidated tree has not been rerun and is not represented as green.
+
+
+## 2026-12-30 — Fix Uncaring Slime Devour-selection regression
+
+**Status:** Implemented on the existing PR #65 branch; validation pending.
+**Baseline:** PR #65 head before this correction, `5bc68c15ae539d070adc37534030594c6176d3f1`.
+**Authorization:** User approved the exact corrective scope in this conversation.
+
+### Root cause
+The existing combat code already gives `uncaring` creatures special handling: it removes support actions from their skill choices and prioritizes available feeding skills such as Devour. However, the authoritative Slime definition in `data/monster_catalogue.js` did not declare a personality. Summoning therefore defaulted Slimes to `brave`, so the intended Uncaring Slime branch never ran. The test named “Uncaring Slimes” did not assert that its fixture actually had the required personality.
+
+### Implemented
+- Set the Slime unit definition's personality to `uncaring`.
+- Added explicit personality assertions to the Uncaring Slime fear/retreat and Devour-selection regression tests.
+- Left tactical skill scoring, other creature personalities, combat resources, and save structures unchanged.
+
+### Validation
+- GitHub Actions run [52843730112](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52843730112) completed successfully on commit `1d27db45e34521e32e07fa1db5e483f104048023`: both JavaScript syntax checks passed, embedded dungeon UI syntax passed, and **716 / 716 tests passed, 0 failures**. The Uncaring Slime Devour regression passed with the corrected catalogue personality.
+
+### Compatibility
+No save-format/schema version, migration, persistence, or ordinary progression changes. Existing summoned Slime records retain their saved personality; newly summoned Slimes receive the corrected personality from the catalogue.
+
+### Merge status
+PR #65 was merged into `main` on 2026-12-30 as merge commit `a6a1b613bb8c93d922649b64b9d9a8de3a90d422`. Pre-merge CI run [52843730112](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52843730112) passed both syntax checks and all 716 tests (0 failures).
+
+
+## 2026-12-30 — Named Adventurer level synchronization, combat class inspection, and Diplomacy search
+
+**Status:** Implemented on `fix/named-adventurer-levels-diplomacy-search-20261230`; pull request #66 is open and not merged.
+**Baseline:** latest `main` at `9429095c104c64245d6d2a00cc22158c7dea8319`.
+**Authorization:** User approved the level/progression, Inspect class label, and Diplomacy search work. User explicitly deferred all class catalogue/stat-rank corrections to a separate PR. No save migration or compatibility work was requested for this development-only project.
+
+### Implemented
+
+- `named-story-character-roster.js`: added a shared test-level progression helper. It updates `level` and `characterLevel`, advances the existing class progression system to the requested level, and applies ordinary milestone unlocks and story specialization. Raid snapshots now preserve each source story character's current level by default and carry its class progression/skills into combat without mutating the source registry.
+- `dev.html`: TEST level presets now update named-character class progression and use the current source levels when a story raid is summoned. Removed the redundant pending-level override. Combat Inspect > ⋯ > Skills now shows the current catalogue class name above the Active and Passive skill lists, including after specialization.
+- `diplomacy-ui.js`: added independent, case-insensitive live searches for Known Countries (confirmed country name and origin), Known Parties (party and identified character names), and Demon Lords (identified name and the existing stable rival home-tile ID suffix). Search remains limited to the player's existing intelligence dossiers.
+- `engine.js`: normal Adventurer and Demon Lord/Vassal country intelligence reports now include the confirmed `country_origin` fact so origin matching works after real reports, not only the TEST Reveal All Intel tool.
+- `diplomacy.css`, `index.html`: aligned the search field styling and refreshed browser cache keys.
+- Regression tests cover level presets/milestones/specialization, earned XP surviving the combat-snapshot handoff, country-origin facts from both intelligence report paths, and the three Diplomacy search filters. Existing cache-key assertions were updated.
+
+### Explicit deferrals and compatibility boundary
+
+- No edits to the class catalogue data, authored class stat profiles, or class stat-rank baselines. The reported lower-class/higher-stat mismatch is reserved for a separate PR.
+- No save schema/version changes, migrations, compatibility layers, or historical-save reconstruction.
+- No change to the normal XP formula, combat formulas, or unrelated progression rules.
+
+### Validation
+
+GitHub Actions run [52851259469](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52851259469) on commit `a412cafc9ef300ab4c7424a4f4fc7b20cf6450be` completed successfully:
+- JavaScript syntax check: passed.
+- Embedded `dev.html` script syntax check: passed.
+- Configured Node test suite: **722 passed / 722 total, 0 failures**.
+
+### Merge status
+
+PR #66 is not merged. The class stat-rank fix remains a separate follow-up PR.
