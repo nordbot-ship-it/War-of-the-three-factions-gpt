@@ -259,7 +259,9 @@ test("detection is one opposed roll with extreme agent/defender probability curv
   assert.ok(strongAgent.probabilities[0] > 0.9, "An overwhelmingly superior agent should almost always remain Unknown.");
   assert.equal(strongAgent.outcome, "Unknown");
 
-  const ci = country.counterIntelligence || (country.counterIntelligence = {});
+  E.getCountryCounterIntelligenceProfile(state, country.id);
+  const owner = state.world.intelligence.order.countries[country.id];
+  const ci = owner.counterIntelligence;
   Object.assign(ci, { experience: 100, investigationBonus: 100, surveillanceBonus: 100, localSecurityBonus: 100 });
   const weakAgent = E.resolveCounterIntelligenceDetection(state, {
     attackerType: "demonLord",
@@ -280,7 +282,8 @@ test("a country cannot turn a Demon Lord Vassal, but can attempt capture and int
   const country = initializeCountry(state);
   selectParty(state, country);
   const vassal = addVassal(state, { id: "exposed-vassal", knowledge: "B", body: "S" });
-  Object.assign(country.counterIntelligence || (country.counterIntelligence = {}), {
+  E.getCountryCounterIntelligenceProfile(state, country.id);
+  Object.assign(state.world.intelligence.order.countries[country.id].counterIntelligence, {
     experience: 100, investigationBonus: 100, surveillanceBonus: 100, localSecurityBonus: 100
   });
   const detection = E.resolveCounterIntelligenceDetection(state, {
