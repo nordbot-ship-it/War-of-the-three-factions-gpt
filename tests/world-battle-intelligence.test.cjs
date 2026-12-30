@@ -1,0 +1,213 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const zlib = require("node:zlib");
+
+global.window = {};
+require("../items.js");
+require("../class-skill-profiles.js");
+require("../skill-system.js");
+const encodedClasses = fs.readFileSync(path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64"), "utf8").trim();
+const classSource = JSON.parse(zlib.gunzipSync(Buffer.from(encodedClasses, "base64")).toString("utf8"));
+window.GameClassCatalogueExtension.apply(classSource);
+window.GameClassCatalog = classSource;
+window.GameSkillCatalogue = window.GameSkillSystem.build(classSource);
+require("../data/monster_catalogue.js");
+require("../data/race_monster_catalogue.js");
+require("../engine.js");
+const E = window.GameEngine;
+
+function createState() {
+  const state = E.createInitialState({ id: "world-battle-intel-test", country: "Test", countryId: "test-country", lat: 0, lng: 0 });
+  E.initializeAdventurerWorld(state, [
+    { id: "source", name: "Source Realm", origin: "Test", factionAlignment: "order", startingAdventurerPopulation: 200000 },
+    { id: "target", name: "Target Realm", origin: "Test", factionAlignment: "neutral", startingAdventurerPopulation: 200000 }
+  ]);
+  return { state, registry: state.world.order.namedAdventurers };
+}
+
+function worldBattleReport(registry, overrides = {}) {
+  const source = registry.countries.source;
+  const target = registry.countries.target;
+  return {
+    worldBattleId: "world-battle-intel-test-1",
+    attackerCountryId: source.id,
+    attackerCountryName: source.name,
+    attackerPartyId: source.partyIds[0],
+    attackerPartyName: "Source Expedition",
+    attackerName: "Source Expedition",
+    attackerLeaderId: source.leaderId,
+    attackerWitnesses: 5,
+    attackerCount: 5,
+    attackerDeaths: 0,
+    attackerDeathIds: [],
+    attackerOutcome: "Domination",
+    attackerMemberIdentities: [],
+    defenderCountryId: target.id,
+    defenderCountryName: target.name,
+    defenderPartyId: target.partyIds[0],
+    defenderPartyName: "Target Expedition",
+    defenderName: "Target Expedition",
+    defenderLeaderId: target.leaderId,
+    defenderWitnesses: 4,
+    defenderCount: 5,
+    defenderDeaths: 1,
+    defenderDeathIds: [],
+    defenderOutcome: "Defeat",
+    defenderMemberIdentities: [],
+    winner: "attacker",
+    terrain: "forest",
+    battleTileId: "forest-12",
+    targetSiteId: "forest-12",
+    targetName: "Forest Border",
+    attackerPower: 150,
+    defenderPower: 100,
+    ...overrides
+  };
+}
+
+test("a country that wins after seeing a Demon Lord still gains Fear and a usable identity dossier", () => {
+  const { state, registry } = createState();
+  const leaderId = registry.countries.source.leaderId;
+  const before = E.getDiplomacyRelation(state, leaderId, "player");
+  const report = worldBattleReport(registry, {
+    defenderCountryId: null,
+    defenderCountryName: null,
+    defenderPartyId: null,
+    defenderPartyName: null,
+    defenderName: "The Unseen Lord",
+    defenderDemonLordId: "player",
+    defenderDemonLordName: "The Unseen Lord",
+    defenderWitnesses: 1,
+    defenderMemberIdentities: [{ id: "player", name: "The Unseen Lord", rank: "E" }],
+    winner: "attacker",
+    defenderOutcome: "Defeat"
+  });
+
+  const recorded = E.recordWorldBattleIntelForPerspective(state, report, {
+    ownerType: "country", ownerId: "source", side: "attacker"
+  });
+  const after = E.getDiplomacyRelation(state, leaderId, "player");
+  const countryIntel = state.world.intelligence.order.countries.source;
+  const dossier = countryIntel.dossiers.demonLords.player;
+
+  assert.ok(recorded?.report, "the surviving country party should deliver its report");
+  assert.equal(recorded.report.type, "world_battle");
+  assert.equal(recorded.report.targetType, "demon_lord");
+  assert.equal(recorded.report.targetId, "player");
+  assert.ok(after.fear > before.fear, "seeing the Demon Lord must increase Fear even after a country victory");
+  assert.ok(after.trust < before.trust, "a hostile battle should reduce Trust toward the Demon Lord");
+  assert.equal(after.bond, before.bond, "a routine victory should not change Bond");
+  assert.ok(dossier.facts.some(fact => fact.key === "demon_lord_identity"), "the witnessed identity should enter the existing country dossier");
+  assert.ok(dossier.facts.some(fact => fact.key === "demon_lord_battle_presence"));
+  assert.equal(countryIntel.reports.filter(item => item.worldBattleId === report.worldBattleId).length, 1);
+});
+
+test("reprocessing one witnessed battle for the same country perspective is idempotent", () => {
+  const { state, registry } = createState();
+  const leaderId = registry.countries.source.leaderId;
+  const report = worldBattleReport(registry, {
+    defenderCountryId: null,
+    defenderPartyId: null,
+    defenderPartyName: null,
+    defenderName: "The Unseen Lord",
+    defenderDemonLordId: "player",
+    defenderDemonLordName: "The Unseen Lord",
+    defenderMemberIdentities: [{ id: "player", name: "The Unseen Lord", rank: "E" }]
+  });
+
+  E.recordWorldBattleIntelForPerspective(state, report, { ownerType: "country", ownerId: "source", side: "attacker" });
+  const afterFirst = E.getDiplomacyRelation(state, leaderId, "player");
+  const firstCount = state.world.intelligence.order.countries.source.reports.length;
+  const duplicate = E.recordWorldBattleIntelForPerspective(state, report, { ownerType: "country", ownerId: "source", side: "attacker" });
+  const afterSecond = E.getDiplomacyRelation(state, leaderId, "player");
+
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(state.world.intelligence.order.countries.source.reports.length, firstCount);
+  assert.equal(afterSecond.fear, afterFirst.fear);
+  assert.equal(afterSecond.trust, afterFirst.trust);
+});
+
+test("a side with no surviving witnesses receives no report or relationship reaction", () => {
+  const { state, registry } = createState();
+  const leaderId = registry.countries.source.leaderId;
+  const before = E.getDiplomacyRelation(state, leaderId, "player");
+  const report = worldBattleReport(registry, {
+    attackerWitnesses: 0,
+    defenderCountryId: null,
+    defenderPartyId: null,
+    defenderDemonLordId: "player",
+    defenderDemonLordName: "The Unseen Lord"
+  });
+
+  const result = E.recordWorldBattleIntelForPerspective(state, report, {
+    ownerType: "country", ownerId: "source", side: "attacker"
+  });
+
+  assert.equal(result, null);
+  assert.equal(state.world.intelligence.order.countries.source.reports.length, 0);
+  assert.deepEqual(E.getDiplomacyRelation(state, leaderId, "player"), before);
+});
+
+test("country leaders react directionally to country battles without routine Bond loss", () => {
+  const { state, registry } = createState();
+  const sourceLeader = registry.countries.source.leaderId;
+  const targetLeader = registry.countries.target.leaderId;
+  const sourceBefore = E.getDiplomacyRelation(state, sourceLeader, targetLeader);
+  const targetBefore = E.getDiplomacyRelation(state, targetLeader, sourceLeader);
+  const report = worldBattleReport(registry, {
+    defenderDeaths: 2,
+    defenderWitnesses: 3,
+    defenderOutcome: "Defeat",
+    defenderCount: 5,
+    attackerOutcome: "Domination"
+  });
+
+  E.recordWorldBattleIntelForPerspective(state, report, { ownerType: "country", ownerId: "source", side: "attacker" });
+  E.recordWorldBattleIntelForPerspective(state, report, { ownerType: "country", ownerId: "target", side: "defender" });
+  const sourceAfter = E.getDiplomacyRelation(state, sourceLeader, targetLeader);
+  const targetAfter = E.getDiplomacyRelation(state, targetLeader, sourceLeader);
+
+  assert.ok(sourceAfter.trust < sourceBefore.trust);
+  assert.ok(targetAfter.trust < targetBefore.trust);
+  assert.equal(sourceAfter.bond, sourceBefore.bond);
+  assert.equal(targetAfter.bond, targetBefore.bond);
+  assert.ok(targetAfter.fear > targetBefore.fear, "the defeated country should fear the victorious country more");
+  assert.equal(state.world.intelligence.order.countries.source.reports[0].observerSide, "attacker");
+  assert.equal(state.world.intelligence.order.countries.target.reports[0].observerSide, "defender");
+});
+
+test("a Demon Lord stores the opposing country's witnessed battle report in its own intelligence system", () => {
+  const { state, registry } = createState();
+  const enemyLeader = registry.countries.source.leaderId;
+  const before = E.getRelationship(state, "player", enemyLeader);
+  const report = worldBattleReport(registry, {
+    attackerDemonLordId: null,
+    attackerCountryId: "source",
+    attackerPartyId: registry.countries.source.partyIds[0],
+    attackerName: "Source Expedition",
+    defenderCountryId: null,
+    defenderPartyId: null,
+    defenderDemonLordId: "player",
+    defenderDemonLordName: "The Unseen Lord",
+    defenderName: "The Unseen Lord",
+    defenderWitnesses: 1,
+    defenderMemberIdentities: [{ id: "player", name: "The Unseen Lord", rank: "E" }],
+    winner: "defender",
+    defenderOutcome: "Domination"
+  });
+
+  const result = E.recordWorldBattleIntelForPerspective(state, report, {
+    ownerType: "demon_lord", ownerId: "player", side: "defender"
+  });
+  const after = E.getRelationship(state, "player", enemyLeader);
+  const stored = state.world.intelligence.demonLord.reports.find(item => item.worldBattleId === report.worldBattleId);
+
+  assert.ok(result?.report);
+  assert.ok(stored);
+  assert.equal(stored.observerOwnerType, "demon_lord");
+  assert.equal(stored.targetType, "country");
+  assert.equal(stored.targetId, "source");
+  assert.ok(after.trust < before.trust);
+});
