@@ -71,5 +71,5 @@ test("dungeon test tab summons only mapped story characters and preserves the ex
   assert.match(devSource, /registry\.adventurers,registry\.governmentHeads/);
   assert.match(devSource, /isNamedAdventurer\|\|character\.storyCharacterKey/);
   assert.match(devSource, /divineWar:true,ignoreDungeonInvaderRestrictions:true/);
-  assert.match(devSource, /ordinary generated named Adventurers and government heads are excluded/);
+  assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/);
 });
