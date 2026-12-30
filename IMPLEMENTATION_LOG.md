@@ -2584,3 +2584,36 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 
 **Final validation and merge:** PR #56 merged successfully to main as `ae19e91a1ceee68a0654929a4027ca2a621541ec` (validated head `4f38fc78050ddce21415483c03271dbf691619e0`). GitHub Actions run #2150 completed successfully: **676 passed, 0 failed, 0 skipped**. Both JavaScript syntax checks passed. Re-fetched the key implementation files and `tests/story-character-roster.test.cjs` from main after merge and confirmed the merged content is present. Protection logic and save schema remain unchanged.
+
+
+---
+
+## 2026-12-29 — Clarify PR #35 rival dungeon invasion and delayed dungeon-raid plan
+
+**Status:** Planning/documentation update only. No gameplay source files were changed and no tests were run.  
+**Verified baseline:** latest main was inspected at c914b9701ae4712a0de0ab2d3697f3046b4cff03. The documentation updates below were committed sequentially to main.  
+**Requirements source:** User clarifications in the 2026-12-29 conversation following the PR #35 deep-dive audit.
+
+**Requirements recorded**
+- Separated player-controlled tactical invasions from world-map AI-versus-AI autobattles. Tactical dungeon AI and fog of war run only while the player is invading.
+- Removed normal-turn dungeon layout construction from the intended scope: no room/floor/condition/lighting construction during ordinary rival cohort strategy, while troop recruitment, equipment, resources, intelligence, diplomacy, and world strategy remain.
+- Added one initial strategic construction skip for every rival Lord and one additional skip for every individual level gained. Each gained level adds one dungeon floor; existing saved floors remain stable.
+- Specified that the player-facing dungeon is generated and saved only on the player's first invasion. Before that, only metadata and compact construction/progression bookkeeping may exist; no tile/room layout.
+- Defined separate dungeon construction AP credit from ordinary strategic AP, using the current effective AP calculation and its nine-simulation-turn budget as the reference. Existing DP capacity and room costs remain authoritative.
+- Replaced class/identity-based trap-detection bonuses with Knowledge bonuses F/E/D/C/B/A/S = +0/+5/+10/+15/+20/+25/+40 percentage points, added to the existing base chance and capped at 99%.
+- Specified abstract floor/playstyle-based trap counts and Demon Lord lair defense for world autobattles, preserving the existing +5% per trap / +35% cap and 1.25 home-court baseline.
+- Added a 15–30 in-game-day wait for autonomous dungeon assaults, with a pending autobattle result and exactly-once application at completion.
+- Added fog-of-war, persistence/recovery, canonical roster reconciliation, prisoner ownership, save compatibility, and current-main-based test requirements.
+
+**Important unresolved clock finding**
+- Current main sets SIMULATED_TURNS_PER_COHORT_CYCLE to 9, but maps three global simulation turns to one in-game day. A nine-global-turn cohort cycle therefore spans three in-game days, while the user intends each construction skip to represent nine in-game days. This is documented as a blocker for source implementation; do not silently alter the shared world clock or implement a three-day pause as nine days.
+
+**Documentation changed**
+- IMPLEMENTATION_SPEC.md — appended the complete PR #35 current-main implementation plan and acceptance criteria. Commit: 6651219ab26237a1e4db827d7f4286a394189d8f.
+- DESIGN_DECISIONS.md — recorded the durable player-only dungeon, construction pause, trap Knowledge, intelligence, and delayed world-assault rules. Commit: 905f47002b6a68c7c728980f7e085a4cbc17aa7f.
+
+**Implementation boundaries**
+- PR #35 is not merged or wholesale rebased by this documentation update.
+- Current main remains the authority. No PR catalogue, skill, monster/race data, stale tests, duplicate trap engine, random room costs, per-world-turn tactical defense loop, or defense AP debt is approved.
+- No save schema/version change, migration, destructive conversion, or save/cloud protocol change is authorized.
+- Before gameplay edits, the implementing agent must provide the exact source/test change set and save impact for explicit user approval.
