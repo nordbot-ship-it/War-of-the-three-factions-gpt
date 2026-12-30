@@ -543,7 +543,7 @@ function syncRivalDemonLordRecordFromState(lord,sim,live=false){
  lord.dungeon={...(lord.dungeon||{}),...dungeonProgression,
   generated:layoutGenerated,layoutGenerated,
   revision:layoutGenerated?Math.max(1,Number(lord.dungeon?.revision)||0)+1:Math.max(0,Number(lord.dungeon?.revision)||0),
-  floorCount:layoutGenerated?(generatedLayout.floors?.length||1):Math.max(1,Number(p.level)||1),
+  floorCount:layoutGenerated?(generatedLayout.floors?.length||1):Math.max(1,Math.floor(Number(dungeonProgression.floorCount)||1)),
   estimatedFloorCount:Math.max(1,Number(p.level)||1),
   roomCount:layoutGenerated?(generatedLayout.rooms?.length||0):0,
   conditionCount:layoutGenerated?(generatedLayout.conditions?.length||0):0,
