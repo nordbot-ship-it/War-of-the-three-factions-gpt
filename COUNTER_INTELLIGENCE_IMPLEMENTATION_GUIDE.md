@@ -459,9 +459,9 @@ Demon Lord defensive profiles use active Vassal assignments, Demon Lord Knowledg
 
 - Capture chance: `clamp(50 + (defenderBodyRankIndex - agentBodyRankIndex)*11, 5, 95)`. ORDER Adventurers caught spying against a Demon Lord receive an additional very-low cap (1–8%) so their capture/prisoner outcome is rare.
 - Execution can only be attempted after capture; chance `clamp(60 + bodyDifference*7, 10, 95)`. Successful Vassal death uses the canonical Vassal death lifecycle.
-- Interrogation is an attempt. Success chance is `clamp(50 + KnowledgeAdvantage*10, 5, 95)`; information depth/confidence comes from the existing `intelligenceKnowledgeOutcome`. Identity is shallow; Knowledge rank, affiliation, employer and operation details are included only when the resolved depth supports them.
+- Interrogation is an attempt. Success chance is `clamp(50 + KnowledgeAdvantage*10, 5, 95)`; information depth/confidence comes from the existing `intelligenceKnowledgeOutcome`. Identity is shallow; Knowledge rank, affiliation, employer and operation details are included only when the resolved depth supports them. When an exposure came from a field operation, its bounded snapshot of agent-held facts is also released only when each fact's required Knowledge depth is met.
 - Human countries cannot turn a Vassal. They can turn eligible human agents into double agents. Demon Lords can turn only an already recruited human double agent into a Vassal and only if capacity exists. Neutral human cooperation without Vassal status is a separate 12% chance.
-- A turned/captured human is removed from the old party; a released human can return to the original party if there is room. Double-agent status is persisted on the character.
+- A human successfully turned by a country remains active and embedded in the original Adventurer party with a hidden double-agent flag, allowing the person to continue operating covertly. If later captured by a Demon Lord, the agent is removed from that party; conversion into a Vassal removes the human from the old party permanently. A released captured human may return to the original party if it has room.
 
 ### Actual information protection tiers
 
