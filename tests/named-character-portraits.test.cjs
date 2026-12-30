@@ -57,7 +57,7 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(c\)/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\\.html\\?v=adventurer-diplomacy-search-20261230-1/);
+  assert.match(worldSource, /dev\.html\?v=adventurer-diplomacy-search-20261230-1/);
 });
 
 test("dungeon test tab summons only mapped story characters and preserves the existing level presets", () => {
