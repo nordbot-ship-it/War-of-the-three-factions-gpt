@@ -1,3 +1,34 @@
+## 2026-12-29 — Named-character portrait rendering
+
+**Status:** Implemented on branch `feature/named-character-portraits-20261229`; PR and final CI results to be recorded after validation.
+**Baseline:** `main` at `0b68da648f0244f3d1ed04d1e9b54818abab563e`.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Named-character portrait rendering”.
+**User authorization:** User approved the exact scope in this conversation.
+
+### Implemented
+
+- Added `named-character-portraits.js` as the central portrait registry. Matching uses only `storyCharacterKey`; generated Adventurers with a similar name are not matched.
+- Wired named portraits into combat formation icons and combat target/inspection/captured rows, retaining the old glyphs for unmatched identities and the defeated/escaped indicators. Downed named characters keep their portrait with a downed marker.
+- Replaced the Adventurer Registry member-slot placeholder with the correct image only for registered story-character identities. Other members and empty slots retain their original placeholder.
+- Tang San switches from `tang_san_pre50.png` to `tang_san_post50.png` at level 50. Long Haochen's configurable `post50` entry currently points to `long_haochan_pre50.png`.
+- Added focused regression tests and included them in CI. Updated the embedded dungeon and helper cache keys.
+
+### Files changed
+
+- Runtime/UI: `named-character-portraits.js` (new), `dev.html`, `index.html`.
+- Tests/CI: `tests/named-character-portraits.test.cjs` (new), `.github/workflows/tactical-skill-ai.yml`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this log.
+
+### Compatibility
+
+No engine simulation, story progression, party membership, saved character fields, save format/version, migration, IndexedDB, or cloud-save changes. Existing behavior for characters without matching portrait identities is preserved.
+
+### Validation
+
+- Pending final PR-head GitHub Actions run and diff review.
+
+---
+
 ## 2026-12-29 — World-battle intelligence reports and witnessed leader reactions
 
 **Status:** Implemented and merged into `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
