@@ -4,6 +4,7 @@
   human:0,slime:-30,fairy:-15,elf:15,dwarf:15,beast:45,vampiric:45,
   oni:30,demonic:30,fallen_angel:80,dragon:120
  });
+ const NORMAL_OFFSPRING_RANGES=Object.freeze({slime:Object.freeze({min:1,max:4})});
  const NORMAL_RACE_INTERVAL_MODIFIERS=Object.freeze({
   human:0,slime:0,fairy:0,elf:3,dwarf:3,beast:12,vampiric:15,
   oni:12,demonic:12,fallen_angel:24,dragon:90
@@ -31,8 +32,9 @@
   return Math.max(1,Math.ceil(size*size*2.7+(NORMAL_RACE_INTERVAL_MODIFIERS[race]??0)));
  }
  function rollNormalOffspring(creature,random=Math.random){
-  const min=Math.max(1,Math.floor(Number(creature?.offspringMin??creature?.breeding?.offspringMin??1)));
-  const max=Math.max(min,Math.floor(Number(creature?.offspringMax??creature?.breeding?.offspringMax??1)));
+  const race=normalizeRace(creature?.race||creature?.raceFamily),defaults=NORMAL_OFFSPRING_RANGES[race]||{min:1,max:1};
+  const min=Math.max(1,Math.floor(Number(creature?.offspringMin??creature?.breeding?.offspringMin??defaults.min)));
+  const max=Math.max(min,Math.floor(Number(creature?.offspringMax??creature?.breeding?.offspringMax??defaults.max)));
   return min+Math.floor(clamp(Number(random())||0,0,.999999999)* (max-min+1));
  }
  function normalBreedingFoodCost(size,offspringCount){
@@ -55,7 +57,7 @@
   return label(motherRace)+" • "+label(fatherRace);
  }
  const api=Object.freeze({
-  RACE_GESTATION_MODIFIERS,NORMAL_RACE_INTERVAL_MODIFIERS,MAX_CREATURE_SIZE,MONSTER_DEN_CAPACITY,
+  RACE_GESTATION_MODIFIERS,NORMAL_RACE_INTERVAL_MODIFIERS,NORMAL_OFFSPRING_RANGES,MAX_CREATURE_SIZE,MONSTER_DEN_CAPACITY,
   MAX_HYBRID_GESTATIONS,HYBRID_BASE_GESTATION_TURNS,HYBRID_SIZE_TURNS_PER_SIZE,
   normalizeSize,monsterDenHousingUsed,monsterDenCapacity,calculateHybridGestationTurns,
   calculateNormalBreedingInterval,rollNormalOffspring,normalBreedingFoodCost,hybridBreedingFoodCost,
