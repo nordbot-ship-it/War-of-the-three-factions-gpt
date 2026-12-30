@@ -8030,9 +8030,9 @@ There are **eight story characters total**: Vlad Soara and the following seven c
 8. Existing Vlad behavior and generic Adventurer investment/specialization behavior remain unchanged; all current regression tests continue to pass.
 
 
-### Catalogue clarification for Long Haochen's E-rank Knight
+### Superseded catalogue clarification for Long Haochen
 
-The live canonical catalogue's existing generic `knight` class is C-rank, not E-rank. Do not change that global class because that would silently alter generic Adventurers. Add a separate runtime story-only row `story_knight`, displayed as Knight and copied from the existing Knight skill/stat archetype, at E rank. Long Haochen uses this exact class ID and promotes from it to Seal Knight of the Throne. The two story-only rows (`the_weakest_hunter` and `story_knight`) extend the live/test runtime class inventory to 273, while the canonical 271 classes and 31 approved S-rank rows remain unchanged.
+The original story-roster implementation temporarily described a separate E-rank story-only Knight because the generic `knight` is C-rank. This was corrected by the later user-approved task at the top of this specification: Long Haochen starts as the existing canonical C-rank `knight`, with classRank C; no separate story_knight row or profile remains. The runtime inventory is 272 unique classes: the 271 canonical classes plus The Weakest Hunter. The 31 approved S-rank rows and generic Knight definition remain unchanged.
 
 
 ### Final validation and merge record
@@ -8042,4 +8042,4 @@ The live canonical catalogue's existing generic `knight` class is C-rank, not E-
 - Validated PR head: `4f38fc78050ddce21415483c03271dbf691619e0`.
 - GitHub Actions run #2150: **676 passed, 0 failed, 0 skipped**; JavaScript syntax and embedded dungeon UI syntax checks passed.
 - The merged source and new roster integration test were fetched successfully from `main`.
-- This task does not alter autobattle protection rules; protection behavior is deliberately left for a separate discussion.
+- The original roster implementation left the already-merged first-year protection behavior unchanged. The subsequent approved roster-correction task adds an integration regression proving all eight canonical story identities receive that protection through the existing registry/key contract.
