@@ -9,13 +9,13 @@
 
 - Long Haochen now starts in the canonical knight class at C rank in both the engine spawn definition and the story-promotion metadata. His level-50 Seal Knight of the Throne promotion remains unchanged.
 - Removed the story_knight profile and E-rank runtime row. The generic C-rank Knight definition, stats, skills, class eligibility and the approved 31 S-rank additions are unchanged.
-- The runtime catalogue now contains 272 unique class rows: 271 canonical classes plus the single story-only F-rank The Weakest Hunter row.
+- The runtime catalogue now contains 272 unique class rows: 271 canonical classes plus the single story-only F-rank The Weakest Hunter row. The class loader's exact-count validation now expects 272 as well.
 - Added a world-autoresolve integration regression that initializes the actual eight-character story roster, verifies its canonical registry keys, and runs a first-year Wipe test for each identity on alternating battle sides. It asserts escape, positive HP at no more than 5% maximum HP, a severe injury, exclusion from death settlement and living/available canonical persistence.
 - Updated class-catalogue and story-roster regression assertions, dev.html cache keys, SYSTEMS.md, DESIGN_DECISIONS.md, and this requirements-first specification to reflect the corrected starting class and complete protected roster.
 
 ### Files changed
 
-- Runtime: engine.js, skill-system.js, class-skill-profiles.js, dev.html.
+- Runtime: engine.js, skill-system.js, class-skill-profiles.js, class-catalogue.js, dev.html.
 - Regression tests: tests/story-character-roster.test.cjs, tests/class-skill-design.test.cjs, tests/world-autoresolve.test.cjs.
 - Documentation: IMPLEMENTATION_SPEC.md, SYSTEMS.md, DESIGN_DECISIONS.md; this log records the implementation and will be updated with final CI results.
 
