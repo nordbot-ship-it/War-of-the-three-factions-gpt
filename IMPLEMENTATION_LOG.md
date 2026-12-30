@@ -1,3 +1,26 @@
+## 2026-12-30 — Restrict hostile TEST raid to named story characters and avoid redundant enemy setup
+
+**Status:** Implemented on PR [#64](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/64); open and not merged.
+**Baseline:** latest `main` at `c81c69248ac5b75aac2b3d541a79402f3557417d`.
+**Branch head validated:** `08695ef5994b42cf1c125fe0a95f45a0ad3b1768`.
+
+### Implemented
+- Added `named-story-character-roster.js`, which builds the test roster only from `world.order.namedAdventurers.storyCharacters`. Each ID must resolve to a record whose `id` and `storyCharacterKey` match the map entry; duplicate IDs are emitted once and missing/mismatched records are excluded.
+- Changed the TEST-tab action to summon the eight canonical registered story characters only: Vlad Soara, Holo William, Sung Jin-Woo, Cellinia Texas, Long Haochen, Tang San, Ryomen Sukuna, and Lappland Saluzzo. Ordinary generated named Adventurers and non-story government heads are not included.
+- Built isolated raid snapshots at the selected test level without modifying the source story-character records or their progression, status, identity, or party links.
+- Preserved the existing level 50 / 100 / 1 preset scope across the named-Adventurer registry; only the hostile raid roster was narrowed to story identities.
+- Updated `GameEngine.startCombat` to avoid constructing generic fallback invaders when an explicit non-empty custom roster is supplied. Encounters without a supplied roster retain the normal generic fallback behavior.
+- Updated TEST-tab text, the systems/spec documentation, cache keys, CI syntax checking, and focused regressions for roster membership, deduplication, invalid mappings, snapshot isolation, and combat integration.
+
+### Validation
+- GitHub Actions run [52829181045](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52829181045), rerun attempt: both JavaScript syntax stages passed (including embedded `dev.html` scripts); **714 / 714 tests passed, 0 failed**.
+- The first attempt on this head reported 713 / 714 because the existing Aura Knight finisher test failed once. That same assertion is a previously observed intermittent failure outside this task; rerunning the failed job passed all 714 tests. No test assertion was weakened or removed.
+
+### Compatibility and merge state
+No save-format/schema version, migration, IndexedDB/cloud protocol, ordinary progression, or world roster changes. PR #64 remains open and unmerged; merging was not authorized in this conversation.
+
+---
+
 ## 2026-12-30 — Strategic counter-intelligence, covert operations, and misinformation
 
 **Status:** Integrated PR #61's strategic counter-intelligence and misinformation implementation onto the post-PR #58 `main`. The implementation preserves the consolidated rival-dungeon lifecycle, portrait registry, and Knowledge-only trap detection. No save-format/version change or migration was introduced.
