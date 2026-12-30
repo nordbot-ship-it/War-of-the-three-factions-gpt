@@ -445,3 +445,6 @@ This gate applies to every implementation task, including follow-up work in a lo
 
 
 **Implementation note:** The separate draft PR #61 implements the opposed detection roll, country-wide aggregate, timed missions, agent actions, misinformation and sensitivity protection. These are implemented on the PR branch only; main is unchanged until merge. No per-tile state, progressive exposure tracker, separate guild intelligence archive, save-version bump, or migration is introduced.
+
+
+**Implementation detail:** A human successfully turned into a double agent remains active in the original Adventurer party with a hidden double-agent flag. On a later detected party operation, the planted double agent is prioritized as the identified agent. Capture removes the character from the party; successful Demon Lord Vassal conversion completes the transfer.
