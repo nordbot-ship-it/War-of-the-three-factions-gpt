@@ -1171,8 +1171,8 @@ on('debugNamedRaid',()=>{
    const roster=window.GameNamedStoryCharacterRoster?.createRaidSnapshots(registry,debugNamedCharacterLevel)||[];
    if(!roster.length)throw new Error('No named story characters are registered in this world yet.');
    if(roster.length!==registeredStoryCount)throw new Error('One or more registered story-character identities could not be resolved safely. No raid was started.');
-   debugNamedCharacterLevel=null;
    E.startCombat(state,'Named Story Character Test Raid',{adventurers:roster,partySize:roster.length});
+   debugNamedCharacterLevel=null;
    message='Summoned '+roster.length+' named story characters as a hostile raid.';
    tab='combat';initializeBattleAgent();render();
   }catch(error){notify(error?.message||String(error));}
