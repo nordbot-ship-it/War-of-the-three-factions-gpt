@@ -991,7 +991,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     const firstTurn=Math.max(Math.floor(Number(cycle.cycleStartTurn)||1),breeding.ensureBreedingState(sim).lastProcessedTurn+1);
     const lastTurn=Math.max(firstTurn-1,Math.floor(Number(cycle.cycleEndTurn)||firstTurn+8));
     let apReserved=0,turnsProcessed=0;
-    const isZerger=String(lord.playstyle?.id||"") === "zerger";
+    const isZerger=String(lord.playstyle?.id||"")==="zerger";
     const chamber=(sim.dungeon?.rooms||[]).find(room=>room.template==="breeding_chamber");
     if(isZerger&&chamber){
      for(const unit of sim.units||[]){
