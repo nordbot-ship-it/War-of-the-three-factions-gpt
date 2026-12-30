@@ -7,7 +7,7 @@
 - Alchemy & Inventory: crafting and material tracking.
 - Demon Lord: attributes, stat points, and provisional level requirements.
 - Vassals & Prisoners: roster display and release; race-specific recruitment and prisoner systems remain incomplete.
-- Combat: controlled test encounters with fixed participating rosters, Battle Points, target attacks, enemy retaliation, and retreat.
+- Combat: controlled test encounters with fixed participating rosters, Battle Points, target attacks, enemy retaliation, and retreat. The dungeon TEST tab can summon the eight registered named story characters as one hostile raid; ordinary generated named Adventurers and non-story government heads are excluded. The separate level presets still set all registered named Adventurers to level 50, 100, or 1, and that selected level is applied to story-character raid snapshots.
 - Event Log: recent events, end-turn control, and three local save slots.
 - Diplomacy: national leader profiles, directional Trust/Bond/Fear, country-to-country relationships, proposals, treaties, aid, embassies, and political vassalage.
 
@@ -446,7 +446,7 @@ When a forced departure leaves the source party with one member, the engine recr
 
 Cross-border member movement is part of the same ten-day review. Ordinary individual foreign transfers remain uncommon (about 1.5–5% for healthy members and up to 12% for strained members), and the destination must be more attractive. A forced betrayal/abandonment departure may select any eligible foreign partner party when no local party is suitable, but the foreign move still requires reciprocal `friendly`, `cooperative`, or `allied` country stances and the destination's explicit `permitsForeignAdventurers` flag. One-sided, neutral, hostile, at-war, missing, or closed-border relations never authorize entry. Foreign candidates remain bounded to at most 12 destination parties; both party rosters, member country/party IDs, country counts, and rank pools are updated exactly once, while global population/active totals stay unchanged for a transfer. Whole parties continue to migrate through the existing world-expedition route: poor-standing countries have a stronger exodus tendency, and a clearly more favorable cooperative destination may occasionally attract a party from a stable country. Whole-party affiliation and population accounting change only after arrival. No save-version migration or new persistent registry is introduced.
 
-The dungeon UI includes an Adventurers tab with country population/reserve counts, the selected party's leader and renown title, party-art placeholder, top-level party metrics (including fame, infamy, and guild affiliation), and a fixed 20-slot portrait layout. The leader is first and marked with a gold border. Portrait labels use `classRank:level`; character artwork is intentionally left as a placeholder until the art assets are supplied.
+The dungeon UI includes an Adventurers tab with country population/reserve counts, the selected party's leader and renown title, party-art placeholder, top-level party metrics (including fame, infamy, and guild affiliation), and a fixed 20-slot member layout. The leader is first and marked with a gold border. Member labels use `classRank:level`. Portraits are resolved only from the stable `storyCharacterKey` for named story characters whose artwork is present; all other generated Adventurers and empty slots retain their existing placeholders. The combat map formations, target rows, hostile inspection rows, and captured-member rows use the same portrait resolver for those registered identities while retaining the existing defeated/escaped indicators and showing a downed overlay. Tang San switches from `tang_san_pre50.png` to `tang_san_post50.png` at level 50. Long Haochen currently uses `long_haochan_pre50.png` on both sides of level 50; the future post-50 filename is isolated in the central portrait registry and can be changed when that asset is supplied. Vlad Soara, Holo William, Cellinia Texas, and Lappland Saluzzo use their respective single supplied portraits. Sung Jin-Woo and Ryomen Sukuna remain on the existing glyph/placeholder presentation until artwork is supplied.
 
 World-map manual saves and autosaves now use IndexedDB. On first initialization, the game copies existing localStorage save slots into IndexedDB and leaves the originals intact as a backup. A localStorage fallback remains for browsers where IndexedDB is unavailable or fails.
 
@@ -479,9 +479,9 @@ Country intelligence dossiers may identify a living named Adventurer, Demon Lord
 
 Trap corridors use the same horizontal/vertical movement rules as ordinary corridors. Detection is checked lazily: a party only evaluates trap-detection chance when at least one living member is orthogonally adjacent to an active, still-unknown trap. If no unknown trap is adjacent, the engine does not calculate detection chance or spend random rolls on that turn.
 
-Every living individual checks independently. Rank is the base percentage; one strongest applicable stealth modifier is added, with a 99% cap. A party does not combine its members' chances into one group percentage. A stack with multiple creatures performs one separate detection roll per living creature.
+Every living individual checks independently. The detecting unit's overall combat rank determines the base detection percentage. Its actual Knowledge stat rank is the only additional passive detection modifier, with a 99% final cap. A party does not combine its members' chances into one group percentage. A stack with multiple creatures performs one separate detection roll per living creature.
 
-| Rank | Base detection |
+| Overall rank | Base detection |
 |---|---:|
 | F | 10% |
 | E | 20% |
@@ -495,18 +495,34 @@ Every living individual checks independently. Rank is the base percentage; one s
 | SSR | 97% |
 | SSS | 99% |
 
-Stealth modifiers are:
-- +15 percentage points for dedicated stealth classes/roles such as Rogue, Assassin, Thief, Ninja, Shadow, Stalker, Infiltrator, and Spy.
-- +10 percentage points for Scout, Ranger, and Pathfinder roles when no stronger stealth classification applies.
-- +15 percentage points for creature types with stealth/ambush identities or profiles, including Imps/Cinder Imps, Rats, Bats, Goblins, Kobolds, and Dark Elves. Creature-catalogue definitions with both stealth and ambush preference at 55 or higher, or explicit stealth, ambush, burrowing, concealment, smoke, shadow, or mist abilities, also receive the specialist bonus.
+| Knowledge stat rank | Additional detection |
+|---|---:|
+| F | +0 percentage points |
+| E | +5 percentage points |
+| D | +10 percentage points |
+| C | +15 percentage points |
+| B | +20 percentage points |
+| A | +25 percentage points |
+| S | +40 percentage points |
+| SS | +45 percentage points |
 
-Bonuses do not stack. A Scout with a stronger stealth ability receives the +15 specialist modifier rather than +10. The check uses the member's own rank, class/role and creature profile.
+Missing Knowledge defaults to F. Class, role, creature/species identity, playstyle, stealth/ambush traits, and skill names/keywords add no passive trap-detection chance. This changes only the additional detection bonus; separate stealth combat behavior remains unchanged.
 
-When an individual detects a trap, that location becomes known to that party; unrelated parties keep their own knowledge and continue making their own checks. A party stops repeating detection checks for a trap it already knows. The knowledge is retained in the defending side's dungeon state or the invading party's persistent party record. Rogue Spy reconnaissance can also return trap observations to the party intelligence feed.
+When an individual detects a trap, that location becomes known to that party; unrelated parties keep their own knowledge and continue making their own checks. A party stops repeating detection checks for a trap it already knows. The knowledge is retained in the defending side's dungeon state or the invading party's persistent party record. Spy reconnaissance may still explicitly report trap observations through its existing intelligence action; that report is separate from passive trap-detection probability.
 
 Entering an unknown active trap triggers it. Each living person/creature rolls its existing individual evasion independently. Every failed evasion deals 33% of that individual's current maximum HP (rounded up to whole HP); successful evasion takes no trap damage. Multi-creature stacks retain per-creature HP so partial trap damage does not incorrectly count a still-living creature as a casualty. The stack count changes only when an individual reaches zero HP. Triggering records the trap for the party but does not consume, disable, or remove it; another party can encounter it later.
 
 A discovered trap tile cannot be blindly traversed. A defending character can manually select a known adjacent trap in the combat Disarm panel. Disarming consumes all of that character's available Battle Points on each of two consecutive combat turns. Completion replaces the trap room with a normal corridor of the same orientation. Invading parties automatically pause and disarm a known adjacent trap using a party member over the same two-turn process. A party may instead route around the trap.
+
+### Rival Demon Lord dungeon construction, layouts, and assaults
+
+Rival Demon Lords do not place rooms, construct floors, add defensive conditions, or configure dungeon lighting during ordinary strategic cohort actions. Each new Lord starts with one dungeon-construction skip. One skip consumes that Lord's existing nine-global-turn cohort opportunity (three in-game days); other Lords and the world continue processing. The construction AP allowance is recorded separately from ordinary strategic AP.
+
+Every level gained queues one additional three-day construction skip and one floor. A completed skip advances at most one pending floor, even when several levels were gained together. The initial level-one lair is the first floor. Until the player first invades a rival, only compact construction/floor metadata is saved; no tactical room coordinates or floor geometry are generated.
+
+The player's first invasion creates a terrain-aware layout using the current room catalogue, room AP/DP costs, placement/path legality, and the Lord's current canonical roster. Three traversable route plans are stored with the generated layout on that same unified Demon Lord record. Re-entering the dungeon reuses saved geometry. Later construction skips append one floor and retain all previous floors/routes.
+
+Autonomous world-map dungeon assaults remain strategic autobattles. On arrival, the battle result is calculated once and saved; the party remains committed at the dungeon tile for seven in-game days for a one-floor lair, plus one day per additional floor, capped at thirty days. The saved outcome is applied once at completion. These world assaults do not enter tactical dungeon combat. The player's explicit invasion is a separate tactical battle with visible, mapped, and unexplored floor fog.
 
 ### Demon Lord vassal expeditions
 
@@ -617,7 +633,7 @@ Copies retain a canonical original-report ID, immediate source report ID, origin
 
 ### Implementation boundary
 
-The event/report store, timed Vassal and adventurer operations, automated rival Vassal operation selection and completion, prisoner interrogation, country/guild treasury debits, the real exploration-raid entry, Knowledge-gated disclosure, intelligence-sharing and supplier agreements, and target-specific one-off intelligence trading are implemented. Guilds deliberately have no separate lifecycle, management UI, promotions, member simulation, or intelligence archive; they reuse the country/adventurer systems. The future world-event calendar and mature counterintelligence/misinformation systems remain future integrations. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
+The event/report store, timed Vassal and adventurer operations, automated rival Vassal operation selection and completion, prisoner interrogation, country/guild treasury debits, the real exploration-raid entry, Knowledge-gated disclosure, intelligence-sharing and supplier agreements, and target-specific one-off intelligence trading are implemented. Guilds deliberately have no separate lifecycle, management UI, promotions, member simulation, or intelligence archive; they reuse the country/adventurer systems. The future world-event calendar remains a future integration. Strategic counter-intelligence, covert-agent exposure/actions, guild-funded counter-espionage missions, and misinformation are implemented on PR #61's separate draft branch; they are not included in main until that PR is merged. Hidden event signals can be registered now, but no periodic world-magic event is scheduled by this implementation.
 
 
 ### Additional report and guild-exploration details
@@ -825,6 +841,37 @@ No save schema or migration change is required; existing story identity and prog
 
 The 271-class canonical catalogue remains unchanged. One story-only runtime row is added separately: The Weakest Hunter (F-rank) for Sung Jin-Woo. Long Haochen starts in the existing canonical C-rank `knight` class; no duplicate story-only Knight is registered. Thus the live runtime/test catalogue is 272 rows (271 canonical plus one story-only), while the approved S-rank extension remains exactly 31.
 
+
+---
+
+### Strategic counter-intelligence and misinformation — design handoff (not implemented)
+
+The current engine has the ordinary intelligence foundation described above, but does not yet implement the mature strategic counter-intelligence and misinformation design. The complete handoff for a future implementation is in [COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md](COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md).
+
+**Opening-period rule:** Human/ORDER countries can continue ordinary Adventurer scouting and investigation of dungeons, Demon Lords, and other normal targets from Day 1. The Day 1–60 restriction applies only to human/ORDER counter-intelligence operations (including country-wide party assignments and anti-Demon-Lord counter-espionage jobs) and human/ORDER misinformation operations. Those unlock on Day 61. Demon Lords may conduct counter-intelligence from Day 1. Ordinary scouting does not automatically reveal that a Demon Lord is conducting covert intelligence operations.
+
+The new system is designed around one opposed five-factor detection roll, five non-progressive detection outcomes, country-wide party-based defensive strength, guild-funded timed jobs, the existing prisoner/Vassal/report lifecycle, and false claims stored in the receiving owner's existing intelligence records. It explicitly excludes per-tile counter-intelligence tracking, progressive exposure histories, and duplicate guild intelligence stores.
+
+**Implementation status:** Specification only. Do not describe these mechanics as implemented until the source code and required tests have been completed on a separate PR branch.
+
+
+## Strategic counter-intelligence, covert agents, and misinformation (PR #61)
+
+This system is implemented on the separate draft branch `docs/counter-intelligence-implementation-guide-20261230` and is not part of `main` until PR #61 is merged.
+
+- Human/ORDER Adventurer scouting/investigation of dungeons, Demon Lords and other normal targets remains available from Day 1.
+- Only human/ORDER counter-intelligence assignments/jobs and misinformation operations are blocked on Days 1–60; they unlock on Day 61. Demon Lords can run counter-intelligence from Day 1.
+- Infiltration as a human requires both canonical `isHumanoid` and `canUseWeapons` flags. Dark Elf already satisfies both and remains universally summonable.
+- A single opposed five-factor roll returns Unknown, Suspicious Activity, Agent Identified, Employer Identified, or Network Exposed. There is no progressive exposure stage tracker.
+- Human defensive strength is aggregated country-wide from guild-funded Adventurer party jobs, Knowledge, stat investment, party rank and completed counter-intelligence experience. Country counter-intelligence/exposure state generated by rival Demon Lord simulations returns through the existing shared-world diplomacy/intelligence delta and is merged into the country owner store. No tile-level counter-intelligence tracking is created.
+- Capture/execution/interrogation/turning are attempted actions, and information reveal is Knowledge-gated. A human turned by a country remains embedded in the original party as a hidden double agent; capture or Vassal conversion removes them from that party. Humans cannot turn Vassals; Demon Lords may turn only human double agents into Vassals when capacity exists; Neutral cooperation remains low probability.
+- Misinformation is delivered as an unverified claim with provenance/confidence into existing report/dossier owners. A fully exposed operation network is intercepted before the claim is planted. Intelligence protection filters sensitive facts without changing the underlying Knowledge report-depth calculation.
+- Country and Demon Lord reports remain in the existing authoritative stores; guilds are funding and mission channels, not parallel dossier owners.
+
+See `COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md` for the actual formulas, costs, rewards, data fields, action rules, tests, and unresolved integration boundaries. The PR must remain draft until tests pass on its latest head; do not merge without separate user approval.
+
+
+**Effective SS Knowledge:** +45 percentage points to passive trap detection (S's +40 plus five for the race-enhanced SS effective rank).
 
 ## Creature breeding and hybrid Vassals (approved implementation contract, 2026-12-30)
 
