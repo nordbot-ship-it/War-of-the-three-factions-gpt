@@ -2609,7 +2609,7 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 - Current main sets SIMULATED_TURNS_PER_COHORT_CYCLE to 9, but maps three global simulation turns to one in-game day. A nine-global-turn cohort cycle therefore spans three in-game days, while the user intends each construction skip to represent nine in-game days. This is documented as a blocker for source implementation; do not silently alter the shared world clock or implement a three-day pause as nine days.
 
 **Documentation changed**
-- IMPLEMENTATION_SPEC.md — appended the complete PR #35 current-main implementation plan and acceptance criteria. Commit: 6651219ab26237a1e4db827d7f4286a394189d8f.
+- IMPLEMENTATION_SPEC.md — appended the complete PR #35 current-main implementation plan and acceptance criteria in commit 6651219ab26237a1e4db827d7f4286a394189d8f, then clarified the required floor-scaled Demon Lord lair-defense increment in commit 5c7d52fdc808c68e1ddca2870edf09a698666036.
 - DESIGN_DECISIONS.md — recorded the durable player-only dungeon, construction pause, trap Knowledge, intelligence, and delayed world-assault rules. Commit: 905f47002b6a68c7c728980f7e085a4cbc17aa7f.
 
 **Implementation boundaries**
