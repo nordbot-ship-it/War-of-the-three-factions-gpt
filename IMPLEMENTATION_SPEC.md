@@ -1,6 +1,6 @@
 ## Current task — Named Adventurer test-level synchronization, combat class inspection, and Diplomacy searches (2026-12-30)
 
-**Status:** Authorized for implementation on branch `fix/named-adventurer-levels-diplomacy-search-20261230`.
+**Status:** Implemented on `fix/named-adventurer-levels-diplomacy-search-20261230` (PR #66); the configured CI suite passed 722 / 722 tests on commit `a412cafc9ef300ab4c7424a4f4fc7b20cf6450be`. PR remains unmerged.
 **Baseline:** latest `main` at `9429095c104c64245d6d2a00cc22158c7dea8319`.
 **Authorization:** User approved the implementation in this conversation with one explicit exclusion: do not adjust or rewrite class catalogue/authored class stat ranks in this PR. The class-rank/stat-profile issue is deferred to a separate PR. The project is still in development; do not add save-preservation or migration work.
 
