@@ -2617,3 +2617,23 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 - Current main remains the authority. No PR catalogue, skill, monster/race data, stale tests, duplicate trap engine, random room costs, per-world-turn tactical defense loop, or defense AP debt is approved.
 - No save schema/version change, migration, destructive conversion, or save/cloud protocol change is authorized.
 - Before gameplay edits, the implementing agent must provide the exact source/test change set and save impact for explicit user approval.
+
+---
+
+## 2026-12-29 — Correct PR #35 raid duration, intelligence-based home-court defense, and construction-pause duration
+
+**Status:** Requirements correction recorded; documentation only. No gameplay source files changed and no tests run.  
+**Requirements source:** User's follow-up correction to the PR #35 implementation plan.
+
+**Corrections — these supersede the earlier planning values above**
+- Autonomous world-map dungeon assaults take 7–30 in-game days, not 15–30. The default is 7 days for a one-floor dungeon; the current planning formula adds one day per additional floor and caps at 30 days: min(30, 7 + max(0, floorCount - 1)).
+- The existing 1.25 Demon Lord home-court multiplier is conditional, not unconditional. It applies when the attacking party lacks good, current intelligence about the dungeon. When the attacking party has thoroughly investigated the dungeon, remove that generic familiarity/home-court advantage by setting this factor to 1.0. Actual trap-count defense remains. The separately planned floor-scaled Demon Lord lair-defense contribution is distinct from the generic home-court factor.
+- The exact dossier depth/confidence/freshness threshold for “good” or “thorough” dungeon intelligence has not been numerically specified. The spec instructs the implementation agent to reuse an existing canonical threshold if one exists; otherwise centralize a proposed threshold and obtain explicit user approval before implementing the cutoff. Do not invent an unrecorded threshold.
+- Each initial or level-up construction skip consumes one existing nine-global-turn cohort opportunity. Since the current clock maps three global turns to one in-game day, this costs the Demon Lord three in-game days, not nine. No clock mismatch remains and no world-clock change is needed.
+
+**Documents corrected**
+- IMPLEMENTATION_SPEC.md: replaced the 15-day default with the 7-day default, replaced the nine-day clock blocker with the confirmed three-day behavior, and made the home-court factor conditional on the attacking party's good/current dungeon intelligence. Added an explicit unresolved threshold instruction. Correction commit: e2210c8fc3a08b649bd45914136ea619cebfb326.
+- DESIGN_DECISIONS.md: updated the durable 7–30 day duration, intelligence-based removal of the generic 1.25 home-court factor, and three-day construction skip rule. Correction commit: 91029540c8d81443340b7238484f8b62f23bb9d3.
+
+**Implementation boundary**
+- This remains documentation/specification work only. Do not modify gameplay source or PR #35 from this log update. The normal source-change proposal and explicit approval gate still applies.
