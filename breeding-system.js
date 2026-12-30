@@ -50,7 +50,7 @@
   const active=(Array.isArray(activeGestations)?activeGestations:[]).slice(0,MAX_HYBRID_GESTATIONS);
   const rate=active.reduce((sum,gestation)=>sum+hybridApCommitmentRate(gestation?.demonLordIsParent===true),0);
   const maximum=Math.max(0,Number(maxAp)||0);
-  return {rate:Math.min(1,rate),ap:Math.min(maximum,Math.ceil(maximum*rate)),gestationCount:active.length,canStartAnother:active.length<MAX_HYBRID_GESTATIONS};
+  return {rate:Math.min(1,rate),ap:Math.min(maximum,Math.ceil(maximum*rate-1e-9)),gestationCount:active.length,canStartAnother:active.length<MAX_HYBRID_GESTATIONS};
  }
  function formatHybridRace(motherRace,fatherRace){
   const label=value=>String(value||"Unknown").replace(/_/g," ").replace(/\b\w/g,char=>char.toUpperCase());
