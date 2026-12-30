@@ -1158,7 +1158,7 @@
     mastermind:["vault","trap_corridor_horizontal","trap_corridor_vertical","monster_den","prison_cell"],
     intel_broker:["vault","chamber","barracks","trap_corridor_horizontal","armory"],
     ambusher:["trap_corridor_vertical","monster_den","safe_room","chest","barracks"],
-    zerger:["barracks","monster_den","armory","breeding_chamber","trap_corridor_horizontal"]
+    zerger:["breeding_chamber","monster_den","breeding_chamber","monster_den","barracks","armory","trap_corridor_horizontal"]
   });
   const RIVAL_DUNGEON_DEFENSE_BALANCE=Object.freeze({
     baseTrapsPerFloor:1,tricksterTrapWeight:1.5,mastermindTrapWeight:1.5,
@@ -1213,7 +1213,8 @@
     const initial=allowance,oldAP=Math.max(0,Number(p.ap)||0);
     const style=String(p.playstyle?.id||"").toLowerCase();
     const preferred=RIVAL_DUNGEON_BUILD_BALANCE[style]||RIVAL_DUNGEON_BUILD_BALANCE.default;
-    const keys=[...preferred,...RIVAL_DUNGEON_BUILD_BALANCE.default].filter((key,index,list)=>list.indexOf(key)===index);
+    const keys=style==="zerger"?[...preferred,...RIVAL_DUNGEON_BUILD_BALANCE.default]:[...preferred,...RIVAL_DUNGEON_BUILD_BALANCE.default].filter((key,index,list)=>list.indexOf(key)===index);
+    const maxRoomsPerFloor=style==="zerger"?5:RIVAL_DUNGEON_BUILD_BALANCE.maxRoomsPerFloor;
     const routeCells=new Set();
     for(const f of dungeon.floors||[])for(const route of f.rivalRoutes||[])for(const point of route||[])
       routeCells.add(String(f.id)+":"+point.x+","+point.y);
@@ -1223,7 +1224,7 @@
       for(const f of dungeon.floors||[]){
         let floorBuilt=0;
         for(const key of keys){
-          if(floorBuilt>=RIVAL_DUNGEON_BUILD_BALANCE.maxRoomsPerFloor)break;
+          if(floorBuilt>=maxRoomsPerFloor)break;
           const def=ROOM_CATALOG[key];if(!def||p.ap<def.ap||p.dpUsed+def.dp>p.dpCapacity)continue;
           for(const pos of RIVAL_DUNGEON_ROOM_POSITIONS){
             if(routeCells.has(String(f.id)+":"+pos.x+","+pos.y))continue;
