@@ -388,6 +388,7 @@ test("the Slime evolution family is consistently uncaring and food-seeking", () 
 
 test("Uncaring Slimes ignore fear, low-health retreat, distrust, and resource withdrawal", () => {
   const { state, unit } = summon("slime", "slime");
+  assert.equal(unit.personality, "uncaring");
   E.startCombat(state, "Uncaring Slime Test", { partySize: 2 });
   unit.hp = Math.max(1, Math.floor(unit.maxHp * 0.1));
   unit.stackTrust = 0;
@@ -406,6 +407,7 @@ test("Uncaring Slimes ignore fear, low-health retreat, distrust, and resource wi
 
 test("Uncaring Slimes prefer Devour and do not spend turns on support skills", () => {
   const { state, unit } = summon("slime", "slime");
+  assert.equal(unit.personality, "uncaring");
   const devour = unit.skillPools.active.find(skill => skill.name === "Devour");
   const regenerate = unit.skillPools.active.find(skill => skill.name === "Regenerate");
   assert.ok(devour);

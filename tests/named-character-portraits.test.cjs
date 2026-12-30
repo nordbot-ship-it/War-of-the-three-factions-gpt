@@ -57,7 +57,7 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(c\)/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=story-character-raid-20261230-1/);
+  assert.match(worldSource, /dev\.html\?v=raid-cap-fix-20261230-1/);
 });
 
 test("dungeon test tab summons only mapped story characters and preserves the existing level presets", () => {
@@ -70,6 +70,6 @@ test("dungeon test tab summons only mapped story characters and preserves the ex
   assert.match(devSource, /getAllNamedTestCharacters/);
   assert.match(devSource, /registry\.adventurers,registry\.governmentHeads/);
   assert.match(devSource, /isNamedAdventurer\|\|character\.storyCharacterKey/);
-  assert.match(devSource, /divineWar:true,ignoreDungeonInvaderRestrictions:true/);
+  assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
   assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/);
 });

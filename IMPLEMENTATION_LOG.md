@@ -1,3 +1,24 @@
+## 2026-12-30 — Enforce 12-invader cap and prevent generic substitution for story raids
+
+**Status:** Implemented on `fix/raid-12-cap-story-roster-20261230`; awaiting CI and review, not merged.
+**Baseline:** `8f01bf362ff3980b8a137c9124790d643ed34398`.
+
+### Implemented
+- Made Limited Incursion an unconditional 12-combatant ceiling in `startCombat`, including calls carrying legacy `divineWar` / `ignoreDungeonInvaderRestrictions` flags.
+- Custom rosters now default to their own roster length rather than the generic 100-invader default.
+- An explicitly supplied empty roster now throws a clear error rather than silently generating unnamed generic combatants.
+- Generic fallback combatants are generated only when no explicit roster was supplied.
+- Removed the bypass flags from the TEST-tab story raid; it now submits only its eight canonical story snapshots.
+- Bumped engine, helper, and iframe cache keys to force browsers to load the fix.
+
+### Validation
+- Pending GitHub Actions on this branch. Focused tests cover the eight-character story roster, ordinary 12-enemy deployment, custom rosters larger than 12 even with legacy bypass flags, and empty-roster failure.
+
+### Compatibility
+No save-format/schema version, migration, persistence, or ordinary progression changes.
+
+---
+
 ## 2026-12-30 — Restrict hostile TEST raid to named story characters and avoid redundant enemy setup
 
 **Status:** Implemented on PR [#64](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/64); open and not merged.
@@ -2772,3 +2793,27 @@ Construction counters/credits and the player-facing layout are additive properti
 ### Validation
 
 The first CI run had 5 test failures; after the legacy tests were updated, the remaining 3 failures were caused by the scheduler file being omitted from the branch tree. A final consolidated tree restores the scheduler and corrects its player-dungeon exclusion predicate. The latest observed PR #60 Actions run was `52685702127`: both JavaScript syntax checks passed; the configured suite reported 686 passed / 688 total. The two failures were the Aura Knight finisher assertion (also failing on contemporaneous main run `52686180293`) and the strategic lifecycle assertion that expected immediate battle settlement rather than the required seven-day delayed assault. The delayed-settlement assertion is corrected in the consolidated branch. PR #62's latest separate-branch run `52688553668` passed syntax checks and 690 / 690 configured tests. These are historical results; the consolidated tree has not been rerun and is not represented as green.
+
+
+## 2026-12-30 — Fix Uncaring Slime Devour-selection regression
+
+**Status:** Implemented on the existing PR #65 branch; validation pending.
+**Baseline:** PR #65 head before this correction, `5bc68c15ae539d070adc37534030594c6176d3f1`.
+**Authorization:** User approved the exact corrective scope in this conversation.
+
+### Root cause
+The existing combat code already gives `uncaring` creatures special handling: it removes support actions from their skill choices and prioritizes available feeding skills such as Devour. However, the authoritative Slime definition in `data/monster_catalogue.js` did not declare a personality. Summoning therefore defaulted Slimes to `brave`, so the intended Uncaring Slime branch never ran. The test named “Uncaring Slimes” did not assert that its fixture actually had the required personality.
+
+### Implemented
+- Set the Slime unit definition's personality to `uncaring`.
+- Added explicit personality assertions to the Uncaring Slime fear/retreat and Devour-selection regression tests.
+- Left tactical skill scoring, other creature personalities, combat resources, and save structures unchanged.
+
+### Validation
+- GitHub Actions run [52843730112](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52843730112) completed successfully on commit `1d27db45e34521e32e07fa1db5e483f104048023`: both JavaScript syntax checks passed, embedded dungeon UI syntax passed, and **716 / 716 tests passed, 0 failures**. The Uncaring Slime Devour regression passed with the corrected catalogue personality.
+
+### Compatibility
+No save-format/schema version, migration, persistence, or ordinary progression changes. Existing summoned Slime records retain their saved personality; newly summoned Slimes receive the corrected personality from the catalogue.
+
+### Merge status
+PR #65 remains open and unmerged pending successful validation.

@@ -16,6 +16,7 @@
     "isHumanoid": false,
     "canUseWeapons": false,
     "name": "Slime",
+    "personality": "uncaring",
     "rank": "F",
     "role": "support",
     "race": "slime",
