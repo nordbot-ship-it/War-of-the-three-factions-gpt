@@ -7727,6 +7727,7 @@ function blockRatingFor(unit,category="melee") {
       defenderType,defenderId:String(defenderId||""),agentType:agent.agentType,agentId:result.outcome==="Agent Identified"||result.outcome==="Network Exposed"?agent.id:null,
       agentName:result.outcome==="Agent Identified"||result.outcome==="Network Exposed"?agent.name:null,
       agentRace:result.outcome==="Agent Identified"||result.outcome==="Network Exposed"?agent.race:null,
+      agentWasDoubleAgent:agent.counterIntelDoubleAgent===true,
       agentFaction:agent.sourceFaction,employerIdentified:["Employer Identified","Network Exposed"].includes(result.outcome),
       employerId:["Employer Identified","Network Exposed"].includes(result.outcome)?String(operation.owner==="demonLord"?(operation.ownerDemonLordId||operation.ownerFaction||"Chaos"):(operation.countryId||operation.agentFaction||"ORDER")):null,
       status:"exposed",identified:["Agent Identified","Network Exposed"].includes(result.outcome),
@@ -7748,10 +7749,13 @@ function blockRatingFor(unit,category="melee") {
     if(attackerType==="order"){
       const registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties[String(operation.partyId||agent.id||"")];
       const leader=party?(registry.adventurers[party.leaderId]||registry.governmentHeads?.[party.leaderId]):null;
-      const representative=leader||counterIntelPartyMembers(s,party)[0]||null;
+      const partyMembers=counterIntelPartyMembers(s,party);
+      const plantedDoubleAgent=partyMembers.find(member=>member.counterIntelDoubleAgent===true&&member.status==="active");
+      const representative=plantedDoubleAgent||leader||partyMembers[0]||null;
       if(representative){
         identifiedAgentProfile={...agentProfile,id:String(representative.id),name:String(representative.name||representative.displayName||party?.name||"Adventurer"),race:String(representative.race||"human"),
-          knowledgeRankIndex:knowledgeRankIndex(representative),bodyRankIndex:counterIntelRankIndex(representative,"Body"),agentType:"adventurer"};
+          knowledgeRankIndex:knowledgeRankIndex(representative),bodyRankIndex:counterIntelRankIndex(representative,"Body"),
+          counterIntelDoubleAgent:representative.counterIntelDoubleAgent===true,agentType:"adventurer"};
         const country=registry.countries[String(operation.countryId||party?.countryId||"")];
         identifiedAgentProfile.sourceFaction=String(country?.alignment||country?.faction||country?.name||"ORDER");
       }
@@ -8080,10 +8084,11 @@ function blockRatingFor(unit,category="melee") {
       if(success){
         exposure.status="turned";exposure.doubleAgentFaction="ORDER";exposure.turnedTurn=s.meta?.turn||1;
         if(human){
-          human.counterIntelDoubleAgent=true;human.counterIntelEmployer=exposure.employerId;human.status="double_agent";human.availableForAdventure=false;
+          human.counterIntelDoubleAgent=true;human.counterIntelEmployer=exposure.employerId;human.counterIntelController=defenderId;human.status="active";human.availableForAdventure=true;
           exposure.originalPartyId=human.partyId||null;
           const sourceParty=human.partyId?registry.parties[human.partyId]:null;
-          if(sourceParty)sourceParty.memberIds=(sourceParty.memberIds||[]).filter(id=>String(id)!==String(human.id));
+          if(sourceParty&&!sourceParty.memberIds.includes(human.id)&&sourceParty.memberIds.length<20)sourceParty.memberIds.push(human.id);
+          exposure.agentWasDoubleAgent=true;
         }
       }
       return {success,action,chance,exposure:clone(exposure),vassalized:false};
