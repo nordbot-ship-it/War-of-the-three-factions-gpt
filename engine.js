@@ -7220,7 +7220,8 @@ function blockRatingFor(unit,category="melee") {
     const owner=ensureOrderIntelCountry(s,countryId),turn=Number(s.meta?.turn)||1;
     const reports=(owner.reports||[]).map(report=>({...clone(report),ageTurns:Math.max(0,turn-Number(report.turn||turn)),freshness:turn-Number(report.turn||turn)>(Number(report.staleAfterTurns)||24)?"stale":"current"}));
     const operations=Object.values(ensureIntelligenceSystems(s).operations).filter(op=>op.owner==="order"&&op.countryId===String(countryId)&&["active","returning"].includes(op.status)).map(op=>({...clone(op),turnsRemaining:Math.max(0,Number(op.dueTurn||turn)-turn),daysRemaining:Math.max(0,Math.ceil((Number(op.dueTurn||turn)-turn)/3))}));
-    return {countryId:String(countryId),reports,dossiers:clone(owner.dossiers||{dungeons:{},countries:{},parties:{}}),codex:clone(owner.codex||{bestiary:[],mechanics:[]}),operations,activeReportCount:reports.length};
+    const country=ensureOrderSystems(s).namedAdventurers.countries[String(countryId)];
+    return {countryId:String(countryId),reports,dossiers:clone(owner.dossiers||{dungeons:{},countries:{},parties:{}}),codex:clone(owner.codex||{bestiary:[],mechanics:[]}),operations,urgentRescueQuest:country?.urgentRescueQuest?clone(country.urgentRescueQuest):null,activeReportCount:reports.length};
   }
   function getIntelligenceDashboard(s){
     const root=ensureIntelligenceSystems(s),knowledge=demonLordKnowledgeCodex(s),turn=Number(s.meta?.turn)||1;
@@ -7697,7 +7698,7 @@ function blockRatingFor(unit,category="melee") {
     const root=ensureIntelligenceSystems(s),registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties[operation.partyId],knowledge=partyKnowledgeIndex(s,party),confidence=clamp(45+knowledge*5+Math.min(10,operation.durationDays),40,90),level=Math.min(5,1+Math.floor(knowledge/2)+Math.floor(operation.durationDays/5));
     const targetLord=operation.targetType==="demonLord"||(operation.targetSnapshot&&(operation.targetSnapshot.isDemonLord===true||operation.targetSnapshot.ownerFaction==="chaos"||operation.targetSnapshot.ownerDemonLordId));
     const protection=targetLord?getDemonLordCounterIntelligenceProfileFromSnapshot(s,operation.targetSnapshot||{}).informationProtection:0;
-    const facts=applyIntelligenceProtectionToFacts(collectOrderTargetFacts(s,operation,level,confidence),protection);
+    const collectedFacts=collectOrderTargetFacts(s,operation,level,confidence);if(window.GameBreedingSystem?.addPrisonerIntelFacts)collectedFacts.push(...window.GameBreedingSystem.addPrisonerIntelFacts(s,operation));const facts=applyIntelligenceProtectionToFacts(collectedFacts,protection);
     const detection=targetLord?resolveCounterIntelligenceDetection(s,{attackerType:"order",defenderType:"demonLord",agent:party||{},operation:{...operation,agentFaction:registry.countries[operation.countryId]?.alignment||registry.countries[operation.countryId]?.faction||registry.countries[operation.countryId]?.side||"ORDER",agentIntelFacts:facts},targetSnapshot:operation.targetSnapshot,random:operation.detectionRandom}):null;
     if(detection)operation.counterIntelResolution=clone(detection);
     if(party){party.status="active";delete party.intelMissionId;party.lastIntelMissionTurn=s.meta.turn;}
@@ -7708,6 +7709,7 @@ function blockRatingFor(unit,category="melee") {
     dossierOwner.dossiers[dossierType][operation.targetId]=dossierOwner.dossiers[dossierType][operation.targetId]||{id:operation.targetId,name:operation.targetName,level:0,facts:[]};
     const dossier=dossierOwner.dossiers[dossierType][operation.targetId];dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,level));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push(...facts);if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
     addOrderIntelReport(s,operation.countryId,report);
+    if(window.GameBreedingSystem?.discoverForcedBreeding)window.GameBreedingSystem.discoverForcedBreeding(s,operation.countryId,operation.targetId,window.GameEngine);
     if(detection&&detection.outcome!=="Unknown")addDemonLordIntelReport(s,{type:"counter_intelligence_detection",title:"Foreign Adventurer activity detected",summary:"The Demon Lord's national defenses returned "+detection.outcome+" against an Adventurer operation targeting "+operation.targetName+".",source:"Demon Lord counter-intelligence",sourceType:"counter-intelligence",confidence:clamp(55+Math.max(0,-Number(detection.score||0))*.35,20,95),verified:false,intelligenceLevel:1,targetType:"agent",targetId:operation.partyId,outcome:detection.outcome,exposureId:detection.exposure?.id||null,staleAfterTurns:90});
     const found=reportHiddenSignalsForOperation(s,operation,"order",operation.countryId);
     operation.discoveredSignals=found.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.reportId=report.id;
@@ -7721,17 +7723,17 @@ function blockRatingFor(unit,category="melee") {
     if(!country)throw new Error("Choose a country with a persistent adventurer roster.");
     const activeTruce=(s.world?.prisonerTruces||[]).find(truce=>truce.status==="active"&&truce.countryId===countryId&&(Number(s.meta?.day)||1)<Number(truce.expiresDay));
     if(activeTruce)throw new Error("A ten-day prisoner truce with "+country.name+" prevents this country from sending another raid.");
-    if(!isOrderRaidingAllowed(s))throw new Error("ORDER has not yet organized a coordinated dungeon expedition.");
+    if(!isOrderRaidingAllowed(s)&&!(options.objective==="rescue_captive"&&options.quest?.questType==="urgent_forced_breeding_rescue"))throw new Error("ORDER has not yet organized a coordinated dungeon expedition.");
     const source=options.source==="guild_guest"?"guild_guest":"country",guildId=String(options.guildId||"").trim(),guild=source==="guild_guest"?root.order.guilds[guildId]:null;
     if(source==="guild_guest"&&(!guild||String(guild.countryId)!==countryId))throw new Error("Guild guest operations require a guild belonging to the party's home country.");
-    const objective=String(options.objective||"exploration"),quest=options.quest&&typeof options.quest==="object"?clone(options.quest):null;
+    const objective=String(options.objective||"exploration"),countryRescue=objective==="rescue_captive"?country.urgentRescueQuest:null,quest=options.quest&&typeof options.quest==="object"?clone(options.quest):(countryRescue&&["pending","assigned"].includes(String(countryRescue.status||""))?clone(countryRescue):null);
     if(!INVADER_OBJECTIVES[objective])throw new Error("Choose a supported Adventurer dungeon mission objective.");
-    const selectedPartyId=String(options.partyId||"").trim();
-    const eligibleParties=(country.partyIds||[]).map(id=>registry.parties[id]).filter(p=>p&&p.status==="active"&&!p.intelMissionId&&(!selectedPartyId||p.id===selectedPartyId)&&(source!=="guild_guest"||p.guildId===guildId));
+    const selectedPartyId=String(options.partyId||quest?.assignedPartyId||"").trim();
+    const eligibleParties=(country.partyIds||[]).map(id=>registry.parties[id]).filter(p=>p&&p.status==="active"&&!p.intelMissionId&&!p.raidMissionId&&!p.worldRaidExpeditionId&&(!selectedPartyId||p.id===selectedPartyId)&&(source!=="guild_guest"||p.guildId===guildId)).sort((a,b)=>partyOverallRank(b,registry).localeCompare(partyOverallRank(a,registry)));
     if(source==="guild_guest"&&!selectedPartyId)throw new Error("Choose a specific party affiliated with the guest guild.");
     if(selectedPartyId&&!eligibleParties.some(p=>p.id===selectedPartyId))throw new Error(source==="guild_guest"?"That party is not available for this guild guest expedition.":"That party is not available for an ORDER raid.");
     const available=eligibleParties.flatMap(p=>(p.memberIds||[]).map(id=>registry.adventurers[id]).filter(member=>member&&member.status==="active"&&member.availableForAdventure!==false));
-    const rank=String(options.dungeonRank||"E").toUpperCase(),selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:rank,availableAdventurers:available,distance:options.distance,partySize:options.partySize,objective,specialConditions:options.specialConditions});
+    const rank=String(options.dungeonRank||quest?.requiredRank||"E").toUpperCase(),selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:rank,availableAdventurers:available,distance:options.distance,partySize:options.partySize,objective,specialConditions:options.specialConditions});
     if(!selection.allowed)throw new Error(selection.openingReason||selection.quota.reason+(selection.distance.allowed?"":" The dungeon is outside the permitted travel range."));
     const roster=selection.roster.map(member=>clone(member)),raidPartyIds=[...new Set(roster.map(member=>member.partyId).filter(Boolean))];
     const defaultCostValue=(GUILD_DUNGEON_MISSION_COST_COPPER[rank]||50)+roster.length*3;
@@ -7753,6 +7755,11 @@ function blockRatingFor(unit,category="melee") {
       const missionName=INVADER_OBJECTIVES[objective].name;
       startCombat(s,source==="guild_guest"?"Guild Guest "+missionName:"ORDER "+missionName,{orderRaid:true,objective,quest,dungeonRank:rank,distance:options.distance,partySize:roster.length,adventurers:roster,availableAdventurers:roster,countryId,country:country.name,raidPartyIds,raidMissionId:operationId,missionSource:source,guildId:source==="guild_guest"?guildId:null,orderRaidCostZenny:costCurrency==="gold"?cost:0,orderRaidCostCurrency:costCurrency,orderRaidCostAmount:cost});
       s.combat.partyState.raidPartyIds=raidPartyIds;s.combat.partyState.raidMissionId=operationId;s.combat.partyState.orderRaidCostZenny=costCurrency==="gold"?cost:0;s.combat.partyState.orderRaidCostCurrency=costCurrency;s.combat.partyState.orderRaidCostAmount=cost;s.combat.partyState.missionSource=source;s.combat.partyState.guildId=source==="guild_guest"?guildId:null;
+      if(quest?.questType==="urgent_forced_breeding_rescue"&&country.urgentRescueQuest?.incidentId===quest.incidentId){
+        country.urgentRescueQuest.status="dispatched";country.urgentRescueQuest.dispatchedTurn=s.meta?.turn||1;
+        country.urgentRescueQuest.assignedPartyId=raidPartyIds[0]||country.urgentRescueQuest.assignedPartyId||null;
+        country.urgentRescueQuest.raidMissionId=operationId;
+      }
       addEvent(s,"intelligence",raidPartyIds.length+" adventurer party/parties entered the dungeon for "+missionName.toLowerCase()+". "+cost+" "+costCurrency+" was committed from the "+(source==="guild_guest"?"guild "+guild.name:"treasury of "+country.name)+".",{knowledgeOwner:"order",countryId,partyIds:raidPartyIds,guildId:source==="guild_guest"?guildId:null});
       return clone(s.combat);
     }catch(error){
@@ -9974,8 +9981,31 @@ function blockRatingFor(unit,category="melee") {
     party.rescueProgressTurns=(Number(party.rescueProgressTurns)||0)+1;if(party.rescueProgressTurns<3){b.log.unshift("The invading party is securing Prison Cell "+cell.name+" ("+party.rescueProgressTurns+"/3 safe turns).");return {processed:true,progress:party.rescueProgressTurns};}
     const rescued=s.prisoners.filter(p=>p.cellId===cell.id);if(!rescued.length){party.rescueProgressTurns=0;return {processed:true,progress:0};}
     const rescuer=party.leaderId||active[0].id;
-    for(const p of rescued){setPrisonerFate(s,p,"rescued",{rescuedByPartyId:party.primaryPartyId||null});const maxHp=Math.max(1,Number(p.character?.maxHp)||Number(p.character?.hp)||1),hp=Math.max(1,Math.ceil(maxHp*.1));updateCapturedCharacterStatus(s,p,"active",{hp,available:true});recordCharacterSavedFromCapture(s,rescuer,p.capturedFromId,{priorRaid:true});prisonerRelationChanges(s,p,.6);}
-    s.prisoners=s.prisoners.filter(p=>p.cellId!==cell.id);party.retreatReason="The party rescued "+rescued.length+" captive(s) from "+cell.name+" and is retreating to extract them.";for(const member of active)member.retreating=true;b.log.unshift(party.retreatReason);return {processed:true,progress:3,rescued:rescued.length};
+    for(const p of rescued){window.GameBreedingSystem?.cancelGestationsForPrisoner?.(s,p,"The captive was rescued from the Prison Cell.",window.GameEngine);setPrisonerFate(s,p,"rescued",{rescuedByPartyId:party.primaryPartyId||null});const maxHp=Math.max(1,Number(p.character?.maxHp)||Number(p.character?.hp)||1),hp=Math.max(1,Math.ceil(maxHp*.1));updateCapturedCharacterStatus(s,p,"active",{hp,available:true});recordCharacterSavedFromCapture(s,rescuer,p.capturedFromId,{priorRaid:true});prisonerRelationChanges(s,p,.6);}
+    s.prisoners=s.prisoners.filter(p=>p.cellId!==cell.id);
+    const urgentQuest=party.quest?.questType==="urgent_forced_breeding_rescue"?party.quest:null;
+    let rescueRewardPaid=0;
+    if(urgentQuest&&rescued.some(prisoner=>String(prisoner.id)===String(urgentQuest.targetId)||String(prisoner.capturedFromId)===String(urgentQuest.targetId))){
+      const registry=ensureOrderSystems(s).namedAdventurers,country=registry.countries[String(urgentQuest.fundingCountryId||urgentQuest.countryId)];
+      if(country){
+        const reward=Math.max(0,Math.floor(Number(urgentQuest.rewardAmount)||0));
+        const affordable=Math.max(0,Math.floor(walletValueCopper(country,"country")/currencyValue(urgentQuest.rewardCurrency||"gold")));
+        rescueRewardPaid=Math.min(reward,affordable);
+        if(rescueRewardPaid>0){
+          spendWalletCurrency(country,urgentQuest.rewardCurrency||"gold",rescueRewardPaid,"country");
+          const guild=(party.guildId&&ensureIntelligenceSystems(s).order.guilds[String(party.guildId)])||ensureCountryGuilds(s,country)[0];
+          if(guild)creditWalletCurrency(guild,urgentQuest.rewardCurrency||"gold",rescueRewardPaid,"guild");
+        }
+        const savedQuest=country.urgentRescueQuest;
+        if(savedQuest?.incidentId===urgentQuest.incidentId){savedQuest.status="completed";savedQuest.completedTurn=s.meta?.turn||1;savedQuest.rewardPaid=rescueRewardPaid;savedQuest.completedByPartyId=party.primaryPartyId||party.id;}
+        const incident=window.GameBreedingSystem?.ensureBreedingState?.(s)?.incidents?.find(item=>item.id===urgentQuest.incidentId);
+        if(incident)incident.status="rescued";
+      }
+      for(const partyId of party.raidPartyIds||[]){const rescuerParty=registry.parties[partyId];if(rescuerParty)delete rescuerParty.urgentRescueQuestId;}
+      urgentQuest.status="completed";urgentQuest.completedTurn=s.meta?.turn||1;urgentQuest.rewardPaid=rescueRewardPaid;
+      addEvent(s,"intelligence","The urgent forced-breeding rescue succeeded. "+rescueRewardPaid+" "+String(urgentQuest.rewardCurrency||"gold")+" was transferred from the national treasury to the Adventurers' Guild.",{countryId:urgentQuest.countryId,incidentId:urgentQuest.incidentId,rewardPaid:rescueRewardPaid});
+    }
+    party.retreatReason="The party rescued "+rescued.length+" captive(s) from "+cell.name+" and is retreating to extract them.";for(const member of active)member.retreating=true;b.log.unshift(party.retreatReason);return {processed:true,progress:3,rescued:rescued.length,rewardPaid:rescueRewardPaid};
   }
   function breakPrisonerWill(s,id){
     const p=prisonerForAction(s,id),system=ensurePrisonerSystems(s),day=Number(s.meta?.day)||1;if(system.lastWillActionDay===day)throw new Error("The Demon Lord can attempt to break Will only once per in-game day.");
