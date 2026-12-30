@@ -1330,6 +1330,70 @@ test("Crushing Defeat and Wipe force registered story characters on either side 
   }
 });
 
+test("all eight canonical registered story Adventurers receive first-year world-autobattle protection", () => {
+  const expectedStoryKeys = [
+    "vlad_soara", "holo_william", "sung_jin_woo", "cellinia_texas",
+    "long_haochen", "tang_san", "ryomen_sukuna", "lappland_saluzzo"
+  ];
+  for (let index = 0; index < expectedStoryKeys.length; index++) {
+    const key = expectedStoryKeys[index];
+    const state = E.createInitialState({
+      id: "all-story-protection-" + key, country: "Story Test", countryId: "story-test", lat: 0, lng: 0
+    });
+    E.initializeAdventurerWorld(state, [
+      { id: "story-russia", name: "Russian Realm", origin: "Russian", startingAdventurerPopulation: 200000 },
+      { id: "story-japan", name: "Japanese Realm", origin: "Japanese", startingAdventurerPopulation: 200000 },
+      { id: "story-korea", name: "Korean Realm", origin: "Korean", startingAdventurerPopulation: 200000 },
+      { id: "story-italy", name: "Italian Realm", origin: "Italian", startingAdventurerPopulation: 200000 }
+    ]);
+    state.meta.turn = 1095;
+    const registry = state.world.order.namedAdventurers;
+    assert.deepEqual(Object.keys(registry.storyCharacters).sort(), expectedStoryKeys.slice().sort(),
+      "the canonical registry contains the complete eight-character story roster");
+    const storyId = registry.storyCharacters[key];
+    const canonical = registry.adventurers[storyId];
+    assert.ok(canonical, key + " resolves to its canonical persistent Adventurer");
+    assert.equal(canonical.storyCharacterKey, key);
+    canonical.status = "active";
+    canonical.availableForAdventure = true;
+    canonical.hp = Math.max(1, Number(canonical.maxHp) || Number(canonical.hp) || 30);
+    canonical.maxHp = Math.max(1, Number(canonical.maxHp) || canonical.hp);
+
+    const storyMember = { ...canonical, count: 1 };
+    const opponent = simpleCombatant("story-protection-boss-" + key, {
+      name: "Overwhelming Test Opponent", damage: 100000, baseDamage: 100000,
+      level: 100, rank: "SSR", overallRank: "SSR", hp: 100000, maxHp: 100000
+    });
+    const storyIsAttacker = index % 2 === 0;
+    const attackerMembers = storyIsAttacker ? [storyMember] : [opponent];
+    const defenderMembers = storyIsAttacker ? [opponent] : [storyMember];
+    const result = E.resolveWorldRaidBattle(state, {
+      operation: { id: "all-story-protection-" + key, mission: "demon_party_hunt" },
+      attackerMembers, defenderMembers,
+      targetKind: "party", mission: "demon_party_hunt",
+      random: () => 0
+    });
+    const storyRoster = storyIsAttacker ? result.attackerRoster : result.defenderRoster;
+    const storyDeaths = storyIsAttacker ? result.attackerDeaths : result.defenderDeaths;
+    const storyOutcome = storyIsAttacker
+      ? result.battleReport.attackerOutcome
+      : result.battleReport.defenderOutcome;
+    const saved = storyRoster.find(member => member.id === storyId);
+    assert.equal(storyOutcome, "Wipe", key + " test battle should be a full wipe");
+    assert.ok(saved, key + " is present in the resolved roster");
+    assert.equal(saved.status, "escaped", key + " escapes rather than dying in a first-year wipe");
+    assert.ok(saved.hp > 0 && saved.hp <= saved.maxHp * 0.05,
+      key + " retains positive HP at no more than five percent maximum HP");
+    assert.ok(saved.injuries.some(injury => /severe/i.test(injury.description)),
+      key + " receives the required severe escape injury");
+    assert.ok(!storyDeaths.includes(storyId), key + " is excluded from the death settlement");
+    assert.equal(registry.adventurers[storyId].status, "active",
+      key + " remains alive in the canonical registry after escape");
+    assert.equal(registry.adventurers[storyId].availableForAdventure, true,
+      key + " becomes available after escaping");
+  }
+});
+
 test("first-year protection ends after turn 1,095 and does not protect ordinary named Adventurers", () => {
   const lastProtectedTurn = resolveStoryAutobattle({
     turn: 1095, storySide: "defender", storyDamage: 0, opponentDamage: 80, includeCompanion: true

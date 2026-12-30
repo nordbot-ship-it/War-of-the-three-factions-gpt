@@ -11,7 +11,7 @@
     holo_william:{startingClassId:"high_medic",startingRank:"C",targetClassId:"divine_sacred_beast"},
     sung_jin_woo:{startingClassId:"the_weakest_hunter",startingRank:"F",targetClassId:"shadow_monarch"},
     cellinia_texas:{startingClassId:"swordsman",startingRank:"E",targetClassId:"sword_god"},
-    long_haochen:{startingClassId:"story_knight",startingRank:"E",targetClassId:"seal_knight_of_the_throne"},
+    long_haochen:{startingClassId:"knight",startingRank:"C",targetClassId:"seal_knight_of_the_throne"},
     tang_san:{startingRank:"C",targetClassId:"tang_sect",randomStartingClass:true},
     ryomen_sukuna:{startingRank:"B",targetClassId:"arbiter_of_the_covenant",randomStartingClass:true},
     lappland_saluzzo:{startingClassId:"swordsman",startingRank:"E",targetClassId:"barren_fang"}

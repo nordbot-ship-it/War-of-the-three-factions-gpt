@@ -1,3 +1,58 @@
+## Current task — Long Haochen uses canonical C-rank Knight; verify protection for all eight story characters (2026-12-29)
+
+**Status:** Implemented and validated on `fix/story-roster-knight-and-protection-coverage-20261229`; PR #57 is open. Final PR-head GitHub Actions run [52644744706](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52644744706) passed **677 tests, 0 failed, 0 skipped**. Both JavaScript syntax checks passed.
+**Baseline:** latest `main` at `35093e194068794a9ebea5f5b309b355e96765a2`.
+**Requirements source:** User's explicit correction: Long Haochen should use the existing C-rank Knight, and the separate E-rank story-only Knight should be removed; the full story-character roster must receive first-year autobattle protection.
+
+### Confirmed requirements
+
+1. Long Haochen starts as the existing canonical `knight` class at **C rank**. His starting class ID, displayed class name, class rank, and story-promotion metadata must agree.
+2. Keep the canonical generic Knight exactly as authored in the existing 271-class catalogue. Do not modify its stat profile, skills, class category, identity, or random-class eligibility.
+3. Remove the separate E-rank story-only `story_knight` row and profile entirely. Do not leave an alias, duplicate profile, runtime entry, or random-selection exception for it.
+4. Keep Sung Jin-Woo's story-only F-rank The Weakest Hunter unchanged. The live runtime catalogue should contain **272 rows total**: 271 canonical classes plus this one story-only row. The canonical 31-class S-rank extension remains unchanged.
+5. The complete story roster protected by first-year world-autobattle rules is exactly these eight canonical identities and stable keys:
+   - Vlad Soara — `vlad_soara`
+   - Holo William — `holo_william`
+   - Sung Jin-Woo — `sung_jin_woo`
+   - Cellinia Texas — `cellinia_texas`
+   - Long Haochen — `long_haochen`
+   - Tang San — `tang_san`
+   - Ryomen Sukuna — `ryomen_sukuna`
+   - Lappland Saluzzo — `lappland_saluzzo`
+6. Use the existing authoritative `registry.storyCharacters` mapping and matching `storyCharacterKey` identity to establish protection. Do not introduce a second saved registry, a duplicate protection database, or a persisted allow-list that can drift from the canonical story roster.
+7. All eight registered story characters must receive the already-approved first-year protection in world autoresolve during global turns 1–1,095 inclusive. Preserve the existing Crushing Defeat/Wipe escape behavior, ordinary-outcome casualty handling, turn-1,096 expiry, non-story Adventurer behavior, and the ability to kill story characters in player-controlled tactical Dungeon combat.
+8. Keep story roster membership and protection identity stable across save/load; do not respawn a dead story character.
+
+### Acceptance criteria
+
+- Long Haochen spawns with `classId === "knight"`, `className === "Knight"`, and `classRank === "C"`; the canonical catalogue's generic Knight remains C-rank and unchanged.
+- No runtime catalogue, skill profile, promotion configuration, ordinary-class selection path, test fixture, or current documentation references `story_knight` as an available class.
+- The extended runtime catalogue contains exactly 272 unique classes: 271 canonical rows plus The Weakest Hunter. The approved S-rank extension remains exactly 31 rows.
+- A regression test enumerates all eight canonical story keys from the actual initialized roster and proves each one is protected by the first-year world-autoresolve resolver. Existing tests continue to prove the matching registry pointer is required and ordinary named Adventurers are not protected.
+- Existing protection semantics remain unchanged: crushing/wipe escape, survival with severe injury at no more than 5% max HP, normal casualty handling for all other members, protection active through turn 1,095, and expired at turn 1,096.
+- The normal configured test suite, both JavaScript syntax checks, and embedded page-script syntax checks pass.
+- No save format, schema/version, IndexedDB schema/version, cloud-save protocol, or migration changes.
+
+### Approved and implemented change set
+
+- `skill-system.js`: change Long Haochen's starting class metadata from E-rank `story_knight` to C-rank canonical `knight`.
+- `engine.js`: spawn Long Haochen through the canonical `knight` class at C rank.
+- `class-skill-profiles.js`: remove the `story_knight` profile/row and update the extension's exact runtime count to 272.
+- `class-catalogue.js`: update the loader's post-extension count validation and failure message to require exactly 272 rows.
+- `tests/story-character-roster.test.cjs`: assert Long Haochen starts as canonical C-rank Knight and update the runtime catalogue/story-only row counts.
+- `tests/player-character-creation.test.cjs`: update bundled-fallback and remote-loader class count expectations to 272, and verify the refreshed loader cache key.
+- `tests/class-skill-design.test.cjs`: update 273-to-272 catalogue assertions; assert only The Weakest Hunter is story-only and the canonical Knight remains C-rank.
+- `tests/world-autoresolve.test.cjs`: add explicit first-year protection coverage for all eight actual registered story keys; retain existing boundary, ordinary named Adventurer, and tactical-death regressions.
+- `dev.html`: bump cache keys for the modified runtime scripts and catalogue loader so the browser loads the corrected class metadata and spawn behavior.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: document the C-rank Knight correction and the exact eight-character protected roster, superseding the earlier E-rank `story_knight` decision.
+- `IMPLEMENTATION_LOG.md`: record the final changed files and only the validation results actually observed.
+
+### Compatibility boundary
+
+No new persisted data is required. Existing story identity, promotion and protection continue to use `storyCharacterKey`, `registry.storyCharacters`, and existing progression fields. No save-format/schema migration, IndexedDB change, cloud protocol change, or unrelated gameplay change is included.
+
+---
+
 ## Current task — First-year named story-character autobattle protection (2026-12-29)
 
 **Status:** Merged into main as PR #55 on 2026-12-29 at commit `3265a6de963921c568557ff14ec97b6ce4e7b7fc`. Final PR-head run 52633467086 (attempt 2) passed 667 tests, 0 failed, 0 skipped.
@@ -7977,9 +8032,9 @@ There are **eight story characters total**: Vlad Soara and the following seven c
 8. Existing Vlad behavior and generic Adventurer investment/specialization behavior remain unchanged; all current regression tests continue to pass.
 
 
-### Catalogue clarification for Long Haochen's E-rank Knight
+### Superseded catalogue clarification for Long Haochen
 
-The live canonical catalogue's existing generic `knight` class is C-rank, not E-rank. Do not change that global class because that would silently alter generic Adventurers. Add a separate runtime story-only row `story_knight`, displayed as Knight and copied from the existing Knight skill/stat archetype, at E rank. Long Haochen uses this exact class ID and promotes from it to Seal Knight of the Throne. The two story-only rows (`the_weakest_hunter` and `story_knight`) extend the live/test runtime class inventory to 273, while the canonical 271 classes and 31 approved S-rank rows remain unchanged.
+The original story-roster implementation temporarily described a separate E-rank story-only Knight because the generic `knight` is C-rank. This was corrected by the later user-approved task at the top of this specification: Long Haochen starts as the existing canonical C-rank `knight`, with classRank C; no separate story_knight row or profile remains. The runtime inventory is 272 unique classes: the 271 canonical classes plus The Weakest Hunter. The 31 approved S-rank rows and generic Knight definition remain unchanged.
 
 
 ### Final validation and merge record
@@ -7989,4 +8044,4 @@ The live canonical catalogue's existing generic `knight` class is C-rank, not E-
 - Validated PR head: `4f38fc78050ddce21415483c03271dbf691619e0`.
 - GitHub Actions run #2150: **676 passed, 0 failed, 0 skipped**; JavaScript syntax and embedded dungeon UI syntax checks passed.
 - The merged source and new roster integration test were fetched successfully from `main`.
-- This task does not alter autobattle protection rules; protection behavior is deliberately left for a separate discussion.
+- The original roster implementation left the already-merged first-year protection behavior unchanged. The subsequent approved roster-correction task adds an integration regression proving all eight canonical story identities receive that protection through the existing registry/key contract.
