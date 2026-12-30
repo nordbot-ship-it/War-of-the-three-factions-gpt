@@ -8003,6 +8003,8 @@ function blockRatingFor(unit,category="melee") {
       if(exposure.agentType==="vassal"&&defenderType==="country")throw new Error("Human countries can never turn a Demon Lord Vassal into a double agent.");
       if(exposure.agentType!=="adventurer"&&exposure.agentType!=="human")throw new Error("Only a human agent can be recruited as a double agent.");
       if(exposure.status!=="captured")throw new Error("The agent must be captured before a double-agent attempt.");
+      const recruitableRace=String(human?.race||exposure.agentRace||"").trim().toLowerCase().replace(/[ -]/g,"_");
+      if(recruitableRace!=="human")throw new Error("Only human agents can be recruited as double agents or converted into Vassals.");
       if(defenderType==="demonLord"&&String(exposure.agentFaction||"").toLowerCase().includes("neutral")){
         const chance=12,success=random*100<chance;
         if(success){exposure.status="cooperating";exposure.doubleAgentFaction="Chaos";exposure.turnedTurn=s.meta?.turn||1;}
