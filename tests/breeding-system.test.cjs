@@ -23,6 +23,8 @@ test("normal reproduction interval is size-led and Dragons receive a long delay"
 test("normal offspring count is randomized within the configured inclusive range",()=>{
  assert.equal(B.rollNormalOffspring({offspringMin:1,offspringMax:4},()=>0),1);
  assert.equal(B.rollNormalOffspring({offspringMin:1,offspringMax:4},()=>.999),4);
+ assert.equal(B.rollNormalOffspring({race:"slime"},()=>0),1);
+ assert.equal(B.rollNormalOffspring({race:"slime"},()=>.999),4);
 });
 test("normal food remains modest while hybrid food scales up with both parents",()=>{
  assert.equal(B.normalBreedingFoodCost(.2,4),1);
