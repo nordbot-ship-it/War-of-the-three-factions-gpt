@@ -12659,7 +12659,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     if(!["country","demon_lord"].includes(ownerType)||!ownerId||!["attacker","defender"].includes(side))return null;
     const own=worldBattleIntelSide(report,side),opponent=worldBattleIntelSide(report,side==="attacker"?"defender":"attacker");
     if(own.witnesses<=0)return null;
-    if(ownerType==="country"&&own.countryId!==ownerId)return null;
+    if(ownerType==="country"&&(own.countryId!==ownerId||!worldBattleIntelCountryLeader(s,ownerId)))return null;
     if(ownerType==="demon_lord"){
       const actingId=s.player?.isRivalDemonLord===true?String(s.player.id||""):"player";
       if(actingId!==ownerId||own.demonLordId!==ownerId)return null;
