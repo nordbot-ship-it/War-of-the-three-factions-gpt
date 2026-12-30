@@ -77,7 +77,7 @@ test("urgent rescue auto-assignment selects a high-ranking available party and f
  assert.equal(assigned.length,1);
  assert.equal(country.urgentRescueQuest.status,"assigned");
  assert.equal(country.urgentRescueQuest.assignedPartyId,party.id);
- assert.equal(party.urgentRescueQuestId,incident.id);
+ assert.equal(registry.parties[party.id].urgentRescueQuestId,incident.id);
  E.placeRoom(state,"floor-1","prison_cell",2,0);
  country.intelTreasury=100000;
  country.intelSilver=100000;
