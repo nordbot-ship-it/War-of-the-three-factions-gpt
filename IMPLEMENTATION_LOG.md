@@ -1,6 +1,6 @@
 ## 2026-12-29 — Correct Long Haochen to canonical Knight and verify protection for all story characters
 
-**Status:** Implemented and CI-validated on branch fix/story-roster-knight-and-protection-coverage-20261229; PR #57 remains open for integration.
+**Status:** Implemented and merged into `main` through PR [#57](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/57), merge commit `dc58ed359202a2ad10734e1bcbb21d513ed9d08a`.
 **Baseline:** latest main at 35093e194068794a9ebea5f5b309b355e96765a2.
 **Requirements-first specification:** IMPLEMENTATION_SPEC.md, “Long Haochen uses canonical C-rank Knight; verify protection for all eight story characters”.
 **Approval:** User approved the exact implementation scope before gameplay-source changes.
@@ -17,7 +17,7 @@
 
 - Runtime: engine.js, skill-system.js, class-skill-profiles.js, class-catalogue.js, dev.html.
 - Regression tests: tests/story-character-roster.test.cjs, tests/class-skill-design.test.cjs, tests/world-autoresolve.test.cjs, tests/player-character-creation.test.cjs.
-- Documentation: IMPLEMENTATION_SPEC.md, SYSTEMS.md, DESIGN_DECISIONS.md; this log records the implementation and will be updated with final CI results.
+- Documentation: IMPLEMENTATION_SPEC.md, SYSTEMS.md, DESIGN_DECISIONS.md; this log records the implementation, merge, and final CI results.
 
 ### Compatibility boundary
 
@@ -25,7 +25,7 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, migration
 
 ### Validation
 
-- Final PR-head GitHub Actions run [52644744706](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52644744706) on source/documentation head `2581e856488fa2c508d72e6b1355230b6bef6326`: **677 passed, 0 failed, 0 skipped**. JavaScript source syntax and embedded dungeon UI script syntax checks both passed.
+- Final PR-head GitHub Actions run [52645008423](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52645008423) on the final PR head `e5acddeed7f5a8699aa3ae529d142020b99d3c11`: **677 passed, 0 failed, 0 skipped**. JavaScript source syntax and embedded dungeon UI script syntax checks both passed. The validated PR head was merged to `main` as `dc58ed359202a2ad10734e1bcbb21d513ed9d08a`.
 - The run includes successful bundled-fallback and remote 272-class catalogue loading, the corrected cache-key assertion, and the all-eight-story-character first-year Wipe protection integration test. The latter verifies survival/escape, HP ceiling, severe injury, death-settlement exclusion, and canonical alive/available roster synchronization.
  
 ---
