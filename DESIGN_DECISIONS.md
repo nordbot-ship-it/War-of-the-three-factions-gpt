@@ -419,3 +419,26 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Each initial or level-up construction/reorganization skip consumes one existing nine-global-turn cohort cycle, equal to three in-game days under the current three-global-turns-per-day clock. Do not change the global world clock or extend the skip to nine in-game days.
 - The exact depth/confidence/freshness threshold that qualifies as good dungeon intelligence for bypassing the generic home-court factor is not numerically specified. Use an existing canonical threshold if one exists; otherwise keep the threshold centralized and obtain explicit user approval before implementing the numeric cutoff.
 - No duplicate Demon Lord database, troop roster, trap system, or save pipeline is introduced. New persistent fields must be additive; no save-format version change, destructive migration, or cloud/IndexedDB protocol change is authorized by this decision.
+
+
+---
+
+## Strategic counter-intelligence, covert agents, and misinformation — 2026-12-30
+
+**Decision:** The 60-day opening restriction applies only to human/ORDER counter-intelligence and human/ORDER misinformation operations. Human/ORDER countries retain ordinary Adventurer scouting and investigation of dungeons, Demon Lords, and other normal targets from Day 1. The restricted counter-intelligence/misinformation operations unlock on Day 61. Demon Lords may perform counter-intelligence from Day 1.
+
+**Decision:** A human-disguise infiltrator must be humanoid and weapon-capable according to both existing canonical catalogue flags (`isHumanoid` and `canUseWeapons`). Disguise equipment does not override non-humanoid anatomy. Dark Elf is the existing fallback humanoid for Demon Lord pools without another qualifying humanoid.
+
+**Decision:** Detection is resolved by one opposed roll using agent Knowledge, disguise quality, stealth capability, agent experience, and infiltration method against defender Knowledge, investigation, surveillance, counter-intelligence experience, and local security. Its possible outcomes are Unknown, Suspicious Activity, Agent Identified, Employer Identified, and Network Exposed. Do not track progressive exposure stages or per-Lord/per-country exposure histories.
+
+**Decision:** Human counter-intelligence is a country-wide aggregate strengthened by Adventurer parties assigned through guild jobs. Party count, Knowledge ranks/investment, overall party rank, and completed counter-intelligence experience contribute. Individual missions have their own costs, durations, and Knowledge outcomes; no per-tile assignments or local party activity map is created.
+
+**Decision:** Capture, execution, and turning are attempts, not guaranteed exposure consequences. Body is the main capture-resistance stat; Knowledge is the main interrogation/statistic for intelligence depth and quality. Humans can never turn Demon Lord Vassals into double agents; they may turn human agents. Demon Lords may turn a human double agent into a Vassal only when capacity is available. ORDER agents work with Demon Lords only through Vassal conversion; Neutrals may cooperate without Vassal status at low probability. ORDER Adventurers captured while spying for Demon Lords should be very rare.
+
+**Decision:** Misinformation can claim either exaggerated weakness or exaggerated strength and is stored as a sourced/confidence-rated claim in the receiving side's existing intelligence records. Demon Lord misinformation requires AP, currency, and a qualifying Vassal. Human misinformation is subject to the Day-61 unlock.
+
+**Architecture/performance:** Preserve one country intelligence store and one Demon Lord intelligence store; guilds remain country collection/funding channels. Use compact country-wide state and existing timed operations. Do not create per-tile counter-intelligence state, a progressive exposure tracker, a duplicate intelligence database, or a new full-world-per-turn scan.
+
+**Unresolved balance value:** Vampiric must be the strongest Demon Lord race for intelligence through Knowledge-rank adjustments while preserving its existing conditional Body/Magic effects. The exact Knowledge-rank delta is not numerically approved; do not treat the previously suggested +2 as confirmed. State a concrete rank adjustment in the gameplay implementation plan for approval.
+
+**Compatibility:** No save-format/schema version change, IndexedDB/cloud migration, or destructive conversion is authorized by this decision. Any added state must be additive and default safely.
