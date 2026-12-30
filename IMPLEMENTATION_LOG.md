@@ -1,3 +1,34 @@
+## 2026-12-29 — Correct Long Haochen to canonical Knight and verify protection for all story characters
+
+**Status:** Implemented on branch fix/story-roster-knight-and-protection-coverage-20261229; configured CI validation is pending.
+**Baseline:** latest main at 35093e194068794a9ebea5f5b309b355e96765a2.
+**Requirements-first specification:** IMPLEMENTATION_SPEC.md, “Long Haochen uses canonical C-rank Knight; verify protection for all eight story characters”.
+**Approval:** User approved the exact implementation scope before gameplay-source changes.
+
+### Implemented
+
+- Long Haochen now starts in the canonical knight class at C rank in both the engine spawn definition and the story-promotion metadata. His level-50 Seal Knight of the Throne promotion remains unchanged.
+- Removed the story_knight profile and E-rank runtime row. The generic C-rank Knight definition, stats, skills, class eligibility and the approved 31 S-rank additions are unchanged.
+- The runtime catalogue now contains 272 unique class rows: 271 canonical classes plus the single story-only F-rank The Weakest Hunter row.
+- Added a world-autoresolve integration regression that initializes the actual eight-character story roster, verifies its canonical registry keys, and runs a first-year Wipe test for each identity on alternating battle sides. It asserts escape, positive HP at no more than 5% maximum HP, a severe injury, exclusion from death settlement and living/available canonical persistence.
+- Updated class-catalogue and story-roster regression assertions, dev.html cache keys, SYSTEMS.md, DESIGN_DECISIONS.md, and this requirements-first specification to reflect the corrected starting class and complete protected roster.
+
+### Files changed
+
+- Runtime: engine.js, skill-system.js, class-skill-profiles.js, dev.html.
+- Regression tests: tests/story-character-roster.test.cjs, tests/class-skill-design.test.cjs, tests/world-autoresolve.test.cjs.
+- Documentation: IMPLEMENTATION_SPEC.md, SYSTEMS.md, DESIGN_DECISIONS.md; this log records the implementation and will be updated with final CI results.
+
+### Compatibility boundary
+
+No save-format/version, IndexedDB schema/version, cloud-save protocol, migration, or new persisted protection registry was introduced. Existing storyCharacterKey and registry.storyCharacters remain authoritative. All existing first-year protection semantics, the turn-1,095/1,096 boundary, normal casualties for other characters, and player-controlled tactical death handling remain unchanged.
+
+### Validation
+
+- Pending the GitHub Actions run triggered by the pull request. Do not treat earlier PR #55/#56 validation as validation of this correction.
+ 
+---
+
 ## 2026-12-29 — First-year named story-character autobattle protection
 
 **Status:** Merged into main as PR #55 on 2026-12-29; merge commit `3265a6de963921c568557ff14ec97b6ce4e7b7fc`. Final PR-head GitHub Actions run [52633467086](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52633467086), attempt 2: **667 passed, 0 failed, 0 skipped**.
