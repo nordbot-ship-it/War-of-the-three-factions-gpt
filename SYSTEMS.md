@@ -824,3 +824,40 @@ No save schema or migration change is required; existing story identity and prog
 
 
 The 271-class canonical catalogue remains unchanged. One story-only runtime row is added separately: The Weakest Hunter (F-rank) for Sung Jin-Woo. Long Haochen starts in the existing canonical C-rank `knight` class; no duplicate story-only Knight is registered. Thus the live runtime/test catalogue is 272 rows (271 canonical plus one story-only), while the approved S-rank extension remains exactly 31.
+
+
+## Creature breeding and hybrid Vassals (approved implementation contract, 2026-12-30)
+
+### Normal breeding facilities
+- Breeding Chamber is the facility where eligible creature stacks breed. Normal breeding is stack-based and has no male/female requirement.
+- Monster Den is housing only. It is no longer a hostile kill room. Each Monster Den provides 20 creature-size units of capacity. A creature consumes housing equal to its size (size is capped at 10), so two size-10 creatures fit in one den.
+- Only offspring with sufficient available Monster Den capacity can be created. Breeding pauses when housing is full.
+- Normal offspring are fresh level-1 creatures of the breeding stack's type; they do not inherit the parent's level, XP, equipment or individual identity.
+- Reproduction interval is derived principally from creature size, with optional race/per-creature adjustments. Smaller creatures can reproduce frequently and produce several offspring; the largest creatures can take weeks or months. Output is rolled within the creature's configured litter range when the fixed interval completes. Slime output is an example of a 1–4 roll per completed turn.
+- Normal food cost is size- and litter-scaled but deliberately modest, preserving breeding as a useful alternative to summoning.
+- The existing food availability/consumption code is authoritative. Player breeding consumes food each turn when due. If no food is available, no offspring are produced and normal breeding progress/timer resets; missed production is not banked.
+
+### Hybrid breeding
+- Hybrid breeding uses two individual parents and requires one male and one female. There are no race-compatibility restrictions. Valid combinations include Demon Lord × Vassal, Vassal × Vassal, prisoner × Demon Lord, prisoner × Vassal, and any two races.
+- The mother supplies the child's base race and physical baseline characteristics, including size and movement speed. The child retains both racial identities. UI race-category labels must display Mother • Father (example: Human • Vampire).
+- Each child's individual stat rank is the higher of the two parents' rank for that stat. Half of each parent's available skill pool is selected into the child's combined potential pool; the child can roll skills from this pool but does not automatically know every skill. The inherited snapshot is fixed at conception.
+- Every hybrid becomes a Vassal of the responsible Demon Lord, even when the normal Vassal cap is reached. Hybrid offspring start at level 1.
+- Size-1 Human × Human baseline gestation is 270 turns (90 in-game days). Duration scales upward with maximum parental size and adds both parents' broad race-group modifiers. Initial modifiers: Human 0; Slime −30; Fairy −15; Elf +15; Dwarf +15; Beast +45; Vampiric +45; Oni +30; Demonic +30; Fallen Angel +80; Dragon +120 per Dragon parent.
+- Proposed size formula: 270 + 20 × (max(parentSize, 1) − 1) + motherRaceModifier + fatherRaceModifier, with a positive floor. This yields size-10 Dragon × Human = 570 turns and size-10 Dragon × Dragon = 690 turns.
+- Hybrid gestation consumes food continuously and is intentionally expensive relative to ordinary breeding. Food shortage does not create offspring; preserve hybrid progress while food is unavailable.
+- AP commitment is charged to the responsible Demon Lord's AP pool per active gestation: 20% of maximum AP when the Demon Lord is a parent, 10% when both parents are Vassals. Costs add across gestations; at most five concurrent gestations per Demon Lord. Five Demon-Lord-parent gestations consume 100% of the AP budget; five Vassal × Vassal gestations consume 50%; mixed operations add their individual rates.
+- Gestating Vassals cannot be dispatched on raids, expeditions, scouting, espionage, counter-intelligence, or other field missions. Captive parents cannot be voluntarily released by their captor; successful existing prisoner rescue immediately cancels gestation without producing offspring.
+
+### AI breeding economy
+- Zerger Demon Lords strongly prioritize many Breeding Chambers, Monster Dens, food stockpiles/purchases, and normal population growth.
+- Elite/Vassal-focused Demon Lords seek high-tier creatures, important humans and powerful Vassals as hybrid breeding stock rather than maximizing only mass breeding. Demon Lords may breed with Vassals and arrange Vassal × Vassal pairings.
+- AI Lords forecast food required for planned ordinary breeding and active hybrid gestations during their decision/cohort turn, then purchase sufficient food through existing market and treasury systems before the next breeding phase. This does not bypass affordability.
+
+### Forced-breeding intelligence and rescue
+- Forced-breeding incidents are recorded against the captive, active gestation, responsible Demon Lord and original owner. The original owner does not know automatically.
+- Discovery is delivered through the existing authoritative intelligence report/dossier system. Discovery causes a massive threat increase and severe negative relationship/reputation change toward the responsible Demon Lord, for both human countries and Demon Lord owners.
+- Only when a human country discovers that one of its human captives is being forcibly bred does it create a special urgent captive-rescue mission. Extend/reuse the existing Adventurer rescue mission/quest flow, offer a very large reward, prioritize high-ranking parties, and auto-assign a suitable high-level available party if no party accepts promptly. Existing prisoner-rescue execution cancels gestation.
+- No parallel intelligence owner, mission database, food inventory, Vassal roster, or prisoner-rescue implementation is introduced.
+
+### Compatibility
+- Use additive fields in existing state records. Do not change save schema/version, IndexedDB version, cloud-save protocol or introduce destructive migration. Existing food, AP, Vassal, dungeon, intelligence, prisoner-rescue, expedition and mission paths remain authoritative.
