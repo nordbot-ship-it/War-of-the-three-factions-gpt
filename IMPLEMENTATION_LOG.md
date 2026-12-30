@@ -1,6 +1,6 @@
 ## 2026-12-29 — World-battle intelligence reports and witnessed leader reactions
 
-**Status:** Implemented on feature branch; validation pending.
+**Status:** Implemented and merged into `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
 **Baseline:** `main` at `928c1c2381cb4b14409a144961587ed66846f34e`.
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “World battle intelligence reports and witnessed leader reactions”.
 **User authorization:** User approved only these two additive integrations and explicitly required all other `main` systems to remain unchanged. User also explicitly prohibited transferring PR #19 regression tests.
@@ -26,7 +26,9 @@ No save schema/version, IndexedDB schema, cloud-save protocol, migration, or des
 
 ### Validation
 
-- Pending final PR-head syntax and automated test run. Record exact passing/failing totals and merge reference here after CI completes.
+- Final PR-head GitHub Actions run [#52674088599](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52674088599) on `b74e7db1177f7426d52a0428421435257d63e287`: **684 passed, 0 failed, 0 skipped**. JavaScript source syntax and embedded dungeon UI script syntax checks both passed.
+- An initial run exposed the existing intermittent Aura Knight finisher assertion at `tests/player-character-creation.test.cjs:184`; the same PR head passed the complete suite on the successful run above. All seven newly added world-battle intelligence tests passed.
+- Merged to `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
 
 ---
 
