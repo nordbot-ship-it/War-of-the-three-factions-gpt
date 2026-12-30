@@ -1,8 +1,8 @@
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.GameNamedStoryCharacterRoster = api;
-})(typeof window !== "undefined" ? window : globalThis, function () {
+})(typeof window !== "undefined" ? window : globalThis, function (root) {
   "use strict";
 
   function getStoryCharacterRoster(registry) {
@@ -33,16 +33,47 @@
     return roster;
   }
 
-  function createRaidSnapshots(registry, level) {
-    const chosenLevel = Math.max(1, Math.floor(Number(level) || 1));
+  function applyTestLevel(character, level, options = {}) {
+    if (!character || typeof character !== "object") throw new Error("A named character is required.");
+    const chosenLevel = Math.max(1, Math.min(100, Math.floor(Number(level) || 1)));
+    character.level = chosenLevel;
+    character.characterLevel = chosenLevel;
+
+    const progression = character.classProgression;
+    if (progression && typeof progression === "object") {
+      const catalogue = options.catalogue || root.GameSkillCatalogue;
+      const skillSystem = options.skillSystem || root.GameSkillSystem;
+      const classId = String(progression.currentClassId || character.classId || "");
+      const initialClass = catalogue?.classes?.[classId] || null;
+      if (initialClass && typeof skillSystem?.advance === "function") {
+        skillSystem.advance(character, chosenLevel, catalogue, initialClass);
+      } else {
+        progression.characterLevel = chosenLevel;
+        const specialized = Array.isArray(progression.previousClasses) && progression.previousClasses.length > 0;
+        progression.currentClassLevel = specialized
+          ? Math.max(1, chosenLevel - 50)
+          : Math.min(50, chosenLevel);
+      }
+    }
+    return character;
+  }
+
+  function createRaidSnapshots(registry, level, options = {}) {
+    const hasLevelOverride = level !== null && level !== undefined;
+    const chosenLevel = hasLevelOverride
+      ? Math.max(1, Math.min(100, Math.floor(Number(level) || 1)))
+      : null;
     return getStoryCharacterRoster(registry).map(character => {
       const copy = JSON.parse(JSON.stringify(character));
+      const characterLevel = chosenLevel ?? Math.max(1, Math.min(100,
+        Math.floor(Number(character.level ?? character.characterLevel) || 1)));
+      applyTestLevel(copy, characterLevel, options);
       const hp = Number(character.maxHp) || Number(character.hp) || 65;
       return {
         ...copy,
         status: "active",
-        level: chosenLevel,
-        characterLevel: chosenLevel,
+        level: characterLevel,
+        characterLevel,
         hp,
         maxHp: hp,
         position: undefined,
@@ -52,5 +83,5 @@
     });
   }
 
-  return Object.freeze({ getStoryCharacterRoster, createRaidSnapshots });
+  return Object.freeze({ getStoryCharacterRoster, applyTestLevel, createRaidSnapshots });
 });
