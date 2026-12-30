@@ -63,8 +63,12 @@ test("urgent rescue auto-assignment selects a high-ranking available party and f
  country.intelSilver=100000;
  country.intelCopper=100000;
  state.meta.day=31;
- const combat=E.startOrderExplorationRaid(state,{countryId:country.id,partyId:party.id,objective:"rescue_captive",dungeonRank:"B",distance:0});
- assert.ok(combat.active);
+ state.meta.turn=Math.max(1,state.meta.turn+1);
+ const dispatch=B.processUrgentRescueAssignments(state,E);
+ assert.equal(dispatch.length,1);
+ assert.equal(dispatch[0].dispatched,true);
+ const combat=state.combat;
+ assert.ok(combat?.active);
  assert.equal(combat.partyState.objective,"rescue_captive");
  assert.equal(combat.partyState.quest.incidentId,incident.id);
  assert.equal(combat.partyState.rescueTargetId,prisoner.id);
