@@ -40,6 +40,26 @@ test("human-country discovery creates one urgent rescue quest and applies conseq
  assert.equal(country.urgentRescueQuest.incidentId,gestation.incidentId);
 });
 
+test("the existing country Adventurer intelligence operation discovers a forcibly bred human captive",()=>{
+ const state=createState(),country=state.world.order.namedAdventurers.countries["test-country"],prisoner=addCapturedHuman(state);
+ const gestation=B.startHybridGestation(state,{type:"prisoner",id:prisoner.id},{type:"player",id:"player"},E);
+ country.intelTreasury=100000;country.intelSilver=100000;country.intelCopper=100000;
+ const party=E.getAdventurerParties(state,country.id)[0];
+ assert.ok(party);
+ for(const memberId of party.memberIds||[]){
+  const member=state.world.order.namedAdventurers.adventurers[memberId];
+  if(member){member.status="active";member.availableForAdventure=true;}
+ }
+ const operation=E.startAdventurerIntelOperation(state,{countryId:country.id,partyId:party.id,
+  targetType:"prisoner",targetId:prisoner.id,targetName:prisoner.name,durationDays:1});
+ state.meta.turn=operation.dueTurn;
+ E.tickIntelOperations(state);
+ const incident=B.ensureBreedingState(state).incidents.find(value=>value.id===gestation.incidentId);
+ assert.equal(incident.status,"discovered");
+ assert.equal(country.urgentRescueQuest?.targetId,prisoner.id);
+ assert.equal(country.urgentRescueQuest?.status,"pending");
+});
+
 test("urgent rescue auto-assignment selects a high-ranking available party and feeds the existing rescue raid",()=>{
  const state=createState(),country=state.world.order.namedAdventurers.countries["test-country"],registry=state.world.order.namedAdventurers,prisoner=addCapturedHuman(state);
  const gestation=B.startHybridGestation(state,{type:"prisoner",id:prisoner.id},{type:"player",id:"player"},E);
