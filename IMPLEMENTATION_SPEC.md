@@ -30,7 +30,7 @@
 - Setting named characters to level 50, 100, and 1 produces matching `level`, `characterLevel`, `classProgression.characterLevel`, and applicable `currentClassLevel` values. Normal skill milestone unlocks and specialization rules are exercised rather than manually changing only labels.
 - The eight authoritative story snapshots retain the selected levels, current class, class progression, and unlocked skills when `startCombat` constructs `state.combat.enemies`.
 - A combat inspect Skills panel displays `Class: <current class name>` above both skill groups and shows the correct class after a level-50 specialization.
-- Country search matches dossier identity and country origin; Party search matches party identity and identified member names; Demon Lord search matches the dossier identity and the known home tile ID from the existing stable rival ID.
+- Country search matches dossier identity and country origin; ordinary Adventurer and Demon Lord/Vassal country reports include the origin fact used by the filter. Party search matches party identity and identified member names; Demon Lord search matches the dossier identity and the known home tile ID from the existing stable rival ID.
 - Search is case-insensitive, supports partial matches, is independent per tab, and only filters data already present in the player's dossiers.
 - Focused tests, JavaScript syntax checks, embedded `dev.html` script syntax, and the configured full CI suite pass.
 - The deferred class stat-rank issue remains untouched in the diff.
@@ -39,7 +39,7 @@
 
 - `dev.html`: fix level presets; render current class above the skill list; update relevant cache versions.
 - `named-story-character-roster.js`: ensure selected level and class progression are reflected in raid snapshots without mutating source registry characters.
-- `engine.js`: only the minimal custom-roster progression synchronization needed if testing identifies the combat-start handoff as the cause; no stat-rank changes.
+- `engine.js`: include the confirmed `country_origin` fact in ordinary Adventurer and Demon Lord/Vassal country intelligence reports so origin search works for real reports, not only TEST Reveal All Intel; no stat-rank changes.
 - `diplomacy-ui.js`: independent country/party/Demon Lord searches and country-origin/tile-ID filtering grounded in existing dossiers.
 - `diplomacy.css`: shared search-field styling.
 - `index.html`: update iframe/script/style cache keys as needed.
