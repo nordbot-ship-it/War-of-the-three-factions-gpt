@@ -335,7 +335,8 @@ test("Demon Lord misinformation requires an available Vassal and reaches the tar
     claimKey: "military_strength",
     claimDirection: "strength",
     claimValue: "The country believes the Demon Lord has a full army and large reserves.",
-    durationDays: 2
+    durationDays: 2,
+    detectionRoll: 0
   });
   assert.equal(operation.objective, "misinformation");
   assert.equal(vassal.intelMissionId, operation.id);
@@ -348,7 +349,33 @@ test("Demon Lord misinformation requires an available Vassal and reaches the tar
   assert.equal(received.misinformation, true);
   assert.equal(received.facts[0].falseClaim, true);
   assert.equal(received.facts[0].claimDirection, "strength");
+  const dossier = state.world.intelligence.order.countries[country.id].dossiers.demonLords[state.player.id || "player"];
+  assert.ok(dossier?.facts.some(fact => fact.operationId === operation.id), "The false claim should also update the recipient's existing Demon Lord dossier.");
   assert.equal(vassal.intelMissionId, undefined);
+});
+
+test("a fully exposed misinformation network is intercepted before its false claim is delivered", () => {
+  const state = createState(61);
+  const country = initializeCountry(state);
+  const party = selectParty(state, country);
+  state.player.stats = { ...state.player.stats, Knowledge: "S", Body: "S" };
+  E.getCounterIntelligenceDashboard(state);
+  Object.assign(state.world.intelligence.demonLord.counterIntelligence, {
+    experience: 100, investigationBonus: 100, surveillanceBonus: 100, localSecurityBonus: 100
+  });
+  const operation = E.startOrderMisinformationOperation(state, {
+    countryId: country.id, partyId: party.id,
+    claimKey: "military_strength", claimDirection: "weakness",
+    claimValue: "The Demon Lord is too weak to fight.",
+    durationDays: 2, detectionRoll: 0.999999
+  });
+  completeOperation(state, operation);
+  const completed = state.world.intelligence.operations[operation.id];
+  assert.equal(completed.status, "intercepted");
+  assert.ok(completed.counterIntelResolution);
+  assert.equal(completed.counterIntelResolution.outcome, "Network Exposed");
+  assert.equal(state.world.intelligence.demonLord.reports.some(report => report.type === "misinformation_claim" && report.source === party.name), false);
+  assert.equal(party.status, "active");
 });
 
 test("human misinformation unlocks on Day 61 and is funded by the party's guild", () => {
@@ -364,7 +391,8 @@ test("human misinformation unlocks on Day 61 and is funded by the party's guild"
     claimKey: "dungeon_defenses",
     claimDirection: "weakness",
     claimValue: "The northern entrance has no guards.",
-    durationDays: 3
+    durationDays: 3,
+    detectionRoll: 0
   });
 
   assert.equal(operation.objective, "misinformation");
@@ -377,6 +405,7 @@ test("human misinformation unlocks on Day 61 and is funded by the party's guild"
   assert.ok(report);
   assert.equal(report.misinformation, true);
   assert.equal(report.verified, false);
+  assert.equal(state.world.intelligence.demonLord.dossiers.countries[country.id]?.facts.some(fact => fact.operationId === operation.id), true);
   assert.equal(party.status, "active");
 });
 
