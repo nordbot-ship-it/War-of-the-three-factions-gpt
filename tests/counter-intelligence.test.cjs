@@ -90,6 +90,11 @@ function addVassal(state, options = {}) {
   return vassal;
 }
 
+function operationCurrencyBalance(guild, currency) {
+  if (currency === "gold") return Number(guild.treasury) || 0;
+  return Number(guild[currency]) || 0;
+}
+
 function setDemonLordKnowledge(state, rank) {
   state.player.stats.Knowledge = rank;
   state.player.statRanks = state.player.statRanks || {};
@@ -146,7 +151,7 @@ test("human counter-intelligence and misinformation are blocked through Day 60 a
   const country = initializeCountry(state);
   const party = selectParty(state, country);
   const guild = state.world.intelligence.order.guilds[party.guildId];
-  const beforeCopper = guild.copper;
+  const beforeWallet = operationCurrencyBalance(guild, "copper");
 
   const operation = E.startOrderCounterIntelligenceMission(state, {
     countryId: country.id,
@@ -158,7 +163,7 @@ test("human counter-intelligence and misinformation are blocked through Day 60 a
   assert.equal(operation.status, "active");
   assert.equal(operation.objective, "counter_intelligence");
   assert.equal(party.status, "counter_intel_mission");
-  assert.ok(guild.copper < beforeCopper, "The guild, not the country treasury, funds the operation.");
+  assert.ok(operationCurrencyBalance(guild, operation.costCurrency) < beforeWallet, "The guild, not the country treasury, funds the operation.");
   assert.equal(E.getCountryCounterIntelligenceProfile(state, country.id).activePartyCount, 1);
 
   completeOperation(state, operation);
@@ -274,7 +279,7 @@ test("detection is one opposed roll with extreme agent/defender probability curv
   assert.ok(weakAgent.probabilities[4] > 0.85, "An overwhelmingly superior defense should almost always expose the network.");
   assert.equal(weakAgent.outcome, "Network Exposed");
   assert.equal(weakAgent.exposure.identified, true);
-  assert.ok(!("exposureHistory" in country.counterIntelligence), "No progressive exposure meter/history is stored.");
+  assert.ok(!("exposureHistory" in ci), "No progressive exposure meter/history is stored.");
 });
 
 test("a country cannot turn a Demon Lord Vassal, but can attempt capture and interrogation", () => {
@@ -335,7 +340,8 @@ test("Demon Lord misinformation requires an available Vassal and reaches the tar
   assert.equal(vassal.intelMissionId, operation.id);
 
   completeOperation(state, operation);
-  const received = state.world.intelligence.order.countries[country.id].reports.find(report => report.id === operation.reportId);
+  const completed = state.world.intelligence.operations[operation.id];
+  const received = state.world.intelligence.order.countries[country.id].reports.find(report => report.id === completed.reportId);
   assert.ok(received);
   assert.equal(received.verified, false);
   assert.equal(received.misinformation, true);
@@ -365,7 +371,8 @@ test("human misinformation unlocks on Day 61 and is funded by the party's guild"
   assert.ok(guild.silver < beforeSilver);
 
   completeOperation(state, operation);
-  const report = state.world.intelligence.demonLord.reports.find(item => item.id === operation.reportId);
+  const completed = state.world.intelligence.operations[operation.id];
+  const report = state.world.intelligence.demonLord.reports.find(item => item.id === completed.reportId);
   assert.ok(report);
   assert.equal(report.misinformation, true);
   assert.equal(report.verified, false);
