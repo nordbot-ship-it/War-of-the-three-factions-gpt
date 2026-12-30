@@ -97,7 +97,7 @@ function renderDiplomacyTab(state, registry, tab) {
     dungeonState: state,
     world: { countries: { countries: countriesForMap } }
   };
-  const content = elements.get("diplomacyContent");
+  const content = elements.get("diplomacyContent") || global.document.getElementById("diplomacyContent");
   window.DiplomacyUI.render();
   content.onclick({
     target: {
