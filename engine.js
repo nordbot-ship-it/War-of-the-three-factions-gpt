@@ -2281,7 +2281,7 @@
         {method:"informant",preferredFor:["intel_broker","general"],weight:1.15}
       ];
       for(const vassal of s.vassals||[]){
-        if(vassal?.status!=="loyal"||vassal.intelMissionId||Math.floor(Number(vassal.level)||1)<10)continue;
+        if(vassal?.status!=="loyal"||vassal.intelMissionId||vassal.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,vassal.id)||Math.floor(Number(vassal.level)||1)<10)continue;
         if(!activeEquipment(vassal.equipment?.weapon||vassal.equipment?.Weapon)&&!activeEquipment(vassal.equipment?.staff||vassal.equipment?.Staff))continue;
         for(const target of targets.slice(0,24)){
           if(!target?.targetType||!["country","dungeon","guild","party","world","prisoner","missing_adventurer"].includes(target.targetType)||!target.targetId)continue;
