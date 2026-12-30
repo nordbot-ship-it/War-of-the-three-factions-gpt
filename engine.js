@@ -2331,7 +2331,7 @@
           preferredFor:["intel_broker","mastermind","general"]});
       }
     }
-    return actions.filter(action=>!["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
+    return options.allowDungeonConstruction===true?actions:actions.filter(action=>!["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
   }
   function executeRivalDemonLordAction(s,action){
     if(!s?.player||!action?.type)throw new Error("A rival Demon Lord and a valid action are required.");
