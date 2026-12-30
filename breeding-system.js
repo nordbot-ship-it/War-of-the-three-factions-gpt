@@ -289,7 +289,7 @@
  }
  function availableDen(state,size){
   const rooms=(state.dungeon?.rooms||[]).filter(room=>room.template==="monster_den");
-  return rooms.find(room=>denHousingUsed(state,room.id)+normalizeSize(size)<=MONSTER_DEN_CAPACITY+1e-9)||null;
+  return rooms.find(room=>denHousingUsed(state,room.id)+Math.max(0,Number(size)||0)<=MONSTER_DEN_CAPACITY+1e-9)||null;
  }
  function freeOffspringTile(state,floorId){
   const f=(state.dungeon?.floors||[]).find(value=>value.id===(floorId||"floor-1"));
@@ -367,15 +367,11 @@
    const offspring=Math.max(1,Math.floor(Number(unit.pendingOffspringCount)||1));
    const childSize=normalizeSize(def.size||unit.size||1),den=availableDen(state,childSize*offspring);
    if(!den){result.waitingForHousing++;continue;}
+   const position=freeOffspringTile(state,unit.floorId||"floor-1");
+   if(!position){result.waitingForHousing++;continue;}
    const food=normalBreedingFoodCost(childSize,offspring);
    if(!consumeFood(state,food,engine)){
     unit.breedingElapsedTurns=0;unit.pendingOffspringCount=null;result.starved++;continue;
-   }
-   const position=freeOffspringTile(state,unit.floorId||"floor-1");
-   if(!position){
-    // Housing has been paid only after a real floor tile is found; this branch is
-    // defensive and refunds the same item count through the shared item API.
-    result.waitingForHousing++;continue;
    }
    const child=engine.summonUnit(state,unit.unitKey,offspring,position,true);
    child.housingDenId=den.id;child.bredFromUnitId=unit.id;
