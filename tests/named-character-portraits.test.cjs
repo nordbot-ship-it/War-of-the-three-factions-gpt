@@ -57,7 +57,7 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(c\)/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=named-character-portraits-20261229-1/);
+  assert.match(worldSource, /dev\.html\?v=counter-intel-20261230-3/);
 });
 
 test("dungeon test tab exposes all-named-character raid and level presets", () => {

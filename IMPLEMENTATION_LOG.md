@@ -14,6 +14,7 @@
 - Focused tests and the implementation guide are included, and the CI test list includes `tests/counter-intelligence.test.cjs`.
 
 ### Validation history
+- First synchronized PR #61 Actions run [52726678120](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52726678120): both JavaScript syntax checks passed; 708 / 709 tests passed. The sole failure was the existing named-character portrait UI test still expecting the pre-counter-intelligence iframe cache token. The runtime retains the portrait script and now uses the newer `counter-intel-20261230-3` iframe token; the regression assertion is updated accordingly. A fresh full run is required after this test-only correction.
 - Original PR #61 head `28232e6b60daffe04895f64fb23359b176ad4208`, Actions run [52690680591](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52690680591): syntax checks passed; **699 / 699 tests passed**.
 - That result predates synchronization with PR #58. A fresh Actions run is required on the combined post-#58 tree before merging.
 - Known integration boundary retained from PR #61: when an Adventurer party spies on a foreign rival Demon Lord using only an external target snapshot, detection math runs, but the resulting exposure is not yet written back to that foreign Lord's unified record. This boundary remains documented; it is not claimed as solved.
