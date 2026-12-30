@@ -7458,15 +7458,15 @@ function blockRatingFor(unit,category="melee") {
     if(detection)operation.counterIntelResolution=clone(detection);
     if(party){party.status="active";delete party.intelMissionId;party.lastIntelMissionTurn=s.meta.turn;}
     for(const id of operation.memberIds||[]){const member=registry.adventurers[id];if(member)member.availableForAdventure=true;}
-    const report={type:operation.source==="guild_guest"?"guild_guest_exploration":"dungeon_exploration",title:operation.targetName+" exploration report",summary:operation.partyName+" returned after "+operation.durationDays+" days. The party submitted "+facts.length+" confidence-rated field observation(s); unexplored interior details remain unknown."+(detection&&detection.outcome!=="Unknown"?" The Demon Lord's counter-intelligence outcome was "+detection.outcome+".":""),source:operation.partyName,sourceType:operation.source==="guild_guest"?"guild guest":"adventurer party",confidence,verified:false,intelligenceLevel:level,targetType:operation.targetType,targetId:operation.targetId,partyId:operation.partyId,guildId:operation.guildId||null,counterIntelOutcome:detection?.outcome||null,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)};
+    const report={type:operation.source==="guild_guest"?"guild_guest_exploration":"dungeon_exploration",title:operation.targetName+" exploration report",summary:operation.partyName+" returned after "+operation.durationDays+" days. The party submitted "+facts.length+" confidence-rated field observation(s); unexplored interior details remain unknown."+(detection&&detection.outcome!=="Unknown"?" The Demon Lord's counter-intelligence outcome was "+detection.outcome+".":""),source:operation.partyName,sourceType:operation.source==="guild_guest"?"guild guest":"adventurer party",confidence,verified:false,intelligenceLevel:reportLevel,targetType:operation.targetType,targetId:operation.targetId,partyId:operation.partyId,guildId:operation.guildId||null,counterIntelOutcome:detection?.outcome||null,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)};
     const dossierOwner=ensureOrderIntelCountry(s,operation.countryId),dossierType=operation.targetType==="dungeon"?"dungeons":operation.targetType==="party"?"parties":operation.targetType==="guild"?"guilds":operation.targetType==="demonLord"?"demonLords":["prisoner","missing_adventurer"].includes(operation.targetType)?"prisoners":"countries";
     dossierOwner.dossiers[dossierType]=dossierOwner.dossiers[dossierType]||{};
     dossierOwner.dossiers[dossierType][operation.targetId]=dossierOwner.dossiers[dossierType][operation.targetId]||{id:operation.targetId,name:operation.targetName,level:0,facts:[]};
-    const dossier=dossierOwner.dossiers[dossierType][operation.targetId];dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,level));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push(...facts);if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
+    const dossier=dossierOwner.dossiers[dossierType][operation.targetId];dossier.level=Math.min(5,Math.max(Number(dossier.level)||0,reportLevel));dossier.confidence=confidence;dossier.lastUpdatedTurn=s.meta.turn;dossier.facts.push(...facts);if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
     addOrderIntelReport(s,operation.countryId,report);
     if(detection&&detection.outcome!=="Unknown")addDemonLordIntelReport(s,{type:"counter_intelligence_detection",title:"Foreign Adventurer activity detected",summary:"The Demon Lord's national defenses returned "+detection.outcome+" against an Adventurer operation targeting "+operation.targetName+".",source:"Demon Lord counter-intelligence",sourceType:"counter-intelligence",confidence:clamp(55+Math.max(0,-Number(detection.score||0))*.35,20,95),verified:false,intelligenceLevel:1,targetType:"agent",targetId:operation.partyId,outcome:detection.outcome,exposureId:detection.exposure?.id||null,staleAfterTurns:90});
     const found=reportHiddenSignalsForOperation(s,operation,"order",operation.countryId);
-    operation.discoveredSignals=found.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=level;operation.reportId=report.id;
+    operation.discoveredSignals=found.length;operation.status="returned";operation.completedTurn=s.meta.turn;operation.actualConfidence=confidence;operation.intelligenceLevel=reportLevel;operation.reportId=report.id;
     addEvent(s,"intelligence",party?.name+" returned with "+facts.length+" field observation(s), "+confidence+"% confidence"+(found.length?" and "+found.length+" world-event warning(s)":"")+".",{knowledgeOwner:"order",countryId:operation.countryId,guildId:operation.guildId||null,reportId:report.id});
     return report;
   }
@@ -7984,7 +7984,10 @@ function blockRatingFor(unit,category="melee") {
     if(action==="interrogate"){
       if(exposure.status!=="captured")throw new Error("The agent must be captured before interrogation.");
       if(exposure.interrogationReportId)throw new Error("This agent has already been interrogated for intelligence.");
-      const observerKnowledge=defenderType==="country"?(Number(defenderProfile.knowledgeRankIndex)||0):knowledgeRankIndex(s.player);
+      const interrogatorParty=defenderType==="country"&&options.partyId?registry.parties[String(options.partyId)]:null;
+      const observerKnowledge=defenderType==="country"?
+        (interrogatorParty&&String(interrogatorParty.countryId)===defenderId?partyKnowledgeIndex(s,interrogatorParty):(Number(defenderProfile.knowledgeRankIndex)||0)):
+        knowledgeRankIndex(s.player);
       const outcome=intelligenceKnowledgeOutcome(observerKnowledge,exposure.knowledgeRankIndex,Math.max(0,Math.floor(Number(options.durationDays)||0)));
       const chance=clamp(50+outcome.knowledgeAdvantage*10,5,95),success=random*100<chance;
       exposure.interrogationAttempts=Math.min(10,(Number(exposure.interrogationAttempts)||0)+1);
