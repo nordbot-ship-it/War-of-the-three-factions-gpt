@@ -8071,6 +8071,7 @@ function blockRatingFor(unit,category="melee") {
   function startDemonLordCounterIntelligenceMission(s,options={}){
     const root=ensureIntelligenceSystems(s),durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),v=(s.vassals||[]).find(item=>item.id===String(options.vassalId||""));
     if(!v||v.status!=="loyal"||v.intelMissionId)throw new Error("Choose an available loyal Vassal for counter-intelligence.");
+    if(v.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,v.id))throw new Error("A gestating Vassal cannot undertake counter-intelligence.");
     if(Math.floor(Number(v.level)||1)<10)throw new Error("This Vassal must be level 10 or higher for an external counter-intelligence assignment.");
     const missionType=String(options.missionType||"identify_spies").toLowerCase();
     if(!COUNTER_INTEL_MISSION_TYPES.includes(missionType))throw new Error("Choose a valid counter-intelligence job.");
@@ -8104,6 +8105,7 @@ function blockRatingFor(unit,category="melee") {
   function startDemonLordMisinformationOperation(s,options={}){
     const root=ensureIntelligenceSystems(s),v=(s.vassals||[]).find(item=>item.id===String(options.vassalId||""));
     if(!v||v.status!=="loyal"||v.intelMissionId||Math.floor(Number(v.level)||1)<10)throw new Error("Misinformation requires an available loyal level-10 Vassal.");
+    if(v.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,v.id))throw new Error("A gestating Vassal cannot undertake a misinformation operation.");
     const countryId=String(options.countryId||"").trim(),registry=ensureOrderSystems(s).namedAdventurers,country=registry.countries[countryId];
     if(!country)throw new Error("Choose a valid country to receive the planted misinformation.");
     const claimKey=String(options.claimKey||"military_strength").trim(),claimValue=String(options.claimValue||"").trim();
