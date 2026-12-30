@@ -317,3 +317,45 @@ test("faction labels without a registered human country do not create a duplicat
   assert.equal(result, null);
   assert.equal(state.world.intelligence.order.countries.chaos, undefined);
 });
+
+test("thorough current dungeon intelligence removes only generic home-court familiarity",()=>{
+  const makeBattle=(attackerDungeonIntel)=>{
+    const {state,registry}=createState();
+    const country=registry.countries.source;
+    const attackerMembers=[
+      {id:"scout-1",name:"Scout One",isAdventurer:true,countryId:country.id,rank:"A",overallRank:"A",
+       level:30,count:1,hp:1000,maxHp:1000,damage:20,baseDamage:20,status:"active",
+       stats:{Body:"A",Power:"A",Magic:"A",Mana:"A",Knowledge:"A"},statRanks:{Body:"A",Power:"A",Magic:"A",Mana:"A",Knowledge:"A"}},
+      {id:"scout-2",name:"Scout Two",isAdventurer:true,countryId:country.id,rank:"A",overallRank:"A",
+       level:30,count:1,hp:1000,maxHp:1000,damage:20,baseDamage:20,status:"active",
+       stats:{Body:"A",Power:"A",Magic:"A",Mana:"A",Knowledge:"A"},statRanks:{Body:"A",Power:"A",Magic:"A",Mana:"A",Knowledge:"A"}}
+    ];
+    const defender={
+      id:"rival-dl",name:"Rival Demon Lord",isDemonLord:true,isLeader:true,
+      rank:"E",overallRank:"E",level:4,hp:1000,maxHp:1000,damage:10,baseDamage:10,status:"active",
+      stats:{Body:"E",Power:"E",Magic:"E",Mana:"E",Knowledge:"E"},
+      statRanks:{Body:"E",Power:"E",Magic:"E",Mana:"E",Knowledge:"E"}
+    };
+    const result=E.resolveWorldRaidBattle(state,{
+      operation:{id:"lair-defense-factor-test",mission:"dungeon_clear"},
+      attackerParty:{id:country.partyIds[0],name:"Scout Party",countryId:country.id,leaderId:"scout-1"},
+      attackerPartyId:country.partyIds[0],attackerCountryId:country.id,
+      attackerLeaderId:"scout-1",attackerMembers,
+      defenderParty:{id:"rival-dl",name:"Rival Demon Lord's Party",leaderId:"rival-dl"},
+      defenderLeaderId:"rival-dl",defenderMembers:[defender],
+      targetKind:"dungeon",
+      targetSite:{id:"rival-dl-lair",tileId:"lair-tile",name:"Rival Lair",isDemonLordLair:true,
+        ownerDemonLordId:"rival-dl",floorCount:4,estimatedFloorCount:4,trapCount:3,terrain:"plains"},
+      attackerDungeonIntel,random:()=>0.5
+    });
+    return result.battleReport.powerBreakdown.defender;
+  };
+  const uninformed=makeBattle(null);
+  const informed=makeBattle({thoroughCurrent:true,level:5,confidence:95,ageTurns:1,staleAfterTurns:24});
+  assert.equal(uninformed.homeCourtMultiplier,1.25);
+  assert.equal(informed.homeCourtMultiplier,1);
+  assert.equal(uninformed.trapMultiplier,1.15);
+  assert.equal(informed.trapMultiplier,1.15,"good intelligence does not remove real trap defense");
+  assert.equal(uninformed.lairDefenseMultiplier,1.09);
+  assert.equal(informed.lairDefenseMultiplier,1.09,"good intelligence does not remove floor-scaled lair defense");
+});
