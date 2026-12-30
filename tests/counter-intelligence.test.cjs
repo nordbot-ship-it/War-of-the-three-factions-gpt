@@ -407,6 +407,96 @@ test("interrogation is a Knowledge-based attempt and can fail without creating a
   assert.ok(exposed.interrogationReportId);
 });
 
+test("only human double agents can be converted into Demon Lord Vassals", () => {
+  const state = createState(61);
+  state.player.level = 3;
+  state.player.raceChosen = true;
+  state.player.race = "human";
+  const country = initializeCountry(state);
+  const party = selectParty(state, country);
+  const registry = state.world.order.namedAdventurers;
+  const human = registry.adventurers[party.leaderId] || registry.governmentHeads[party.leaderId];
+  assert.ok(human, "A real party leader must be available for the test.");
+
+  E.getCountryCounterIntelligenceProfile(state, country.id);
+  const countryCI = state.world.intelligence.order.countries[country.id].counterIntelligence;
+  const countryExposure = {
+    id: "country-human-turn", operationId: "country-op", day: 61, turn: 1,
+    outcome: "Agent Identified", attackerType: "order", defenderType: "country",
+    defenderId: country.id, agentType: "adventurer", agentId: human.id, agentName: human.name,
+    agentRace: human.race, agentFaction: "ORDER", employerIdentified: false, identified: true,
+    status: "captured", bodyRankIndex: 0, knowledgeRankIndex: 1
+  };
+  countryCI.exposures.push(countryExposure);
+  const countryTurn = E.resolveCounterIntelAgentAction(state, {
+    defenderType: "country", defenderId: country.id, exposureId: countryExposure.id,
+    action: "turn", random: () => 0
+  });
+  assert.equal(countryTurn.success, true);
+  assert.equal(human.counterIntelDoubleAgent, true);
+  assert.equal(human.status, "double_agent");
+  assert.ok(!party.memberIds.includes(human.id), "The turned double agent cannot remain in its old active party.");
+
+  E.getCounterIntelligenceDashboard(state);
+  const demonLordCI = state.world.intelligence.demonLord.counterIntelligence;
+  const demonLordExposure = {
+    id: "demonlord-double-agent", operationId: "dl-op", day: 62, turn: 2,
+    outcome: "Network Exposed", attackerType: "order", defenderType: "demonLord",
+    defenderId: "player", agentType: "adventurer", agentId: human.id, agentName: human.name,
+    agentRace: human.race, agentFaction: "ORDER", employerIdentified: true, identified: true,
+    status: "captured", bodyRankIndex: 0, knowledgeRankIndex: 1
+  };
+  demonLordCI.exposures.push(demonLordExposure);
+  assert.throws(() => E.resolveCounterIntelAgentAction(state, {
+    defenderType: "demonLord", exposureId: demonLordExposure.id, action: "turn", random: () => 0
+  }), /only a human agent already recruited as a double agent/i);
+
+  human.counterIntelDoubleAgent = true;
+  human.status = "captured";
+  const conversion = E.resolveCounterIntelAgentAction(state, {
+    defenderType: "demonLord", exposureId: demonLordExposure.id, action: "turn", random: () => 0
+  });
+  assert.equal(conversion.success, true);
+  assert.equal(conversion.vassalized, true);
+  assert.ok(state.vassals.some(vassal => vassal.id === conversion.exposure.vassalId));
+  assert.equal(human.status, "vassalized");
+});
+
+test("ORDER Adventurers caught spying for a Demon Lord have a very low capture chance", () => {
+  const state = createState(61);
+  const country = initializeCountry(state);
+  const party = selectParty(state, country);
+  const registry = state.world.order.namedAdventurers;
+  const human = registry.adventurers[party.leaderId] || registry.governmentHeads[party.leaderId];
+  E.getCounterIntelligenceDashboard(state);
+  const exposure = {
+    id: "rare-order-capture", operationId: "order-spy-op", day: 61, turn: 1,
+    outcome: "Network Exposed", attackerType: "order", defenderType: "demonLord",
+    defenderId: "player", agentType: "adventurer", agentId: human.id, agentName: human.name,
+    agentRace: human.race, agentFaction: "ORDER", employerIdentified: true, identified: true,
+    status: "exposed", bodyRankIndex: 0, knowledgeRankIndex: 0
+  };
+  state.world.intelligence.demonLord.counterIntelligence.exposures.push(exposure);
+  const attempt = E.resolveCounterIntelAgentAction(state, {
+    defenderType: "demonLord", exposureId: exposure.id, action: "capture", random: () => 0.999999
+  });
+  assert.equal(attempt.success, false);
+  assert.ok(attempt.chance <= 8);
+});
+
+test("intelligence protection filters sensitive facts without reducing the report's Knowledge depth", () => {
+  const facts = [
+    { key: "route_survey", value: "A route was observed" },
+    { key: "demon_lord_rank", value: "A rank estimate" },
+    { key: "troop_composition", value: "Elite troops observed" },
+    { key: "demon_lord_territory", value: "Exact Lord location" },
+    { key: "hidden_dungeon_defenses", value: "Secret trap layout" }
+  ];
+  const protectedFacts = E.applyIntelligenceProtectionToFacts(facts, 100);
+  assert.deepEqual(protectedFacts.map(fact => fact.key), ["route_survey"]);
+  assert.equal(E.intelligenceFactSensitivity({ key: "hidden_dungeon_defenses" }), 4);
+});
+
 test("Vampiric Demon Lord has the strongest Knowledge racial adjustment without losing existing Body/Magic conditions", () => {
   const state = createState();
   state.player.raceChosen = true;
