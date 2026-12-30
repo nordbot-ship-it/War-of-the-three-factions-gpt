@@ -1,37 +1,3 @@
-## 2026-12-29 — World-battle intelligence reports and witnessed leader reactions
-
-**Status:** Implemented and merged into `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
-**Baseline:** `main` at `928c1c2381cb4b14409a144961587ed66846f34e`.
-**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “World battle intelligence reports and witnessed leader reactions”.
-**User authorization:** User approved only these two additive integrations and explicitly required all other `main` systems to remain unchanged. User also explicitly prohibited transferring PR #19 regression tests.
-
-### Implemented
-
-- Reused the existing `GameEngine.resolveWorldRaidBattle` result; the full world autoresolver, its battle/progression/casualty rules, and the operation's existing `battleReport` remain authoritative.
-- Added an idempotent owner-perspective report path through `addOrderIntelReport` and `addDemonLordIntelReport`. Surviving country sides write to their one existing country report/dossier store; the player Demon Lord writes to the existing Demon Lord store; rival Demon Lord reports are persisted into the participating Lord's existing simulation save.
-- World-battle facts update the existing opponent dossier. Directly witnessing a Demon Lord records `demon_lord_identity` and the visible encounter facts, allowing existing country target-mark synchronization to consume the report.
-- Added directional reactions through the current Trust/Bond relationship records and separate Fear store. Ordinary battles have restrained Trust effects; Bond changes only on a catastrophic loss or national-leader death. A country that witnesses a physically present Demon Lord always gains Fear toward that Demon Lord, regardless of the winner.
-- Added a narrow, independently authored `tests/world-battle-intelligence.test.cjs`; no PR #19 test file or regression case was transferred. Added this test file to the existing CI test command.
-
-### Files changed
-
-- Runtime: `engine.js`, `world-raid-scheduler.js`, `index.html`.
-- New tests: `tests/world-battle-intelligence.test.cjs`.
-- CI: `.github/workflows/tactical-skill-ai.yml`.
-- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this log.
-
-### Compatibility and scope
-
-No save schema/version, IndexedDB schema, cloud-save protocol, migration, or destructive save rewrite was introduced. Report/dossier data is additive within the current intelligence stores; relationship changes use the existing directional records. No change was made to formal war/peace state, expedition duration/cooldown, route hostility rules, combat resolution, XP/veterancy, or other world systems.
-
-### Validation
-
-- Final PR-head GitHub Actions run [#52674088599](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52674088599) on `b74e7db1177f7426d52a0428421435257d63e287`: **684 passed, 0 failed, 0 skipped**. JavaScript source syntax and embedded dungeon UI script syntax checks both passed.
-- An initial run exposed the existing intermittent Aura Knight finisher assertion at `tests/player-character-creation.test.cjs:184`; the same PR head passed the complete suite on the successful run above. All seven newly added world-battle intelligence tests passed.
-- Merged to `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
-
----
-
 ## 2026-12-29 — Correct Long Haochen to canonical Knight and verify protection for all story characters
 
 **Status:** Implemented and merged into `main` through PR [#57](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/57), merge commit `dc58ed359202a2ad10734e1bcbb21d513ed9d08a`.
