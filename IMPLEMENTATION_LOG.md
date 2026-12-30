@@ -6,8 +6,8 @@
 
 ### Changes committed so far
 
-- `engine.js`: validates that each government head starts with an actual S-rank catalogue class and ordinary Adventurers start with actual F-A catalogue classes; XP level-up now initializes class progression for registered Adventurers and fails clearly if their class is missing; Reveal All dossier writes replace the current value for each fact key while preserving unrelated facts; confirmed story-character keys are recorded in the dossier.
-- `named-story-character-roster.js`: TEST level presets initialize and advance the actual catalogue progression for registered Adventurers instead of silently changing only the displayed level when progression data is missing.
+- `engine.js`: validates that each government head starts with an actual S-rank catalogue class and ordinary Adventurers use a matching F-A catalogue class when available; preserves the existing catalogue-less F fallback but does not allow that fallback for E-A or the government head. XP level-up initializes class progression for catalogue-backed registered Adventurers and fails clearly for invalid non-F classes; Reveal All dossier writes replace the current value for each fact key while preserving unrelated facts; confirmed story-character keys are recorded in the dossier.
+- `named-story-character-roster.js`: TEST level presets initialize and advance the actual catalogue progression for catalogue-backed registered Adventurers instead of silently changing only the displayed level when progression data is missing; the existing catalogue-less F fallback remains non-fatal.
 - `diplomacy-ui.js`: Known Parties reads the latest value for each fact and carries dossier-confirmed story keys through its member roster; existing PNGs are used only when the dossier confirms a stable key recognized by the portrait helper.
 - `index.html`: loads the portrait resolver in the parent page and rerenders Diplomacy after a successful Reveal All operation.
 - `dev.html`: Dungeon Adventuring Parties resolves older mapped characters by exact registry ID-to-story-key mapping, not by display name.

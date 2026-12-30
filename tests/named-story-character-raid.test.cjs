@@ -250,8 +250,7 @@ test("TEST level presets synchronize class progression, milestones, and story sp
 test("TEST level preset initializes progression from the actual class when a registered Adventurer has no progression object", () => {
   const state = initializeWorld();
   const registry = state.world.order.namedAdventurers;
-  const country = registry.countries["story-russia"];
-  const member = registry.adventurers[country.adventurerIds[0]];
+  const member = registry.adventurers[registry.storyCharacters.vlad_soara];
   const classId = member.classId;
   member.classProgression = null;
   rosterResolver.applyTestLevel(member, 20, {
@@ -269,8 +268,7 @@ test("TEST level preset initializes progression from the actual class when a reg
 test("XP-level-up initializes missing progression for a registered Adventurer", () => {
   const state = initializeWorld();
   const registry = state.world.order.namedAdventurers;
-  const country = registry.countries["story-russia"];
-  const member = registry.adventurers[country.adventurerIds[0]];
+  const member = registry.adventurers[registry.storyCharacters.vlad_soara];
   member.classProgression = null;
   const earned = E.grantCharacterXP(member, 1000000, { type: "adventurer" });
   assert.ok(earned.levelsGained > 0);

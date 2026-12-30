@@ -3381,18 +3381,22 @@
         const savedClassId=String(character.classProgression?.currentClassId||"");
         const fallbackClassId=String(character.classId||"");
         const initialClass=catalogue.classes[savedClassId]||catalogue.classes[fallbackClassId]||null;
-        if(!initialClass)throw new Error("Adventurer "+String(character.name||character.id||"")+
-          " cannot progress because its current class is missing from the loaded catalogue.");
-        if(!character.classProgression||typeof character.classProgression!=="object")character.classProgression={};
-        if(!catalogue.classes[character.classProgression.currentClassId])
-          character.classProgression.currentClassId=String(initialClass.classId||fallbackClassId);
-        const oldClassId=character.classProgression.currentClassId;
-        window.GameSkillSystem.advance(character,character.level,catalogue,initialClass);
-        if(oldClassId!==character.classProgression.currentClassId){
-          if(window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
-          applyStoryCharacterWeaponPolicy(character,true);
-          assignPreferredWeaponLoadout(character,true);
-          syncCharacterOverallRank(character);
+        if(!initialClass){
+          if(String(character.classRank||"F").toUpperCase()!=="F")
+            throw new Error("Adventurer "+String(character.name||character.id||"")+
+              " cannot progress because its current class is missing from the loaded catalogue.");
+        }else{
+          if(!character.classProgression||typeof character.classProgression!=="object")character.classProgression={};
+          if(!catalogue.classes[character.classProgression.currentClassId])
+            character.classProgression.currentClassId=String(initialClass.classId||fallbackClassId);
+          const oldClassId=character.classProgression.currentClassId;
+          window.GameSkillSystem.advance(character,character.level,catalogue,initialClass);
+          if(oldClassId!==character.classProgression.currentClassId){
+            if(window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
+            applyStoryCharacterWeaponPolicy(character,true);
+            assignPreferredWeaponLoadout(character,true);
+            syncCharacterOverallRank(character);
+          }
         }
       }else if(character.classProgression&&catalogue.classes[character.classProgression.currentClassId]){
         const oldClassId=character.classProgression.currentClassId;
@@ -5505,7 +5509,7 @@ function blockRatingFor(unit,category="melee") {
       throw new Error("Story class rank does not match the requested rank for "+String(options.className||options.classId)+".");
     if(cls&&String(cls.rank||"F").toUpperCase()!==requestedRank)
       throw new Error("Selected Adventurer catalogue class rank does not match the requested rank "+requestedRank+".");
-    if(window.GameSkillCatalogue?.classes&&!cls)
+    if(window.GameSkillCatalogue?.classes&&!cls&&requestedRank!=="F")
       throw new Error("No eligible catalogue class exists for the requested "+requestedRank+"-rank Adventurer.");
     const id=String(options.id||uid("adventurer"));
     const generatedName=adventurerName(country,registry.nextNameIndex++);

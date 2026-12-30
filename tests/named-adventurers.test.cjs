@@ -118,8 +118,9 @@ test("country rosters use the 0.05% field-population test setting and one year-o
     "all country heads use an actual S-rank class");
   assert.ok(fieldMembers.every(member => {
     const definition = window.GameSkillCatalogue.classes[member.classProgression.currentClassId];
-    return !!definition && definition.rank === member.classRank && ["F", "E", "D", "C", "B", "A"].includes(member.classRank);
-  }), "ordinary field Adventurers must use a matching F–A catalogue class, never an S/S+/SS/SSR starting class");
+    const allowedRank = ["F", "E", "D", "C", "B", "A"].includes(member.classRank);
+    return allowedRank && (definition ? definition.rank === member.classRank : member.classRank === "F");
+  }), "ordinary field Adventurers must use matching F–A catalogue classes; only the documented catalogue-less F fallback is exempt");
   assert.equal(head.overallRank, E.calculateCharacterOverallRank(head));
   assert.equal(head.rank, head.overallRank);
   assert.deepEqual(head.statRanks, { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "A" },
