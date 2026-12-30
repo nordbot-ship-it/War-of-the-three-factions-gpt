@@ -176,9 +176,11 @@
    baseCombatProfile:combatProfile,damage:Number(combatProfile.damage)||1,
    maxHp:Number(combatProfile.hp)||Number(source.maxHp||source.hp)||100,
    elementalAffinity:source.elementalAffinity||null,
-   originalOwnerType:prisoner?.countryId?"country":source.originalOwnerType||source.ownerType||null,
-   originalOwnerId:prisoner?.countryId||source.originalOwnerId||source.ownerId||null,
-   originalOwnerName:prisoner?.countryName||source.originalOwnerName||source.ownerName||null,
+   originalOwnerType:String(prisoner?.originalOwnerType||prisoner?.ownerType||source.originalOwnerType||source.ownerType||
+     (prisoner?.ownerDemonLordId||prisoner?.originalOwnerDemonLordId||source.ownerDemonLordId||source.originalOwnerDemonLordId?"demonLord":prisoner?.countryId?"country":"")).trim(),
+   originalOwnerId:String(prisoner?.originalOwnerId||prisoner?.ownerDemonLordId||prisoner?.originalOwnerDemonLordId||
+     source.originalOwnerId||source.ownerId||source.ownerDemonLordId||source.originalOwnerDemonLordId||prisoner?.countryId||"")||null,
+   originalOwnerName:prisoner?.originalOwnerName||prisoner?.ownerName||source.originalOwnerName||source.ownerName||prisoner?.countryName||null,
    prisonerId:prisoner?.id||null,
    capturedFromId:prisoner?.capturedFromId||source.capturedFromId||null,
    isCaptured:!!prisoner||type==="unit",
@@ -392,6 +394,39 @@
   if(!incident||incident.status!=="hidden")return [];
   return [{key:"forced_breeding_incident",value:incident.captiveName+" is being held for forced hybrid breeding by a Demon Lord.",observations:{incidentId:incident.id,gestationId:incident.gestationId,captivePrisonerId:incident.captivePrisonerId,responsibleDemonLordId:incident.responsibleDemonLordId},turn:state.meta?.turn||1,confidence:75,verified:false}];
  }
+ function discoverForcedBreedingForDemonLord(state,ownerId,prisonerId,engine){
+  const data=ensureBreedingState(state),id=String(prisonerId||"");
+  const prisoner=(state.prisoners||[]).find(value=>value.id===id||value.capturedFromId===id);
+  const incident=data.incidents.find(value=>value.captivePrisonerId===prisoner?.id||value.capturedFromId===id);
+  if(!incident)return null;
+  const ownerType=String(incident.originalOwnerType||"").toLowerCase().replace(/[_ -]/g,"");
+  if(!["demonlord","demon"].includes(ownerType)||String(incident.originalOwnerId||"")!==String(ownerId))return null;
+  incident.discoveredByOwners=incident.discoveredByOwners||{};
+  const key="demonlord:"+String(ownerId);
+  if(incident.discoveredByOwners[key])return null;
+  incident.discoveredByOwners[key]={turn:state.meta?.turn||1,day:state.meta?.day||1};
+  incident.status="discovered";
+  const root=engine?.ensureIntelligenceSystems?.(state);
+  if(root){
+   const owner=root.demonLord;
+   owner.dossiers=owner.dossiers&&typeof owner.dossiers==="object"?owner.dossiers:{};
+   owner.dossiers.prisoners=owner.dossiers.prisoners&&typeof owner.dossiers.prisoners==="object"?owner.dossiers.prisoners:{};
+   const dossier=owner.dossiers.prisoners[String(prisoner?.id||id)]||(owner.dossiers.prisoners[String(prisoner?.id||id)]={id:String(prisoner?.id||id),name:incident.captiveName,level:0,facts:[]});
+   dossier.level=Math.max(1,Number(dossier.level)||0);dossier.lastUpdatedTurn=state.meta?.turn||1;
+   dossier.facts.push({key:"forced_breeding_incident",value:incident.captiveName+" is being held for forced hybrid breeding by "+incident.responsibleDemonLordId+".",
+    source:"Vassal field intelligence",turn:state.meta?.turn||1,confidence:75,verified:false,incidentId:incident.id});
+   if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
+   if(engine?.addDemonLordIntelReport)engine.addDemonLordIntelReport(state,{type:"forced_breeding_discovery",title:"Forced breeding discovered: "+incident.captiveName,
+    summary:"A Vassal field expedition confirmed that "+incident.captiveName+" is being forcibly bred by a rival Demon Lord.",
+    source:"Vassal field intelligence",sourceType:"vassal expedition",confidence:75,verified:false,intelligenceLevel:1,
+    targetType:"prisoner",targetId:String(prisoner?.id||id),facts:[{key:"forced_breeding_incident",value:"Confirmed forced hybrid breeding.",source:"Vassal field intelligence",turn:state.meta?.turn||1,confidence:75,verified:false,incidentId:incident.id}]});
+  }
+  if(engine?.adjustRelationship&&incident.responsibleDemonLordId&&String(incident.responsibleDemonLordId)!==String(ownerId)){
+   try{engine.adjustRelationship(state,String(ownerId),incident.responsibleDemonLordId,{trust:-50,bond:-30},"The Demon Lord discovered that its captive was being forcibly bred.");}catch(error){}
+  }
+  if(engine?.addEvent)engine.addEvent(state,"intelligence","A Demon Lord discovered forced breeding of "+incident.captiveName+". A severe relationship penalty was recorded.",{ownerId,incidentId:incident.id});
+  return incident;
+ }
  function discoverForcedBreeding(state,countryId,prisonerId,engine){
   const data=ensureBreedingState(state),id=String(prisonerId||"");
   const prisoner=(state.prisoners||[]).find(value=>value.id===id||value.capturedFromId===id);
@@ -550,7 +585,7 @@
   hybridApCommitmentRate,calculateHybridApCommitment,formatHybridRace,
   ensureBreedingState,startHybridGestation,cancelHybridGestation,cancelGestationsForPrisoner,
   assignToBreedingChamber,assignCreatureHousing,denHousingUsed,processTurn,isVassalGestating,
-  addPrisonerIntelFacts,discoverForcedBreeding,processUrgentRescueAssignments,forecastFood,findEliteHybridPair,availableFoodCount
+  addPrisonerIntelFacts,discoverForcedBreeding,discoverForcedBreedingForDemonLord,processUrgentRescueAssignments,forecastFood,findEliteHybridPair,availableFoodCount
  });
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
  if(root)root.GameBreedingSystem=api;
