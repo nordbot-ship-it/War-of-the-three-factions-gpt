@@ -16,6 +16,7 @@
     "isHumanoid": false,
     "canUseWeapons": false,
     "name": "Slime",
+    "personality": "uncaring",
     "rank": "F",
     "role": "support",
     "race": "slime",
@@ -1168,7 +1169,7 @@
     {race:"slime",name:"Slime Demon Lord",species:"slime",size:1,speed:10,affinity:"water",bonuses:{}},
     {race:"beast",name:"Beast Demon Lord",species:"wolf",size:1,speed:25,affinity:"earth",bonuses:{}},
     {race:"fairy",name:"Fairy Demon Lord",species:"fairy",size:.6,speed:52,affinity:"air",bonuses:{}},
-    {race:"vampiric",name:"Vampiric Demon Lord",species:"vampire",size:1,speed:36,affinity:"dark",bonuses:{Body:"environmental",Magic:"environmental"}},
+    {race:"vampiric",name:"Vampiric Demon Lord",species:"vampire",size:1,speed:36,affinity:"dark",bonuses:{Body:"environmental",Magic:"environmental",Knowledge:2}},
     {race:"dragon",name:"Dragon Demon Lord",species:"dragon",size:2,speed:35,affinity:"fire",bonuses:{Body:"environmental",Magic:"environmental"}},
     {race:"fallen_angel",name:"Fallen Angel Demon Lord",species:"fallen_angel",size:1,speed:32,affinity:"light",bonuses:{Magic:"environmental",Knowledge:"environmental"}}
   ];

@@ -754,13 +754,14 @@ test("non-player adventurer and rival expedition kinds respect the same recovery
 });
 
 
-test("an arrived dungeon expedition automatically resolves and releases its party", () => {
+test("an arrived dungeon assault snapshots once, keeps its party committed for seven days, then settles the saved outcome", () => {
   const game = fixture({
     partyNextDecisionDay: 1,
     dungeonSites: [{
       id: "auto-site", tileId: "C", name: "Autoresolve Dungeon",
       ownerCountryId: "c2", rank: "E", resourceImpact: 100,
-      xpZone: true, lootPotential: 35, publicKnowledge: true
+      xpZone: true, lootPotential: 35, publicKnowledge: true,
+      isDemonLordLair: true, floorCount: 1, estimatedFloorCount: 1
     }]
   });
   const first = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(61));
@@ -771,34 +772,79 @@ test("an arrived dungeon expedition automatically resolves and releases its part
   game.setDay(arrivalDay);
   Expeditions.processDay(game.world, game.tiles, arrivalDay, {});
   let battleCalls = 0;
-  const result = Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay, {
-    ...game.schedulerOptions(61),
-    resolveBattle: context => {
+  const resolveBattle = context => {
+    battleCalls++;
+    assert.equal(context.targetKind, "dungeon");
+    assert.equal(context.targetSite.id, "auto-site");
+    assert.equal(context.attackerPartyId, "p1");
+    assert.ok(context.attackerMembers.length >= 2);
+    assert.equal(context.attackerLeaderId, "m1");
+    assert.equal(context.battleTileId, "C");
+    assert.equal(context.battleTile.terrain, "plains");
+    assert.equal(context.terrain, "plains");
+    assert.equal(context.ambushSide, null);
+    return {
+      success: true, outcome: "success", day: arrivalDay,
+      combatRecordsApplied: true,
+      battleReport: { type: "test_autoresolve", turns: 4, winner: "attacker" }
+    };
+  };
+  const started = Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay, {
+    ...game.schedulerOptions(61), resolveBattle
+  });
+  const state = game.world.expeditions.scheduler;
+  const operation = Object.values(state.pendingOperations).find(item=>item.expeditionId===expeditionId);
+  assert.equal(battleCalls, 1);
+  assert.equal(operation.status, "awaiting_assault_completion");
+  assert.equal(operation.assaultDurationDays, 7);
+  assert.equal(operation.assaultCompletionDay, arrivalDay + 7);
+  assert.equal(operation.pendingBattleOutcome.success, true);
+  assert.equal(expedition.status, "arrived");
+  assert.equal(expedition.dungeonAssaultCommitted, true);
+  assert.equal(game.party.worldRaidStatus, "assaulting_dungeon");
+  assert.equal(game.members.m1.availableForAdventure, false);
+  assert.ok(started.events.some(event => event.type === "dungeon_assault_started"));
+  assert.equal(started.events.some(event => event.type === "battle_autoresolved"), false);
+
+  game.setDay(arrivalDay + 6);
+  const waiting = Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay + 6, {
+    ...game.schedulerOptions(61), resolveBattle: () => {
       battleCalls++;
-      assert.equal(context.targetKind, "dungeon");
-      assert.equal(context.targetSite.id, "auto-site");
-      assert.equal(context.attackerPartyId, "p1");
-      assert.ok(context.attackerMembers.length >= 2);
-      assert.equal(context.attackerLeaderId, "m1");
-      assert.equal(context.battleTileId, "C");
-      assert.equal(context.battleTile.terrain, "plains");
-      assert.equal(context.terrain, "plains");
-      assert.equal(context.ambushSide, null);
-      return {
-        success: true, outcome: "success", day: arrivalDay,
-        combatRecordsApplied: true,
-        battleReport: { type: "test_autoresolve", turns: 4, winner: "attacker" }
-      };
+      throw new Error("A pending dungeon assault must not reroll its battle.");
     }
   });
-  const operation = Object.values(game.world.expeditions.scheduler.pendingOperations)[0];
+  assert.equal(battleCalls, 1);
+  assert.equal(operation.status, "awaiting_assault_completion");
+  assert.equal(waiting.events.some(event => event.type === "battle_autoresolved"), false);
+  assert.equal(game.members.m1.availableForAdventure, false);
+
+  game.setDay(arrivalDay + 7);
+  const completed = Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay + 7, {
+    ...game.schedulerOptions(61), resolveBattle: () => {
+      battleCalls++;
+      throw new Error("The stored outcome must be reused at completion.");
+    }
+  });
   assert.equal(battleCalls, 1);
   assert.equal(operation.status, "resolved");
   assert.equal(operation.success, true);
   assert.equal(operation.battleReport.type, "test_autoresolve");
+  assert.equal(operation.assaultCompletedDay, arrivalDay + 7);
+  assert.equal(operation.pendingBattleOutcome, undefined);
+  assert.equal(expedition.dungeonAssaultCommitted, false);
   assert.equal(game.party.worldRaidStatus, "idle");
   assert.equal(game.members.m1.availableForAdventure, true);
-  assert.ok(result.events.some(event => event.type === "battle_autoresolved"));
+  assert.ok(completed.events.some(event => event.type === "dungeon_assault_completed"));
+  assert.ok(completed.events.some(event => event.type === "battle_autoresolved"));
+});
+
+test("autonomous dungeon assault duration scales from seven days and caps at thirty", () => {
+  assert.equal(Scheduler.dungeonAssaultDurationDays(1), 7);
+  assert.equal(Scheduler.dungeonAssaultDurationDays(2), 8);
+  assert.equal(Scheduler.dungeonAssaultDurationDays(10), 16);
+  assert.equal(Scheduler.dungeonAssaultDurationDays(24), 30);
+  assert.equal(Scheduler.dungeonAssaultDurationDays(100), 30);
+  assert.equal(Scheduler.dungeonAssaultDurationDays(0), 7);
 });
 
 test("one autoresolved interception resolves both hostile expedition operations exactly once", () => {
@@ -877,8 +923,8 @@ test("one autoresolved interception resolves both hostile expedition operations 
 });
 
 
-test("raids against rival-owned dungeons use the rival's actual roster and return updated combat results", () => {
-  const game=fixture({partyNextDecisionDay:1,dungeonSites:[{id:"rival-owned-site",tileId:"C",name:"Rival Lair",ownerCountryId:"c2",ownerDemonLordId:"rival-1",rank:"B",resourceImpact:100,xpZone:true,lootPotential:35,publicKnowledge:true}]});
+test("raids against rival-owned dungeons use the rival's actual roster and settle updated combat results after the commitment", () => {
+  const game=fixture({partyNextDecisionDay:1,dungeonSites:[{id:"rival-owned-site",tileId:"C",name:"Rival Lair",ownerCountryId:"c2",ownerDemonLordId:"rival-1",rank:"B",resourceImpact:100,xpZone:true,lootPotential:35,publicKnowledge:true,floorCount:1}]});
   const first=Scheduler.processDay(game.world,game.engineState,game.tiles,1,game.schedulerOptions(61));
   assert.equal(first.dispatches.length,1);
   const expeditionId=first.dispatches[0].expeditionId,arrivalDay=game.world.expeditions.parties[expeditionId].arrivalDay;
@@ -888,7 +934,7 @@ test("raids against rival-owned dungeons use the rival's actual roster and retur
    {id:"rival-unit-1",name:"Rival Guardian",status:"active",hp:180,maxHp:180,rank:"B",count:2}
   ]};
   let battleCalls=0,updatedId=null,updatedRole=null;
-  Scheduler.processDay(game.world,game.engineState,game.tiles,arrivalDay,{
+  const options={
    ...game.schedulerOptions(61),
    getRivalDemonLordActor:id=>String(id)==="rival-1"?rival:null,
    onRivalRaidRosterUpdated:(id,roster,role)=>{updatedId=id;updatedRole=role;assert.equal(roster.length,2);},
@@ -899,10 +945,29 @@ test("raids against rival-owned dungeons use the rival's actual roster and retur
      defenderRoster:context.defenderMembers.map(member=>member.id==="rival-1"?{...member,hp:450}:{...member,hp:150}),
      battleReport:{type:"rival-defender-test",winner:"defender"}};
    }
+  };
+  Scheduler.processDay(game.world,game.engineState,game.tiles,arrivalDay,options);
+  const operation=Object.values(Scheduler.ensure(game.world,arrivalDay).pendingOperations).find(item=>item.expeditionId===expeditionId);
+  assert.equal(battleCalls,1);
+  assert.equal(operation.status,"awaiting_assault_completion");
+  assert.equal(operation.assaultDurationDays,7);
+  assert.equal(operation.assaultCompletionDay,arrivalDay+7);
+  assert.equal(rival.members[0].hp,500,"the rival roster is not settled before the seven-day wait");
+
+  game.setDay(arrivalDay+7);
+  const completed=Scheduler.processDay(game.world,game.engineState,game.tiles,arrivalDay+7,{
+   ...options,
+   resolveBattle:()=>{battleCalls++;throw new Error("the stored outcome must not be rerolled");}
   });
-  assert.equal(battleCalls,1);assert.equal(updatedId,"rival-1");assert.equal(updatedRole,"defender");
-  assert.equal(rival.members[0].hp,450);assert.equal(rival.members[1].hp,150);
+  assert.equal(battleCalls,1);
+  assert.equal(operation.status,"resolved");
+  assert.equal(updatedId,"rival-1");
+  assert.equal(updatedRole,"defender");
+  assert.equal(rival.members[0].hp,450);
+  assert.equal(rival.members[1].hp,150);
+  assert.ok(completed.events.some(event=>event.type==="dungeon_assault_completed"));
 });
+
 
 
 test("registered rival Demon Lords independently dispatch world raids from their scheduler actor list", () => {

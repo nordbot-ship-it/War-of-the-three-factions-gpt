@@ -327,7 +327,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
       { level: 2, key: "approach_route", value: "A land route approaches from the west." }
     ]
   };
-  const firstTurn = await runRivalTurns({
+  const constructionCycle = await runRivalTurns({
     engine: E,
     simulation: Simulation,
     index: generated.index,
@@ -336,17 +336,35 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     io: adapter,
     intelligenceTargets: [targetSnapshot]
   });
-  assert.equal(firstTurn.processed, true);
-  assert.ok(firstTurn.cycles[0].activeProcessed > 0, "the generated rival must run through its real strategic cycle");
+  assert.equal(constructionCycle.processed, true);
 
   const firstReloadDb = await workerDatabase.openDatabase();
   const firstReloadAdapter = workerDatabase.databaseAdapter(firstReloadDb, databaseId);
+  let [afterConstructionSkip] = await firstReloadAdapter.loadRecords([lord.id]);
+  assert.equal(afterConstructionSkip.dungeon.constructionSkipsConsumed, 1,
+    "a fresh rival must consume its initial three-day construction skip");
+  assert.equal(afterConstructionSkip.scheduler.lastSimulationActionCount, 0,
+    "ordinary actions are suppressed during the initial construction cycle");
+  assert.equal(afterConstructionSkip.scheduler.lastSimulationHistory?.[0]?.id, "dungeon_construction_skip");
+
+  const firstTurn = await runRivalTurns({
+    engine: E,
+    simulation: Simulation,
+    index: generated.index,
+    targetGlobalTurn: 10,
+    seed,
+    io: firstReloadAdapter,
+    intelligenceTargets: [targetSnapshot]
+  });
+  assert.equal(firstTurn.processed, true);
+  assert.ok(firstTurn.cycles.some(cycle=>Number(cycle.activeProcessed)>0),
+    "the due A1 cohort must run an ordinary strategic cycle after construction");
+
   let [strategicRecord] = await firstReloadAdapter.loadRecords([lord.id]);
   assert.ok(strategicRecord.scheduler.lastSimulationActionCount > 0,
-    "the AI must take and persist real strategic actions");
-  assert.ok(strategicRecord.dungeon.generated, "the normal simulation turn must persist its lair growth");
-  assert.ok(strategicRecord.dungeon.roomCount > 0 || strategicRecord.armies.stacks.length > 1,
-    "the rival must persist at least one tangible dungeon or army growth result");
+    "the AI must take and persist real strategic actions after the construction skip");
+  assert.equal(strategicRecord.dungeon.generated, false,
+    "ordinary strategic turns must not generate tactical room geometry");
 
   let strategicSim = E.load(strategicRecord.simulationState);
   let operations = Object.values(strategicSim.world.intelligence.operations || {});
@@ -357,23 +375,27 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   // A legal strategic choice may use a 2-, 3-, or 5-day mission. If that mission
   // is still underway after its first cohort window, run the rival's next due
   // A1 cohort turn so the real operation completion path returns the Vassal.
-  let nextStrategicTurn = 10;
+  let nextStrategicTurn = 19;
   if (initiallyDispatchedIntelOperation.status === "active") {
-    const completionTurn = await runRivalTurns({
-      engine: E,
-      simulation: Simulation,
-      index: generated.index,
-      targetGlobalTurn: 10,
-      seed,
-      io: firstReloadAdapter,
-      intelligenceTargets: [targetSnapshot]
-    });
-    assert.equal(completionTurn.processed, true);
-    const [afterCompletionWindow] = await firstReloadAdapter.loadRecords([lord.id]);
-    strategicRecord = afterCompletionWindow;
-    nextStrategicTurn = 19;
-    strategicSim = E.load(strategicRecord.simulationState);
-    operations = Object.values(strategicSim.world.intelligence.operations || {});
+    for (const dueTurn of [19,28]) {
+      const completionTurn = await runRivalTurns({
+        engine: E,
+        simulation: Simulation,
+        index: generated.index,
+        targetGlobalTurn: dueTurn,
+        seed,
+        io: firstReloadAdapter,
+        intelligenceTargets: [targetSnapshot]
+      });
+      assert.equal(completionTurn.processed, true);
+      const [afterCompletionWindow] = await firstReloadAdapter.loadRecords([lord.id]);
+      strategicRecord = afterCompletionWindow;
+      nextStrategicTurn = dueTurn + 9;
+      strategicSim = E.load(strategicRecord.simulationState);
+      operations = Object.values(strategicSim.world.intelligence.operations || {});
+      const currentOperation=operations.find(operation=>operation.id===initiallyDispatchedIntelOperation.id);
+      if(currentOperation?.status==="returned")break;
+    }
   }
   const intelOperation = operations.find(operation => operation.id === initiallyDispatchedIntelOperation.id);
   assert.ok(intelOperation);
@@ -487,10 +509,45 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     "the real autoresolver must award kill credit");
   assert.ok(actualBattleReport.progressionAwards?.attacker?.xpAssigned > 0,
     "the real autoresolver must award normal battle XP");
-  assert.ok(worldBattle.events.some(event => event.type === "battle_autoresolved"));
+  const battleOperationAtArrival = Scheduler.ensure(raidWorld, arrivalDay).pendingOperations[operation.id];
+  assert.equal(battleOperationAtArrival.status, "awaiting_assault_completion",
+    "a dungeon autobattle result is stored but not settled on arrival");
+  assert.equal(battleOperationAtArrival.assaultDurationDays, 7,
+    "a one-floor autonomous dungeon assault uses the seven-day minimum");
+  assert.equal(battleOperationAtArrival.assaultCompletionDay, arrivalDay + 7);
+  assert.ok(battleOperationAtArrival.pendingBattleOutcome,
+    "the completed autobattle result is snapshotted before the waiting period");
+  assert.ok(worldBattle.events.some(event => event.type === "dungeon_assault_started"));
+  assert.equal(raidWorld.expeditions.parties[expedition.id].dungeonAssaultCommitted, true,
+    "the attacking party remains committed while the assault is underway");
 
-  const battleOperation = Scheduler.ensure(raidWorld, arrivalDay).pendingOperations[operation.id];
+  const assaultCompletionDay = battleOperationAtArrival.assaultCompletionDay;
+  engineState.meta.day = assaultCompletionDay;
+  engineState.meta.turn = assaultCompletionDay * 3;
+  const completionBattle = Scheduler.processDay(raidWorld, engineState, tiles, assaultCompletionDay, {
+    seed,
+    tiles,
+    expeditionsApi: Expeditions,
+    dailyDispatchLimit: 3,
+    dispatchNPC: options => Expeditions.dispatchNPC(raidWorld, tiles, { ...options, day: assaultCompletionDay }),
+    resolveBattle: () => { throw new Error("the saved dungeon outcome must not be rolled again"); },
+    onRivalRaidRosterUpdated: (id, roster, role) => {
+      if (String(id) !== String(strategicRecord.id) || role !== "attacker") return;
+      const authoritative = E.load(strategicRecord.simulationState);
+      applyRivalDemonLordRaidRosterToSimulation(authoritative, roster, E);
+      strategicRecord.armies = { stacks: authoritative.units };
+      strategicRecord.vassals = authoritative.vassals;
+      strategicRecord.simulationState = E.save(authoritative);
+    }
+  });
+  assert.ok(completionBattle.events.some(event => event.type === "battle_autoresolved"),
+    "the saved outcome is applied when the seven-day assault completes");
+  assert.equal(raidWorld.expeditions.parties[expedition.id].dungeonAssaultCommitted, false);
+
+  const battleOperation = Scheduler.ensure(raidWorld, assaultCompletionDay).pendingOperations[operation.id];
   assert.equal(battleOperation.status, "resolved");
+  assert.equal(battleOperation.pendingBattleOutcome, undefined,
+    "the stored outcome is removed after its exactly-once application");
   const vassalAfterBattle = strategicRecord.vassals.find(item => item.id === vassal.id);
   const stackAfterBattle = strategicRecord.armies.stacks.find(item => item.id === stack.id);
   assert.ok(vassalAfterBattle || stackAfterBattle);

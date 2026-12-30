@@ -1,0 +1,55 @@
+(function(root,factory){
+  const api=factory();
+  if(typeof module!=="undefined"&&module.exports)module.exports=api;
+  if(root)root.GameNamedCharacterPortraits=api;
+})(typeof window!=="undefined"?window:globalThis,function(){
+  "use strict";
+
+  const PORTRAIT_DIRECTORY="assets/creatures/named_characters/";
+  const CACHE_VERSION="named-character-portraits-20261230-2";
+  const LEVEL_50=50;
+
+  // Keys are the engine's stable storyCharacterKey values, never display names.
+  // Long Haochen's post-50 value intentionally points to his pre-50 art until
+  // the later portrait is supplied; update only this property when ready.
+  const PORTRAITS=Object.freeze({
+    vlad_soara:Object.freeze({file:"vlad_soara.png"}),
+    holo_william:Object.freeze({file:"holo_william.png"}),
+    cellinia_texas:Object.freeze({file:"cellinia_texas.png"}),
+    lappland_saluzzo:Object.freeze({file:"lappland_saluzzo.png"}),
+    tang_san:Object.freeze({
+      switchLevel:LEVEL_50,
+      pre50:"tang_san_pre50.png",
+      post50:"tang_san_post50.png"
+    }),
+    long_haochen:Object.freeze({
+      switchLevel:LEVEL_50,
+      pre50:"long_haochan_pre50.png",
+      post50:"long_haochan_pre50.png"
+    })
+  });
+
+  function getPortraitFilename(character){
+    const key=String(character?.storyCharacterKey||"").trim().toLowerCase();
+    const entry=PORTRAITS[key];
+    if(!entry)return null;
+    if(entry.file)return entry.file;
+    const rawLevel=Number(character?.level??character?.characterLevel);
+    const level=Number.isFinite(rawLevel)?Math.max(1,Math.floor(rawLevel)):1;
+    return level>=entry.switchLevel?entry.post50:entry.pre50;
+  }
+
+  function getPortraitPath(character){
+    const filename=getPortraitFilename(character);
+    return filename?PORTRAIT_DIRECTORY+encodeURIComponent(filename)+"?v="+CACHE_VERSION:null;
+  }
+
+  return Object.freeze({
+    PORTRAIT_DIRECTORY,
+    CACHE_VERSION,
+    LEVEL_50,
+    PORTRAITS,
+    getPortraitFilename,
+    getPortraitPath
+  });
+});
