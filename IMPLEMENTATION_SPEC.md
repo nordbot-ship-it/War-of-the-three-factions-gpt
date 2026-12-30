@@ -8363,3 +8363,42 @@ Implementation is occurring in `engine.js`, `data/monster_catalogue.js`, `dev.ht
 
 
 **Trap-detection SS edge case:** Effective SS Knowledge uses +45 percentage points, exactly five more than S. The regression must cover a race-chosen Demon Lord whose base S Knowledge becomes effective SS.
+
+
+## Current task — Story-character-only hostile raid test and freeze fix (2026-12-30)
+
+**Status:** Approved for implementation in this conversation.
+**Baseline:** latest `main` at `c81c69248ac5b75aac2b3d541a79402f3557417d`.
+**Branch:** `fix/story-character-raid-unresponsive-20261230`; do not merge to `main` without separate approval.
+**Scope correction:** This supersedes the roster interpretation in the earlier “named Adventurer raid test controls” section. The hostile TEST raid is for the named story-character roster only, not every generated named Adventurer.
+
+### Confirmed requirements
+
+1. The TEST-tab hostile raid must summon only registered named story characters. It must not include ordinary generated named Adventurers, ordinary country Adventurers, or government heads merely because they are named.
+2. Use the existing authoritative `world.order.namedAdventurers.storyCharacters` ID mapping. Resolve each mapped ID against the existing `adventurers` / `governmentHeads` objects, deduplicate by character ID, and require its saved `storyCharacterKey` to match the mapping key. Do not infer story identity from display names, class, race, or `isNamedAdventurer`.
+3. The current story roster has eight canonical identities: `vlad_soara`, `holo_william`, `sung_jin_woo`, `cellinia_texas`, `long_haochen`, `tang_san`, `ryomen_sukuna`, and `lappland_saluzzo`. Preserve every `storyCharacterKey` on the combat snapshot so existing portrait resolution continues to work.
+4. A mapped story character's battle snapshot may be set to active for this isolated test encounter and use the selected test raid level. Do not change the source registry character's status, level, party, identity, or progression when making the snapshot.
+5. Preserve the existing level 50 / 100 / 1 test controls and their existing behavior; the selected debug level is the level applied to story-character snapshots in the next test raid.
+6. Avoid constructing generic fallback enemy records when `startCombat` has been supplied an explicit non-empty Adventurer roster that will replace those generic records. Normal encounters without a supplied roster retain their current generic-invader behavior.
+7. Open the raid in the existing normal Combat screen. No change to ordinary raid rules, tactical combat formulas, story progression, world roster, or portrait logic.
+8. Keep this tooling development-only. Do not alter save formats, schema versions, migrations, IndexedDB/cloud persistence, or ordinary Adventurer progression.
+
+### Acceptance criteria
+
+- An initialized world produces the eight expected canonical story-character mappings, and the raid contains those eight story identities exactly once.
+- Ordinary generated named Adventurers, non-story Adventurers, country leaders/government heads without a mapped story identity, and characters with a matching display name but no authoritative mapping are excluded.
+- A missing/dangling mapping or a character whose `storyCharacterKey` disagrees with its mapping key is not silently replaced with another character.
+- Source registry records remain unchanged when the raid snapshots are created.
+- The selected debug level is applied to each combat snapshot, and all original story identity fields survive into `state.combat.enemies`.
+- Supplying a roster does not build then discard a separate set of generic enemies; standard encounters without custom rosters behave as before.
+- Focused automated tests verify exact roster membership, deduplication, mismatched/missing mapping rejection, preservation of source records, combat integration, and UI wiring.
+- JavaScript syntax checks, embedded dungeon page syntax checks, and the configured test suite pass.
+
+### Planned files
+
+- Add `named-story-character-roster.js` as a small pure resolver over the existing authoritative registry mapping.
+- Update `dev.html` to load the resolver and use it only for the hostile story-character test raid. Keep the separate level presets' current registry-wide behavior.
+- Update `engine.js` to skip generic fallback enemy construction when a non-empty custom Adventurer roster is supplied.
+- Add `tests/named-story-character-raid.test.cjs` and include it in the existing CI workflow.
+- Update the TEST-tab description in `SYSTEMS.md`, the iframe/helper cache keys in `index.html` / `dev.html`, and append observed changes/results to `IMPLEMENTATION_LOG.md`.
+- Do not change `DESIGN_DECISIONS.md`; this is a scoped test-tool behavior correction, not a new lasting gameplay rule.
