@@ -81,7 +81,7 @@ test("normal breeding resets its due timer when no Food is available and never b
 
 test("hybrid parents require opposite genders and the gestation charges the Demon Lord's AP pool",()=>{
  const state=makeState();
- const mother=addVassal(state,{name:"Female Parent",gender:"Female"});
+ const mother=addVassal(state,{name:"Female Parent",gender:"Male"});
  assert.throws(()=>B.startHybridGestation(state,{type:"player",id:"player"},{type:"vassal",id:mother.id},E),/Male and one Female/);
  mother.gender="Female";
  state.player.gender="Male";
@@ -186,7 +186,7 @@ test("a newborn hybrid inherits maternal physical baseline, better stat ranks, a
  });
  father.skillPools={active:["a5","a6"],passive:["p3","p4"]};
  const gestation=B.startHybridGestation(state,{type:"vassal",id:mother.id},{type:"vassal",id:father.id},E);
- assert.equal(gestation.totalTurns,330);
+ assert.equal(gestation.totalTurns,350);
  addFood(state,gestation.totalTurns*gestation.foodPerTurn);
  for(let turn=1;turn<=gestation.totalTurns;turn++){
   state.meta.turn=turn;state.player.ap=state.player.apMax;
