@@ -327,7 +327,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
       { level: 2, key: "approach_route", value: "A land route approaches from the west." }
     ]
   };
-  const constructionCycle = await runRivalTurns({
+  const firstTurn = await runRivalTurns({
     engine: E,
     simulation: Simulation,
     index: generated.index,
@@ -336,35 +336,17 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     io: adapter,
     intelligenceTargets: [targetSnapshot]
   });
-  assert.equal(constructionCycle.processed, true);
+  assert.equal(firstTurn.processed, true);
+  assert.ok(firstTurn.cycles[0].activeProcessed > 0, "the generated rival must run through its real strategic cycle");
 
   const firstReloadDb = await workerDatabase.openDatabase();
   const firstReloadAdapter = workerDatabase.databaseAdapter(firstReloadDb, databaseId);
-  let [afterConstructionSkip] = await firstReloadAdapter.loadRecords([lord.id]);
-  assert.equal(afterConstructionSkip.dungeon.constructionSkipsConsumed, 1,
-    "a fresh rival must consume its initial three-day construction skip");
-  assert.equal(afterConstructionSkip.scheduler.lastSimulationActionCount, 0,
-    "ordinary actions are suppressed during the initial construction cycle");
-  assert.equal(afterConstructionSkip.scheduler.lastSimulationHistory?.[0]?.id, "dungeon_construction_skip");
-
-  const firstTurn = await runRivalTurns({
-    engine: E,
-    simulation: Simulation,
-    index: generated.index,
-    targetGlobalTurn: 10,
-    seed,
-    io: firstReloadAdapter,
-    intelligenceTargets: [targetSnapshot]
-  });
-  assert.equal(firstTurn.processed, true);
-  assert.ok(firstTurn.cycles[0].activeProcessed > 0,
-    "the generated rival must run an ordinary strategic cycle after construction");
-
   let [strategicRecord] = await firstReloadAdapter.loadRecords([lord.id]);
   assert.ok(strategicRecord.scheduler.lastSimulationActionCount > 0,
-    "the AI must take and persist real strategic actions after the construction skip");
-  assert.equal(strategicRecord.dungeon.generated, false,
-    "ordinary strategic turns must not generate tactical room geometry");
+    "the AI must take and persist real strategic actions");
+  assert.ok(strategicRecord.dungeon.generated, "the normal simulation turn must persist its lair growth");
+  assert.ok(strategicRecord.dungeon.roomCount > 0 || strategicRecord.armies.stacks.length > 1,
+    "the rival must persist at least one tangible dungeon or army growth result");
 
   let strategicSim = E.load(strategicRecord.simulationState);
   let operations = Object.values(strategicSim.world.intelligence.operations || {});
@@ -375,13 +357,13 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   // A legal strategic choice may use a 2-, 3-, or 5-day mission. If that mission
   // is still underway after its first cohort window, run the rival's next due
   // A1 cohort turn so the real operation completion path returns the Vassal.
-  let nextStrategicTurn = 19;
+  let nextStrategicTurn = 10;
   if (initiallyDispatchedIntelOperation.status === "active") {
     const completionTurn = await runRivalTurns({
       engine: E,
       simulation: Simulation,
       index: generated.index,
-      targetGlobalTurn: 19,
+      targetGlobalTurn: 10,
       seed,
       io: firstReloadAdapter,
       intelligenceTargets: [targetSnapshot]
@@ -389,7 +371,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     assert.equal(completionTurn.processed, true);
     const [afterCompletionWindow] = await firstReloadAdapter.loadRecords([lord.id]);
     strategicRecord = afterCompletionWindow;
-    nextStrategicTurn = 28;
+    nextStrategicTurn = 19;
     strategicSim = E.load(strategicRecord.simulationState);
     operations = Object.values(strategicSim.world.intelligence.operations || {});
   }
