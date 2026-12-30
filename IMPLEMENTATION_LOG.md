@@ -1,6 +1,6 @@
 ## 2026-12-29 — Named-character portrait rendering
 
-**Status:** Implemented on branch `feature/named-character-portraits-20261229`; PR and final CI results to be recorded after validation.
+**Status:** Implemented on branch `feature/named-character-portraits-20261229`; PR #62 remains open. The portrait-only implementation passed GitHub Actions run `52687091963` (commit `89770cb6bf17c125a07743a9a2ace580b81364c0`). The follow-up named-raid test controls are implemented; their CI validation is pending.
 **Baseline:** `main` at `0b68da648f0244f3d1ed04d1e9b54818abab563e`.
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Named-character portrait rendering”.
 **User authorization:** User approved the exact scope in this conversation.
@@ -16,7 +16,7 @@
 ### Files changed
 
 - Runtime/UI: `named-character-portraits.js` (new), `dev.html`, `index.html`.
-- Tests/CI: `tests/named-character-portraits.test.cjs` (new), `.github/workflows/tactical-skill-ai.yml`.
+- Tests/CI: `tests/named-character-portraits.test.cjs` (new), `tests/player-character-creation.test.cjs`, `.github/workflows/tactical-skill-ai.yml`.
 - Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this log.
 
 ### Compatibility
@@ -2702,3 +2702,11 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 
 **Implementation boundary**
 - This remains documentation/specification work only. Do not modify gameplay source or PR #35 from this log update. The normal source-change proposal and explicit approval gate still applies.
+
+## 2026-12-30 — Named Adventurer raid test controls
+
+- Added TEST-tab buttons to summon all named Adventurers from the current world's named Adventurer and government-head registries as a hostile raid, plus level 50, 100, and 1 presets.
+- The roster is deduplicated by character ID and includes named characters regardless of whether portrait artwork exists; available portraits continue to resolve from stable story keys.
+- The selected test level is applied to registered named Adventurers and the next summoned test raid. The raid uses the normal combat start path and bypasses only the test encounter's normal invader-count restriction.
+- Added UI wiring assertions to `tests/named-character-portraits.test.cjs`. No save schema, normal progression, or generated Adventurer behavior was changed.
+- Validation: follow-up CI pending.
