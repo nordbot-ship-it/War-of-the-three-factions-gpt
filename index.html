@@ -597,7 +597,8 @@ function applyRivalRaidRosterToSimulation(sim,members,engine){
 async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
  const index=state?.world?.demonLordCohorts,scheduler=state?.world?.expeditions?.scheduler;
  const noOp={getRivalDemonLordActor:()=>null,getRivalDemonLordDefenderActor:()=>null,
-  getDemonLordOwner:()=>null,onRivalRaidRosterUpdated:()=>{},finish:async()=>({loaded:0,saved:0})};
+  getDemonLordOwner:()=>null,onRivalRaidRosterUpdated:()=>{},recordDemonLordBattleIntel:()=>null,
+  finish:async()=>({loaded:0,saved:0})};
  if(!index?.ready||!(index.databaseId||index.storageSetId)||!scheduler)return noOp;
  const expeditions=state.world.expeditions?.parties||{},encounters=state.world.expeditions?.encounters||[];
  const knownLordIds=new Set([...Object.values(index.cohortIds||{}).flat(),...Object.values(index.subCohortIds||{}).flat(),...Object.values(index.territoryToDemonLordId||{})].map(String));
@@ -667,6 +668,15 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
   getRivalDemonLordActor:id=>contexts.get(String(id))?.marchingActor||null,
   getRivalDemonLordDefenderActor:id=>contexts.get(String(id))?.defenderActor||null,
   getDemonLordOwner:id=>contexts.get(String(id))?.sim?.player||null,
+  recordDemonLordBattleIntel:(id,report,side)=>{
+   const context=contexts.get(String(id));
+   if(!context?.sim||typeof engine.recordWorldBattleIntelForPerspective!=="function")return null;
+   const result=engine.recordWorldBattleIntelForPerspective(context.sim,report,{
+    ownerType:"demon_lord",ownerId:String(id),side
+   });
+   if(result&&!result.duplicate)context.raidResolved=true;
+   return result;
+  },
   onRivalRaidRosterUpdated:(id,roster,role)=>{
    const context=contexts.get(String(id));if(!context)return;
    context.raidResolved=true;
@@ -2560,8 +2570,17 @@ window.addEventListener('message',async event=>{
         completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
         resolveBattle:context=>{
          if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
-         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24,
+         const outcome=raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24,
           resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
+         const report=outcome?.battleReport;
+         if(report){
+          for(const side of ["attacker","defender"]){
+           const lordId=String(report[side+"DemonLordId"]||"");
+           if(lordId&&lordId!==String(state.dungeonState?.player?.id||"player"))
+            raidProfiles.recordDemonLordBattleIntel?.(lordId,report,side);
+          }
+         }
+         return outcome;
         },
        onDemonLordSurrenderOffer:offer=>{
         const frame=$('dungeonFrame')?.contentWindow,combatState=frame?.getDungeonState?.()||state.dungeonState;
