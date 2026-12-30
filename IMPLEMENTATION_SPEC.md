@@ -8260,7 +8260,7 @@ Use only the PR's useful concepts (route-based layout generation, invasion lifec
 
 ## New task: Strategic counter-intelligence, covert agents, and misinformation — requirements handoff (2026-12-30)
 
-**Status:** Full behavioral design recorded; gameplay implementation is not yet performed. This task is separate from the earlier intelligence-market implementation and its historical explicit non-goals.
+**Status:** Gameplay implementation is in progress on PR #61's separate branch; not merged to main. The implementation snapshot and formulas are recorded in COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md, Section 15. This task is separate from the earlier intelligence-market implementation and its historical explicit non-goals.
 **Requirements source:** User's counter-intelligence design and clarification: human/ORDER ordinary dungeon/Lord scouting and investigation remain available from Day 1; only human counter-intelligence and human misinformation operations are restricted through Day 60.
 **Current-main baseline:** `43176f149bec87671bd6181dfdf4b465c069e6ae`.
 **Standalone implementation guide:** [COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md](COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md).
@@ -8298,3 +8298,8 @@ Use only the PR's useful concepts (route-based layout generation, invasion lifec
 The standalone guide contains the complete mission rules, formula inputs/qualitative probability requirements, action restrictions, performance boundaries, and required regression tests. In particular it tests Day 1/Day 60/Day 61, preserves normal human scouting, enforces humanoid anatomy, validates detection directionality, country-wide aggregation, capture/interrogation/turning, misinformation, save/load, and no duplicate reports.
 
 This branch/commit is documentation-only. Before gameplay edits, present the exact source/test file set, balance constants needing judgment, behavior, PR branch, test plan, and save impact for explicit user approval. Implement on a separate PR branch; do not merge without separate instruction.
+
+
+### Implementation updates on PR #61 (2026-12-30)
+
+Implementation is occurring in `engine.js`, `data/monster_catalogue.js`, `dev.html`, `index.html`, and the focused regression/CI files. The branch preserves Day 1 human scouting, gates only human counter-intelligence/misinformation until Day 61, and enables Demon Lord counter-intelligence from Day 1. The actual score/probability curves, mission cost formulas, reward deltas, capture/interrogation formulas, protection tiers, and current integration boundaries are recorded in Section 15 of `COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md`. Do not call this complete/verified until the latest PR-head workflow succeeds.
