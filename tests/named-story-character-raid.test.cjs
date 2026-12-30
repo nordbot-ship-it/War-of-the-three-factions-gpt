@@ -203,7 +203,8 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
   assert.match(devSource, /getAllNamedTestCharacters\(\)/);
   assert.match(devSource, /setAllNamedTestCharacterLevels/);
-  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.applyTestLevel\(character,level\)/);
+  assert.match(devSource, /const applyTestLevel=window\.GameNamedStoryCharacterRoster\?\.applyTestLevel/);
+  assert.match(devSource, /applyTestLevel\(character,level\)/);
   assert.match(devSource, /Class: '\+esc\(className\)/);
   assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/i);
   assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
