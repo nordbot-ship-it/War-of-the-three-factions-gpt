@@ -735,9 +735,9 @@ test("rival AI exposes prisoner interrogation as an AP-costed strategic action",
 
 function initializeMarketWorld(state) {
   E.initializeAdventurerWorld(state, [
-    { id: "market-supplier", name: "Supplier Realm", startingAdventurerPopulation: 100000 },
-    { id: "market-target", name: "Target Realm", startingAdventurerPopulation: 100000 },
-    { id: "market-third", name: "Third Realm", startingAdventurerPopulation: 100000 }
+    { id: "market-supplier", name: "Supplier Realm", origin: "Russian", startingAdventurerPopulation: 100000 },
+    { id: "market-target", name: "Target Realm", origin: "Japanese", startingAdventurerPopulation: 100000 },
+    { id: "market-third", name: "Third Realm", origin: "Italian", startingAdventurerPopulation: 100000 }
   ]);
   return state.world.order.namedAdventurers.countries;
 }
@@ -824,6 +824,22 @@ function createDemonLordIntelReport(state, targetCountryId, targetName) {
   assert.ok(report, "The completed Vassal mission should create its persistent Demon Lord report.");
   return report;
 }
+
+test("confirmed country intelligence reports include the country's origin", () => {
+  const state = createState();
+  const countries = initializeMarketWorld(state);
+  const target = countries["market-target"];
+
+  const adventurerReport = createCountryIntelReport(state, countries["market-supplier"].id,
+    "country", target.id, target.name);
+  assert.equal(adventurerReport.facts.find(fact => fact.key === "country_origin")?.value, "Japanese");
+
+  const demonLordState = createState();
+  const demonLordCountries = initializeMarketWorld(demonLordState);
+  const demonLordTarget = demonLordCountries["market-target"];
+  const vassalReport = createDemonLordIntelReport(demonLordState, demonLordTarget.id, demonLordTarget.name);
+  assert.equal(vassalReport.facts.find(fact => fact.key === "country_origin")?.value, "Japanese");
+});
 
 test("Intelligence Sharing Agreement requires mutual Close-or-higher Bond and shares new reports in both directions", () => {
   const state = createState();
