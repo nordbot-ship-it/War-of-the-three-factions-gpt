@@ -1138,7 +1138,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
      sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
      const executable={...action,id:String(action.id).split("@")[0]};
-     result=engine.executeRivalDemonLordAction(sim,executable);
+     result=engine.executeRivalDemonLordAction(sim,executable,{allowDungeonConstruction:true});
      group.dungeonLayouts[tileId]=JSON.parse(JSON.stringify(sim.dungeon));
      group.lastDungeonManagementDay=Math.max(1,Number(context.day)||1);
      group.lastDungeonManagerVassalId=String(overseer.id);
