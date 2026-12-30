@@ -2284,8 +2284,8 @@
         if(vassal?.status!=="loyal"||vassal.intelMissionId||Math.floor(Number(vassal.level)||1)<10)continue;
         if(!activeEquipment(vassal.equipment?.weapon||vassal.equipment?.Weapon)&&!activeEquipment(vassal.equipment?.staff||vassal.equipment?.Staff))continue;
         for(const target of targets.slice(0,24)){
-          if(!target?.targetType||!["country","dungeon","guild","party","world"].includes(target.targetType)||!target.targetId)continue;
-          const dossierType=target.targetType==="country"?"countries":target.targetType==="dungeon"?"dungeons":target.targetType==="party"?"parties":target.targetType==="guild"?"guilds":"countries";
+          if(!target?.targetType||!["country","dungeon","guild","party","world","prisoner","missing_adventurer"].includes(target.targetType)||!target.targetId)continue;
+          const dossierType=target.targetType==="country"?"countries":target.targetType==="dungeon"?"dungeons":target.targetType==="party"?"parties":target.targetType==="guild"?"guilds":["prisoner","missing_adventurer"].includes(target.targetType)?"prisoners":"countries";
           const prior=s.world?.intelligence?.demonLord?.dossiers?.[dossierType]?.[String(target.targetId)];
           const daysSince=Number(s.meta?.turn||1)-Number(prior?.lastUpdatedTurn||0);
           const novelty=!prior?.facts?.length?1.35:(daysSince>60?1.15:.8);
