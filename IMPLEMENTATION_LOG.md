@@ -2793,3 +2793,27 @@ Construction counters/credits and the player-facing layout are additive properti
 ### Validation
 
 The first CI run had 5 test failures; after the legacy tests were updated, the remaining 3 failures were caused by the scheduler file being omitted from the branch tree. A final consolidated tree restores the scheduler and corrects its player-dungeon exclusion predicate. The latest observed PR #60 Actions run was `52685702127`: both JavaScript syntax checks passed; the configured suite reported 686 passed / 688 total. The two failures were the Aura Knight finisher assertion (also failing on contemporaneous main run `52686180293`) and the strategic lifecycle assertion that expected immediate battle settlement rather than the required seven-day delayed assault. The delayed-settlement assertion is corrected in the consolidated branch. PR #62's latest separate-branch run `52688553668` passed syntax checks and 690 / 690 configured tests. These are historical results; the consolidated tree has not been rerun and is not represented as green.
+
+
+## 2026-12-30 — Fix Uncaring Slime Devour-selection regression
+
+**Status:** Implemented on the existing PR #65 branch; validation pending.
+**Baseline:** PR #65 head before this correction, `5bc68c15ae539d070adc37534030594c6176d3f1`.
+**Authorization:** User approved the exact corrective scope in this conversation.
+
+### Root cause
+The existing combat code already gives `uncaring` creatures special handling: it removes support actions from their skill choices and prioritizes available feeding skills such as Devour. However, the authoritative Slime definition in `data/monster_catalogue.js` did not declare a personality. Summoning therefore defaulted Slimes to `brave`, so the intended Uncaring Slime branch never ran. The test named “Uncaring Slimes” did not assert that its fixture actually had the required personality.
+
+### Implemented
+- Set the Slime unit definition's personality to `uncaring`.
+- Added explicit personality assertions to the Uncaring Slime fear/retreat and Devour-selection regression tests.
+- Left tactical skill scoring, other creature personalities, combat resources, and save structures unchanged.
+
+### Validation
+- Pending focused creature-evolution test run and GitHub Actions full CI after this commit.
+
+### Compatibility
+No save-format/schema version, migration, persistence, or ordinary progression changes. Existing summoned Slime records retain their saved personality; newly summoned Slimes receive the corrected personality from the catalogue.
+
+### Merge status
+PR #65 remains open and unmerged pending successful validation.
