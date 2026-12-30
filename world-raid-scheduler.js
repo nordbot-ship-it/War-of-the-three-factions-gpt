@@ -840,7 +840,14 @@
       publicKnowledge:!!site.publicKnowledge,
       failedVengeanceRaids:Math.max(0,Math.floor(number(site.failedVengeanceRaids))),
       quests:list(site.quests),
-      updatedDay:Math.max(1,Math.floor(number(site.updatedDay,1)))
+      updatedDay:Math.max(1,Math.floor(number(site.updatedDay,1))),
+      isDemonLordLair:site.isDemonLordLair===true,
+      dungeonLayoutGenerated:site.dungeonLayoutGenerated===true,
+      floorCount:Math.max(1,Math.floor(number(site.floorCount||site.estimatedFloorCount,1))),
+      estimatedFloorCount:Math.max(1,Math.floor(number(site.estimatedFloorCount||site.floorCount,1))),
+      trapCount:Math.max(0,Math.floor(number(site.trapCount))),
+      lairDefensePercent:clamp(number(site.lairDefensePercent),0,30),
+      terrain:String(site.terrain||"plains")
     };
     if(!RANKS.includes(incoming.rank))incoming.rank="E";
     if(existing)Object.assign(existing,incoming);
@@ -901,9 +908,12 @@
     const ageTurns=Math.max(0,currentTurn-latest.reportTurn,currentTurn-dossierTurn);
     const dossierConfidence=clamp(number(dossier.confidence,latest.confidence),0,100);
     if(ageTurns>latest.staleAfterTurns||dossierConfidence<MIN_RAID_INTEL_CONFIDENCE)return null;
+    const dossierLevel=clamp(Math.floor(number(dossier.level)),0,5);
+    const factCount=list(dossier.facts).length;
     return {
       confidence:Math.min(latest.confidence,dossierConfidence),
-      ageTurns,staleAfterTurns:latest.staleAfterTurns,reportId:latest.report.id||null
+      ageTurns,staleAfterTurns:latest.staleAfterTurns,reportId:latest.report.id||null,
+      level:dossierLevel,factCount,thoroughCurrent:dossierLevel>=5
     };
   }
   function siteKnownToCountry(site,countryId,engineState=null,day=1){
@@ -1906,12 +1916,29 @@
     return site.id==="player-dungeon"||String(site.ownerDemonLordId||"")==="player"||
       (options?.startTerritoryId&&String(site.tileId)===String(options.startTerritoryId));
   }
+  function dungeonAssaultDurationDays(floorCount){
+    const floors=Math.max(1,Math.floor(number(floorCount,1)));
+    return Math.min(30,7+Math.max(0,floors-1));
+  }
+  function isAutonomousDungeonBattle(operation,targetKind,site,options){
+    if(targetKind!=="dungeon"||!site)return false;
+    // A start-tile match does not make an NPC-owned dungeon the player's dungeon.
+    // Exclude only sites explicitly identified as player-owned.
+    if(String(site.id||"")==="player-dungeon"||String(site.ownerDemonLordId||"")==="player"||
+       String(site.ownerId||"")==="player"||String(site.ownerFaction||"").toLowerCase()==="player")return false;
+    const mission=String(operation?.mission||"");
+    return operation?.operationType==="rival_raid"||
+      ["dungeon_clear","grinding","vengeance","looting","exploration","questing","dungeon_snipe",
+       "rival_attack","war_attack","war_recruitment"].includes(mission);
+  }
   function processAutoBattles(world,engineState,state,day,options){
     const registry=registryOf(engineState),completed=[];
-    const pending=Object.values(state.pendingOperations).filter(operation=>operation&&operation.status==="awaiting_tactical_resolution");
+    const pending=Object.values(state.pendingOperations).filter(operation=>operation&&["awaiting_tactical_resolution","awaiting_assault_completion"].includes(operation.status));
     for(const operation of pending){
-      if(operation.status!=="awaiting_tactical_resolution"||operation.operationType==="migration")continue;
-      if(operation.autoResolveAttemptDay===day)continue;
+      if(!["awaiting_tactical_resolution","awaiting_assault_completion"].includes(operation.status)||operation.operationType==="migration")continue;
+      const resumingDungeonAssault=operation.status==="awaiting_assault_completion";
+      if(resumingDungeonAssault&&day<Math.max(1,Math.floor(number(operation.assaultCompletionDay,day+1))))continue;
+      if(!resumingDungeonAssault&&operation.autoResolveAttemptDay===day)continue;
       const expedition=world?.expeditions?.parties?.[operation.expeditionId];
       if(!expedition)continue;
       const attacker=operation.operationType==="rival_raid"
@@ -1939,6 +1966,18 @@
       const site=operation.targetSiteId
         ?(state.dungeonSites.find(item=>item.id===operation.targetSiteId)||operation.targetSiteSnapshot||null)
         :null;
+      if(!resumingDungeonAssault&&site){
+        const occupied=Object.values(state.pendingOperations).find(other=>other&&String(other.id)!==String(operation.id)&&
+          String(other.targetSiteId||"")===String(site.id)&&other.status==="awaiting_assault_completion");
+        if(occupied){
+          operation.autoResolveAttemptDay=day;
+          operation.waitingForDungeonAssaultOperationId=String(occupied.id);
+          operation.autoResolveError="Another party is already committed to this dungeon assault.";
+          appendHistory(state,{day,type:"dungeon_assault_queued",operationId:operation.id,targetSiteId:String(site.id),
+            waitingForOperationId:String(occupied.id)});
+          continue;
+        }
+      }
       const currentTurn=Math.max(1,Math.floor(number(options.globalTurn,day*3)));
       const targetLordId=String(site?.ownerDemonLordId||operation.targetDemonLordId||"");
       if(!operation.warId&&targetLordId&&warManagement?.isProtectedFromOutside(world,{type:"demon_lord",id:targetLordId},currentTurn)){
@@ -2174,14 +2213,17 @@
         defenderActor?.party?.leaderId||defenderActor?.rival?.leaderId||
         (defenderMembers.find(member=>String(member?.id)==="player")?.id)||
         defenderMembers.find(member=>member?.isLeader===true||member?.isDemonLord===true)?.id||site?.guardianId||null;
-      if(typeof options.resolveBattle!=="function"){
-        operation.autoResolveAttemptDay=day;
-        operation.autoResolveError="The tactical autoresolve bridge is not connected.";
-        appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
-        continue;
-      }
-      operation.autoResolveAttemptDay=day;
       let outcome;
+      if(resumingDungeonAssault){
+        outcome=clone(operation.pendingBattleOutcome);
+      }else{
+        if(typeof options.resolveBattle!=="function"){
+          operation.autoResolveAttemptDay=day;
+          operation.autoResolveError="The tactical autoresolve bridge is not connected.";
+          appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
+          continue;
+        }
+        operation.autoResolveAttemptDay=day;
       try{
         outcome=options.resolveBattle({
           operation:clone(operation),targetOperation:targetOperation?clone(targetOperation):null,
@@ -2190,6 +2232,8 @@
           attackerMembers:attacker.members.map(clone),defenderMembers:defenderMembers.map(clone),
           attackerPartyId:attacker.partyId||null,defenderPartyId:defenderActor?.partyId||null,
           attackerParty:attacker.party||attacker.rival||null,defenderParty:defenderActor?.party||defenderActor?.rival||null,
+          attackerDungeonIntel:countryDungeonIntel(site,attacker.party?.countryId||attacker.rival?.countryId||operation.countryId||"",engineState,day)||
+            attacker.party?.dungeonIntelligence?.[String(site?.id||"")]||attacker.rival?.dungeonIntelligence?.[String(site?.id||"")]||null,
           attackerLeaderId,defenderLeaderId,battleTile:battleTile?{id:battleTile.id,terrain:battleTile.terrain}:null,
           battleTileId,terrain:battleTile?.terrain||site?.terrain||"plains",ambushSide:ambushSide||null,
           attackerName:operation.operationType==="rival_raid"?(state.rivalDemonLords.find(item=>item.id===operation.rivalId)?.name||"Rival Demon Lord"):(attacker.party?.name||"Adventurer Party"),
@@ -2210,10 +2254,51 @@
         logEvent(state,engineState,day,"battle_resolve_failed","The world battle power roll could not be completed: "+operation.autoResolveError,{operationId:operation.id,expeditionId:operation.expeditionId});
         continue;
       }
+      }
       if(!outcome||typeof outcome!=="object"||typeof outcome.success!=="boolean"){
         operation.autoResolveError="The tactical autoresolver returned no valid outcome.";
         appendHistory(state,{day,type:"battle_resolve_failed",operationId:operation.id,error:operation.autoResolveError});
         continue;
+      }
+      if(!resumingDungeonAssault&&isAutonomousDungeonBattle(operation,targetKind,site,options)){
+        const floors=Math.max(1,Math.floor(number(site.floorCount||site.estimatedFloorCount,number(site.ownerDemonLordLevel,1))));
+        const durationDays=dungeonAssaultDurationDays(floors);
+        operation.status="awaiting_assault_completion";
+        operation.pendingBattleOutcome=clone(outcome);
+        operation.assaultStartDay=day;
+        operation.assaultDurationDays=durationDays;
+        operation.assaultCompletionDay=day+durationDays;
+        operation.assaultFloorCount=floors;
+        operation.autoResolveError=null;
+        expedition.status="arrived";
+        expedition.missionStatus="assaulting_dungeon";
+        expedition.dungeonAssaultCommitted=true;
+        expedition.dungeonAssaultStartDay=day;
+        expedition.dungeonAssaultCompletionDay=operation.assaultCompletionDay;
+        const committedParty=operation.partyId?registry?.parties?.[String(operation.partyId)]:null;
+        if(committedParty){
+          committedParty.worldRaidStatus="assaulting_dungeon";
+          committedParty.dungeonAssaultCommitted=true;
+          committedParty.dungeonAssaultCompletionDay=operation.assaultCompletionDay;
+        }
+        appendHistory(state,{day,type:"dungeon_assault_started",operationId:operation.id,targetSiteId:String(site.id),
+          durationDays,completionDay:operation.assaultCompletionDay,floorCount:floors,battleOutcomeSaved:true});
+        continue;
+      }
+      if(resumingDungeonAssault){
+        operation.assaultCompletedDay=day;
+        delete operation.pendingBattleOutcome;
+        delete operation.waitingForDungeonAssaultOperationId;
+        expedition.dungeonAssaultCommitted=false;
+        delete expedition.dungeonAssaultStartDay;
+        delete expedition.dungeonAssaultCompletionDay;
+        const committedParty=operation.partyId?registry?.parties?.[String(operation.partyId)]:null;
+        if(committedParty){
+          committedParty.dungeonAssaultCommitted=false;
+          delete committedParty.dungeonAssaultCompletionDay;
+        }
+        appendHistory(state,{day,type:"dungeon_assault_completed",operationId:operation.id,targetSiteId:String(site?.id||operation.targetSiteId||""),
+          durationDays:operation.assaultDurationDays,battleOutcomeReused:true});
       }
       if(outcome.battleReport)operation.battleReport=clone(outcome.battleReport);
       if(outcome.attackerRoster&&operation.operationType==="rival_raid"){
@@ -4421,39 +4506,64 @@
     }
     return processed;
   }
-  function syncRivalTerritoryGroupDungeons(world,state,day){
+  const RIVAL_DUNGEON_DEFENSE_BALANCE=Object.freeze({
+    baseTrapsPerFloor:1,tricksterTrapWeight:1.5,mastermindTrapWeight:1.5,
+    ambusherTrapWeight:1.25,lairDefensePerExtraFloor:.03,lairDefenseCap:.30,maxCountedTraps:7
+  });
+  function syncRivalTerritoryGroupDungeons(world,state,day,tiles=[]){
+    const tileById=new Map(list(tiles).map(tile=>[String(tile.id),tile]));
     for(const rival of list(state.rivalDemonLords)){
       if(!rival||["dead","vassalized","surrendered","inactive"].includes(String(rival.status||"active").toLowerCase()))continue;
       const ownedTerritories=new Set(list(rival.territoryIds).map(String));
-      for(const group of list(rival.territoryGroups)){
-        for(const territoryId of list(group.territoryIds).map(String)){
-          const layout=group.dungeonLayouts&&group.dungeonLayouts[territoryId];
-          if(!layout||typeof layout!=="object"||!ownedTerritories.has(territoryId))continue;
-          let site=state.dungeonSites.find(item=>String(item.tileId)===territoryId);
-          if(site&&site.ownerDemonLordId&&String(site.ownerDemonLordId)!==String(rival.id))continue;
-          if(!site){
-            site=registerDungeon(world,{
-              id:"dungeon-"+territoryId,tileId:territoryId,name:"Demon Lord Dungeon",
-              ownerDemonLordId:rival.id,ownerFaction:"chaos",rank:rival.rank||"E",
-              resourceImpact:100,xpZone:true,lootPotential:20,updatedDay:day
-            });
-            site=state.dungeonSites.find(item=>String(item.tileId)===territoryId&&
-              String(item.ownerDemonLordId||"")===String(rival.id))||site;
-          }
-          site.ownerDemonLordId=String(rival.id);
-          site.ownerFaction="chaos";
-          site.territoryGroupId=String(group.id);
-          site.groupOverseerVassalId=group.id==="main"?null:String(group.overseerVassalId||"");
-          site.rooms=clone(list(layout.rooms));
-          site.dungeon=clone(layout);
-          site.trapCount=site.rooms.filter(room=>room&&!room.disabled&&!room.destroyed&&
-            (String(room.template||"").startsWith("trap_")||room.kind==="trap")).length;
-          site.updatedDay=Math.max(1,Math.floor(number(day,1)));
+      const groups=list(rival.territoryGroups);
+      const groupFor=id=>groups.find(group=>list(group.territoryIds).map(String).includes(String(id)))||groups.find(group=>String(group.id)==="main")||null;
+      for(const territoryId of ownedTerritories){
+        const group=groupFor(territoryId);
+        const tile=tileById.get(territoryId)||null;
+        let site=state.dungeonSites.find(item=>String(item.tileId)===territoryId);
+        if(site&&site.ownerDemonLordId&&String(site.ownerDemonLordId)!==String(rival.id))continue;
+        const floors=Math.max(1,Math.floor(number(rival.dungeonFloorCount||rival.dungeon?.estimatedFloorCount||rival.level,1)));
+        const style=String(rival.playstyle?.id||"").toLowerCase();
+        const trapWeight=style==="trickster"?RIVAL_DUNGEON_DEFENSE_BALANCE.tricksterTrapWeight:
+          style==="mastermind"?RIVAL_DUNGEON_DEFENSE_BALANCE.mastermindTrapWeight:
+          style==="ambusher"?RIVAL_DUNGEON_DEFENSE_BALANCE.ambusherTrapWeight:1;
+        const abstractTrapCount=Math.min(RIVAL_DUNGEON_DEFENSE_BALANCE.maxCountedTraps,
+          Math.max(1,Math.ceil(floors*RIVAL_DUNGEON_DEFENSE_BALANCE.baseTrapsPerFloor*trapWeight)));
+        const generated=rival.dungeonLayoutGenerated===true;
+        const trapCount=generated?Math.max(abstractTrapCount,Math.floor(number(rival.dungeonTrapCount))):abstractTrapCount;
+        const metadata={
+          id:site?.id||"dungeon-"+territoryId,tileId:territoryId,name:(rival.name||"Demon Lord")+" Dungeon",
+          ownerDemonLordId:String(rival.id),ownerFaction:"chaos",territoryGroupId:String(group?.id||"main"),
+          groupOverseerVassalId:group?.id==="main"?null:String(group?.overseerVassalId||""),
+          rank:String(rival.rank||"E"),resourceImpact:100,xpZone:true,lootPotential:20,
+          isDemonLordLair:true,dungeonLayoutGenerated:generated,
+          floorCount:Math.max(1,Math.floor(number(rival.dungeonFloorCount||rival.level,1))),
+          estimatedFloorCount:floors,trapCount,
+          lairDefensePercent:Math.min(30,Math.max(0,floors-1)*RIVAL_DUNGEON_DEFENSE_BALANCE.lairDefensePerExtraFloor*100),
+          terrain:String(rival.dungeonTerrain||tile?.terrain||"plains"),
+          updatedDay:Math.max(1,Math.floor(number(day,1)))
+        };
+        if(!site){
+          site=registerDungeon(world,{...metadata,rooms:[],dungeon:null});
+          site=state.dungeonSites.find(item=>String(item.tileId)===territoryId&&String(item.ownerDemonLordId||"")===String(rival.id))||site;
+        }else{
+          site.ownerDemonLordId=metadata.ownerDemonLordId;
+          site.ownerFaction=metadata.ownerFaction;
+          site.territoryGroupId=metadata.territoryGroupId;
+          site.groupOverseerVassalId=metadata.groupOverseerVassalId;
+          site.rank=metadata.rank;
+          site.isDemonLordLair=true;
+          site.dungeonLayoutGenerated=metadata.dungeonLayoutGenerated;
+          site.floorCount=metadata.floorCount;
+          site.estimatedFloorCount=metadata.estimatedFloorCount;
+          site.trapCount=metadata.trapCount;
+          site.lairDefensePercent=metadata.lairDefensePercent;
+          site.terrain=metadata.terrain;
+          site.updatedDay=metadata.updatedDay;
         }
       }
     }
   }
-
   function processDay(world,engineState,tiles,day,options={}){
     const target=Math.max(1,Math.floor(number(day,1))),state=ensure(world,target);
     world.schedulerSeed=Math.max(1,Math.floor(number(options.seed,number(world.seed,1))));
@@ -4466,7 +4576,7 @@
     if(Array.isArray(options.rivalDemonLordIds))
       runtimeOptions.rivalDemonLordIds=[...new Set(options.rivalDemonLordIds.map(String))];
     importDungeonSites(world,engineState,runtimeOptions,target,tiles);
-     syncRivalTerritoryGroupDungeons(world,state,target);
+     syncRivalTerritoryGroupDungeons(world,state,target,tiles);
     const dispatches=[];
     for(let current=state.lastProcessedDay+1;current<=target;current++){
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
@@ -4504,7 +4614,7 @@
     rivalAcceptsDemonLordSurrender,
     processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,processRivalDivineWarCampaigns,processHumanHumanWarDeclarations,declareEligibleVengeanceWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
-    objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
+    objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,dungeonAssaultDurationDays,RIVAL_DUNGEON_DEFENSE_BALANCE,
     countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel,
     markCountryTarget,unmarkCountryTarget,getCountryTargetMarks:(engineState,countryId)=>clone(countryIntelRecord(engineState,countryId)?.targetMarks||[]),
     processGuildWarRecruitmentContracts

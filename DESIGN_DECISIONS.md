@@ -1,3 +1,12 @@
+## World-battle intelligence and witnessed leader reactions — 2026-12-29
+
+- A completed world battle is reported only by a side with surviving witnesses. Human-country reports go to that country's single authoritative ORDER intelligence report/dossier store; the player Demon Lord reports to the existing Demon Lord store; rival Demon Lords report to their own saved simulation intelligence store.
+- World-battle reports use the existing report-ingestion functions and therefore respect the existing Intelligence Sharing and Supplier agreements. They update the owner's existing dossier for the opponent, including the existing `demon_lord_identity` fact when a Demon Lord is personally witnessed. This allows existing country target-mark synchronization and intelligence-driven choices to consume the report.
+- Adventurer party discoveries, local/tactical knowledge, and expedition battle history remain in their existing party/operation records. Guilds and parties do not become new intelligence owners, and no parallel report/dossier history is created.
+- Credible returned battle reports may adjust the existing directional relationship from the receiving national leader to the opposing national leader or Demon Lord. Trust effects are restrained for ordinary battles; Bond changes only for catastrophic loss or leader death. Fear reactions remain directional and use the current Fear store.
+- A country that personally witnesses a Demon Lord always gains Fear toward that Demon Lord, even when the country wins. Casualties and defeat can amplify the reaction. This reflects the world's lack of prior knowledge of Demon Lords and the shock of seeing one directly.
+- This integration does not change the existing world autoresolver, world War Management, formal war/peace records, expedition hostility, battle progression, or save format. It adds no parallel combat, intelligence-owner, or diplomacy system.
+
 ## Country-funded guilds and shared country intelligence — 2026-12-29
 
 - Adventurer guilds are lightweight extensions of their host country and its existing persistent Adventurer parties. They are not independent factions or simulated organizations.

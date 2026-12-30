@@ -463,7 +463,7 @@ test("rival Demon Lords keep their assigned race dormant until level 3",()=>{
   assert.equal(state.player.elementalAffinity,"fire");
 });
 
-test("rival dungeon construction and summoning actions use real engine AP costs",()=>{
+test("rival ordinary strategic actions exclude dungeon construction while summoning and crafting still use real AP costs",()=>{
   const record={
     id:"rival-actions-test",name:"Rival Slime",worldSeed:82,homeTerritoryId:"FR-00003",
     race:"slime",level:1,xp:0,totalXP:0,rank:"E",
@@ -472,15 +472,15 @@ test("rival dungeon construction and summoning actions use real engine AP costs"
   };
   const state=E.createRivalDemonLordState(record,{country:"Test",countryId:"test",lat:0,lng:0});
   const actions=E.getRivalDemonLordAvailableActions(state);
-  const roomAction=actions.find(action=>action.type==="place_room");
-  assert.ok(roomAction,"a valid room should be offered");
-  const beforeRoomAP=state.player.ap;
-  const placed=E.executeRivalDemonLordAction(state,roomAction);
-  assert.equal(beforeRoomAP-state.player.ap,placed.apCost);
-  assert.ok(state.dungeon.rooms.some(room=>room.template===roomAction.roomKey));
+  const prohibited=new Set(["place_room","add_floor","add_condition","configure_lighting"]);
+  assert.equal(actions.some(action=>prohibited.has(action.type)),false,
+    "normal rival strategic cycles must not construct or edit player-facing dungeon geometry");
+  assert.throws(()=>E.executeRivalDemonLordAction(state,{type:"place_room",roomKey:"barracks"}),
+    /cannot construct their player-facing dungeon/,
+    "direct execution cannot bypass the normal-turn construction restriction");
 
-  const summonAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="summon_unit");
-  assert.ok(summonAction,"a race-eligible summon should be offered");
+  const summonAction=actions.find(action=>action.type==="summon_unit");
+  assert.ok(summonAction,"a race-eligible summon should still be offered");
   const beforeSummonAP=state.player.ap;
   const summoned=E.executeRivalDemonLordAction(state,summonAction);
   assert.equal(beforeSummonAP-state.player.ap,summoned.apCost);
