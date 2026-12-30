@@ -2195,6 +2195,8 @@
           attackerName:operation.operationType==="rival_raid"?(state.rivalDemonLords.find(item=>item.id===operation.rivalId)?.name||"Rival Demon Lord"):(attacker.party?.name||"Adventurer Party"),
           attackerCountryId:operation.countryId||attacker.party?.countryId||null,
           attackerCountryName:registry?.countries?.[String(operation.countryId||attacker.party?.countryId||"")]?.name||null,
+          defenderCountryId:defenderActor?.party?.countryId||targetOperation?.countryId||targetExpedition?.countryId||site?.ownerCountryId||null,
+          defenderCountryName:registry?.countries?.[String(defenderActor?.party?.countryId||targetOperation?.countryId||targetExpedition?.countryId||site?.ownerCountryId||"")]?.name||null,
           targetExpeditionId:targetExpeditionId?String(targetExpeditionId):null,
           destinationTileId:expedition.currentTileId||expedition.destinationTileId||operation.destinationTileId||null,
           mission:operation.mission,day,
