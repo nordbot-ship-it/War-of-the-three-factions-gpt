@@ -2248,6 +2248,19 @@
       actions.push({id:"lair_defense",type:"add_condition",conditionKey:key,apCost:def.ap,weight:1,
         preferredFor:["fighter","head_on","general","mastermind"]});
     }
+    const breeding=window.GameBreedingSystem;
+    if(breeding){
+      const foodForecast=breeding.forecastFood(s,window.GameEngine,9);
+      const foodItem=window.GameItemCatalog?.get?.("ration_pack");
+      const foodUnitAP=Math.max(1,Number(foodItem?.apCost)||1);
+      const foodCount=Math.min(99,Math.max(0,Math.ceil(foodForecast.shortfall)),Math.floor(remaining/foodUnitAP));
+      if(foodCount>0)actions.push({id:"food_procurement",type:"purchase_food",itemKey:"ration_pack",count:foodCount,
+        apCost:foodUnitAP*foodCount,weight:2.25,preferredFor:["zerger","general","crafter","fighter","mage"]});
+      const elitePair=breeding.findEliteHybridPair(s,window.GameEngine);
+      if(elitePair&&["fighter","crafter","mage","general","intel_broker"].includes(String(options.playstyleId||""))&&remaining>=1)
+        actions.push({id:"elite_hybrid_breeding",type:"hybrid_gestation",motherRef:elitePair.motherRef,fatherRef:elitePair.fatherRef,
+          parentScore:elitePair.score,apCost:1,weight:1.2,preferredFor:["fighter","crafter","mage","general","intel_broker"]});
+    }
     const groundFloor=s.dungeon.floors.find(item=>item.id===floorId);
     if(groundFloor&&!groundFloor.lightingConfigured&&remaining>=100){
       const targetLightLevel=race==="vampiric"?3:4;
@@ -2322,16 +2335,18 @@
           preferredFor:["intel_broker","mastermind","general"]});
       }
     }
-    return actions.filter(action=>!["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
+    return options.allowDungeonConstruction===true?actions:actions.filter(action=>!["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
   }
-  function executeRivalDemonLordAction(s,action){
+  function executeRivalDemonLordAction(s,action,options={}){
     if(!s?.player||!action?.type)throw new Error("A rival Demon Lord and a valid action are required.");
     if(s.player.isRivalDemonLord)activateRivalAssignedDemonLordRace(s);
-    if(["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")))
+    if(["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||""))&&options.allowDungeonConstruction!==true)
       throw new Error("Rival Demon Lords cannot construct their player-facing dungeon during ordinary strategic turns.");
     const before=Math.max(0,Number(s.player.ap)||0);let result=null;
     if(action.type==="place_room")result=placeRoom(s,action.floorId||"floor-1",action.roomKey,action.x,action.y);
     else if(action.type==="summon_unit")result=summonUnit(s,action.unitKey,action.count,action.position);
+    else if(action.type==="purchase_food")result=purchaseFoodItems(s,Math.max(1,Math.floor(Number(action.count)||1)));
+    else if(action.type==="hybrid_gestation"){result=window.GameBreedingSystem?.startHybridGestation?.(s,action.motherRef,action.fatherRef,window.GameEngine);spendAP(s,Math.max(1,Math.floor(Number(action.apCost)||1)));}
     else if(action.type==="craft_item")result=craftItem(s,action.recipeKey,action.count);
     else if(action.type==="craft_currency")result=craftItem(s,action.recipeKey,action.count);
     else if(action.type==="craft_and_equip"){
@@ -7344,12 +7359,13 @@ function blockRatingFor(unit,category="melee") {
     return facts;
   }
   function finishDemonLordIntelOperation(s,operation){
-    const root=ensureIntelligenceSystems(s),v=releaseIntelOperationVassal(s,operation),vassalKnowledge=knowledgeRankIndex(v),demonLordKnowledge=knowledgeRankIndex(s.player),observerKnowledge=Math.round((vassalKnowledge+demonLordKnowledge)/2),targetKnowledge=demonLordIntelTargetKnowledgeIndex(s,operation),knowledge=intelligenceKnowledgeOutcome(observerKnowledge,targetKnowledge,operation.durationDays),protection=operation.targetType==="country"?Math.max(0,Number(ensureCountryCounterIntelligence(s,operation.targetId).informationProtection)||0):0,level=knowledge.intelligenceLevel,confidence=knowledge.confidence,facts=applyIntelligenceProtectionToFacts(collectDemonLordTargetFacts(s,operation,level,confidence),protection);
+    const root=ensureIntelligenceSystems(s),v=releaseIntelOperationVassal(s,operation),vassalKnowledge=knowledgeRankIndex(v),demonLordKnowledge=knowledgeRankIndex(s.player),observerKnowledge=Math.round((vassalKnowledge+demonLordKnowledge)/2),targetKnowledge=demonLordIntelTargetKnowledgeIndex(s,operation),knowledge=intelligenceKnowledgeOutcome(observerKnowledge,targetKnowledge,operation.durationDays),protection=operation.targetType==="country"?Math.max(0,Number(ensureCountryCounterIntelligence(s,operation.targetId).informationProtection)||0):0,level=knowledge.intelligenceLevel,confidence=knowledge.confidence,collectedFacts=collectDemonLordTargetFacts(s,operation,level,confidence);if(window.GameBreedingSystem?.addPrisonerIntelFacts)collectedFacts.push(...window.GameBreedingSystem.addPrisonerIntelFacts(s,operation));const facts=applyIntelligenceProtectionToFacts(collectedFacts,protection);
     const detection=operation.targetType==="country"&&(operation.disguiseAsHuman===true||operation.method==="infiltration"||operation.method==="informant")?resolveCounterIntelligenceDetection(s,{attackerType:"demonLord",defenderType:"country",defenderId:operation.targetId,agent:v,operation:{...operation,agentIntelFacts:facts},random:operation.detectionRandom}):null;
     if(detection)operation.counterIntelResolution=clone(detection);
     const summary=operation.actorName+" returned from a "+operation.durationDays+"-day "+operation.method+" expedition to "+operation.targetName+". The report contains "+facts.length+" observed fact(s); unvisited or unidentified details remain unknown."+(detection&&detection.outcome!=="Unknown"?" Counter-intelligence outcome: "+detection.outcome+".":"");
     const report=addDemonLordIntelReport(s,{type:"field_survey",title:operation.targetName+" field report",summary,source:operation.actorName,sourceType:"vassal expedition",confidence,verified:false,intelligenceLevel:level,observerKnowledgeRank:knowledge.observerKnowledgeRank,targetKnowledgeRank:knowledge.targetKnowledgeRank,knowledgeAdvantage:knowledge.knowledgeAdvantage,targetType:operation.targetType,targetId:operation.targetId,facts,staleAfterTurns:Math.max(12,operation.durationDays*9)});
-    const dossierType=operation.targetType==="dungeon"?"dungeons":operation.targetType==="party"?"parties":operation.targetType==="guild"?"guilds":"countries",dossier=root.demonLord.dossiers[dossierType],key=operation.targetId;
+    if(["prisoner","missing_adventurer"].includes(operation.targetType)&&window.GameBreedingSystem?.discoverForcedBreedingForDemonLord)window.GameBreedingSystem.discoverForcedBreedingForDemonLord(s,s.player?.id||"player",operation.targetId,window.GameEngine);
+    const dossierType=operation.targetType==="dungeon"?"dungeons":operation.targetType==="party"?"parties":operation.targetType==="guild"?"guilds":["prisoner","missing_adventurer"].includes(operation.targetType)?"prisoners":"countries",dossier=root.demonLord.dossiers[dossierType]||(root.demonLord.dossiers[dossierType]={}),key=operation.targetId;
     if(!dossier[key])dossier[key]={id:key,name:operation.targetName,level:0,facts:[],lastUpdatedTurn:s.meta.turn};
     const entry=dossier[key];entry.level=Math.max(Number(entry.level)||0,level);entry.confidence=confidence;entry.lastUpdatedTurn=s.meta.turn;entry.facts.push(...facts);
     if(!facts.length)entry.facts.push({key:"survey",value:summary,source:operation.actorName,turn:s.meta.turn,confidence,verified:false});
