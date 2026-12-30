@@ -38,10 +38,11 @@
 - `skill-system.js`: change Long Haochen's starting class metadata from E-rank `story_knight` to C-rank canonical `knight`.
 - `engine.js`: spawn Long Haochen through the canonical `knight` class at C rank.
 - `class-skill-profiles.js`: remove the `story_knight` profile/row and update the extension's exact runtime count to 272.
+- `class-catalogue.js`: update the loader's post-extension count validation and failure message to require exactly 272 rows.
 - `tests/story-character-roster.test.cjs`: assert Long Haochen starts as canonical C-rank Knight and update the runtime catalogue/story-only row counts.
 - `tests/class-skill-design.test.cjs`: update 273-to-272 catalogue assertions; assert only The Weakest Hunter is story-only and the canonical Knight remains C-rank.
 - `tests/world-autoresolve.test.cjs`: add explicit first-year protection coverage for all eight actual registered story keys; retain existing boundary, ordinary named Adventurer, and tactical-death regressions.
-- `dev.html`: bump cache keys for the modified runtime scripts so the browser loads the corrected class metadata and spawn behavior.
+- `dev.html`: bump cache keys for the modified runtime scripts and catalogue loader so the browser loads the corrected class metadata and spawn behavior.
 - `SYSTEMS.md` and `DESIGN_DECISIONS.md`: document the C-rank Knight correction and the exact eight-character protected roster, superseding the earlier E-rank `story_knight` decision.
 - `IMPLEMENTATION_LOG.md`: record the final changed files and only the validation results actually observed.
 
