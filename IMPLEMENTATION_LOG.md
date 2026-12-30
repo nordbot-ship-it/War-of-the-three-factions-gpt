@@ -2695,3 +2695,48 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 - No gameplay implementation was attempted, no automated tests were run, and no save state/schema was changed.
 - The repo's earlier intelligence-market scope exclusions remain historical scope boundaries for that earlier task; this new, separate user-approved task is documented here.
 - Any gameplay implementation must be proposed with exact source/test files, balance constants, behavior, validation plan, and save impact; then implemented on a separate PR branch. Do not merge without a separate user instruction.
+
+
+---
+
+## 2026-12-30 — Implement strategic counter-intelligence, covert agent actions, and misinformation on PR #61
+
+**Status:** Gameplay implementation in progress; PR remains draft and unmerged. Do not mark complete until CI is green on the latest PR head and the rival-target exposure persistence boundary is verified.
+**Branch:** `docs/counter-intelligence-implementation-guide-20261230`.
+**Base:** Current `main` at `0b68da648f0244f3d1ed04d1e9b54818abab563e` was merged into this branch before source changes. The branch must remain based on latest `main`; it is currently not behind main (re-check before merge).
+
+### Source and test files changed
+
+- `engine.js`: counter-intelligence aggregate/profiles; humanoid disguise validation; detection outcomes and one-roll probability curve; human Day-61 gate; Demon Lord day-one operations; guild-funded jobs; capture/execution/interrogation/release/turning; double-agent and Vassal conversion restrictions; misinformation dispatch/detection/interception/report/dossier writes; fact-sensitivity information protection; global turn completion wiring; rival AI CI and misinformation actions.
+- `data/monster_catalogue.js`: Vampiric Demon Lord receives +2 effective Knowledge rank steps in the canonical racial bonus profile, preserving conditional Body/Magic effects.
+- `dev.html`: Demon Lord and national CI/misinformation panels, exposure/custody controls, normal Adventurer target selector including Demon Lord, hidden employer display until attribution, and disabled Day-1–60 human CI/misinformation controls.
+- `index.html`: embedded development UI cache refresh.
+- `tests/counter-intelligence.test.cjs`: opening-period, scouting, mission, anatomy, probability, capture/interrogation/release, double-agent, misinformation, protection, and Vampiric-rank regressions.
+- `tests/player-character-creation.test.cjs`: embedded UI cache-version assertion updated.
+- `.github/workflows/tactical-skill-ai.yml`: include the new focused counter-intelligence test file in CI.
+
+### Core behavior implemented
+
+- Human/ORDER ordinary scouting/investigation remains open from Day 1. Only national counter-intelligence jobs/assignments and human misinformation are prohibited through Day 60 and unlock Day 61. Demon Lord CI operates from Day 1.
+- Human-disguise Vassal infiltration is blocked unless both canonical humanoid and weapon-capable flags are true. Human Vassals need no human disguise covering; non-human humanoid infiltrators need a valid head covering. Dark Elf remains the universally available qualifying fallback.
+- The opposed roll uses five capability pairs, a centralized weighted score and the neutral/agent-advantage/defender-advantage probability distributions recorded in the guide.
+- Human CI strength is a country-wide aggregate of currently active guild-funded Adventurer parties, their Knowledge/rank/investment and completed CI experience. There is no tile-level tracking or progressive exposure history.
+- Mission costs/rewards, action odds and fact sensitivity tiers are specified in guide Section 15.
+- Capture/execution/interrogation/double-agent turning are attempts. Interrogation reveals agent-held facts only when Knowledge depth permits. Human countries cannot turn Vassals; Demon Lords may Vassalize only a human double agent with available capacity. Neutral cooperation remains a separate low-probability route.
+- A human turned by a country remains active in the original Adventurer party with a hidden double-agent flag. Detection can identify that member in a later party operation; capture removes them from the party, and Vassal conversion completes the transfer.
+- Misinformation is subject to the same detection roll. A Network Exposed result intercepts the mission before the false claim is delivered. Other outcomes deliver a false, sourced, unverified claim into the recipient's existing report and relevant dossier. Verified source facts are not overwritten.
+- Vampiric's implemented +2 effective Knowledge rank steps preserve its existing conditional Body/Magic race effects and exceed Elf's +1 Knowledge modifier.
+
+### Save/compatibility impact
+
+All additions are optional/additive fields in existing country/Demon Lord intelligence owners, timed operations, and character/Vassal records. No database, object-store namespace, schema/version, IndexedDB/cloud protocol, save migration, or destructive conversion was introduced. No tile-level state or new intelligence database was introduced.
+
+### CI status at log update
+
+- Earlier full-suite runs passed before the most recent agent-lifecycle, misinformation interception, and fact-protection edits; those runs do not certify the current head.
+- CI runs on intermediate commits exposed syntax, test-fixture, UI cache and rival-action scope issues; fixes were committed. The latest workflow must be checked and any remaining failures fixed before marking complete.
+- Do not set the PR ready for review or merge merely because an earlier intermediate run passed.
+
+### Remaining integration check
+
+For a foreign rival Demon Lord reached through an external target snapshot, the opposed detection calculation can read that target's provided defensive profile. Verify that exposure outcomes are copied back into the foreign rival's unified record via the actual rival simulation persistence bridge before declaring cross-Lord exposure persistence complete. The user must not be told this boundary is complete until tested.
