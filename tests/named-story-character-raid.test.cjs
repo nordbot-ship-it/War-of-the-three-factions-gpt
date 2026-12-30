@@ -182,8 +182,6 @@ test("the hostile test raid enters combat with only the eight story-character sn
   E.startCombat(state, "Named Story Character Test Raid", {
     adventurers: snapshots,
     partySize: snapshots.length,
-    divineWar: true,
-    ignoreDungeonInvaderRestrictions: true
   });
 
   assert.equal(state.combat.active, true);
@@ -199,12 +197,42 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   const engineSource = fs.readFileSync(require.resolve("../engine.js"), "utf8");
   const indexSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
 
-  assert.match(devSource, /named-story-character-roster\.js\?v=story-character-raid-20261230-1/);
+  assert.match(devSource, /named-story-character-roster\.js\?v=raid-cap-fix-20261230-1/);
   assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
   assert.match(devSource, /getAllNamedTestCharacters\(\)/);
   assert.match(devSource, /setAllNamedTestCharacterLevels/);
   assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/i);
-  assert.match(engineSource, /if\(!Array\.isArray\(options\.adventurers\)\|\|options\.adventurers\.length===0\)\{/);
-  assert.match(indexSource, /dev\.html\?v=story-character-raid-20261230-1/);
+  assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
+  assert.match(engineSource, /const configuredPartyLimit=hasTwelveInvaderLimit\?12:100/);
+  assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
+  assert.match(indexSource, /dev\.html\?v=raid-cap-fix-20261230-1/);
+});
+
+
+test("Limited Incursion caps ordinary and explicitly supplied hostile raids at twelve", () => {
+  const state = createState();
+  state.dungeon.conditions = [{ id: "limited-incursion", key: "invader_limit_12" }];
+  E.startCombat(state, "Limited Incursion Generic Raid");
+  assert.equal(state.combat.enemies.length, 12);
+
+  const namedState = initializeWorld();
+  namedState.dungeon.conditions = [{ id: "limited-incursion", key: "invader_limit_12" }];
+  const registry = namedState.world.order.namedAdventurers;
+  const snapshots = rosterResolver.createRaidSnapshots(registry, 50);
+  const oversizedRoster = [...snapshots, ...snapshots.map((character, index) => ({ ...character, id: character.id + "-extra-" + index }))];
+  E.startCombat(namedState, "Limited Incursion Custom Raid", {
+    adventurers: oversizedRoster,
+    partySize: oversizedRoster.length,
+    divineWar: true,
+    ignoreDungeonInvaderRestrictions: true
+  });
+  assert.equal(namedState.combat.enemies.length, 12);
+  assert.equal(namedState.combat.enemies.filter(character => character.storyCharacterKey).length, 12);
+});
+
+test("an explicitly supplied empty story roster fails instead of silently creating generic enemies", () => {
+  const state = createState();
+  assert.throws(() => E.startCombat(state, "Empty Story Raid", { adventurers: [], partySize: 8 }), /roster is empty/i);
+  assert.equal(state.combat?.active, undefined);
 });
