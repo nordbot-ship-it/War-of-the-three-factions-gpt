@@ -2245,6 +2245,11 @@
       }
       if(!resumingDungeonAssault){
       }
+      if(!outcome||typeof outcome!=="object"||typeof outcome.success!=="boolean"){
+        operation.autoResolveError="The tactical autoresolver returned no valid outcome.";
+        appendHistory(state,{day,type:"battle_resolve_failed",operationId:operation.id,error:operation.autoResolveError});
+        continue;
+      }
       if(!resumingDungeonAssault&&isAutonomousDungeonBattle(operation,targetKind,site,options)){
         const floors=Math.max(1,Math.floor(number(site.floorCount||site.estimatedFloorCount,number(site.ownerDemonLordLevel,1))));
         const durationDays=dungeonAssaultDurationDays(floors);
@@ -2270,11 +2275,6 @@
         appendHistory(state,{day,type:"dungeon_assault_started",operationId:operation.id,
           targetSiteId:String(site.id),durationDays,completionDay:operation.assaultCompletionDay,
           floorCount:floors,battleOutcomeSaved:true});
-        continue;
-      }
-      if(!outcome||typeof outcome!=="object"||typeof outcome.success!=="boolean"){
-        operation.autoResolveError="The tactical autoresolver returned no valid outcome.";
-        appendHistory(state,{day,type:"battle_resolve_failed",operationId:operation.id,error:operation.autoResolveError});
         continue;
       }
       if(resumingDungeonAssault){

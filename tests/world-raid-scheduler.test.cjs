@@ -2512,3 +2512,13 @@ test("autobattle scheduler restores an escaped registered story Adventurer as al
   assert.equal(state.pendingOperations["story-escape-op-a"].status, "resolved");
   assert.equal(state.pendingOperations["story-escape-op-b"].status, "resolved");
 });
+
+
+test("autonomous dungeon assault duration is 7 days for one floor and scales to a 30-day cap",()=>{
+ assert.equal(Scheduler.dungeonAssaultDurationDays(1),7);
+ assert.equal(Scheduler.dungeonAssaultDurationDays(2),8);
+ assert.equal(Scheduler.dungeonAssaultDurationDays(10),16);
+ assert.equal(Scheduler.dungeonAssaultDurationDays(24),30);
+ assert.equal(Scheduler.dungeonAssaultDurationDays(100),30);
+ assert.equal(Scheduler.dungeonAssaultDurationDays(0),7);
+});
