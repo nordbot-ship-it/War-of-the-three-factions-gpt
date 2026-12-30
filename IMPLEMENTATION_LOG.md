@@ -2816,4 +2816,4 @@ The existing combat code already gives `uncaring` creatures special handling: it
 No save-format/schema version, migration, persistence, or ordinary progression changes. Existing summoned Slime records retain their saved personality; newly summoned Slimes receive the corrected personality from the catalogue.
 
 ### Merge status
-PR #65 remains open and unmerged pending successful validation.
+PR #65 was merged into `main` on 2026-12-30 as merge commit `a6a1b613bb8c93d922649b64b9d9a8de3a90d422`. Pre-merge CI run [52843730112](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52843730112) passed both syntax checks and all 716 tests (0 failures).
