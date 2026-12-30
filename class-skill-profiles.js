@@ -5449,7 +5449,7 @@
     playstyle:classPlaystyleFromTheme({...weakestHunterProfile,id:"the_weakest_hunter"}),
     skill_preferences:{...weakestHunterProfile.prefs}
   };
-remove story Knight profile and row  const storyOnlyRows = [weakestHunterRow];
+  const storyOnlyRows = [weakestHunterRow];
   const extensionRows = [...approvedSRankRows,...storyOnlyRows];
 
   const approvedSRankIds = new Set(approvedSRankRows.map(row=>row.id));
