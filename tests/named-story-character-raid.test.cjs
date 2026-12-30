@@ -200,7 +200,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   const indexSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
 
   assert.match(devSource, /named-story-character-roster\.js\?v=story-character-raid-20261230-1/);
-  assert.match(devSource, /GameNamedStoryCharacterRoster\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
+  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
   assert.match(devSource, /getAllNamedTestCharacters\(\)/);
   assert.match(devSource, /setAllNamedTestCharacterLevels/);
