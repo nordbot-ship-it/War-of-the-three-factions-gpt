@@ -77,6 +77,50 @@ test("Demon Lord AP maximum excludes the starting territory and nine-turn budget
     ["A1","A2","A3","B1","B2","B3","C1","C2","C3"]);
   assert.equal(Simulation.getScheduledCohortForTurn(10),"A1");
 });
+test("hybrid gestation reserves AP from a rival's nine-turn strategic cycle",async()=>{
+ const lord={id:"dl-breeding-ap",level:1,territoryCount:1,territoryIds:["FR-1"],
+  territoryGroups:[{id:"main",territoryIds:["FR-1"],vassalIds:[]}],
+  ap:{},scheduler:{},dungeon:{constructionSkipsPending:0,constructionSkipsConsumed:0,constructionAPCredit:0},
+  playstyle:{id:"fighter"},nationalLeadership:{traits:{ambition:50,pragmatism:50}}};
+ let providerRemainingAP=null,breedingCalls=0;
+ const result=await Simulation.runLordStrategicCycle(lord,{
+  day:1,globalTurn:1,subCohortId:"A1",
+  processBreedingCycle:async(record,cycle)=>{
+   breedingCalls++;assert.equal(cycle.cycleEndTurn-cycle.cycleStartTurn+1,9);
+   assert.equal(cycle.maximumAP,100);
+   return {apReserved:100};
+  },
+  getAvailableActions:(record,context)=>{
+   providerRemainingAP=context.remainingAP;
+   return [{id:"consume-rest",apCost:800}];
+  },
+  executeAction:(record,action)=>({success:true,apCost:action.apCost,event:"spent remaining AP"})
+ });
+ assert.equal(breedingCalls,1);
+ assert.equal(providerRemainingAP,800);
+ assert.equal(result.actionsTaken,1);
+ assert.ok(result.history.some(item=>item.id==="hybrid_breeding_ap_reservation"&&item.apCost===100));
+ assert.equal(result.remainingAPDiscarded,0);
+});
+
+test("hybrid gestation also reserves AP during rival construction-skip cycles",async()=>{
+ const lord={id:"dl-breeding-construction-skip",level:1,territoryCount:1,territoryIds:["FR-2"],
+  territoryGroups:[{id:"main",territoryIds:["FR-2"],vassalIds:[]}],
+  ap:{},scheduler:{},dungeon:{constructionSkipsPending:1,constructionSkipsConsumed:0,constructionAPCredit:0},
+  playstyle:{id:"zerger"},nationalLeadership:{traits:{ambition:50,pragmatism:50}}};
+ let calls=0;
+ const result=await Simulation.runLordStrategicCycle(lord,{
+  day:1,globalTurn:1,subCohortId:"A1",
+  processBreedingCycle:async()=>{calls++;return {apReserved:100};}
+ });
+ assert.equal(calls,1);
+ assert.equal(result.constructionSkip,true);
+ assert.equal(result.breedingAPReserved,100);
+ assert.equal(result.constructionAPAdded,800);
+ assert.equal(lord.dungeon.constructionAPCredit,800);
+ assert.ok(lord.scheduler.lastSimulationHistory.some(item=>item.id==="hybrid_breeding_ap_reservation"));
+});
+
 test("territory-group AP efficiency halves the full nominal pool for each separated group",()=>{
   assert.equal(Simulation.territoryGroupAPMultiplier(1),1);
   assert.equal(Simulation.territoryGroupAPMultiplier(2),0.5);
