@@ -1,3 +1,27 @@
+## Current task — Restore Uncaring Slime combat personality (2026-12-30)
+
+**Status:** Approved for implementation in this conversation; being fixed on the existing PR #65 branch.
+**Baseline:** PR #65 head `5bc68c15ae539d070adc37534030594c6176d3f1`.
+**Authorization:** User approved the proposed correction after CI failed the existing Uncaring Slime Devour preference test.
+
+### Confirmed requirements
+1. Slime creatures must use the `uncaring` personality assumed by the existing Uncaring Slime combat behavior and regression tests.
+2. Uncaring Slimes must ignore fear and retreat behavior and must not spend turns on support skills when an available feeding skill (such as Devour) can target prey in range.
+3. Keep the existing tactical skill-selection rules for other creature personalities unchanged.
+4. Do not change save formats, schema versions, migrations, persistence, or unrelated progression/gameplay systems.
+
+### Acceptance criteria
+- Newly summoned Slimes have `personality === "uncaring"`.
+- Regression tests explicitly assert the personality, and verify Devour is selected while Regenerate is not used when both are unlocked and prey is in range.
+- Existing Uncaring Slime fear/retreat tests continue to pass.
+- Run the focused creature-evolution tests, syntax checks, and full configured CI suite.
+- No save/schema/migration changes.
+
+### Planned files
+- `data/monster_catalogue.js`: declare the Slime's intended `uncaring` personality in its authoritative unit definition.
+- `tests/creature-evolution.test.cjs`: assert the Slime personality in the relevant uncaring-behavior tests and retain the Devour-versus-Regenerate regression.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: record scope, implementation, validation, and PR status.
+
 ## Current task — Named-character portrait rendering (2026-12-29)
 
 **Status:** Approved for implementation in this conversation.
