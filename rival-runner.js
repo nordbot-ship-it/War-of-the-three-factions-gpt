@@ -1002,13 +1002,16 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      }
     }
     for(let turn=firstTurn;turn<=lastTurn;turn++){
-     sim.meta.turn=turn;sim.meta.day=Math.max(1,Math.ceil(turn/3));
+     sim.meta.turn=Math.max(0,turn-1);sim.meta.day=Math.max(1,Math.ceil(sim.meta.turn/3));
+     sim.player.ap=sim.player.apMax;
      const gestations=breeding.ensureBreedingState(sim).gestations.filter(item=>item?.status==="gestating");
      apReserved+=breeding.calculateHybridApCommitment(sim.player.apMax,gestations).ap;
-     breeding.processTurn(sim,engine,{turn,chargeAP:false});
+     // Use the same world-turn lifecycle as a player Demon Lord so rival rescue
+     // expeditions, cell progress, food, healing, and gestation all advance together.
+     engine.endTurn(sim);
      turnsProcessed++;
     }
-    sim.meta.turn=Math.max(1,Math.floor(Number(cycle.cycleStartTurn)||1));
+    sim.meta.turn=Math.max(1,Math.floor(Number(cycle.cycleEndTurn)||lastTurn));
     sim.meta.day=Math.max(1,Math.ceil(sim.meta.turn/3));
     syncRivalDemonLordRecordFromState(lord,sim,true);
     return {apReserved,turnsProcessed,activeGestations:breeding.ensureBreedingState(sim).gestations.filter(item=>item.status==="gestating").length};
