@@ -197,18 +197,74 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   const engineSource = fs.readFileSync(require.resolve("../engine.js"), "utf8");
   const indexSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
 
-  assert.match(devSource, /named-story-character-roster\.js\?v=raid-cap-fix-20261230-1/);
+  assert.match(devSource, /named-story-character-roster\.js\?v=adventurer-progression-20261230-1/);
   assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
   assert.match(devSource, /getAllNamedTestCharacters\(\)/);
   assert.match(devSource, /setAllNamedTestCharacterLevels/);
+  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.applyTestLevel\(character,level\)/);
+  assert.match(devSource, /debugNamedCharacterLevel=null/);
+  assert.match(devSource, /Class: '\+esc\(className\)/);
   assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/i);
   assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
   assert.match(engineSource, /const configuredPartyLimit=hasTwelveInvaderLimit\?12:100/);
   assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
-  assert.match(indexSource, /dev\.html\?v=raid-cap-fix-20261230-1/);
+  assert.match(indexSource, /dev\.html\?v=adventurer-diplomacy-search-20261230-1/);
 });
 
+
+
+
+test("TEST level presets synchronize class progression, milestones, and story specialization", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const vlad = registry.adventurers[registry.storyCharacters.vlad_soara];
+  const progression = { skillSystem: window.GameSkillSystem, catalogue: window.GameSkillCatalogue };
+
+  rosterResolver.applyTestLevel(vlad, 50, progression);
+  assert.equal(vlad.level, 50);
+  assert.equal(vlad.characterLevel, 50);
+  assert.equal(vlad.classProgression.characterLevel, 50);
+  assert.equal(vlad.classProgression.currentClassId, "aura_knight",
+    "Vlad's normal level-50 story promotion should execute through the existing skill progression system");
+  assert.equal(vlad.className, "Aura Knight");
+  assert.ok(vlad.classProgression.unlockedSkills.length > 0);
+  assert.ok(vlad.classProgression.unlockedPassives.length > 0);
+
+  rosterResolver.applyTestLevel(vlad, 100, progression);
+  assert.equal(vlad.level, 100);
+  assert.equal(vlad.characterLevel, 100);
+  assert.equal(vlad.classProgression.characterLevel, 100);
+  assert.equal(vlad.classProgression.currentClassLevel, 50,
+    "a specialized class uses its post-specialization class-level track");
+  assert.ok(vlad.classProgression.unlockedSkills.length >= 1);
+
+  rosterResolver.applyTestLevel(vlad, 1, progression);
+  assert.equal(vlad.level, 1);
+  assert.equal(vlad.characterLevel, 1);
+  assert.equal(vlad.classProgression.characterLevel, 1);
+  assert.equal(vlad.classProgression.currentClassLevel, 1);
+});
+
+test("XP-levelled story characters keep their earned level in the next combat snapshot", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const vlad = registry.adventurers[registry.storyCharacters.vlad_soara];
+
+  const earned = E.grantCharacterXP(vlad, 1000000, { type: "adventurer" });
+  assert.ok(earned.level > 1, "the XP award should actually level the persistent character");
+
+  const snapshots = rosterResolver.createRaidSnapshots(registry, null, {
+    skillSystem: window.GameSkillSystem,
+    catalogue: window.GameSkillCatalogue
+  });
+  const snapshot = snapshots.find(character => character.storyCharacterKey === "vlad_soara");
+  assert.ok(snapshot);
+  assert.equal(snapshot.level, vlad.level);
+  assert.equal(snapshot.characterLevel, vlad.level);
+  assert.equal(snapshot.classProgression.characterLevel, vlad.level);
+  assert.equal(snapshot.classProgression.currentClassId, vlad.classProgression.currentClassId);
+});
 
 test("Limited Incursion caps ordinary and explicitly supplied hostile raids at twelve", () => {
   const state = createState();
