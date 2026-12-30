@@ -1,38 +1,44 @@
-## 2026-12-30 — Creature breeding and hybrid Vassals (implementation in progress)
+## 2026-12-30 — Creature breeding, hybrid Vassals, and forced-breeding rescue (implementation integrated; validation pending)
 
-**Status:** Approved; feature branch `feature/creature-breeding-hybrid-vassals`. Do not merge until gameplay implementation and validation are complete.
-**Baseline:** latest verified `main` commit `ff6a166b2817a01b775714fc708d1f929ccdc757`.
-**Requirements-first specification:** The new top section of `IMPLEMENTATION_SPEC.md`, “Creature breeding, hybrid Vassals, and forced-breeding rescue operations”.
-**User authorization:** User explicitly requested implementation on a PR branch, not main, and a standalone guide that enables a future AI agent to implement/maintain the feature without chat history.
-**Documentation committed first:** `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` have been updated on this branch before gameplay-source changes. The implementation is not yet complete; do not treat the specification as proof that runtime behavior exists.
+**Status:** User-approved implementation on feature/creature-breeding-hybrid-vassals. Keep PR #63 in draft until the full configured tests pass. Do not merge or modify main.
+**Latest-main baseline:** ff6a166b2817a01b775714fc708d1f929ccdc757. The feature branch's changed files have been reapplied to this latest main snapshot; the branch must retain this commit as an ancestor before PR review.
+**Requirements-first source:** The complete standalone contract at the top of IMPLEMENTATION_SPEC.md, preserved above the latest-main spec content.
+**Save compatibility:** No save schema/version bump, migration, IndexedDB version, cloud-save protocol, or parallel storage system was introduced. Breeding records are additive fields under the existing state.world, with parent/unit/Vassal metadata on existing records.
 
-### Confirmed implementation requirements
-- Breeding Chambers breed normal stacks without gender; Monster Dens are housing-only with 20 size-capacity. Max creature size is 10.
-- Normal breeding output is level 1, size/race interval based, quantity randomized, and food-efficient. Reuse the existing food check. Player food is consumed each turn; no food means no normal offspring and the timer resets.
-- Hybrid breeding requires male/female individual parents, allows every race combination, supports Demon Lord × Vassal and Vassal × Vassal as well as captured parent combinations, and automatically creates a Vassal beyond the normal cap.
-- Mother's race and physical baseline (size, movement speed) are inherited; display race as Mother • Father. Per-stat rank takes the better parent rank; half of each parent's skill pool is inherited as potential.
-- Size-1 Human × Human hybrid baseline is 270 turns. Racial modifiers: Human 0, Slime −30, Fairy −15, Elf +15, Dwarf +15, Beast +45, Vampiric +45, Oni +30, Demonic +30, Fallen Angel +80, Dragon +120 per Dragon parent. Initial size formula and examples are in the spec.
-- Hybrid food is expensive and consumed throughout gestation. AP cost per process is 20% maximum AP if Demon Lord is a parent, 10% for Vassal × Vassal; additive, maximum five concurrent gestations. Gestating Vassals cannot raid or run intelligence missions.
-- Rescue cancels gestation. Forced-breeding discovery applies major threat/relationship penalties through existing intelligence ownership. Only human-country discovery of a forcibly bred human creates an urgent, high-reward captive-rescue mission with high-ranking party priority and automatic high-level assignment if needed.
-- Zerger AI emphasizes Breeding Chambers, Monster Dens and food; elite AI seeks high-tier breeding stock. AI forecasts and purchases food during its decision turn.
-- No save schema/version migration, parallel intelligence, Vassal, food, mission or rescue systems.
+### Runtime implementation now present
 
-### Documentation changes completed
-- `IMPLEMENTATION_SPEC.md`: complete standalone requirements, formulas, AI behavior, rescue/intelligence behavior, acceptance criteria and implementation order.
-- `SYSTEMS.md`: standalone system guide.
-- `DESIGN_DECISIONS.md`: confirmed lasting design rules.
+- breeding-system.js now contains both shared formulas and the turn lifecycle:
+  - Normal, genderless breeding for stacks assigned to existing Breeding Chambers.
+  - Size-led fixed intervals, species interval modifiers, randomized litter sizes, level-1 offspring, and modest size/litter Food costs.
+  - Existing Food-category inventory is the source of truth. Normal breeding resets its due timer if food is unavailable; hybrid gestation preserves progress while food-starved.
+  - Monster Dens are housing-only and provide 20 size-capacity per tile. Offspring require available capacity and a free floor tile before they are created.
+  - Hybrid parents may be the Demon Lord, Vassals, prisoners, or individually captured creatures. Parent gender must be one Male and one Female; there are no race compatibility restrictions.
+  - Maternal race/physical baseline, better parental stat ranks, deterministic half-pool skill potential from each parent, Mother • Father identity, level-1 birth, and Vassal registration are snapshotted through conception.
+  - The hybrid-only Vassal capacity override is explicit; ordinary Vassal recruitment continues to enforce its normal cap.
+  - Five concurrent gestations maximum; 20% maximum AP per turn when the Demon Lord is a parent and 10% for Vassal × Vassal; both parents are locked against reuse while gestating.
+  - Forced-breeding incidents remain hidden until discovery. Existing ORDER country reports and Demon Lord prisoner dossiers are used for discovery, threat/relationship/fear consequences, and one-time incident tracking.
+  - Human-country discovery of a human captive creates a single urgent country rescue quest. The existing Adventurer intelligence, party roster, rescue_captive raid, Prison Cell rescue processor, country treasury, and Guild treasury are reused. Eligible high-rank parties are selected and rescue dispatch is retried through the same raid entry point.
+- engine.js connects the lifecycle to the normal world turn, shared Food availability/consumption, hybrid Vassal creation, Vassal deployment/release/intelligence locks, the existing rescue processor and reward path, country/Demon Lord intelligence, and rival AI actions.
+- dev.html loads the rules module before the engine; the Units screen has stack/chamber/housing controls and hybrid parent/gestation controls. Intelligence screens expose prisoner targets and urgent rescue operations.
+- demon-lord-simulation.js reserves hybrid AP from the rival Lord's nine-global-turn cohort budget, including construction-skip cycles. Zerger strategic preferences now include food procurement, housing, and breeding.
+- rival-runner.js hydrates/persists Food items through the existing inventory record, assigns Zerger stacks across available Breeding Chambers, and advances each rival simulation through the same engine endTurn lifecycle for all nine global turns, so Food, gestation, AP, and rescue combat progress are processed together.
+- Zerger dungeon generation is weighted toward multiple Breeding Chambers and Monster Dens.
 
-### Runtime implementation completed so far (partial)
+### Regression coverage added to CI
 
-- Added `breeding-system.js` as a shared deterministic rules module for hybrid gestation, broad-race modifiers, size scaling, normal breeding intervals, litter rolls, food-cost calculations, Monster Den capacity, hybrid AP commitment and Mother • Father race labels.
-- Initial gestation modifiers: Human 0, Slime −30, Fairy −15, Elf +15, Dwarf +15, Beast +45, Vampiric +45, Oni +30, Demonic +30, Fallen Angel +80, Dragon +120 per parent. Size-1 Human × Human = 270 turns; size-10 Dragon × Human = 570; size-10 Dragon × Dragon = 690.
-- Slime's default normal litter is 1–4. Normal breeding interval helper is size-led, with Dragon receiving an additional 90-turn delay.
-- Changed `ROOM_CATALOG.monster_den` to non-hostile housing with 20 capacity. Changed rival room-action selection so Monster Den is population housing and Breeding Chamber is a Zerger/general breeding-economy investment, rather than retaining the old Monster Den kill-room designation.
-- Loaded the new rules module before the engine in `dev.html`; exposed it through the engine API for subsequent runtime integration.
-- Added `tests/breeding-system.test.cjs`, extended `tests/dungeon-tiles.test.cjs`, and added the new test file to the existing CI command.
+- tests/breeding-system.test.cjs: formula, racial modifiers, size scaling, food costs, AP commitments, and housing.
+- tests/breeding-lifecycle.test.cjs: genderless normal breeding, starvation reset, parent gender validation, Vassal dispatch locks, AP charges through endTurn, five-gestation limit, over-cap hybrid birth, maternal physical/stat/skill inheritance, Food purchasing, and save/load persistence.
+- tests/breeding-rescue-integration.test.cjs: ORDER discovery through the existing Adventurer intelligence operation, one-time penalties/quest creation, high-rank party assignment, existing rescue raid dispatch, prison-cell rescue completion, gestation cancellation, treasury reward payment, Demon Lord prisoner-dossier discovery, and no human rescue quest for nonhuman captives.
+- tests/demon-lord-simulation.test.cjs: rival AP reservation in ordinary and construction-skip cohort cycles.
+- tests/dungeon-tiles.test.cjs: Monster Den is non-hostile and has 20 capacity.
+- .github/workflows/tactical-skill-ai.yml includes all three breeding suites while preserving the latest-main test command, including current character/portrait coverage.
 
-### Still pending — do not treat this PR as complete
-The actual per-turn breeding processor, assignment/room occupancy integration, normal offspring creation, hybrid parent selection and gestation lifecycle, food consumption and starvation handling, AP deductions, Vassal-cap exception and inheritance persistence, rescue cancellation, gestating-Vassal mission blocking, forced-breeding intelligence discovery, urgent human rescue quest, AI food forecasting/purchasing, and full integration/regression tests remain to be implemented. Validation observed so far: local Node.js run of the seven new breeding formula tests passed (7 passed, 0 failed). The initial GitHub Actions attempt passed JavaScript and embedded dungeon UI syntax checks but failed because the CI command accidentally contained a duplicated `node --test`; that command was corrected in commit `15da941c5a2bc103f00d85a78e1f2d4bce22e4fb`. A fresh PR-head workflow is running for commit `9d385c458eb2755522e0793bc7caf69231963761`; record its final result after completion. Full integration validation remains pending. Keep the PR in draft until all acceptance criteria in the spec are satisfied.
+### Validation state — do not overstate
+
+- The formula test suite passed on the earlier scaffolding-only revision, before runtime changes.
+- The latest branch-head Actions query still shows only historical runs from the original scaffolding commits (9d385c458eb2755522e0793bc7caf69231963761 and da2249f9a9e8baaddfb89eb82adaf7ff82ffeff1). No run has been recorded for the current implementation commits, so those old passes do not validate the runtime.
+- Local execution of the private repository tests was not available in this runtime. The full configured test workflow must run against the current branch head before this PR is considered complete.
+- Keep this PR in draft until current-head CI is green and any failures are corrected. No merge is authorized by this task.
 
 ---
 
