@@ -463,6 +463,11 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   tileId: territoryId, territoryIds, territoryCount:territoryIds.length,
   cohortId:lord.cohortId||null,subCohortId:lord.subCohortId||null,
   level:Math.max(1,Math.floor(Number(lord.level)||1)),rank:String(lord.rank||"E"),
+  dungeonLayoutGenerated:lord.playerRaidDungeon?.generated===true,
+  dungeonFloorCount:Math.max(1,Math.floor(Number(lord.playerRaidDungeon?.floorCount||lord.dungeon?.estimatedFloorCount||lord.level)||1)),
+  dungeonTrapCount:Math.max(0,Math.floor(Number(lord.playerRaidDungeon?.trapCount||lord.dungeon?.trapCount)||0)),
+  dungeonTerrain:String(lord.playerRaidDungeon?.terrain||lord.dungeon?.terrain||"plains"),
+  dungeonIntelligence:cloneRivalData(persistedSimulationState?.world?.intelligence?.demonLord?.dossiers?.dungeons||{}),
   ap:JSON.parse(JSON.stringify(lord.ap||{})),surrenderAPBonus:Math.max(0,Number(lord.surrenderAPBonus)||Number(lord.ap?.surrenderBonus)||0),
   divineWarCooldownUntilTurn:Math.max(0,Number(lord.divineWarCooldownUntilTurn)||0),
   divineWarAPLockStartTurn:Math.max(0,Number(lord.divineWarAPLockStartTurn)||0),
@@ -531,9 +536,19 @@ function syncRivalDemonLordRecordFromState(lord,sim,live=false){
  lord.divineWarCooldownUntilTurn=Math.max(0,Number(p.divineWarCooldownUntilTurn)||Number(lord.divineWarCooldownUntilTurn)||0);
  lord.divineWarAPLockStartTurn=Math.max(0,Number(p.divineWarAPLockStartTurn)||Number(lord.divineWarAPLockStartTurn)||0);
  lord.divineWarAPLockUntilTurn=Math.max(0,Number(p.divineWarAPLockUntilTurn)||Number(lord.divineWarAPLockUntilTurn)||0);
- lord.dungeon={...(lord.dungeon||{}),generated:true,revision:Math.max(1,Number(lord.dungeon?.revision)||0)+1,
-  floorCount:sim.dungeon?.floors?.length||1,roomCount:sim.dungeon?.rooms?.length||0,
-  conditionCount:sim.dungeon?.conditions?.length||0};
+ const dungeonProgression=copy(p.dungeonProgression||lord.dungeon||{});
+ const raidDungeon=copy(p.playerRaidDungeon||lord.playerRaidDungeon||null);
+ const layoutGenerated=raidDungeon?.generated===true&&!!raidDungeon.layout;
+ const generatedLayout=layoutGenerated?raidDungeon.layout:null;
+ lord.dungeon={...(lord.dungeon||{}),...dungeonProgression,
+  generated:layoutGenerated,layoutGenerated,
+  revision:layoutGenerated?Math.max(1,Number(lord.dungeon?.revision)||0)+1:Math.max(0,Number(lord.dungeon?.revision)||0),
+  floorCount:layoutGenerated?(generatedLayout.floors?.length||1):Math.max(1,Number(p.level)||1),
+  estimatedFloorCount:Math.max(1,Number(p.level)||1),
+  roomCount:layoutGenerated?(generatedLayout.rooms?.length||0):0,
+  conditionCount:layoutGenerated?(generatedLayout.conditions?.length||0):0,
+  terrain:String(dungeonProgression.terrain||lord.dungeon?.terrain||"plains")};
+ if(layoutGenerated)lord.playerRaidDungeon=raidDungeon;
  lord.simulationState=sim.contentSavedByEngine||null;
 }
 
@@ -795,7 +810,16 @@ function saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim){
  try{
   delete order.namedAdventurers;delete order.countries;delete intelligence.order;delete intelligence.market;delete world.diplomacy;delete world.rivalDemonLordSharedContextBaseline;
   delete world.rivalDemonLordHomeCountry;delete world.rivalDemonLordDiplomacyContacts;
-  return engine.save(sim);
+  const serialized=engine.save(sim);
+  try{
+   const parsed=JSON.parse(serialized);
+   const savedState=parsed?.format==="three-factions-dungeon-state"&&parsed.state?parsed.state:parsed;
+   if(sim.world?.isRivalDemonLordSimulation===true){
+    delete savedState.dungeon;
+    savedState.rivalDungeonLayoutOmitted=true;
+   }
+   return JSON.stringify(parsed);
+  }catch(error){throw new Error("Could not safely serialize the compact rival Demon Lord simulation state: "+String(error?.message||error));}
  }finally{
   if(saved.namedAdventurers!==undefined)order.namedAdventurers=saved.namedAdventurers;
   if(saved.orderCountries!==undefined)order.countries=saved.orderCountries;
@@ -875,6 +899,14 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
  sim.player.territoryCount=Math.max(1,Number(lord.territoryCount)||sim.player.territoryIds.length||1);
  sim.player.territoryGroups=cloneRivalData(lord.territoryGroups||[{id:"main",territoryIds:sim.player.territoryIds,vassalIds:[],unsupervisedSinceDay:null}]);
  sim.player.territoryGroupsUnlocked=lord.territoryGroupsUnlocked===true||Number(lord.level)>=5;
+ sim.player.dungeonProgression=cloneRivalData(lord.dungeon||sim.player.dungeonProgression||{});
+ sim.player.playerRaidDungeon=cloneRivalData(lord.playerRaidDungeon||sim.player.playerRaidDungeon||null);
+ if(sim.player.playerRaidDungeon?.generated&&sim.player.playerRaidDungeon.layout){
+  sim.dungeon=cloneRivalData(sim.player.playerRaidDungeon.layout);
+  const rooms=sim.dungeon.rooms||[],conditions=sim.dungeon.conditions||[];
+  sim.player.dpUsed=rooms.reduce((sum,room)=>sum+Math.max(0,Number(room.dp)||0),0)+
+   conditions.reduce((sum,item)=>sum+Math.max(0,Number(item.dp)||0),0);
+ }
  if(Number.isFinite(Number(lord.maxHp)))sim.player.maxHp=Math.max(1,Number(lord.maxHp));
  if(Number.isFinite(Number(lord.hp)))sim.player.hp=Math.max(0,Math.min(sim.player.maxHp,Number(lord.hp)));
  if(String(lord.status||"").toLowerCase()==="dead"||sim.player.hp<=0)sim.player.status="dead";
@@ -1095,15 +1127,19 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     sim.meta.day=Math.max(Number(sim.meta.day)||1,Math.ceil(sim.meta.turn/3));
     sim.world=sim.world||{};
     if(Array.isArray(intelligenceTargets))sim.world.rivalDemonLordIntelTargets=intelligenceTargets;
+    const constructionSkipConsumed=(lord.scheduler?.lastSimulationHistory||[]).some(item=>item?.id==="dungeon_construction_skip");
     const diplomacy=sim.world?.diplomacy||{};
     const finalDay=Math.max(1,Math.floor(Number(sim.meta.day)||1));
-    const firstDiplomacyDay=Math.max(1,Math.floor(Number(diplomacy.lastProcessedDay)||0)+1);
-    for(let day=firstDiplomacyDay;day<=finalDay;day++){sim.meta.day=day;engine.processDiplomacyTurn(sim);}
-    sim.meta.day=finalDay;
-    const intelResults=engine.tickIntelOperations(sim);
-    lord.knownDungeonIds=deriveRivalKnownDungeonIds(lord,sim,sim.meta.turn);
-    sim.world.rivalDemonLordKnownDungeonIds=[...lord.knownDungeonIds];
-    mergeRivalDemonLordSimulationWorldIntoContext(diplomacyContext,sim.world,lord.id);
+    let intelResults={skipped:constructionSkipConsumed,operations:[]};
+    if(!constructionSkipConsumed){
+     const firstDiplomacyDay=Math.max(1,Math.floor(Number(diplomacy.lastProcessedDay)||0)+1);
+     for(let day=firstDiplomacyDay;day<=finalDay;day++){sim.meta.day=day;engine.processDiplomacyTurn(sim);}
+     sim.meta.day=finalDay;
+     intelResults=engine.tickIntelOperations(sim);
+     lord.knownDungeonIds=deriveRivalKnownDungeonIds(lord,sim,sim.meta.turn);
+     sim.world.rivalDemonLordKnownDungeonIds=[...lord.knownDungeonIds];
+     mergeRivalDemonLordSimulationWorldIntoContext(diplomacyContext,sim.world,lord.id);
+    }
     let demonLordLevelsGained=0;
     if(typeof engine.checkLevelRequirements==="function"&&typeof engine.levelUp==="function"){
      if(!sim.player.kills||typeof sim.player.kills!=="object")sim.player.kills={players:0,monsters:0};
@@ -1112,10 +1148,25 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
       demonLordLevelsGained++;
      }
     }
+    sim.player.dungeonProgression=cloneRivalData(lord.dungeon||sim.player.dungeonProgression||{});
+    const progression=sim.player.dungeonProgression&&typeof sim.player.dungeonProgression==="object"?sim.player.dungeonProgression:{};
+    if(demonLordLevelsGained>0){
+     progression.constructionSkipsPending=Math.max(0,Math.floor(Number(progression.constructionSkipsPending)||0))+demonLordLevelsGained;
+     progression.pendingFloorCount=Math.max(0,Math.floor(Number(progression.pendingFloorCount)||0))+demonLordLevelsGained;
+     progression.levelsGainedSinceGeneration=Math.max(0,Math.floor(Number(progression.levelsGainedSinceGeneration)||0))+demonLordLevelsGained;
+     progression.estimatedFloorCount=Math.max(1,Math.floor(Number(sim.player.level)||1));
+    }
+    if(constructionSkipConsumed&&sim.player.playerRaidDungeon?.generated&&typeof engine.applyRivalDemonLordDungeonConstruction==="function"){
+     engine.applyRivalDemonLordDungeonConstruction(sim,progression);
+    }else{
+     sim.player.dungeonProgression=progression;
+    }
     const evolutions=typeof engine.advanceRivalDemonLordUnitEvolutions==="function"
      ?engine.advanceRivalDemonLordUnitEvolutions(sim):{unitsEvolved:0,groupsEvolved:0,evolved:[]};
     const refreshed=engine.refreshRivalDemonLordUnitVeterancy(sim,turn.globalTurn);
     syncRivalDemonLordRecordFromState(lord,sim);
+    lord.dungeon=cloneRivalData(sim.player.dungeonProgression||lord.dungeon||{});
+    if(sim.player.playerRaidDungeon?.generated)lord.playerRaidDungeon=cloneRivalData(sim.player.playerRaidDungeon);
     delete sim.world.rivalDemonLordIntelTargets;
     delete sim.world.rivalDemonLordKnownDungeonIds;
     lord.simulationState=saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim);

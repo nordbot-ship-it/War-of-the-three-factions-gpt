@@ -225,7 +225,7 @@
       worldSeed:Math.max(1,Math.floor(Number(seed)||1)),homeTerritoryId:String(tileId),territoryIds,territoryCount:1,
       territoryGroups:[{id:"main",territoryIds:[String(tileId)],vassalIds:[],unsupervisedSinceDay:null}],
       territoryGroupsUnlocked:false,
-      dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,layoutGenerated:false,revision:0,terrain:String(options.terrainByTerritory?.[String(tileId)]||"plains"),floorCount:1,estimatedFloorCount:1,trapCount:1,constructionSkipsPending:1,constructionSkipsConsumed:0,constructionAPCredit:0,pendingFloorCount:0,levelsGainedSinceGeneration:0,generatedThroughLevel:0},
+      dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0},
       armies:{stacks:[]},vassals:[],prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
       ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0,surrenderBonus:0,surrenderBonusOfferIds:[]},
@@ -348,36 +348,6 @@
     const maxActions=Math.max(1,Math.floor(Number(options.maxActions)||1000));
     const maxGroupActionsPerGroup=Math.max(0,Math.floor(Number(options.maxGroupActionsPerGroup??2)));
     const day=Math.max(1,Math.floor(Number(options.day)||1));
-    const dungeonProgress=lord.dungeon&&typeof lord.dungeon==="object"?lord.dungeon:(lord.dungeon={});
-    const skipsPending=Math.max(0,Math.floor(Number(dungeonProgress.constructionSkipsPending)||0));
-    if(skipsPending>0){
-      const groups=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
-      const constructionAllowance=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groups,lord.ap?.surrenderBonus);
-      const globalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((day-1)*3+1)));
-      dungeonProgress.constructionSkipsPending=skipsPending-1;
-      dungeonProgress.constructionSkipsConsumed=Math.max(0,Math.floor(Number(dungeonProgress.constructionSkipsConsumed)||0))+1;
-      dungeonProgress.constructionAPCredit=Math.max(0,Number(dungeonProgress.constructionAPCredit)||0)+constructionAllowance;
-      dungeonProgress.lastConstructionSkipGlobalTurn=globalTurn;
-      dungeonProgress.lastConstructionSkipDay=Math.ceil(globalTurn/3);
-      lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
-      lord.scheduler.lastSimulatedGlobalTurn=globalTurn;
-      lord.scheduler.lastSimulatedDay=Math.ceil(globalTurn/3);
-      lord.scheduler.lastSimulatedSubCohort=options.subCohortId||getScheduledCohortForTurn(globalTurn);
-      lord.scheduler.lastSimulationActionCount=0;
-      lord.scheduler.lastSimulationProgressFraction=1;
-      lord.scheduler.lastSimulationHistory=[{id:"dungeon_construction_skip",apCost:0,
-        result:"This Demon Lord used the entire nine-global-turn cohort opportunity to construct or reorganize the lair."}];
-      lord.ap=lord.ap&&typeof lord.ap==="object"?lord.ap:{};
-      lord.ap.maxPerTurn=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groups,lord.ap?.surrenderBonus);
-      lord.ap.simulationBudgetPerCycle=constructionAllowance;
-      lord.ap.lastUnusedAP=0;
-      lord.ap.remainingSimulationAP=0;
-      lord.ap.constructionAPCredit=Math.max(0,Number(dungeonProgress.constructionAPCredit)||0);
-      return {lordId:lord.id,globalTurn,actionsTaken:0,parentActionsTaken:0,groupActionsTaken:0,
-        remainingAPDiscarded:0,maximumAP:lord.ap.maxPerTurn,constructionSkip:true,constructionAPAdded:constructionAllowance,
-        groupReview:{reviewed:false,retained:[],consolidated:[]},
-        troopCommand:{commands:[],commandedGroups:0},history:[...lord.scheduler.lastSimulationHistory]};
-    }
     if(integerLevel(lord.level)>=TERRITORY_GROUP_LEVEL)lord.territoryGroupsUnlocked=true;
     if(warManagement?.processTerritoryGroups)warManagement.processTerritoryGroups(lord,day);
     const groupReview=reviewTerritoryGroups(lord,day);
