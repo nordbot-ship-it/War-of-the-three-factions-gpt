@@ -146,7 +146,8 @@ test("a side with no surviving witnesses receives no report or relationship reac
   });
 
   assert.equal(result, null);
-  assert.equal(state.world.intelligence.order.countries.source.reports.length, 0);
+  const countryIntel = state.world.intelligence?.order?.countries?.source;
+  assert.ok(!countryIntel || countryIntel.reports.length === 0, "no report owner should be created when no witnesses survive");
   assert.deepEqual(E.getDiplomacyRelation(state, leaderId, "player"), before);
 });
 
