@@ -351,14 +351,14 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     engine: E,
     simulation: Simulation,
     index: generated.index,
-    targetGlobalTurn: 28,
+    targetGlobalTurn: 10,
     seed,
     io: firstReloadAdapter,
     intelligenceTargets: [targetSnapshot]
   });
   assert.equal(firstTurn.processed, true);
-  assert.ok(firstTurn.cycles[0].activeProcessed > 0,
-    "the generated rival must run an ordinary strategic cycle after construction");
+  assert.ok(firstTurn.cycles.some(cycle=>Number(cycle.activeProcessed)>0),
+    "the due A1 cohort must run an ordinary strategic cycle after construction");
 
   let [strategicRecord] = await firstReloadAdapter.loadRecords([lord.id]);
   assert.ok(strategicRecord.scheduler.lastSimulationActionCount > 0,
@@ -375,23 +375,27 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   // A legal strategic choice may use a 2-, 3-, or 5-day mission. If that mission
   // is still underway after its first cohort window, run the rival's next due
   // A1 cohort turn so the real operation completion path returns the Vassal.
-  let nextStrategicTurn = 55;
+  let nextStrategicTurn = 19;
   if (initiallyDispatchedIntelOperation.status === "active") {
-    const completionTurn = await runRivalTurns({
-      engine: E,
-      simulation: Simulation,
-      index: generated.index,
-      targetGlobalTurn: 55,
-      seed,
-      io: firstReloadAdapter,
-      intelligenceTargets: [targetSnapshot]
-    });
-    assert.equal(completionTurn.processed, true);
-    const [afterCompletionWindow] = await firstReloadAdapter.loadRecords([lord.id]);
-    strategicRecord = afterCompletionWindow;
-    nextStrategicTurn = 82;
-    strategicSim = E.load(strategicRecord.simulationState);
-    operations = Object.values(strategicSim.world.intelligence.operations || {});
+    for (const dueTurn of [19,28]) {
+      const completionTurn = await runRivalTurns({
+        engine: E,
+        simulation: Simulation,
+        index: generated.index,
+        targetGlobalTurn: dueTurn,
+        seed,
+        io: firstReloadAdapter,
+        intelligenceTargets: [targetSnapshot]
+      });
+      assert.equal(completionTurn.processed, true);
+      const [afterCompletionWindow] = await firstReloadAdapter.loadRecords([lord.id]);
+      strategicRecord = afterCompletionWindow;
+      nextStrategicTurn = dueTurn + 9;
+      strategicSim = E.load(strategicRecord.simulationState);
+      operations = Object.values(strategicSim.world.intelligence.operations || {});
+      const currentOperation=operations.find(operation=>operation.id===initiallyDispatchedIntelOperation.id);
+      if(currentOperation?.status==="returned")break;
+    }
   }
   const intelOperation = operations.find(operation => operation.id === initiallyDispatchedIntelOperation.id);
   assert.ok(intelOperation);
