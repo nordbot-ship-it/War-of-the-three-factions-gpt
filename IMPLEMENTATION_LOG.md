@@ -1,3 +1,40 @@
+## Current task — Adventurer spawn ranks, refreshed Known Parties intel, and named portraits (2026-12-30)
+
+**Status:** Implemented on `fix/world-intel-spawn-portraits-20261230`; GitHub Actions passed 726 / 726 tests on code commit `0d5992366e3af635628be054f619d1ebf0e04409`. PR #68 remains open and unmerged.
+**Baseline:** `main` commit `c283c306f733d7a39580c311f06f3027b5a81a5b` (PR #66 merged).
+**Specification:** Added the approved requirements and acceptance criteria at the top of `IMPLEMENTATION_SPEC.md` before gameplay/source edits.
+
+### Changes committed so far
+
+- `engine.js`: validates that each government head starts with an actual S-rank catalogue class and ordinary Adventurers use a matching F-A catalogue class when available; preserves the existing catalogue-less F fallback for ordinary Adventurers and the pre-existing government-head S fallback only when an incomplete runtime catalogue contains no S class; with the complete game catalogue, each head uses an actual S class. XP level-up initializes class progression for catalogue-backed registered Adventurers and fails clearly for invalid non-F classes; Reveal All dossier writes replace the current value for each fact key while preserving unrelated facts; confirmed story-character keys are recorded in the dossier.
+- `named-story-character-roster.js`: TEST level presets initialize and advance the actual catalogue progression for catalogue-backed registered Adventurers instead of silently changing only the displayed level when progression data is missing; the existing catalogue-less F fallback remains non-fatal.
+- `diplomacy-ui.js`: Known Parties reads the latest value for each fact and carries dossier-confirmed story keys through its member roster; existing PNGs are used only when the dossier confirms a stable key recognized by the portrait helper.
+- `index.html`: loads the portrait resolver in the parent page and rerenders Diplomacy after a successful Reveal All operation.
+- `dev.html`: Dungeon Adventuring Parties resolves older mapped characters by exact registry ID-to-story-key mapping, not by display name.
+- `named-character-portraits.js`, `diplomacy.css`: bumped portrait asset cache version and added the Known Parties portrait image dimensions.
+- Regression coverage added/updated in `tests/named-adventurers.test.cjs`, `tests/diplomacy-party-roster.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/named-character-portraits.test.cjs`.
+
+### Deliberately unchanged
+
+- World-turn advancement still does not grant character XP.
+- Legitimate later level-up specialization and registered story promotions remain enabled.
+- Authored class catalogue/stat-rank files, overall-rank calculations, combat formulas, and save schema/version/migrations remain unchanged.
+
+### Validation
+
+- GitHub Actions workflow: **passed** on commit `0d5992366e3af635628be054f619d1ebf0e04409`.
+- Full Node test suite: **726 passed, 0 failed**.
+- JavaScript syntax check: passed.
+- Embedded Dungeon UI script syntax check: passed.
+- Workflow run: https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52861388429
+- The first two CI attempts revealed reduced-catalogue test fixtures without F/S definitions and a test-only retained Known Parties search query. The implementation preserves the established F fallback and limited S government-head fallback for incomplete catalogues; the complete game catalogue selects an actual S-rank class. The Known Parties test helper now clears its search filter before inspecting rendered dossier rows. Final full CI passed after these corrections.
+
+### Final status
+
+The approved changes are implemented and validated. PR #68 remains open for review; no merge has been performed.
+
+---
+
 ## 2026-12-30 — Enforce 12-invader cap and prevent generic substitution for story raids
 
 **Status:** Implemented on `fix/raid-12-cap-story-roster-20261230`; awaiting CI and review, not merged.

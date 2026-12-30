@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const portraits = require("../named-character-portraits.js");
 const devSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
 const worldSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
+const diplomacySource = fs.readFileSync(require.resolve("../diplomacy-ui.js"), "utf8");
 
 const character = (storyCharacterKey, level = 1, extras = {}) => ({
   storyCharacterKey,
@@ -52,12 +53,16 @@ test("Long Haochen currently uses his pre-50 image on both sides of level 50", (
 });
 
 test("combat and Adventuring Parties UIs both consume the central portrait resolver", () => {
-  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261229-1/);
+  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-2/);
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(e\)/);
-  assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(c\)/);
+  assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(portraitIdentity\)/);
+  assert.match(devSource, /mappedStoryKey=Object\.entries\(world\.storyCharacters/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=adventurer-diplomacy-search-20261230-1/);
+  assert.match(worldSource, /dev\.html\?v=world-intel-portraits-20261230-1/);
+  assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-2/);
+  assert.match(diplomacySource, /dip-party-portrait-image/);
+  assert.match(diplomacySource, /getPortraitPath\(\{storyCharacterKey:member\.storyCharacterKey,level:member\.level\}\)/);
 });
 
 test("dungeon test tab summons only mapped story characters and preserves the existing level presets", () => {

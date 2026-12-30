@@ -152,7 +152,7 @@
 <script src="shared-profiles.js?v=1"></script>
 <script src="war-management.js?v=war-completion-20261227-2"></script>
 <script src="engine.js?v=raid-cap-fix-20261230-1"></script>
-<script src="named-character-portraits.js?v=named-character-portraits-20261229-1"></script>
+<script src="named-character-portraits.js?v=named-character-portraits-20261230-2"></script>
 <script src="named-story-character-roster.js?v=adventurer-progression-20261230-1"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;
@@ -1079,7 +1079,10 @@ function adventurers(){
   const id=memberIds[index],c=id?registry[id]:null;
   if(!c)return '<div class="adventurer-member empty-slot" aria-hidden="true"><span class="adventurer-portrait-placeholder"></span><span class="adventurer-member-name">Empty</span><span class="adventurer-member-rank">—</span><span class="adventurer-member-class">Open slot</span></div>';
   const isLeader=id===party.leaderId;
-  const portraitSrc=window.GameNamedCharacterPortraits?.getPortraitPath(c);
+  const mappedStoryKey=Object.entries(world.storyCharacters||{}).find(([key,mappedId])=>String(mappedId)===String(c.id))?.[0]||"";
+  const portraitIdentity=mappedStoryKey&&(!c.storyCharacterKey||c.storyCharacterKey===mappedStoryKey)
+   ?{...c,storyCharacterKey:mappedStoryKey}:c;
+  const portraitSrc=window.GameNamedCharacterPortraits?.getPortraitPath(portraitIdentity);
    const portraitMarkup=portraitSrc
     ?'<img class="adventurer-portrait-placeholder adventurer-portrait-image" src="'+esc(portraitSrc)+'" alt="'+esc(c.displayName||c.name)+' portrait" loading="lazy" decoding="async">'
     :'<span class="adventurer-portrait-placeholder">'+(isLeader?'★':'◇')+'</span>';
