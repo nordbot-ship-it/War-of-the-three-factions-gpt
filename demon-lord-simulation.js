@@ -32,7 +32,7 @@
     Object.freeze({id:"crafter",name:"Crafter",preferredActions:Object.freeze(["equipment_crafting","elite_vassal_equipment","gear_quality_upgrade","equipment_trade","resource_acquisition"])}),
     Object.freeze({id:"ambusher",name:"Ambusher",preferredActions:Object.freeze(["stealth_deployment","ambush_setup","travel_party_hunt","hidden_garrison"])}),
     Object.freeze({id:"head_on",name:"Head-on",preferredActions:Object.freeze(["open_army_deployment","direct_attack","strong_frontline","visible_force_projection"])}),
-    Object.freeze({id:"general",name:"General",preferredActions:Object.freeze(["balanced_recruitment","formation_planning","army_composition","tactical_reinforcement"])}),
+    Object.freeze({id:"general",name:"General",preferredActions:Object.freeze(["balanced_recruitment","formation_planning","army_composition"])}),
     Object.freeze({id:"mage",name:"Mage",preferredActions:Object.freeze(["mage_recruitment","frontline_protection","spellcaster_equipment","magical_support"])}),
     Object.freeze({id:"mastermind",name:"Mastermind",preferredActions:Object.freeze(["loot_bait","weak_entry_defense","deep_dungeon_elites","dungeon_deception"])}),
     Object.freeze({id:"intel_broker",name:"Intel Broker",preferredActions:Object.freeze(["intel_operation","prisoner_interrogation","intel_trade","diplomatic_intel_deal","opportunistic_expansion","war_opportunity_analysis","resource_acquisition"])})
@@ -86,14 +86,14 @@
     const count=Math.max(1,Math.floor(Number(territoryGroupCount)||1));
     return Math.pow(0.5,count-1);
   }
-  function getMaximumAP(level,totalTerritories,territoryGroupCount=1){
+  function getMaximumAP(level,totalTerritories,territoryGroupCount=1,surrenderBonus=0){
     const safeLevel=Math.max(1,Math.floor(Number(level)||1));
     const territoryCount=Math.max(1,Math.floor(Number(totalTerritories)||1));
     const nominal=100*(safeLevel+Math.max(0,territoryCount-1));
-    return Math.floor(nominal*territoryGroupAPMultiplier(territoryGroupCount));
+    return Math.floor(nominal*territoryGroupAPMultiplier(territoryGroupCount))+Math.max(0,Math.floor(Number(surrenderBonus)||0));
   }
-  function getSimulationAPBudget(level,totalTerritories,territoryGroupCount=1){
-    return getMaximumAP(level,totalTerritories,territoryGroupCount)*SIMULATED_TURNS_PER_COHORT_CYCLE;
+  function getSimulationAPBudget(level,totalTerritories,territoryGroupCount=1,surrenderBonus=0){
+    return getMaximumAP(level,totalTerritories,territoryGroupCount,surrenderBonus)*SIMULATED_TURNS_PER_COHORT_CYCLE;
   }
   function adjustRemainingSimulationAP(remainingAP,oldMaximumAP,newMaximumAP,remainingFraction){
     const fraction=Math.max(0,Math.min(1,Number(remainingFraction)||0));
@@ -150,6 +150,26 @@
   }
   function integerLevel(value){return Math.max(1,Math.floor(Number(value)||1));}
   const TERRITORY_GROUP_LEVEL=5;
+  function createRivalPersonalIdentity(tileId,seed,options={}){
+    const territoryId=String(tileId);
+    const origin=String(options.originByTerritory?.[territoryId]||"").trim();
+    if(!origin)throw new Error("Cannot name rival Demon Lord "+territoryId+": its home territory has no country-origin mapping.");
+    const pool=options.characterNameData?.[origin];
+    if(!pool)throw new Error("Cannot name rival Demon Lord "+territoryId+": the character-name dataset is missing origin \""+origin+"\".");
+    const maleNames=Array.isArray(pool.maleFirstNames)?pool.maleFirstNames:[];
+    const femaleNames=Array.isArray(pool.femaleFirstNames)?pool.femaleFirstNames:[];
+    const lastNames=Array.isArray(pool.lastNames)?pool.lastNames:[];
+    if(!maleNames.length||!femaleNames.length||!lastNames.length)
+      throw new Error("Cannot name rival Demon Lord "+territoryId+": origin \""+origin+"\" is missing male, female, or surname entries.");
+    const gender=randomUnit(seed,"rival-demon-lord-gender|"+territoryId)<0.5?"Male":"Female";
+    const firstNames=gender==="Male"?maleNames:femaleNames;
+    const firstIndex=Math.floor(randomUnit(seed,"rival-demon-lord-first|"+territoryId)*firstNames.length);
+    const lastIndex=Math.floor(randomUnit(seed,"rival-demon-lord-last|"+territoryId)*lastNames.length);
+    const firstName=String(firstNames[Math.min(firstNames.length-1,firstIndex)]||"").trim();
+    const lastName=String(lastNames[Math.min(lastNames.length-1,lastIndex)]||"").trim();
+    if(!firstName||!lastName)throw new Error("Cannot name rival Demon Lord "+territoryId+": origin \""+origin+"\" produced an empty name.");
+    return {name:firstName+" "+lastName,firstName,lastName,gender,sex:gender,nameOrigin:origin};
+  }
   function createRivalRecord(tileId,cohortId,seed,options={}){
     const id="rival-demon-lord:"+String(tileId);
     const raceId=options.raceByTerritory?.[String(tileId)]||options.raceId;
@@ -160,6 +180,7 @@
     if(!assignedRaceDefinition?.isDemonLordRaceTemplate)throw new Error("The canonical assigned-race profile is missing for "+assignedRaceDefinitionId+".");
     const definition=options.creatureDefinitions?.demon_lord||null;
     if(!definition?.isDemonLord)throw new Error("The canonical unselected Demon Lord profile is missing.");
+    const personalIdentity=createRivalPersonalIdentity(tileId,seed,options);
     const style=choosePlaystyle(seed,id);
     const leadership=typeof options.createLeadershipProfile==="function"
       ?options.createLeadershipProfile(id,tileId)
@@ -184,8 +205,11 @@
     const mainCohort=String(cohortId||"A");
     const subCohort=String(options.subCohortId||mainCohort+"1");
     return {
-      schemaVersion:2,id,name:"Demon Lord "+String(tileId),
+      schemaVersion:2,id,name:personalIdentity.name,
+      gender:personalIdentity.gender,sex:personalIdentity.sex,nameOrigin:personalIdentity.nameOrigin,
+      firstName:personalIdentity.firstName,lastName:personalIdentity.lastName,
       identity:{race:race.id,assignedRace:race.id,elementalAffinity:assignedRaceDefinition.elementalAffinity||race.elementalAffinity,
+        gender:personalIdentity.gender,nameOrigin:personalIdentity.nameOrigin,
         creatureDefinitionId:"demon_lord",assignedRaceDefinitionId,raceSpawnWeight:race.weight,
         assignmentType:"guaranteed_quota",activationLevel:3},
       race:race.id,assignedRace:race.id,activeRace:"demon_lord",
@@ -204,7 +228,7 @@
       dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,revision:0},
       armies:{stacks:[]},vassals:[],prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},
       resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
-      ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0},
+      ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0,surrenderBonus:0,surrenderBonusOfferIds:[]},
       threat:0,infamy:0,averageIntelLevel:0,intelligence:{knownTargets:[],reports:[]},
       relationships:[],territorialClaims:[],activeExpeditionId:null,cohortId:mainCohort,subCohortId:subCohort,status:"active",
       scheduler:{lastSimulatedGlobalTurn:0,lastSimulatedDay:0,lastSimulatedSubCohort:null,nextSimulationGlobalTurn:null,pendingEvents:[]}
@@ -328,7 +352,7 @@
     if(warManagement?.processTerritoryGroups)warManagement.processTerritoryGroups(lord,day);
     const groupReview=reviewTerritoryGroups(lord,day);
     const groupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
-    let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount);
+    let maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groupCount,lord.ap?.surrenderBonus);
     const simulationGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((day-1)*3+1)));
     const cycleStartTurn=simulationGlobalTurn,cycleEndTurn=simulationGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1;
     const lockStart=Math.max(0,Math.floor(Number(lord.divineWarAPLockStartTurn)||0));
@@ -416,7 +440,7 @@
       history.push({id:String(selected.id),apCost:cost,result:result.event||null});
       reportLordActionProgress();
       const nextGroupCount=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
-      const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,nextGroupCount);
+      const nextMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,nextGroupCount,lord.ap?.surrenderBonus);
       if(nextMaximumAP!==maximumAP){
         const oldCycleBudget=maximumAP*Math.max(1,availableTurns);
         const remainingFraction=oldCycleBudget>0?remainingAP/oldCycleBudget:0;
@@ -491,7 +515,7 @@
           const previousDay=Math.max(0,Math.floor(Number(lord?.scheduler?.lastSimulatedDay)||0));
           const lastSimulatedTurn=previousGlobalTurn>0?previousGlobalTurn:previousDay*3;
           let recordStatus="skipped",heartbeatTimer=null;
-          if(lord&&lord.status!=="dead"&&lord.status!=="absorbed"&&lastSimulatedTurn<nextTurn){
+          if(lord&&!["dead","absorbed","vassalized","surrendered"].includes(String(lord.status||"active").toLowerCase())&&lastSimulatedTurn<nextTurn){
             const lordStartedAt=Date.now();
             if(typeof strategy.onLordHeartbeat==="function"){
               const heartbeatInterval=Math.max(1000,Math.floor(Number(strategy.lordHeartbeatIntervalMs)||5000));

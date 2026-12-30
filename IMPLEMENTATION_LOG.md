@@ -1,3 +1,467 @@
+## 2026-12-29 — World-battle intelligence reports and witnessed leader reactions
+
+**Status:** Implemented and merged into `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
+**Baseline:** `main` at `928c1c2381cb4b14409a144961587ed66846f34e`.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “World battle intelligence reports and witnessed leader reactions”.
+**User authorization:** User approved only these two additive integrations and explicitly required all other `main` systems to remain unchanged. User also explicitly prohibited transferring PR #19 regression tests.
+
+### Implemented
+
+- Reused the existing `GameEngine.resolveWorldRaidBattle` result; the full world autoresolver, its battle/progression/casualty rules, and the operation's existing `battleReport` remain authoritative.
+- Added an idempotent owner-perspective report path through `addOrderIntelReport` and `addDemonLordIntelReport`. Surviving country sides write to their one existing country report/dossier store; the player Demon Lord writes to the existing Demon Lord store; rival Demon Lord reports are persisted into the participating Lord's existing simulation save.
+- World-battle facts update the existing opponent dossier. Directly witnessing a Demon Lord records `demon_lord_identity` and the visible encounter facts, allowing existing country target-mark synchronization to consume the report.
+- Added directional reactions through the current Trust/Bond relationship records and separate Fear store. Ordinary battles have restrained Trust effects; Bond changes only on a catastrophic loss or national-leader death. A country that witnesses a physically present Demon Lord always gains Fear toward that Demon Lord, regardless of the winner.
+- Added a narrow, independently authored `tests/world-battle-intelligence.test.cjs`; no PR #19 test file or regression case was transferred. Added this test file to the existing CI test command.
+
+### Files changed
+
+- Runtime: `engine.js`, `world-raid-scheduler.js`, `index.html`.
+- New tests: `tests/world-battle-intelligence.test.cjs`.
+- CI: `.github/workflows/tactical-skill-ai.yml`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this log.
+
+### Compatibility and scope
+
+No save schema/version, IndexedDB schema, cloud-save protocol, migration, or destructive save rewrite was introduced. Report/dossier data is additive within the current intelligence stores; relationship changes use the existing directional records. No change was made to formal war/peace state, expedition duration/cooldown, route hostility rules, combat resolution, XP/veterancy, or other world systems.
+
+### Validation
+
+- Final PR-head GitHub Actions run [#52674088599](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52674088599) on `b74e7db1177f7426d52a0428421435257d63e287`: **684 passed, 0 failed, 0 skipped**. JavaScript source syntax and embedded dungeon UI script syntax checks both passed.
+- An initial run exposed the existing intermittent Aura Knight finisher assertion at `tests/player-character-creation.test.cjs:184`; the same PR head passed the complete suite on the successful run above. All seven newly added world-battle intelligence tests passed.
+- Merged to `main` through PR [#59](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/59), merge commit `6720b07cf84606a259e24cca292d1f1b367b286a`.
+
+---
+
+## 2026-12-29 — Correct Long Haochen to canonical Knight and verify protection for all story characters
+
+**Status:** Implemented and merged into `main` through PR [#57](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/57), merge commit `dc58ed359202a2ad10734e1bcbb21d513ed9d08a`.
+**Baseline:** latest main at 35093e194068794a9ebea5f5b309b355e96765a2.
+**Requirements-first specification:** IMPLEMENTATION_SPEC.md, “Long Haochen uses canonical C-rank Knight; verify protection for all eight story characters”.
+**Approval:** User approved the exact implementation scope before gameplay-source changes.
+
+### Implemented
+
+- Long Haochen now starts in the canonical knight class at C rank in both the engine spawn definition and the story-promotion metadata. His level-50 Seal Knight of the Throne promotion remains unchanged.
+- Removed the story_knight profile and E-rank runtime row. The generic C-rank Knight definition, stats, skills, class eligibility and the approved 31 S-rank additions are unchanged.
+- The runtime catalogue now contains 272 unique class rows: 271 canonical classes plus the single story-only F-rank The Weakest Hunter row. The class loader's exact-count validation now expects 272 as well.
+- Added a world-autoresolve integration regression that initializes the actual eight-character story roster, verifies its canonical registry keys, and runs a first-year Wipe test for each identity on alternating battle sides. It asserts escape, positive HP at no more than 5% maximum HP, a severe injury, exclusion from death settlement and living/available canonical persistence.
+- Updated class-catalogue and story-roster regression assertions, dev.html cache keys, SYSTEMS.md, DESIGN_DECISIONS.md, and this requirements-first specification to reflect the corrected starting class and complete protected roster.
+
+### Files changed
+
+- Runtime: engine.js, skill-system.js, class-skill-profiles.js, class-catalogue.js, dev.html.
+- Regression tests: tests/story-character-roster.test.cjs, tests/class-skill-design.test.cjs, tests/world-autoresolve.test.cjs, tests/player-character-creation.test.cjs.
+- Documentation: IMPLEMENTATION_SPEC.md, SYSTEMS.md, DESIGN_DECISIONS.md; this log records the implementation, merge, and final CI results.
+
+### Compatibility boundary
+
+No save-format/version, IndexedDB schema/version, cloud-save protocol, migration, or new persisted protection registry was introduced. Existing storyCharacterKey and registry.storyCharacters remain authoritative. All existing first-year protection semantics, the turn-1,095/1,096 boundary, normal casualties for other characters, and player-controlled tactical death handling remain unchanged.
+
+### Validation
+
+- Final PR-head GitHub Actions run [52645008423](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52645008423) on the final PR head `e5acddeed7f5a8699aa3ae529d142020b99d3c11`: **677 passed, 0 failed, 0 skipped**. JavaScript source syntax and embedded dungeon UI script syntax checks both passed. The validated PR head was merged to `main` as `dc58ed359202a2ad10734e1bcbb21d513ed9d08a`.
+- The run includes successful bundled-fallback and remote 272-class catalogue loading, the corrected cache-key assertion, and the all-eight-story-character first-year Wipe protection integration test. The latter verifies survival/escape, HP ceiling, severe injury, death-settlement exclusion, and canonical alive/available roster synchronization.
+ 
+---
+
+## 2026-12-29 — First-year named story-character autobattle protection
+
+**Status:** Merged into main as PR #55 on 2026-12-29; merge commit `3265a6de963921c568557ff14ec97b6ce4e7b7fc`. Final PR-head GitHub Actions run [52633467086](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52633467086), attempt 2: **667 passed, 0 failed, 0 skipped**.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “First-year named story-character autobattle protection”.
+**Baseline:** `main` commit `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.
+**Feature branch:** `feature/story-character-autobattle-protection-20261229`.
+**Pull request:** [#55 — Protect registered story characters from first-year autobattle deaths](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/55).
+
+
+### Updated-main integration validation
+
+- PR #54 was merged into main at `718df1e8a8fc723cb19eb19645bb2510d8445b86`; #55 was integrated with a two-parent merge commit `8fc38c66013cbc39f1dda31d0cfb3a000b4ec27e` (first parent: updated main; second parent: previous #55 head).
+- The integrated branch is 0 commits behind main and GitHub reports the pull request mergeable. The comparison contains only the eight intended files.
+- GitHub Actions run [52632929321](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52632929321), attempt 2, passed **667 tests, 0 failed, 0 skipped**. JavaScript syntax and embedded dungeon UI script syntax checks also passed.
+- The first attempt had one failure in the existing Aura Knight boss-damage assertion in `tests/player-character-creation.test.cjs`; a rerun of the same source commit passed all tests without source changes.
+- After recording the integration result in the spec/log, the final PR head `abdc27f67c53ef4290d54104da2c2538912d544f` passed run [52633467086](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52633467086), attempt 2: **667 passed, 0 failed, 0 skipped**. Its first attempt had one unrelated stochastic Uncaring Slime AI assertion failure in `tests/creature-evolution.test.cjs`; the retry passed with no source changes.
+- PR #55 was merged into main at `3265a6de963921c568557ff14ec97b6ce4e7b7fc`.
+
+### Implemented
+
+- `engine.js`: applies first-year protection only to a story character whose stable `storyCharacterKey` matches an entry in the canonical `storyCharacters` registry. During turns 1–1,095, ordinary outcomes retain normal HP/injury calculations while lethal casualty rolls cannot kill that character. When that character's side suffers Crushing Defeat or Wipe, it escapes at no more than 5% HP with a severe battle wound; other roster members retain normal casualty results. The normal resolver death and returned-death ID lists exclude the escaping character. Protection expires on turn 1,096.
+- `world-raid-scheduler.js`: copies an escaped registered story Adventurer back to the canonical party as alive and available instead of overwriting the engine's escape sync with an unavailable status.
+- `tests/world-autoresolve.test.cjs`: adds first-year victory/draw/Defeat protection, Crushing Defeat/Wipe forced escape on both sides, ordinary named-Adventurer death, the 1,095/1,096 boundary, and player-controlled Dungeon death regression.
+- `tests/world-raid-scheduler.test.cjs`: adds a defender-party sync regression for an escaped registered story Adventurer.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: document the permanent first-year rule and its scope.
+
+### Compatibility
+
+No new save fields, save-format changes, IndexedDB changes, migrations, or cloud-save changes. Player-controlled Dungeon/tactical combat death settlement remains unchanged.
+
+### Validation
+
+- GitHub Actions PR-head run #2126 ([run 52625454421](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625454421)): **638 passed, 0 failed, 0 skipped**.
+- JavaScript syntax checks and embedded `index.html` / `dev.html` script syntax checks passed.
+- The initial PR run #2124 had 637 passed and one failed scheduler-test fixture because `worldRaidHistory` was not initialized on the manually constructed test parties. The fixture was corrected; the runtime implementation was unchanged by that test-only correction.
+- The final green run validates branch head `7cbbc6d4d950cf8b4a5de25c1d5755759793e352`.
+
+---
+
+## 2026-12-29 — Vlad Soara S+ Aura Knight and immediate Power/Body rotation
+
+**Status:** Implemented and validated on the feature branch. PR #53 is open and unmerged.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Vlad Soara S+ Aura Knight and immediate Power/Body investment”.
+**Baseline code commit:** `91ef2296995fc6c0e761d8738836f792bdba67e1`.
+**Feature branch:** `feature/vlad-soara-splus-progression-20261229`.
+**Pull request:** [#53 — Promote Vlad Soara to S+ Aura Knight with S Mana](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/53).
+**Validated gameplay commit:** `2f6eefb524f51690c8ba46b9409616501828f66f`.
+**GitHub Actions PR-head run #2081:** [Run #52490824691](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52490824691) — **633 passed, 0 failed, 0 skipped**. JavaScript syntax and embedded `index.html` / `dev.html` script syntax checks passed.
+
+### Implemented
+
+- `skill-system.js`: S+ is in the class-rank ordering. The loaded class-catalogue build now exposes Aura Knight as S+. Vlad's level-50 story transition targets that S+-rank class. The bypass remains restricted to Vlad's exact E-rank Swordsman-to-S+-rank Aura Knight transition; generic one-to-three-rank specialization remains unchanged. Vlad receives S-rank Mana as a free named-character promotion baseline without fabricated SP; existing lifetime Mana investment is preserved and Mana progress is cleared.
+- `engine.js`: starting-character validation now uses the S+-rank Aura Knight active-skill pool.
+- `index.html`: the main-menu starting-skill picker filters the S+-rank Aura Knight and displays S+ terminology.
+- `tests/story-character-vlad-soara.test.cjs`: verifies level-50 S+ specialization, free S Mana, preserved stats/investment/progress, the complete level-1-to-100 path, all 150 post-specialization SP, save/load, tactical-copy and world-battle-copy synchronization.
+- `tests/class-skill-design.test.cjs`: asserts the built Aura Knight rank is S+ while its generic five-stat identity remains unchanged.
+- `tests/player-character-creation.test.cjs`: verifies S+-rank starting-skill selection from both the remote catalogue and bundled fallback, plus rejection of non-pool skills.
+- `tests/named-adventurers.test.cjs`: retains the existing country-pool convention that groups S+ overall rank into the S population bucket.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this log: updated the durable story progression rule and its documentation.
+
+### Vlad's verified progression
+
+- Level 1: E-rank Swordsman; one SP per level.
+- Level 50: S+-rank Aura Knight; Mana becomes S without SP investment; existing Mana lifetime investment, Power/Body investment and earned partial progress are preserved.
+- Levels 51–100: three SP per level, 150 total; alternating 10-point blocks begin immediately with Power. By level 100, all 150 points are invested as **+80 Power and +70 Body**, with no Mana spending and no unspent SP.
+- The existing `storyProgression.postManaCycle` save field remains the rotation cursor and is copied through save/load, tactical combat and world battles.
+
+### Compatibility and scope
+
+No save-format/version, IndexedDB schema/version, Supabase/cloud-save protocol, migration or new save field was added. Generic Aura Knight stat ranks remain Magic C / Mana A / Body S / Power S / Knowledge D; only Vlad's named-story Mana baseline is S. Normal character SP growth and other Adventurers' specialization rules remain unchanged.
+
+The successful CI run validated gameplay commit `2f6eefb524f51690c8ba46b9409616501828f66f`. Subsequent commits in this PR update only the three project documentation files and do not change runtime code or tests. PR #53 remains unmerged.
+
+---
+
+## 2026-12-29 — Complete Adventurer class stat identities and Veterancy validation
+
+**Status:** Implemented, fully validated, and merged into `main` through PR #51. Merge commit: `24cd0e745a5c5590491a81151b8860b2d77afe12`.  
+**Baseline:** `main` commit `32419ba940cde1da27e8af210226b54df3aae4de`.  
+**Branch:** `feature/adventurer-class-stats-veterancy-20261228-rebased`.  
+**Pull request:** [#51 — Adventurer class stat identities and Veterancy](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/51).  
+**Validated final commit:** `c1f39c5b31a1c719369fe09812a7717c3a56dcc7`.  
+**GitHub Actions PR-head run #2059:** [Run #52471355211](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471355211) — **632 passed, 0 failed, 0 skipped**.  
+**Matching implementation-PR run #2060:** [Run #52471374085](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471374085) — **632 passed, 0 failed, 0 skipped**. Both runs passed the JavaScript syntax check, embedded `index.html` script syntax check, `dev.html` dungeon UI script syntax check, and the full configured Node test suite.  
+**Post-merge `main` run #2063:** [Run #52471993943](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52471993943) — **632 passed, 0 failed, 0 skipped**, including both JavaScript syntax checks and the full configured test suite.
+
+### Implemented and validated
+
+- All **185 canonical Adventurer classes** have individually authored Magic, Mana, Body, Power, and Knowledge stat ranks plus a complete class-specific five-stat investment priority. The structural audit reports 185/185 valid profiles; Aura Knight is Magic C / Mana A / Body S / Power S / Knowledge D.
+- Class-authored stat baselines are applied when Adventurers are generated and when they specialize. Higher actual earned stat ranks, lifetime stat investment, partial progress, and remaining SP are preserved.
+- Fixed the S-rank specialization boundary: `GameSkillSystem.specialize()` records the character's actual five stat ranks in the existing previous-class history entry before applying the new class baseline. Character stat normalization preserves partial progress at S only when that snapshot proves the previous actual stat rank was below S. Characters already at S retain zero next-rank progress; subsequent SP spent at S still counts toward lifetime investment without creating a next-rank progress bar.
+- Vlad's level-50 Swordsman-to-Aura-Knight transition now retains the earned Power and Body partial progress (5 and 7 in the regression fixture) through save/load. His authored Aura Knight Power/Body remain S at level 100; the Mana-to-S level-84 milestone, three-SP post-specialization awards, lifetime investment totals, 10-point Power/Body rotation, skill unlocks, and save/load checks remain covered.
+- Made the low-rank wiped-party intelligence regression deterministic by explicitly setting the fixture's party members to E overall rank. This keeps the test focused on the ordinary +15 wipe report, while the separate important-Adventurer death regression continues to cover the +10 report.
+- Existing Magic output versus effect-intensity separation, Mana effect-duration scaling, Knowledge stealth/detection scaling, Rend damage amplification, independent kill/healing/effect-turn Veterancy, gated class-skill replacement, and aggregate world-autoresolve DPS/healer/support/Fame behavior remain covered by the complete suite.
+
+### Changed files for the corrective validation
+
+- Runtime: `engine.js`, `skill-system.js`.
+- Regression tests: `tests/story-character-vlad-soara.test.cjs`, `tests/named-adventurers.test.cjs`.
+- Requirements-first spec: `IMPLEMENTATION_SPEC.md`.
+- Existing class profiles, skill catalogue, system documentation, and Veterancy/world-autoresolve test additions remain part of PR #51's implementation diff.
+
+### Compatibility and review boundary
+
+No save-format/version, IndexedDB schema/version, cloud-save protocol, or migration change was made. The pre-specialization rank snapshot is an optional property inside the existing `classProgression.previousClasses` history item. No legacy save rewrite or destructive conversion is required. Monster Veterancy and Demon Lord manual Veterancy SP remain separate.
+
+Automated validation is complete and PR #51 has been **merged into `main`**. Merge commit: `24cd0e745a5c5590491a81151b8860b2d77afe12`. The temporary CI-verification PR #50 was closed after its successful validation result was recorded.
+ 
+---
+
+## 2026-12-28 — Complete remaining guild mission integrations
+
+**Status:** Implemented and validated on PR #48's existing feature branch; 622 tests passed, 0 failed, 0 skipped. JavaScript and embedded dungeon UI syntax checks passed. Not yet merged.
+**Requirements-first specification:** IMPLEMENTATION_SPEC.md, “Finish the three remaining guild mission integrations”.
+**Baseline:** main commit 7d31df79c504f9c48f034f363104ad20a8a79ed1.
+**Branch:** feature/country-guild-economy-missions-20261228.
+**PR:** [#48 — Country-funded guild economy and adventurer contracts](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/48).
+**Initial full-suite run:** [Run #52453363943](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52453363943) — 620 passed, 2 failed. Both failures were denomination-sensitive test expectations, not runtime settlement defects: guild auto-conversion had correctly paid/refunded Silver, while tests incorrectly asserted raw Copper balances. The assertions were corrected to check the operation's reward denomination and total Copper-equivalent guild value. **Final PR-head run:** [Run #52453627706](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52453627706) — **622 passed, 0 failed, 0 skipped**, including JavaScript and embedded dungeon UI syntax checks. Validated code/docs head: bf31f2039b6acf7aae9a0bc086ad7556f8483420.
+
+### Implemented
+
+- Added guild-funded War Recruitment offers for existing active wars only. Generation/acceptance validates host-country participation, correct war side and opposing seat, expired declaration grace, a real enemy territory, and the canonical ten-outgoing-party-per-side limit. It dispatches through the existing guild request, party, expedition, war, and settlement records.
+- Existing country deployments, urgent territorial defence, Vengeance campaigns, and rival divine-war deployments remain intact. Open guild-recruitment reservations are excluded from their automatic dispatch loops to avoid double-booking. Accepted parties join the existing war participation record and apply existing volunteer infamy/reputation consequences. A war that ends during travel resolves/refunds through the ordinary operation settlement path.
+- Added marked-target records to each country's existing ORDER intelligence record. Marks are derived from confirmed identity facts in the country's existing Demon Lord, Vassal, and Adventurer dossiers; there is no guild-level mark, report, or dossier store.
+- Added stealth Assassination offers against living, located, marked Demon Lords, Adventurers, and Vassals. Candidate selection requires actual stealth-capable party members and prefers a qualifying stealth party across the host-country roster. An undetected success is required before canonical death handling; detection/failure leaves the target alive.
+- Added separate non-stealth High-Value Elimination offers for the same marked target classes. The mission uses ordinary combat against the named target and succeeds only when that target's death is confirmed, even if the wider battle is lost. Its reward multiplier is lower than the corresponding assassination multiplier.
+- Added canonical Vassal death handling without deleting the Vassal record, extended the existing country intelligence dossier buckets for Vassals, and connected the scheduler to canonical Adventurer/Vassal death callbacks. Demon Lord defeat routes through existing war/conquest handling.
+- Target mission settlement writes one idempotent country intelligence report, marks successful targets eliminated, releases the party through existing expedition settlement, and uses existing denomination-aware guild payment/refund and party reward balance paths.
+
+### Regression coverage added
+
+- War-recruitment grace period, outgoing-party cap, correct war ID/side, guild funding, and no duplicate ordinary war deployment.
+- Marked-target creation/ownership, stealth party preference, reward ordering, successful/detected assassination, denomination-aware payout/refund, target-only high-value elimination, and idempotent country report handling.
+- Existing scheduler/war tests remain part of the same GitHub Actions job.
+
+### Files changed for this follow-up
+
+- engine.js
+- world-raid-scheduler.js
+- index.html
+- tests/world-raid-scheduler.test.cjs
+- IMPLEMENTATION_SPEC.md
+- SYSTEMS.md
+- IMPLEMENTATION_LOG.md (this entry)
+
+**Persistence impact:** Target marks and mission records live in existing world/country-intelligence/request/operation state. No save version, IndexedDB schema, cloud protocol, or migration change. Guild and country wallets remain separate; denomination conversion preserves value.
+
+---
+
+## 2026-12-29 — Country-funded guild economy and country-owned intelligence
+
+**Status:** Core implementation and regression suite validated on the feature branch; PR #48 remains draft and unmerged.  
+**Baseline:** `main` commit `7d31df79c504f9c48f034f363104ad20a8a79ed1`.  
+**Branch:** `feature/country-guild-economy-missions-20261228`.  
+**Validated commit:** `2a0d137292037e174d45d94b165989272ad43c81`.  
+**PR:** [#48 — Country-funded guild economy and adventurer contracts](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/48).  
+**GitHub Actions:** [Run #52435916926](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52435916926) — 616 passed, 0 failed; JavaScript and embedded dungeon UI syntax checks passed.
+
+### Implemented
+- Added country population income at 0.75 Gold-equivalent per 100,000 population every 30 in-game days (90 global turns), with 20% Gold-value, 30% Silver-value, and exact remaining Copper-value denomination composition.
+- Added 1–3 stable guilds per country from the approved population thresholds and assigned existing Adventurer parties to their own country's least-populated guild. Migration and peace transfers reassign the party to its new home-country guild.
+- Added separate Gold/Silver/Copper country and guild wallets, fixed-rate no-fee conversion (1 Gold = 100 Silver = 100,000 Copper), minimum required auto-conversion for wallet payments, and value preflight to prevent partial conversion on unaffordable payments.
+- Allocated 5% of country monthly income to its guilds collectively; the remainder stays in the country treasury.
+- Reused the existing country request/party/expedition scheduler for guild-issued country contracts. The issuing guild pays on acceptance, successful requests pay existing party reward balances in the same denomination, and failure refunds the issuing guild.
+- Extended direct guild operations and real dungeon raid entry to use the guild's denomination wallet and the existing dungeon objective pipeline, including missing-Adventurer investigation, captive rescue, and dungeon sabotage. Dungeon sabotage is also available as a country-wide contract and resolves by stealth/danger without starting a tactical battle.
+- Extended dungeon chest currency rewards to retain the actual Gold/Silver/Copper denomination. On successful completion/retreat with loot retained, 5% of each denomination goes to the party's guild; the remainder goes to the party. True party wipes lose the loot share.
+- Removed new guild report copies; guild information-gathering updates the one authoritative country intelligence report/dossier store. Preserved legacy saved guild data.
+- Retired the old daily square-root country `raidTreasury` income generation. Legacy balances remain but are no longer minted or spent as operating funds.
+- Updated human-country white-peace currency transfer logic to use the same country Gold/Silver/Copper wallet and fixed exchange rates.
+- Added focused guild economy/contract tests and updated existing intelligence, scheduler, diplomacy, and war tests for the new wallet/ownership rules.
+
+### Files changed
+- `engine.js`
+- `world-raid-scheduler.js`
+- `war-management.js`
+- `index.html`
+- `diplomacy-ui.js`
+- `tests/guild-economy.test.cjs` (new)
+- `tests/intelligence-system.test.cjs`
+- `tests/world-raid-scheduler.test.cjs`
+- `tests/war-management.test.cjs`
+- `tests/rival-diplomacy-ai.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+- `IMPLEMENTATION_SPEC.md`
+- `SYSTEMS.md`
+
+### Remaining mission scope
+- A dedicated guild-funded war-recruitment contract is not yet implemented; existing country war deployment and urgent territory-defense behavior remain.
+- Marked-target stealth assassination and non-stealth high-value-target missions are not yet implemented.
+- No guild UI, promotions, autonomous guild members, independent guild intelligence archive, save version change, IndexedDB change, or cloud-save protocol change was added.
+
+## 2026-12-28 — Remove tactical dungeon-battle reinforcement mechanics
+
+**Status:** Implemented on feature branch; PR #47 is open and has not been merged.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Remove tactical reinforcement mechanics”.  
+**Base `main`:** `690048de6b96920cd9ebf77c5ae1d01a7996a7c6`.  
+**Branch:** `feature/remove-tactical-reinforcements-20261228`.  
+**PR:** [#47 — Remove tactical dungeon-battle reinforcement mechanics](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/47).  
+**Validated source/test commit:** `b65f1ffa34b3ea150d0b4e91615ca73cedb3d061`.  
+**GitHub Actions:** [Tactical skill AI run #1982](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52418103779) — **605 passed, 0 failed, 0 skipped**. JavaScript syntax checks and the embedded dungeon UI script syntax check passed.
+
+### Implemented
+
+- Removed `reinforcement_preference` from individual tactical playstyle schema, leadership preference keys, veterancy-derived preference generation, and raid-party doctrine output. Legacy values are ignored when profiles are normalized.
+- Removed `tactical_reinforcement` from the General rival Demon Lord playstyle.
+- Removed dungeon UI event categories for enemy troop arrivals during combat and blocked/prevented arrivals.
+- Reworded descriptive Aura Knight / Battle Mage enhancements and the tactical defensive-buff log. The underlying Haste/Inspired/Powered Up, Aura Knight, healing, shielding, and buff effects are unchanged.
+- Updated `SYSTEMS.md` and `DESIGN_DECISIONS.md` to document the fixed participating roster for tactical dungeon engagements and the boundary between tactical combat and strategic campaign logistics.
+
+### Explicitly preserved
+
+- ORDER Vengeance local Adventurer reserve monitoring, `reinforcementDelay` counters, local replacement thresholds, the Vengeance delay setter, reserve-based withdrawal, and its strategic travel-distance termination rule.
+- The world scheduler's existing Vengeance distance assessment and `reinforcement_impractical` outcome. `world-raid-scheduler.js` was not modified.
+- Allied-country coalition behavior and continuous strategic war deployments.
+- Strategic single-roll world autoresolves, march/travel calculations, ordinary expedition arrivals, and initial battle deployment.
+- Tactical healing, shielding, defensive buffs, support actions, and Aura Knight enhancements.
+
+### Files changed
+
+- Runtime/data: `engine.js`, `demon-lord-simulation.js`, `dev.html`, `skill-system.js`, `class-skill-profiles.js`.
+- Tests: `tests/tactical-coordination.test.cjs`, `tests/demon-lord-simulation.test.cjs`, `tests/war-campaign-integration.test.cjs`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`.
+
+**Persistence impact:** No save-schema/version change, migration, serialization rewrite, or destructive conversion. The removed preference is ignored during profile normalization; Vengeance strategic fields remain intact.
+
+---
+
+## 2026-12-28 — Diplomacy War tab and Overview territory groups
+
+**Status:** Merged into `main` through PR #45. Post-merge CI passed.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Diplomacy War tab and Overview territory groups”.  
+**Base `main`:** `0fe223b00ebb2d93f66c959225d4b19c4ff7662b`.  
+**Branch:** `feature/diplomacy-war-tab`.  
+**PR:** [#45 — Move war management into a Diplomacy War tab](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/45).  
+**Final PR head:** `e9748aeb1b335be33c11abbd57586c1a573b02da`.  
+**Merge commit:** `f2fe392596b175c81b2f52ad0afe8874dd737fe8`.  
+**Initial PR CI:** [GitHub Actions run #52408453907](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52408453907) — **593 tests passed, 0 failed**.  
+**Final PR-head CI:** [GitHub Actions run #52408640453](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52408640453) — **593 tests passed, 0 failed**.  
+**Post-merge `main` CI:** [GitHub Actions run #52408823228](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52408823228) — **593 tests passed, 0 failed**. JavaScript syntax and both main-page / dungeon inline-script syntax checks passed.
+
+### Implemented
+
+- Added a new **War** tab to Diplomacy.
+- Moved the existing Divine War target selection/declaration, active-war status, urban-assault selection/launch, and pending conquest decisions into the War tab.
+- Kept territory groups on Overview, including group summaries, effective AP multiplier, Vassal stationing/overseer assignment, and separate-group creation.
+- Split the existing panel renderer to populate whichever tab mount is currently present. Tab changes rerender the correct mount; existing action methods and eligibility behavior are retained.
+- Added `tests/diplomacy-war-tab.test.cjs` to verify the real Diplomacy tab renderer, correct mount selection/refresh on tab switching, and the separation/binding of war versus territory-group controls.
+- Added the regression test to `.github/workflows/tactical-skill-ai.yml`.
+
+### Files changed
+
+- `IMPLEMENTATION_SPEC.md`
+- `IMPLEMENTATION_LOG.md`
+- `diplomacy-ui.js`
+- `index.html`
+- `tests/diplomacy-war-tab.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+
+**Mechanics and persistence impact:** None. No changes to `war-management.js`, war declaration rules, conquest rules, assault mechanics, territory-group mechanics, AP calculations, engine state, save fields/serialization, save schema, IndexedDB, cloud-save protocol, or migrations.
+
+## 2026-12-28 — Intelligence-limited Diplomacy Known Parties roster
+
+**Status:** Merged into `main` through PR #44; post-merge CI passed all 591 tests (0 failures), and GitHub Pages build/deployment succeeded.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Intelligence-limited Diplomacy Known Parties roster”.  
+**Base `main` head:** `a7a5b2cd281e70817f4546a3824fe09bfbc57f71`.  
+**Branch:** `feature/diplomacy-party-roster-vlad`.  
+**PR:** [#44 — Repair Diplomacy Known Parties roster display](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/44).  
+**Feature-branch validation head:** `7ad0d437ccbf8eb8223e57c256cd1b1e065b6bf8`.  
+**Merge commit:** `52a6720aaa9b213e82c3c7d80b9c18398c654a59`.  
+**Feature-branch CI:** [GitHub Actions run #52404185346](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52404185346) — **591 tests passed, 0 failed**. Both JavaScript syntax-check stages passed.
+
+### Implemented
+
+- Replaced raw party-fact rows in Diplomacy → Known Parties with roster cards that follow the Adventurer Registry presentation: party title, member slots/portrait placeholders, name, class, class rank, level, and a clear leader marker.
+- Reconstructed roster members exclusively from the player's party dossier. The renderer groups ID-scoped `member_<id>_<field>` facts internally and separately parses the existing `party_members` summary format. Duplicate names merge, preferring detailed dossier fields. Unknown attributes stay unknown rather than being filled from the live registry.
+- Shows party size only when recorded in the dossier. Resolves a party country only when that country's identity is already known to the player. Filters internal IDs and technical dossier codes from visible labels.
+- Added `tests/diplomacy-party-roster.test.cjs` with two integration tests: Vlad's spawn → persistent party → Give All Intel → actual Diplomacy rendering chain, and the ordinary `party_members` summary fallback.
+- Added the focused regression test to `.github/workflows/tactical-skill-ai.yml`.
+
+### Regression findings and corrections
+
+- Vlad spawned exactly once and was already assigned to his persistent Russian adventurer party. The engine's Give All Intel action correctly generated Vlad's identity, Swordsman class, E class rank, and level 1 facts; no spawn, country-origin, or party-assignment repair was needed.
+- The first end-to-end render exposed a UI parser ambiguity: a greedy member-ID capture split `class_rank` at its final underscore. The member-ID capture is now lazy so the complete suffix is parsed. The Vlad regression now verifies the displayed `Class rank E` label.
+- Dossier facts normalize values to strings; test assertions match that existing engine contract.
+
+### Files changed
+
+- `IMPLEMENTATION_SPEC.md`
+- `diplomacy-ui.js`
+- `diplomacy.css`
+- `tests/diplomacy-party-roster.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+
+**Persistence impact:** None. No changes to `engine.js`, Vlad spawning, reserve/party rules, save schemas, IndexedDB, Supabase, cloud saves, or data migrations.
+
+---
+
+## 2026-12-28 — Cumulative stat investment and Vlad Soara story character
+
+**Status:** Merged into `main`; continuous progression verified; post-merge CI green.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Cumulative stat investment and Vlad Soara story character”.  
+**Base `main` head:** `6a2e03b361acfb21023633050727458d4db1bd13`.  
+**Branch:** `feature/vlad-soara-main-latest`.  
+**PR:** [#43 — Implement cumulative stat investment and full Vlad Soara progression](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/43), merged.  
+**Merge commit:** `042847abc54a54f432321df2494d7659492fba20`.  
+**Verified source/test head:** `b48ee867a6a39d1bde0a6928bab01d70e2fade94`.  
+**PR CI:** [GitHub Actions run #52397358533](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397358533) — 589/589 passed.  
+**Post-merge CI on `main`:** [GitHub Actions run #52397860475](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52397860475) — **589 tests passed, 0 failed, 0 skipped**. Main runtime syntax checks and both inline HTML script checks passed.
+
+### Implemented
+
+- Split human-character and Demon Lord stat tracking into cumulative lifetime `statInvestment` and separate current-rank `statProgress`. Rank advances subtract only their threshold; lifetime totals never reset. S-rank progress is zero and investment can continue without a cap.
+- Kept the current rank thresholds and existing stat-point combat/world scaling, counting lifetime investment once.
+- Updated the Demon Lord test-menu UI to display lifetime investment and next-rank progress (or no cap at S), and allow investment after S when SP is available.
+- Preserved latest-main rival Demon Lord country-origin naming and gender-hydration changes, including current script cache tokens and country-origin mapping.
+- Ensured newly generated worlds have a Russian-origin country if none exists, chosen deterministically during the country-name assignment. Vlad is then created exactly once in one randomly selected eligible Russian-origin country.
+- Added persistent male Human Vlad Soara (stable story ID/key) as level-1 E-rank Swordsman, unlocked his initial Swordsman active skill at spawn, and placed him in a valid persistent party using existing population reserves.
+- At level 50, Vlad specializes directly into S-rank Aura Knight using a named-only exception, while generic specialization rules remain unchanged. Earned Power/Body ranks and lifetime investments are retained; Mana is set to A without fake SP investment.
+- Vlad earns 1 SP per level before specialization and 3 total SP per level after reaching Aura Knight (the ordinary 1 plus a named-only 2-SP bonus). This makes Mana reach S at level 84 and leaves the remaining 50 post-Mana points for five exact 10/10 Power/Body blocks by level 100.
+- Story progression state and class identity survive save/load, tactical combat copies, and world-battle copies.
+- No IndexedDB schema bump or cloud-save protocol change.
+
+### Files changed by this PR
+
+- `.github/workflows/tactical-skill-ai.yml`
+- `DESIGN_DECISIONS.md`
+- `IMPLEMENTATION_LOG.md`
+- `IMPLEMENTATION_SPEC.md`
+- `SYSTEMS.md`
+- `dev.html`
+- `engine.js`
+- `index.html`
+- `skill-system.js`
+- `tests/cumulative-stat-investment.test.cjs`
+- `tests/demon-lord-races.test.cjs`
+- `tests/story-character-vlad-soara.test.cjs`
+- `tests/veterancy.test.cjs`
+
+### Continuous progression verification
+
+The new end-to-end regression uses the actual shipped Swordsman and Aura Knight catalogue entries, not synthetic skill definitions. It runs the same Vlad instance from level 1 through level 100 and verifies:
+
+- **Level 1:** Vlad is present in the Russian-origin country, is male, and starts as an E-rank Swordsman with the first active skill unlocked.
+- **Level 10:** the Swordsman passive is unlocked; every awarded SP has been automatically invested; Power and Body remain within one stat rank.
+- **Level 50:** Vlad becomes S-rank Aura Knight exactly once; the previous Swordsman class is retained; earned Power/Body investment and partial progress remain; Mana starts at A without fabricated lifetime investment.
+- **Level 83:** Mana remains A with 99/100 points toward S.
+- **Level 84:** Mana reaches S on the first point invested that level.
+- **Level 100:** the 150 post-specialization SP are fully invested; Mana has 100 lifetime points; exactly 30 additional Power points and 20 additional Body points were invested after Mana reached S; the five 10/10 blocks complete with the saved rotation positioned at the next Body block.
+- The Swordsman and Aura Knight active/passive milestone skills and Aura Knight ultimate all resolve to real entries in the shipped catalogue; no duplicate skill IDs occur; the resulting level-100 character and unlocks survive save/load.
+
+Final configured regression run: **589/589 passed**, zero failures, zero skips.
+
+---
+## 2026-12-28 — Generate rival Demon Lord names from home-country origins
+
+**Status:** Complete. Newly generated rival Demon Lords now receive a deterministic Male/Female identity and a full personal name drawn from the cultural origin of the country containing their initial home territory.
+
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Country-origin names for rival Demon Lords”.  
+**User approval:** Explicitly approved in the current chat on 2026-12-28.  
+**Base `main` head:** `22f58b23ddd7c6baf8724be16e7e4ea7afe8078a`.  
+**Implemented and tested source head:** `c6261c8f9d90b497852cf3b6a6d11335d732ab56`.  
+**GitHub Actions:** [Run #52395999731](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52395999731) — **580 tests passed, 0 failed, 0 skipped**. Main-page and dungeon UI JavaScript syntax checks passed.
+
+### Implementation
+
+- Extended `character-names.js` to expose `maleFirstNames` (dataset tags `b` and `e`) and `femaleFirstNames` (tags `g` and `e`) for every origin. The existing mixed `firstNames` and `lastNames` properties remain unchanged. Untagged entries remain available in the legacy mixed pool but are not treated as gender-specific options.
+- Updated the rival cohort generator to resolve a name using the origin mapped to each Lord's starting territory. It chooses gender with a deterministic seeded 50/50 roll, then deterministically selects a compatible given name and a surname from the same origin.
+- Stores the resulting full name, `gender`, `sex`, `nameOrigin`, `firstName`, and `lastName` on the existing rival record, without changing the territory-based record ID, race quotas, cohort placement, or scheduler index.
+- The parent world generator now builds the territory-to-country-origin map from the generated country atlas and passes it together with the already-loaded character-name dataset into cohort generation. Missing origin mappings or incomplete pools fail with a descriptive generation error rather than falling back to a territory ID.
+- `engine.js` carries the generated gender/sex and name origin into the rival simulation player state. Updated the relevant cache tokens/import URLs in `index.html`, `dev.html`, and `rival-worker.js`.
+- Added coverage for all eight gender-filtered name datasets, Roman / Latin and Italian origin selection, deterministic full names, approximately balanced gender distribution, missing-origin failure, unchanged Lord identifiers, and identity propagation through rival simulation hydration.
+
+### Files changed
+
+- `character-names.js`
+- `demon-lord-simulation.js`
+- `index.html`
+- `engine.js`
+- `dev.html`
+- `rival-worker.js`
+- `tests/country-naming.test.cjs`
+- `tests/demon-lord-simulation.test.cjs`
+- `tests/strategic-lifecycle-integration.test.cjs`
+
+### Save and compatibility impact
+
+- No save schema/version bump, migration, or rewrite of existing saved records.
+- Existing already-generated development-world Demon Lords are not bulk-renamed. Newly generated rival records receive the country-origin identity.
+- Player-selected Demon Lord names and gender are unchanged.
+- Conquest does not change a rival's stored original name or `nameOrigin`.
+
+### Verification
+
+- GitHub Actions run #52395999731 completed successfully: **580 passed, 0 failed, 0 skipped**.
+- JavaScript syntax checks for the main page, Worker/runtime source, and embedded dungeon UI passed.
+
+---
+
 ## 2026-12-28 — Fix Rival Demon Lord Worker job transfer and startup handshake
 
 **Status:** Complete. The previously stalled new-world startup was traced to a Promise being included in the Worker job payload: `buildRivalDivineWarContext()` was declared `async` despite containing no asynchronous work, and its caller did not await it. The Promise could not be structured-cloned by `postMessage`. The single-message handoff also attempted to transfer the full cohort index and broad world context at once without catching synchronous transfer errors.
@@ -1904,3 +2368,306 @@ Pending the GitHub Actions run for the cloud-save implementation commit. Do not 
 - No save payload, save serialization, IndexedDB schema/version, cloud-save protocol, or migration was changed.
 - CI explicitly simulated the static asset returning HTTP 503 on all three remote attempts and verified that the bundled fallback still builds the 185-class catalogue and the ten valid starting-skill options. It also verified that a valid remote response is used without falling back.
 - GitHub Pages published the verified commit successfully. A separate manual browser session reproducing the user's original click path was not performed; the failure condition is covered by the automated loader integration test.
+
+## 2026-12-28 — Catalogue-wide skill naming, descriptions, and tile-range clarity
+
+**Status:** Implemented on `main`; final catalogue regression suite and JavaScript syntax checks passed.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, commit `c83f1b6ed120c4837a817cd1ffdf2120c8542329`.  
+**Runtime skill generator:** `skill-system.js`, implementation commit `f9e4a33a19410a2fcd626ebf3dbacb1f93fbf09d`; Aura Knight naming/description refinement commit `62f23b30d58697b181bd14cc64ee19038dbea9c2`.  
+**Final regression-test update:** `tests/class-skill-design.test.cjs`, commit `c0669e6e3a3f5eaab2720bd2cadc09fd86ba2bea`.  
+**CI:** [Tactical skill AI checks run #1895](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52378536370) — **573 passed, 0 failed, 0 skipped**. JavaScript syntax checks and embedded `index.html` / `dev.html` script syntax checks passed.  
+**Pages:** [Deployment run #2955](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52378389981) succeeded on a later main-branch commit containing this runtime skill generator. The subsequent main-branch deployment was still running when this entry was written.
+
+### Implemented
+
+- Replaced class-name prefixes, broad-discipline prefixes, and decorative class-focus suffixes with concise standalone skill titles across the generated class catalogue. Aura Knight's active skills now use the agreed names: Crescent Severance, Horizon Split, Armor-Splitting Draw, Thousandfold Cut, Flash Advance, Returning Edge, Severing Line, Sword Echo, Aura Mantle, and Body of the Unbroken Star.
+- Removed the shared class-focus/identity boilerplate from generated active, passive, and ultimate descriptions. Active descriptions now state the actual action type and available damage/healing/shield information, applied statuses and duration/chance where defined; passive descriptions state their recorded modifier and value; ultimate descriptions describe scope and their authored mechanic.
+- Added a shared target-range sentence derived from each skill's existing `range` property. Every non-self-targeting active skill and ultimate states its maximum target range in tiles. Self-targeting skills, self-scoped ultimates, and passive skills do not display a target range.
+- Authored individual descriptions for all ten Aura Knight active skills and kept the five unique Worlds individually described.
+- Added catalogue-wide regression checks across all **185 classes** and their **4,625 active/passive/ultimate definitions** for skill counts, within-class unique names, individual descriptions, numeric passive modifiers, and exact target-range wording.
+
+### Files changed
+
+- Runtime generation: `skill-system.js`.
+- Regression coverage: `tests/class-skill-design.test.cjs`.
+- Requirements and acceptance criteria: `IMPLEMENTATION_SPEC.md`.
+- Skill authoring rules: `CLASS_SKILL_DESIGN.md`.
+- Confirmed lasting presentation rule: `DESIGN_DECISIONS.md`.
+- System documentation: `SYSTEMS.md`.
+
+### Compatibility and boundaries
+
+- Existing skill IDs, class IDs, class ranks, class pools, target ranges/scopes, action types, damage/healing/shield values, statuses, costs, BP costs, progression milestones, and ultimate selection rules are preserved. The change is to skill names and descriptive metadata.
+- Existing saved full skill definitions continue to reconcile against the current catalogue by stable skill ID. No `engine.js` save logic, save format/version, IndexedDB schema/version, cloud-save protocol, or migration was changed.
+- The class catalogue data and all 185 class entries remain unchanged. The resource model remains HP, stamina, mana, and BP.
+
+
+
+## 2026-12-28 — Demon Lord surrender, forced division, Vassal conversion, and combat decision popup
+
+**Status:** Implemented on `main`; full configured CI passed.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, commit `0eadacbb4ddbfe921e5f6249ce37ec76c4a359f2`.  
+**Final tested source head:** `740699407188c5348c4d3b94f60a0e65909ad105`.  
+**GitHub Actions:** [Tactical skill AI checks run #1908](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52379848789) — **577 passed, 0 failed, 0 skipped**. Parent-page JavaScript syntax and embedded dungeon UI JavaScript syntax checks passed.
+
+### Implemented
+
+- Added one persisted, stable-ID surrender offer/response lifecycle used by Diplomacy and world-war combat. Duplicate pending offers are reused; an offer can be settled only once; stale offers are invalidated if either Lord is no longer alive and independent.
+- Added a Diplomacy **Demon Lords** section with pending incoming surrender offers, accept/execute decisions, and a surrender offer action for identified rival Lords. The known-Lord list is derived from existing Demon Lord intelligence dossiers rather than exposing undiscovered rivals.
+- Severe non-lethal **Defeat** or **Crushing Defeat** in a Demon Lord-versus-Demon Lord divine-war battle creates a combat surrender offer when the losing Lord survives. Directly killed Lords do not receive a surrender offer.
+- A player recipient sees a blocking, full-screen popup in the active dungeon combat screen with **Accept Surrender** and **Decline & Execute**. The popup resolves the same persisted offer as Diplomacy and blocks further combat input until answered. Rival AI recipients make an immediate deterministic personality/eligibility decision rather than leaving a pending player action.
+- Acceptance always creates a divided/satellite territory group; no Absorb choice is shown. The surrendered Lord becomes an A-rank Vassal of his selected ordinary race. The conversion retains the character's name, level, XP/SP, stat investments, skills, equipment, injuries, and individual combat data, while removing the old independent Demon Lord identity/ownership.
+- All surviving ordinary army units transfer to the recipient and the new group. Every former Vassal of the surrendering Lord is demoted to one ordinary unit, removed from Vassal ownership/capacity, and transferred with the group's roster. Stale Vassal leader/attachment references are removed from formerly attached troop stacks.
+- Existing per-territory dungeon layouts transfer with the new group. Acceptance is preflighted against the existing level-five group unlock and separate living main-group Vassal staffing rule. Failed preflight leaves both Lords and ownership unchanged.
+- The recipient receives a permanent cumulative **+100 maximum AP** per accepted offer, keyed by offer ID. Player AP remains numeric; the player's AP-capacity recalculation includes the additive bonus. Rival strategic AP calculation and cohort synchronization preserve the same bonus.
+- Other outstanding war operations and expeditions are recalled when surrender is accepted. A surrendered rival is excluded from future independent Demon Lord war declarations and targets, and cohort refreshes cannot restore the old independent status or ownership.
+- Declining executes the surrendering Lord via the existing direct-Demon-Lord defeat route. Ordinary kill-based Absorb/Keep Divided and troop-retention behavior is unchanged.
+
+### Files changed
+
+- Runtime: `engine.js`, `war-management.js`, `world-raid-scheduler.js`, `demon-lord-simulation.js`, `rival-runner.js`, `index.html`, `diplomacy-ui.js`, and `dev.html`.
+- Regression coverage: new `tests/demon-lord-surrender.test.cjs`, plus its inclusion in `.github/workflows/tactical-skill-ai.yml`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md`; this implementation record is updated here after verification.
+
+### Regression coverage and validation
+
+Eight focused surrender regressions pass:
+1. Vampire, Fairy, and Dragon surrender conversion to A-rank race Vassals with forced division.
+2. Transfer of surviving armies and former-Vassal demotion, including removal of stale attachment links.
+3. Exactly-once +100 permanent maximum AP reward and rival AP calculation.
+4. Atomic rejection when the recipient cannot keep the main group staffed.
+5. Persisted offer and player acceptance into the live Vassal roster.
+6. Decline/execute through the ordinary direct-conquest settlement.
+7. Severe combat defeat creates the persisted offer and fires the combat popup callback while leaving the surviving Lord alive pending a choice; accepted resolution recalls other expeditions in that war.
+8. A surrendered rival is no longer eligible to declare or receive independent Demon Lord wars.
+
+The full configured workflow passed **577/577 tests** at the final tested source head. The parent page and embedded dungeon UI syntax checks both passed.
+
+### Compatibility and remaining verification
+
+- No save-format version, IndexedDB schema/version, cloud-save protocol, or migration change was made. New offer, AP-bonus, ownership, and status fields are additive to existing saved state.
+- Ordinary direct-kill conquest rules, human-country diplomacy, human-human peace, normal Vassal recruitment, and unrelated prisoner/capture behavior were not changed.
+- Automated tests and syntax checks passed. A live browser gameplay session exercising the full world-war → combat popup → accept/decline sequence was not performed in this verification.
+
+
+## 2026-12-28 — Complete autonomous rival diplomacy and cross-cohort warfare
+
+**Status:** Implemented on the feature branch; full configured CI passed.  
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, updated before runtime source changes.  
+**Pull request:** [#46 — Complete autonomous rival diplomacy and rival-vs-rival warfare](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/46) (open draft; not merged).  
+**Final verified source head:** `3a4e41c78570fedd89b963b5fe6088e55973dad6`.  
+**GitHub Actions:** [Tactical skill AI checks run #1978](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52414179073) — **602 passed, 0 failed**. Both JavaScript syntax checks and the complete test step passed.
+
+### Implemented
+
+- Extended the rival diplomacy action builder and executor beyond intelligence deals. Rivals can now send measured resource aid, establish actor-owned embassies, offer Trade Agreements, Open Borders, Cultural Exchange, Mutual Assistance and Protection Pacts, offer political vassalage, respond to supported incoming protection/covert-trade proposals, and revoke their own deteriorated treaties.
+- Candidates are based on real neighboring country contacts, the acting Lord's relationship/fear and leadership/playstyle, treaty/proposal state, deterministic offer chance, inventory/AP affordability, and per-country cooldowns. Execution uses the existing canonical diplomacy pipeline.
+- Fixed rival ownership leakage in aid, embassy, vassalage and treaty revocation. Rival embassies and Protection Pacts use additive actor-keyed country fields; the player's legacy embassy/protection flags remain reserved for the player. Open Borders uses the rival's actual home country.
+- Preserved the shared intelligence-market contract rule: Intelligence Sharing and Intelligence Supplier remain globally unique per country; ordinary bilateral political treaties are actor-scoped and can be maintained separately by different Demon Lords.
+- Completed canonical persistence for rival diplomacy. The bounded rival context now carries `world.order.countries`; actor-owned embassy/pact maps and aid deltas merge without overwriting other Lords; Open Borders permissions and reciprocal relationships return to the canonical ORDER country registry; accepted vassalage's political fields propagate to the named-country and diplomacy-country records. The main page applies these deltas to the correct world registries.
+- Changed Divine War target selection so only due cohort Lords make decisions, while all living eligible registered rivals across cohorts are valid targets. Eligibility excludes self, dead/defeated, inactive, surrendered/vassalized, zero-HP, landless, protected and already-at-war Lords.
+- Connected existing Intel Broker `opportunistic_expansion` and `war_opportunity_analysis` preferences to the seeded Demon Lord target choice and weighted opportunity score. Scoring uses deduplicated roster strength (including Vassals), holdings/site value, proximity and actor-specific Trust/Fear where available.
+- Reused the existing war campaign, operation, battle-resolution and settlement helpers. No alternate conquest path was introduced; current individual-core garrison destruction, direct-Lord-kill inheritance, autonomous Absorb/Keep Divided and territory-group behavior remain authoritative.
+
+### Files changed
+
+- Runtime: `engine.js`, `world-raid-scheduler.js`, `rival-runner.js`, `index.html`.
+- Regression tests: `tests/rival-diplomacy-ai.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/war-campaign-integration.test.cjs`, `tests/rival-simulation-menu-progress.test.cjs`.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`; this log entry records the completed implementation and verification.
+
+### Regression coverage and validation
+
+- Added coverage for aid spending/receipt and no player relationship leakage; actor-owned embassy/pact fields; the five political treaty offers; responses and ownership-safe revocation; rival-home Open Borders; and correct cumulative persistence across sequential rival simulations.
+- Added worker/main-page assertions for the canonical ORDER-country delta path and vassalage state propagation.
+- Added a seeded off-cohort rival-target declaration test that confirms the off-cohort Lord does not make its own decision early.
+- Added rival-vs-rival campaign integration tests for two-sided dispatch, direct Lord kill, automatic divided inheritance with a Vassal overseer and layouts, absorption when no overseer is eligible, non-final core capture with only the captured tile garrison destroyed, and persistence/reload/war settlement.
+- GitHub Actions run #1978 executed the full configured suite: **602 passed, 0 failed**. Parent-page JavaScript syntax and embedded dungeon UI JavaScript syntax checks passed.
+
+### Compatibility and boundaries
+
+- No database/schema version change, save migration, cloud-save protocol change, IndexedDB change, or destructive save conversion was made. New actor maps and deltas are optional/additive; shared treaty records remain in the existing canonical diplomacy store.
+- Mutual Assistance and Protection Pacts remain political records only and do not create troop deployments or automatic military obligations.
+- No diplomacy UI redesign or unrelated skill/passive work was included.
+- The separate three-day occupation of undefended empty human tiles remains outside this task because the existing specification does not yet define its qualifying-army threshold.
+- The implementation is committed to PR #46 for review. It has **not** been merged into `main`.
+
+
+## Adventurer class stat identities, status scaling, and Veterancy — 2026-12-28
+
+**Branch:** `feature/adventurer-class-stats-veterancy-20261228`  
+**Pull request:** #49 (open; not merged)  
+**Baseline:** `main` at `7d31df79c504f9c48f034f363104ad20a8a79ed1`.
+
+### Changes made
+
+- `class-skill-profiles.js`: added five individually authored stat ranks and a five-stat investment priority for each of the 185 canonical Adventurer classes. Aura Knight is Magic C / Mana A / Body S / Power S / Knowledge D. The profile audit returned 185/185, with five valid stat ranks, unique complete priorities, and no missing profile IDs.
+- `skill-system.js`: exposes authored stat data to class rosters, max-preserves earned stat ranks during specialization, preserves stat investment/progress/SP, filters replaced Actives/Passives from usable skills, and applies queued 3/6/10-star replacements after specialization.
+- `engine.js`: uses authored baselines at Adventurer creation and specialization; preserves the separate F-population fallback and government-head S/S/A/A/A profile; keeps country rank pools synchronized when reserve Adventurers are materialized; allocates Adventurer SP using the current class's five-stat priority; applies Magic intensity and Mana duration at the tactical status-effect pipeline; makes Rend increase incoming damage; adds Knowledge to stealth strength/detection; implements independent kill/healing/effect-turn tracks, reset behavior, pre-level-50 star rewards, and no-personality Adventurer handling; adds aggregate DPS/healing/Support attribution and role-normalized Fame for both sides of world autoresolves.
+- Tests updated: `tests/class-skill-design.test.cjs`, `tests/named-adventurers.test.cjs`, `tests/veterancy.test.cjs`, `tests/world-autoresolve.test.cjs`, `tests/defensive-reactions.test.cjs`, `tests/spy-reconnaissance.test.cjs`, and `tests/story-character-vlad-soara.test.cjs`.
+- Docs updated: `SYSTEMS.md`, `CLASS_SKILL_DESIGN.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_SPEC.md`.
+
+### Compatibility boundaries
+
+No save-format/version, IndexedDB schema/version, cloud-save protocol, or migration change was made. Monster Veterancy and behavior learning, Demon Lord manual Veterancy SP, ordinary character XP progression, and single-roll world autoresolve remain separate.
+
+### Validation status
+
+- The structural audit of the 185 class profiles passed: exactly 185 canonical profiles; every profile has all five valid ranks and one complete, unique five-stat investment order; Aura Knight's values match the specified profile.
+- Earlier Actions runs confirmed JavaScript syntax checks and embedded HTML-script checks, but their full test runs reported failures. Fixes were made for the F-rank non-catalogue fallback, special government-head profile, class-specific population rank accounting, custom class compatibility, and the revised Vlad/Aura Knight expectations.
+- **The final branch head has not yet received a verified successful full CI run.** GitHub Actions did not start a new run for subsequent connector-authored commits, even after reopening the pull request. Do not interpret the older CI result as acceptance of the final commit. Final merge remains pending a successful full test run and review.
+
+## 2026-12-29 — Recover upper-rank classes, SSR mechanics and dual wielding
+
+**Status:** Implemented and full configured CI passed on the final gameplay source head.  
+**Baseline:** current `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.  
+**Recovery PR:** [#54 — Recover upper-rank classes, SSR mechanics and dual-wield combat](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/54) (merged into main on 2026-12-29; merge commit `718df1e8a8fc723cb19eb19645bb2510d8445b86`).  
+**Recovery branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.
+
+### Implemented scope
+
+- Ported the 240-class catalogue, per-class skill profiles, upper-rank class progression, and Black Swordsman identity from the unfinished PR #52 branch onto current `main`, preserving the merged mainline 185-class profile/Veterancy work and Vlad Soara S+ story progression.
+- Implemented and integrated right-hand-default / explicitly selected left-hand dual wielding, 65% per-hand equipment rating, accuracy and tracking penalties, compatible off-hand validation, and selected-staff scaling for magical damage, healing, and shields.
+- Reconciled Healer downed recovery with the true-death resurrection boundary, one-turn shields, and S-rank-or-higher party-wide shielding.
+- Repaired SSR runtime paths for Shadow Monarch lifecycle/world autoresolve, Seal Knight revival/protection/execution behavior, Divine Sacred Beast Aegis/Banish/resurrection/form handling, Tang Sect free revival and Blue Grass/time-freeze, Arbiter domains/target locks, Sword God hit tracking/finisher, and Menace dual-wield/dodge behavior.
+- Added `tests/dual-wield-integration.test.cjs` and `tests/ssr-class-mechanics.test.cjs`, strengthened `tests/class-skill-design.test.cjs`, and included the focused suites in `.github/workflows/tactical-skill-ai.yml`.
+- Updated `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` with the confirmed catalogue and combat rules. No save migration, schema version, IndexedDB version, or cloud protocol change was made.
+
+### Validation and corrective work
+
+- The first PR Actions run (#2089, tested head `993a398a2d3aa1c1fc0fef77272247b1369da988`) passed both JavaScript syntax checks and the embedded dungeon UI script syntax check, but its test step reported **515 passed / 16 failed**. The failures exposed a missing Black Swordsman mechanic-profile initialization, a legacy class-roster profile reference, an S-rank promotion edge case for isolated catalogues with no higher-rank candidate, and brittle tactical-AI tests coupled to old display skill names.
+- Subsequent Actions runs isolated and corrected additional errors in upper-rank skill generation, dual-wield calculations/tests, Divine Sacred Beast skill-slot mapping, the standard Ultimate damage path, and Healer/natural-attack assertions.
+- Final gameplay source head `de3d8155d079d224c05cb9e5c921358cf7ca4c76` passed GitHub Actions run [#52610205292](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52610205292): **660 passed, 0 failed**. JavaScript syntax, embedded dungeon UI syntax, and the complete test step all passed.
+- The final comparison against `main` reports the recovery branch is 43 commits ahead and **0 behind**, with merge base at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`. The merged mainline 185-class profiles/Veterancy and Vlad progression remain preserved. The expanded rank ladder intentionally replaces the four earlier base-rank/S+ specialization lines.
+- PR #54 was merged into main on 2026-12-29 at merge commit `718df1e8a8fc723cb19eb19645bb2510d8445b86`.
+
+### Compatibility boundary
+
+No save-format version, IndexedDB schema/version, cloud-save protocol, destructive conversion, or migration was introduced. Existing `equipment.weapon` and `equipment.staff` remain the right-hand fallback; off-hand data is optional/additive. Current-main Vlad progression and the merged 185-class profiles/Veterancy implementation remain preserved.
+
+
+## 2026-12-29 — Add 31 themed S-rank Adventurer classes
+
+**Status:** Implemented and validated on the recovery branch; configured full CI passed.  
+**Baseline:** current `main` at `c1f94215a7fd676b8eedb933ed2c71dfb5ec5916`.  
+**Branch:** `recovery/adventurer-upper-rank-dual-wield-20261229`.  
+**Pull request:** #54 remains draft and unmerged.
+
+### Implemented
+
+- Added the 31 identities explicitly approved in this chat, all class rank S: five Tank, five Physical Fighter, five Ranged Fighter, five Mage, five Healer and six Support.
+- Added 31 individually authored class profiles in `class-skill-profiles.js`. Each has five starting stat ranks (Magic/Mana/Body/Power/Knowledge), a unique five-stat investment order, ten named Actives, ten named Passives, five named Ultimates, current weapon-type preferences, a written temperament and an individually derived AI playstyle/skill-preference profile.
+- Class skill effects use the current action types, standard skill/Ultimate builder, existing resources and existing status IDs. No new status, resource pool, class mechanic handler or bespoke Ultimate resolver was added.
+- Added `GameClassCatalogueExtension` as an additive data-owned extension. `class-catalogue.js` applies it after decoding either the 240-row remote catalogue or 240-row bundled fallback, checks the 271-row count and validates class-ID uniqueness. The compressed base catalogue remains unchanged at 240; the live and test catalogue is 271.
+- Updated the `dev.html` class profile/loader cache keys.
+- Updated direct catalogue consumers in player creation, named Adventurer, SSR, Vlad, diplomacy roster, world autoresolve and Veterancy test suites so each builds the same extended class catalogue.
+- Added the 31-class structural and mechanic-boundary audit to `tests/class-skill-design.test.cjs`, plus real playstyle/weapon preference attachment coverage in `tests/named-adventurers.test.cjs`.
+- Updated `CLASS_SKILL_DESIGN.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and the current task section in `IMPLEMENTATION_SPEC.md`.
+
+### Constraints preserved
+
+- All 31 remain class rank S; their individual starting stat ranks remain independently authored F–S values and are not automatically promoted to S.
+- Weapon preferences use existing catalogue types. Class AI uses existing playstyle preference fields.
+- Costs use only HP, Stamina, Mana and BP. Skills use already registered statuses and existing targeting/action/standard Ultimate behavior.
+- Mage skills do not heal. Healers can perform only the existing recovery actions, downed stabilization/recovery, cleansing, injury repair and one-turn shields; they do not resurrect truly dead/defeated characters.
+- No new class controls, stops, rewinds, reverses or otherwise manipulates time. True resurrection and time manipulation remain SSR-exclusive.
+- No save format/version, IndexedDB schema/version, cloud protocol or migration change.
+
+### Validation status
+
+- Source-level checks confirmed that all 31 selected skill archetypes already exist in `skill-system.js` and all preferred weapon types belong to the existing weapon-type catalogue.
+- The new focused tests assert the 31 IDs, category/rank, individualized stats/priorities, exact 10/10/5 skill pools, descriptions, known status IDs, existing weapon types, standard Ultimate effects, category restrictions and the SSR-only resurrection/time boundary. The named-Adventurer suite tests attachment through the engine's existing class-playstyle and weapon-preference functions.
+- **Final GitHub Actions validation passed:** run [#52625638070](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52625638070) on gameplay source head `f7b7a58c9adf3f4b391dc3f6ba301cde53145c86`: **662 tests passed, 0 failed**. JavaScript source syntax and embedded dungeon UI syntax checks both passed. The run includes catalogue remote/fallback loading, all 31 authored-profile checks, AI playstyle/equipment attachment, the pre-existing 240-class profile/progression tests, dual wield and SSR coverage.
+- No manual browser playthrough has been performed for this extension. Automated CI is green; interactive browser gameplay still has not been manually exercised.
+
+
+---
+
+## 2026-12-29 — Eight named story Adventurers implementation
+
+**Status:** Complete; PR #56 merged to `main` in `ae19e91a1ceee68a0654929a4027ca2a621541ec`.
+
+**Recovery findings**
+- Inspected `feature/named-story-adventurers-weakest-hunter-20261229`: seven commits ahead, 92 commits behind current main; it changes `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md` only and contains no gameplay changes.
+- Reused the SSR/SS classes, class profiles, class progression, and dual-wield code already merged to main through PR #54. No duplicate class-system rebuild.
+- Current task is grounded in the prior-chat transcript `Pasted text(1).txt` and the user's 2026-12-29 instruction to finish the characters; user explicitly deferred new protection work.
+
+**Implementation on branch**
+- Added seven named Adventurer spawn definitions; preserved the existing Vlad Soara spawn. Every record uses canonical `registry.storyCharacters` and stable `storyCharacterKey`.
+- Added random persisted starting-class selection for Tang San (C-rank control) and Ryomen Sukuna (B-rank debuffer).
+- Added story-only F-rank `The Weakest Hunter` with F/F/F/F/F baseline, authored weak dagger attacks, dual-dagger identity and ambush/backstab profile. It is excluded from ordinary Adventurer generation and random class specialization. The existing 31 S-rank extension rows remain 31; runtime extension now includes 32 additional class definitions.
+- Added origin guarantees for Russian, Japanese, Korean and Italian countries. Assigned Cellinia Texas and Lappland Saluzzo to the same Italian country and the same persistent party; enforced a minimum 60 Bond in both relationship directions.
+- Added fixed level-50 promotions to Divine Sacred Beast, Shadow Monarch, Sword God, Seal Knight of the Throne, Tang Sect, Arbiter of the Covenant and Barren Fang.
+- Added story-only normal-SP and Veterancy-SP routing for pre-50 primary/secondary rank catch-up and each post-50 block rotation. Event SP routing remains intentionally out of scope.
+- Added character-specific equipment/dual-wield policies and copied their existing fields through world-battle progression.
+- Added `tests/story-character-roster.test.cjs` and included it in the tactical integration workflow.
+
+**Files changed**
+- `engine.js`, `skill-system.js`, `class-skill-profiles.js`, `class-catalogue.js`, `index.html`
+- `tests/class-skill-design.test.cjs`, new `tests/story-character-roster.test.cjs`
+- `.github/workflows/tactical-skill-ai.yml`
+- `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md`
+
+**Save/data boundary**
+- No save schema version, serialization format, migration, IndexedDB or cloud-save protocol changes. Story progression uses the existing `storyCharacterKey`, `storyProgression` and `classProgression` fields.
+
+**Validation**
+- GitHub Actions run #2150 on the exact merged PR head: 676 passed, 0 failed, 0 skipped. Both JavaScript syntax checks passed. The PR is merged to `main` as `ae19e91a1ceee68a0654929a4027ca2a621541ec`.
+
+
+**Catalogue clarification:** the current main catalogue's generic `knight` class is C-rank, while Long Haochen must start at E rank. Added a separate `story_knight` runtime-only E-rank class using the existing Knight archetype; generic Knight remains C rank. The 31 approved S-rank extension rows are unchanged. There are now 271 canonical classes plus two story-only runtime rows (273 runtime total).
+
+
+**Final validation and merge:** PR #56 merged successfully to main as `ae19e91a1ceee68a0654929a4027ca2a621541ec` (validated head `4f38fc78050ddce21415483c03271dbf691619e0`). GitHub Actions run #2150 completed successfully: **676 passed, 0 failed, 0 skipped**. Both JavaScript syntax checks passed. Re-fetched the key implementation files and `tests/story-character-roster.test.cjs` from main after merge and confirmed the merged content is present. Protection logic and save schema remain unchanged.
+
+
+---
+
+## 2026-12-29 — Clarify PR #35 rival dungeon invasion and delayed dungeon-raid plan
+
+**Status:** Planning/documentation update only. No gameplay source files were changed and no tests were run.  
+**Verified baseline:** latest main was inspected at c914b9701ae4712a0de0ab2d3697f3046b4cff03. The documentation updates below were committed sequentially to main.  
+**Requirements source:** User clarifications in the 2026-12-29 conversation following the PR #35 deep-dive audit.
+
+**Requirements recorded**
+- Separated player-controlled tactical invasions from world-map AI-versus-AI autobattles. Tactical dungeon AI and fog of war run only while the player is invading.
+- Removed normal-turn dungeon layout construction from the intended scope: no room/floor/condition/lighting construction during ordinary rival cohort strategy, while troop recruitment, equipment, resources, intelligence, diplomacy, and world strategy remain.
+- Added one initial strategic construction skip for every rival Lord and one additional skip for every individual level gained. Each gained level adds one dungeon floor; existing saved floors remain stable.
+- Specified that the player-facing dungeon is generated and saved only on the player's first invasion. Before that, only metadata and compact construction/progression bookkeeping may exist; no tile/room layout.
+- Defined separate dungeon construction AP credit from ordinary strategic AP, using the current effective AP calculation and its nine-simulation-turn budget as the reference. Existing DP capacity and room costs remain authoritative.
+- Replaced class/identity-based trap-detection bonuses with Knowledge bonuses F/E/D/C/B/A/S = +0/+5/+10/+15/+20/+25/+40 percentage points, added to the existing base chance and capped at 99%.
+- Specified abstract floor/playstyle-based trap counts and Demon Lord lair defense for world autobattles, preserving the existing +5% per trap / +35% cap and 1.25 home-court baseline.
+- Added a 15–30 in-game-day wait for autonomous dungeon assaults, with a pending autobattle result and exactly-once application at completion.
+- Added fog-of-war, persistence/recovery, canonical roster reconciliation, prisoner ownership, save compatibility, and current-main-based test requirements.
+
+**Important unresolved clock finding**
+- Current main sets SIMULATED_TURNS_PER_COHORT_CYCLE to 9, but maps three global simulation turns to one in-game day. A nine-global-turn cohort cycle therefore spans three in-game days, while the user intends each construction skip to represent nine in-game days. This is documented as a blocker for source implementation; do not silently alter the shared world clock or implement a three-day pause as nine days.
+
+**Documentation changed**
+- IMPLEMENTATION_SPEC.md — appended the complete PR #35 current-main implementation plan and acceptance criteria in commit 6651219ab26237a1e4db827d7f4286a394189d8f, then clarified the required floor-scaled Demon Lord lair-defense increment in commit 5c7d52fdc808c68e1ddca2870edf09a698666036.
+- DESIGN_DECISIONS.md — recorded the durable player-only dungeon, construction pause, trap Knowledge, intelligence, and delayed world-assault rules. Commit: 905f47002b6a68c7c728980f7e085a4cbc17aa7f.
+
+**Implementation boundaries**
+- PR #35 is not merged or wholesale rebased by this documentation update.
+- Current main remains the authority. No PR catalogue, skill, monster/race data, stale tests, duplicate trap engine, random room costs, per-world-turn tactical defense loop, or defense AP debt is approved.
+- No save schema/version change, migration, destructive conversion, or save/cloud protocol change is authorized.
+- Before gameplay edits, the implementing agent must provide the exact source/test change set and save impact for explicit user approval.
+
+---
+
+## 2026-12-29 — Correct PR #35 raid duration, intelligence-based home-court defense, and construction-pause duration
+
+**Status:** Requirements correction recorded; documentation only. No gameplay source files changed and no tests run.  
+**Requirements source:** User's follow-up correction to the PR #35 implementation plan.
+
+**Corrections — these supersede the earlier planning values above**
+- Autonomous world-map dungeon assaults take 7–30 in-game days, not 15–30. The default is 7 days for a one-floor dungeon; the current planning formula adds one day per additional floor and caps at 30 days: min(30, 7 + max(0, floorCount - 1)).
+- The existing 1.25 Demon Lord home-court multiplier is conditional, not unconditional. It applies when the attacking party lacks good, current intelligence about the dungeon. When the attacking party has thoroughly investigated the dungeon, remove that generic familiarity/home-court advantage by setting this factor to 1.0. Actual trap-count defense remains. The separately planned floor-scaled Demon Lord lair-defense contribution is distinct from the generic home-court factor.
+- The exact dossier depth/confidence/freshness threshold for “good” or “thorough” dungeon intelligence has not been numerically specified. The spec instructs the implementation agent to reuse an existing canonical threshold if one exists; otherwise centralize a proposed threshold and obtain explicit user approval before implementing the cutoff. Do not invent an unrecorded threshold.
+- Each initial or level-up construction skip consumes one existing nine-global-turn cohort opportunity. Since the current clock maps three global turns to one in-game day, this costs the Demon Lord three in-game days, not nine. No clock mismatch remains and no world-clock change is needed.
+
+**Documents corrected**
+- IMPLEMENTATION_SPEC.md: replaced the 15-day default with the 7-day default, replaced the nine-day clock blocker with the confirmed three-day behavior, and made the home-court factor conditional on the attacking party's good/current dungeon intelligence. Added an explicit unresolved threshold instruction. Correction commit: e2210c8fc3a08b649bd45914136ea619cebfb326.
+- DESIGN_DECISIONS.md: updated the durable 7–30 day duration, intelligence-based removal of the generic 1.25 home-court factor, and three-day construction skip rule. Correction commit: 91029540c8d81443340b7238484f8b62f23bb9d3.
+
+**Implementation boundary**
+- This remains documentation/specification work only. Do not modify gameplay source or PR #35 from this log update. The normal source-change proposal and explicit approval gate still applies.

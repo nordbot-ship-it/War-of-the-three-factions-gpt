@@ -130,8 +130,12 @@ function fixture(options = {}) {
   const party = makeParty("p1", "c1", ["m1", "m2"], {
     nextWorldDecisionDay: options.partyNextDecisionDay ?? 1,
     worldTileId: options.partyOrigin || "A",
+    guildId: "c1-guild-1",
+    guildName: "Source Guild",
     ...options.partyOverrides
   });
+  source.guildIds = ["c1-guild-1"];
+  target.guildIds = ["c2-guild-1"];
   source.partyIds = ["p1"];
   source.adventurerIds = ["m1", "m2"];
   const leaderTraits = {
@@ -172,6 +176,15 @@ function fixture(options = {}) {
           }
         },
         dungeons: {}
+      },
+      intelligence: {
+        order: {
+          countries: {},
+          guilds: {
+            "c1-guild-1": { id:"c1-guild-1", name:"Source Guild", countryId:"c1", treasury:0, silver:0, copper:Math.max(0,Number(options.sourceGuildCopper)||0), partyIds:["p1"] },
+            "c2-guild-1": { id:"c2-guild-1", name:"Target Guild", countryId:"c2", treasury:0, silver:0, copper:Math.max(0,Number(options.targetGuildCopper)||0), partyIds:[] }
+          }
+        }
       }
     }
   };
@@ -486,6 +499,7 @@ test("countries can offer a paid voluntary expedition contract that parties may 
   const game = fixture({
     sourceReputation: 80,
     sourceTreasury: 500,
+    sourceGuildCopper: 5000000,
     sourceCountry: { nextRaidDecisionDay: 1 },
     partyNextDecisionDay: 1,
     partyOverrides: { reputation: 80 },
@@ -503,7 +517,9 @@ test("countries can offer a paid voluntary expedition contract that parties may 
   assert.ok(request);
   assert.equal(request.type, "offer");
   assert.equal(request.status, "accepted");
-  assert.ok(request.rewardZenny > 0);
+  assert.ok(request.rewardAmount > 0);
+  assert.equal(request.rewardCurrency, "copper");
+  assert.equal(request.guildId, "c1-guild-1");
   assert.ok(game.source.reputation > 80);
   assert.ok(game.party.reputation > 80);
   assert.ok(game.party.fame > 10);
@@ -515,6 +531,7 @@ test("a successful country contract pays its reserved reward and records the ope
   const game = fixture({
     sourceReputation: 100,
     sourceTreasury: 500,
+    sourceGuildCopper: 5000000,
     sourceCountry: { nextRaidDecisionDay: 1 },
     partyNextDecisionDay: 1,
     partyOverrides: { reputation: 100 },
@@ -531,12 +548,13 @@ test("a successful country contract pays its reserved reward and records the ope
   assert.equal(request.status, "accepted");
   const operationId = request.operationId;
   assert.ok(operationId);
-  const reservedTreasury = game.source.raidTreasury;
-  const reward = request.rewardZenny;
+  const guild = game.engineState.world.intelligence.order.guilds[request.guildId];
+  const reservedGuildCopper = guild.copper;
+  const reward = request.rewardAmount;
   const result = Scheduler.resolveOperation(game.world, game.engineState, operationId, { success: true, day: 3 });
   assert.equal(result.status, "resolved");
-  assert.equal(game.party.rewardBalanceZenny, reward);
-  assert.equal(game.source.raidTreasury, reservedTreasury);
+  assert.equal(game.party.rewardBalanceCopper, reward);
+  assert.equal(guild.copper, reservedGuildCopper);
   assert.equal(request.status, "completed");
   assert.equal(game.party.worldRaidStatus, "idle");
   assert.equal(game.party.nextWorldDecisionDay, 8);
@@ -546,6 +564,7 @@ test("a failed rewarded contract returns its reserved reward to the country", ()
   const game = fixture({
     sourceReputation: 100,
     sourceTreasury: 500,
+    sourceGuildCopper: 5000000,
     sourceCountry: { nextRaidDecisionDay: 1 },
     partyNextDecisionDay: 1,
     partyOverrides: { reputation: 100 },
@@ -559,12 +578,75 @@ test("a failed rewarded contract returns its reserved reward to the country", ()
   const seed = findSeed("p1|request|country-request-1", value => value < 0.5);
   Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
   const request = game.world.expeditions.scheduler.requests[0];
-  const reservedTreasury = game.source.raidTreasury;
-  const reward = request.rewardZenny;
+  const guild = game.engineState.world.intelligence.order.guilds[request.guildId];
+  const reservedGuildCopper = guild.copper;
+  const reward = request.rewardAmount;
   assert.ok(reward > 0);
   Scheduler.resolveOperation(game.world, game.engineState, request.operationId, { success: false, day: 3 });
-  assert.equal(game.source.raidTreasury, reservedTreasury + reward);
-  assert.equal(game.party.rewardBalanceZenny, 0);
+  assert.equal(guild.copper, reservedGuildCopper + reward, "Failure refunds the issuing guild's original denomination.");
+  assert.equal(game.party.rewardBalanceCopper, 0);
+});
+
+
+test("a guild-funded country sabotage contract disables dungeon traps without starting a battle and reports to the country", () => {
+  const site = {
+    id: "sabotage-site", tileId: "C", name: "Trapped Catacombs",
+    ownerCountryId: "c2", rank: "E", resourceImpact: 0, xpZone: false,
+    lootPotential: 0, publicKnowledge: true, trapCount: 5,
+    rooms: Array.from({ length: 5 }, (_, i) => ({
+      id: "trap-room-" + i, template: "trap_spikes", kind: "trap",
+      name: "Spike Trap " + i, disabled: false, destroyed: false
+    }))
+  };
+  const game = fixture({
+    sourceReputation: 100,
+    sourceTreasury: 0,
+    sourceGuildCopper: 5000000,
+    sourceCountry: { nextRaidDecisionDay: 1 },
+    partyNextDecisionDay: 1,
+    partyOverrides: {
+      reputation: 100,
+      exploredDungeonIds: ["sabotage-site"],
+      worldTileId: "A"
+    },
+    memberOverrides: {
+      morality: 100,
+      playstyle: { tactical: { stealth_preference: 90 } }
+    },
+    dungeonSites: [site]
+  });
+  const seed = Array.from({ length: 5000 }, (_, index) => index + 1).find(candidate =>
+    seededRoll(candidate, "p1|request|country-request-1", 1) < 0.6 &&
+    seededRoll(candidate, "world-operation-1|dungeon-sabotage", 3) < 0.5
+  );
+  assert.ok(seed, "A deterministic seed should satisfy both contract acceptance and sabotage success.");
+  const dispatch = Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(seed));
+  const request = game.world.expeditions.scheduler.requests[0];
+  assert.ok(request);
+  assert.equal(request.mission, "dungeon_sabotage");
+  assert.equal(request.guildId, "c1-guild-1");
+  assert.equal(request.status, "accepted");
+  assert.equal(dispatch.dispatches.length, 1);
+
+  const expeditionId = dispatch.dispatches[0].expeditionId;
+  const arrivalDay = game.world.expeditions.parties[expeditionId].arrivalDay;
+  game.setDay(arrivalDay);
+  Expeditions.processDay(game.world, game.tiles, arrivalDay, {});
+  Scheduler.processDay(game.world, game.engineState, game.tiles, arrivalDay, game.schedulerOptions(seed));
+
+  const operation = game.world.expeditions.scheduler.pendingOperations[request.operationId];
+  assert.equal(operation.status, "resolved");
+  assert.equal(operation.mission, "dungeon_sabotage");
+  assert.equal(operation.success, true);
+  assert.ok(operation.battleReport.trapsDestroyed > 0);
+  const storedSite = game.world.expeditions.scheduler.dungeonSites.find(item => item.id === "sabotage-site");
+  assert.ok(storedSite, "The scheduler should update its authoritative dungeon site record.");
+  assert.ok(storedSite.trapCount < 5);
+  assert.ok(storedSite.sabotagedTrapCount > 0);
+  const countryIntel = game.engineState.world.intelligence.order.countries.c1;
+  assert.ok(countryIntel.reports.some(report => report.type === "dungeon_sabotage" && report.targetId === "sabotage-site"));
+  assert.equal(game.engineState.world.intelligence.order.guilds["c1-guild-1"].reports, undefined);
+  assert.equal(game.party.worldRaidStatus, "idle");
 });
 
 test("an aggressive country can force a party to defend an important city and loses reputation", () => {
@@ -594,6 +676,7 @@ test("refusing an urgent voluntary defense request damages party reputation", ()
   const game = fixture({
     sourceReputation: 0,
     sourceTreasury: 500,
+    sourceGuildCopper: 5000000,
     aggression: 20,
     partyNextDecisionDay: 999,
     partyOverrides: { reputation: 20, fame: 0, renown: 0 },
@@ -2046,4 +2129,386 @@ test("new rival raid decisions run only for the scheduled cohort while off-cohor
     "the resident B1 rival must not make a new ordinary raid decision during A1");
   assert.equal(scheduler.rivalDemonLords.length, 2,
     "the cohort filter controls decisions without deleting pinned/resident state");
+});
+
+
+test("a due Demon Lord can declare against a living off-cohort rival while the target does not decide", () => {
+  const game = fixture({ partyNextDecisionDay: 999, sourceNextRaidDay: 999 });
+  const actor = {
+    id: "dl-due-cohort-A", name: "Due Cohort Lord", tileId: "B",
+    territoryIds: ["B"], territoryCount: 1, level: 10, rank: "B", status: "active",
+    cohortId: "A", subCohortId: "A1", playstyle: {
+      id: "intel_broker",
+      preferredActions: ["opportunistic_expansion", "war_opportunity_analysis"]
+    },
+    nationalLeadership: { traits: { aggression: 55, ambition: 80, pragmatism: 90, caution: 20 } },
+    members: [], armies: { stacks: [] }
+  };
+  const offCohort = {
+    id: "dl-off-cohort-B", name: "Off Cohort Lord", tileId: "D",
+    territoryIds: ["D"], territoryCount: 1, level: 7, rank: "C", status: "active",
+    cohortId: "B", subCohortId: "B2", members: [], armies: { stacks: [] }
+  };
+  Scheduler.registerRivalDemonLord(game.world, actor);
+  Scheduler.registerRivalDemonLord(game.world, offCohort);
+  const decisionChance = 0.002 + 55 * 0.00016 + 80 * 0.00008;
+  const rivalTargetChance = Math.max(0.24, 0.2 + 80 * 0.0015);
+  let seed = null;
+  for (let candidate = 1; candidate <= 100000; candidate++) {
+    if (seededRoll(candidate, actor.id + "|divine-war-decision", 1) < decisionChance &&
+        seededRoll(candidate, actor.id + "|war-target-kind", 1) < rivalTargetChance) {
+      seed = candidate;
+      break;
+    }
+  }
+  assert.ok(seed, "a deterministic seed should satisfy the actor's decision and rival-target rolls");
+  const options = game.schedulerOptions(seed);
+  options.rivalDemonLordIds = [actor.id];
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, options);
+
+  const war = Object.values(game.world.wars?.records || {}).find(item =>
+    item.kind === "divine_demon_lord" &&
+    item.attacker?.demonLordId === actor.id &&
+    item.defender?.demonLordId === offCohort.id);
+  assert.ok(war, "the due actor must be allowed to select an eligible rival outside its cohort");
+  assert.equal(war.status, "active");
+  assert.equal(war.divine, true);
+  assert.equal(war.graceUntilTurn, 3);
+  assert.equal(Object.values(game.world.wars?.records || {}).filter(item =>
+    item.attacker?.demonLordId === offCohort.id).length, 0,
+  "the off-cohort target must not make its own declaration decision in this cohort window");
+});
+
+
+function markedTargetFixture({stealth=false,targetRank="A"}={}) {
+  const game=fixture({
+    sourceReputation:100,
+    sourceGuildCopper:5000000,
+    sourceCountry:{nextRaidDecisionDay:1},
+    partyNextDecisionDay:1,
+    partyOverrides:{reputation:100,worldTileId:"A"},
+    memberOverrides:{
+      morality:100,
+      className:stealth?"Assassin":"Warrior",
+      skills:stealth?["Shadow Step"]:[],
+      stealthPreference:100
+    }
+  });
+  const target=makeMember("marked-target","c2","p2",{
+    name:"Marked Target",rank:targetRank,overallRank:targetRank,className:"Warrior",
+    level:35,hp:120,maxHp:120,worldTileId:"D"
+  });
+  const targetParty=makeParty("p2","c2",[target.id],{
+    name:"Target Party",worldTileId:"D",nextWorldDecisionDay:999
+  });
+  game.registry.adventurers[target.id]=target;
+  game.registry.parties[targetParty.id]=targetParty;
+  game.target.partyIds=[targetParty.id];
+  game.target.adventurerIds=[target.id];
+  game.target.activePopulation=1;
+  game.target.activeAdventurerCount=1;
+  const mark=Scheduler.markCountryTarget(
+    game.world,game.engineState,"c1","adventurer",target.id,1,
+    {source:"confirmed_country_intelligence"}
+  );
+  return {...game,targetMember:target,targetParty,mark};
+}
+
+function openMarkedTargetContract(game,seed) {
+  const result=Scheduler.processDay(
+    game.world,game.engineState,game.tiles,1,
+    {...game.schedulerOptions(seed),globalTurn:3}
+  );
+  const state=game.world.expeditions.scheduler;
+  const request=state.requests.find(item=>item.targetId==="marked-target");
+  assert.ok(request,"the intelligence mark should produce a guild-funded target contract");
+  assert.equal(request.status,"accepted","the eligible party should accept the seeded offer");
+  assert.ok(request.guildId,"target contract must be funded by a guild wallet");
+  const operation=state.pendingOperations[request.operationId];
+  assert.ok(operation,"accepted contract should dispatch through the existing operation pipeline");
+  return {result,state,request,operation};
+}
+
+function arriveMarkedTargetOperation(game,request,day=2) {
+  const expedition=game.world.expeditions.parties[request.expeditionId];
+  assert.ok(expedition,"the contract should own a normal world expedition");
+  expedition.status="arrived";
+  expedition.arrivalDay=day;
+  expedition.currentTileId="D";
+  game.setDay(day);
+  return expedition;
+}
+
+function targetDeathCallback(game) {
+  return (memberId)=>{
+    const member=game.registry.adventurers[String(memberId)];
+    if(!member||member.status==="dead")return {deaths:0};
+    member.status="dead";
+    member.hp=0;
+    member.availableForAdventure=false;
+    return {deaths:1};
+  };
+}
+
+test("guild war-recruitment contracts wait through grace, respect the ten-party limit, and then open",()=>{
+  const WarManagement=require("../war-management.js");
+  const game=fixture({partyNextDecisionDay:999,sourceNextRaidDay:999,sourceGuildCopper:500000});
+  const war=WarManagement.declareHumanWar(game.world,{
+    turn:1,kind:"human_human",attackingCountry:{id:"c1"},defendingTarget:{id:"c2"}
+  });
+  const state=Scheduler.ensure(game.world,1);
+  const options={...game.schedulerOptions(31),globalTurn:1};
+  assert.deepEqual(
+    Scheduler.processGuildWarRecruitmentContracts(game.world,game.tiles,game.engineState,state,1,options),
+    [],
+    "the recruiting country cannot offer a war contract during the declaration grace turn"
+  );
+  state.nextId=Math.max(1,state.nextId||1);
+  for(let i=0;i<10;i++){
+    const id="occupied-war-slot-"+i;
+    game.world.expeditions.parties[id]={
+      id,warId:war.id,warSide:"attacker",status:"in_transit",missionStatus:"travelling"
+    };
+  }
+  assert.equal(WarManagement.canDeployWarParty(game.world,war.id,"attacker",2),false);
+  assert.deepEqual(
+    Scheduler.processGuildWarRecruitmentContracts(
+      game.world,game.tiles,game.engineState,state,2,{...options,globalTurn:2}
+    ),
+    [],
+    "a side that has reached its existing ten-outgoing-party cap cannot recruit another contract expedition"
+  );
+  for(let i=0;i<10;i++)delete game.world.expeditions.parties["occupied-war-slot-"+i];
+  const created=Scheduler.processGuildWarRecruitmentContracts(
+    game.world,game.tiles,game.engineState,state,2,{...options,globalTurn:2}
+  );
+  assert.equal(created.length,1);
+  const request=state.requests.find(item=>item.id===created[0].requestId);
+  assert.equal(request.mission,"war_recruitment");
+  assert.equal(request.warId,war.id);
+  assert.equal(request.warSide,"attacker");
+  assert.equal(request.guildId,"c1-guild-1");
+});
+
+test("an accepted guild war-recruitment contract joins the existing war and does not duplicate ordinary deployments",()=>{
+  const WarManagement=require("../war-management.js");
+  const game=fixture({partyNextDecisionDay:1,sourceNextRaidDay:999,sourceGuildCopper:500000});
+  const war=WarManagement.declareHumanWar(game.world,{
+    turn:1,kind:"human_human",attackingCountry:{id:"c1"},defendingTarget:{id:"c2"}
+  });
+  const seed=findSeed("p1|request|country-request-1",value=>value<0.1,1);
+  const result=Scheduler.processDay(
+    game.world,game.engineState,game.tiles,1,
+    {...game.schedulerOptions(seed),globalTurn:3}
+  );
+  const state=game.world.expeditions.scheduler;
+  const requests=state.requests.filter(item=>item.mission==="war_recruitment");
+  assert.equal(requests.length,1);
+  const request=requests[0];
+  assert.equal(request.status,"accepted");
+  const expedition=game.world.expeditions.parties[request.expeditionId];
+  assert.ok(expedition);
+  assert.equal(expedition.warId,war.id);
+  assert.equal(expedition.warSide,"attacker");
+  assert.equal(expedition.mission,"war_recruitment");
+  assert.equal(game.party.warParticipation[war.id],"volunteer");
+  assert.equal(game.party.infamy,15);
+  assert.equal(WarManagement.countDeployedWarParties(game.world,war.id,"attacker",3),1);
+  assert.equal(result.dispatches.filter(item=>item.partyId==="p1").length,1,
+    "the country war scheduler must not dispatch the party a second time");
+  assert.ok(request.rewardAmount>0);
+  assert.ok(game.engineState.world.intelligence.order.guilds["c1-guild-1"].copper<5000000,
+    "the accepting contract is paid from the issuing guild wallet");
+});
+
+test("country intelligence marks produce separate assassination and high-value contracts with stealth preference and lower HVT rewards",()=>{
+  const hvt=markedTargetFixture({stealth:false,targetRank:"A"});
+  const assassination=markedTargetFixture({stealth:true,targetRank:"A"});
+  const hvtSeed=findSeed("p1|request|country-request-1",value=>value<0.1,1);
+  const assassinationSeed=findSeed("p1|request|country-request-1",value=>value<0.1,1);
+  const hvtContract=openMarkedTargetContract(hvt,hvtSeed);
+  const assassinationContract=openMarkedTargetContract(assassination,assassinationSeed);
+  assert.equal(hvtContract.request.mission,"high_value_elimination");
+  assert.equal(assassinationContract.request.mission,"assassination");
+  assert.equal(assassinationContract.operation.targetMarkId,assassination.mark.id);
+  assert.equal(hvtContract.operation.targetMarkId,hvt.mark.id);
+  assert.ok(
+    assassinationContract.request.rewardValueCopper>hvtContract.request.rewardValueCopper,
+    "the equivalent assassination contract must pay more than non-stealth high-value elimination"
+  );
+  const marks=Scheduler.getCountryTargetMarks(assassination.engineState,"c1");
+  assert.equal(marks.length,1);
+  assert.equal(marks[0].targetId,"marked-target");
+  assert.equal(assassination.engineState.world.intelligence.order.guilds["c1-guild-1"].reports,undefined,
+    "target marks and operation intelligence remain in the single country report store, not the guild");
+});
+
+test("assassination only kills on a successful undetected stealth check and records one country report",()=>{
+  const game=markedTargetFixture({stealth:true,targetRank:"A"});
+  const initialGuildCopper=game.engineState.world.intelligence.order.guilds["c1-guild-1"].copper;
+  const requestSeed=findSeed("p1|request|country-request-1",value=>value<0.1,1);
+  const {request,operation}=openMarkedTargetContract(game,requestSeed);
+  arriveMarkedTargetOperation(game,request,2);
+  const successSeed=findSeed(operation.id+"|assassination",value=>value<0.1,2);
+  Scheduler.processDay(
+    game.world,game.engineState,game.tiles,2,
+    {...game.schedulerOptions(successSeed),recordAdventurerDeath:targetDeathCallback(game)}
+  );
+  assert.equal(game.targetMember.status,"dead");
+  assert.equal(game.world.expeditions.scheduler.pendingOperations[operation.id].success,true);
+  const intel=game.engineState.world.intelligence.order.countries.c1;
+  assert.equal(intel.reports.filter(report=>report.id==="guild-target-mission-"+operation.id).length,1);
+  assert.equal(intel.targetMarks.find(mark=>mark.id===game.mark.id).status,"eliminated");
+  Scheduler.resolveOperation(game.world,game.engineState,operation.id,{success:true,day:2});
+  assert.equal(intel.reports.filter(report=>report.id==="guild-target-mission-"+operation.id).length,1,
+    "repeated settlement must not duplicate the country intelligence report");
+  assert.equal(game.party.worldRaidStatus,"idle");
+  const rewardBalance=operation.rewardCurrency==="gold"?game.party.rewardBalanceZenny:
+    operation.rewardCurrency==="silver"?game.party.rewardBalanceSilver:game.party.rewardBalanceCopper;
+  assert.ok(rewardBalance>=operation.rewardAmount,
+    "the party receives the contract's reward in its selected denomination");
+  assert.ok(game.engineState.world.intelligence.order.guilds["c1-guild-1"].copper<initialGuildCopper);
+});
+
+test("a detected assassination leaves the marked target alive and refunds the guild contract",()=>{
+  const game=markedTargetFixture({stealth:true,targetRank:"A"});
+  const initialGuildCopper=game.engineState.world.intelligence.order.guilds["c1-guild-1"].copper;
+  const requestSeed=findSeed("p1|request|country-request-1",value=>value<0.1,1);
+  const {request,operation}=openMarkedTargetContract(game,requestSeed);
+  arriveMarkedTargetOperation(game,request,2);
+  const detectedSeed=findSeed(operation.id+"|assassination",value=>value>0.99,2);
+  Scheduler.processDay(
+    game.world,game.engineState,game.tiles,2,
+    {...game.schedulerOptions(detectedSeed),recordAdventurerDeath:targetDeathCallback(game)}
+  );
+  assert.equal(game.targetMember.status,"active");
+  const settled=game.world.expeditions.scheduler.pendingOperations[operation.id];
+  assert.equal(settled.success,false);
+  assert.equal(settled.battleReport.detected,true);
+  const guild=game.engineState.world.intelligence.order.guilds["c1-guild-1"];
+  const copperEquivalent=guild.copper+guild.silver*1000+guild.treasury*100000;
+  assert.equal(copperEquivalent,initialGuildCopper,
+    "a failed stealth mission returns the full contract value; currency conversion may leave the refund in the paid denomination");
+  assert.equal(game.party.worldRaidStatus,"idle");
+});
+
+test("high-value elimination uses ordinary combat and settles only when the marked target dies",()=>{
+  const game=markedTargetFixture({stealth:false,targetRank:"A"});
+  const requestSeed=findSeed("p1|request|country-request-1",value=>value<0.1,1);
+  const {request,operation}=openMarkedTargetContract(game,requestSeed);
+  arriveMarkedTargetOperation(game,request,2);
+  let battleCalled=false;
+  Scheduler.processDay(
+    game.world,game.engineState,game.tiles,2,
+    {
+      ...game.schedulerOptions(91),
+      recordAdventurerDeath:targetDeathCallback(game),
+      resolveBattle:({attackerMembers,defenderMembers})=>{
+        battleCalled=true;
+        assert.equal(defenderMembers.length,1);
+        assert.equal(defenderMembers[0].id,"marked-target");
+        return {
+          success:false,
+          attackerRoster:attackerMembers.map(member=>({...member,status:"active"})),
+          defenderDeaths:["marked-target"],
+          defenderRoster:[{...defenderMembers[0],status:"dead",hp:0}],
+          attackerDeaths:[],
+          battleReport:{attackerOutcome:"Defeat",defenderOutcome:"Decisive",winner:"defender"}
+        };
+      }
+    }
+  );
+  const settled=game.world.expeditions.scheduler.pendingOperations[operation.id];
+  assert.equal(battleCalled,true);
+  assert.equal(game.targetMember.status,"dead");
+  assert.equal(settled.success,true,
+    "eliminating the named high-value target completes the contract even if the party loses the wider engagement");
+  assert.equal(settled.battleReport.targetEliminated,true);
+  assert.equal(game.engineState.world.intelligence.order.countries.c1.reports
+    .filter(report=>report.id==="guild-target-mission-"+operation.id).length,1);
+});
+
+test("autobattle scheduler restores an escaped registered story Adventurer as alive and available", () => {
+  const game = fixture({ partyNextDecisionDay: 999 });
+  game.members.m3 = makeMember("m3", "c2", "p2", {
+    storyCharacterKey: "scheduler_story_character"
+  });
+  game.members.m4 = makeMember("m4", "c2", "p2");
+  game.registry.adventurers.m3 = game.members.m3;
+  game.registry.adventurers.m4 = game.members.m4;
+  game.registry.storyCharacters = { scheduler_story_character: "m3" };
+  const defendingParty = makeParty("p2", "c2", ["m3", "m4"], {
+    worldTileId: "C",
+    worldRaidHistory: []
+  });
+  game.party.worldRaidHistory = [];
+  game.registry.parties.p2 = defendingParty;
+  game.target.partyIds = ["p2"];
+  game.target.adventurerIds = ["m3", "m4"];
+  game.target.activePopulation = 2;
+  game.target.activeAdventurerCount = 2;
+
+  const state = Scheduler.ensure(game.world, 1);
+  const encounterId = "story-escape-sync-encounter";
+  game.world.expeditions.parties = {
+    "story-escape-attacker": {
+      id: "story-escape-attacker", kind: "adventurer", partyId: "p1", countryId: "c1",
+      faction: "neutral", originTileId: "A", destinationTileId: "B",
+      currentTileId: "B", visibleTileId: "B", status: "encounter",
+      mission: "demon_party_hunt", encounterId
+    },
+    "story-escape-defender": {
+      id: "story-escape-defender", kind: "adventurer", partyId: "p2", countryId: "c2",
+      faction: "order", originTileId: "C", destinationTileId: "B",
+      currentTileId: "B", visibleTileId: "B", status: "encounter",
+      mission: "demon_party_hunt", encounterId
+    }
+  };
+  game.world.expeditions.encounters = [{
+    id: encounterId, day: 1, tileId: "B", kind: "shared-territory",
+    expeditionIds: ["story-escape-attacker", "story-escape-defender"],
+    status: "pending", createdDay: 1
+  }];
+  state.pendingOperations = {
+    "story-escape-op-a": {
+      id: "story-escape-op-a", expeditionId: "story-escape-attacker",
+      partyId: "p1", countryId: "c1", mission: "demon_party_hunt",
+      status: "awaiting_tactical_resolution", encounterId
+    },
+    "story-escape-op-b": {
+      id: "story-escape-op-b", expeditionId: "story-escape-defender",
+      partyId: "p2", countryId: "c2", mission: "demon_party_hunt",
+      status: "awaiting_tactical_resolution", encounterId
+    }
+  };
+
+  Scheduler.processAutoBattles(game.world, game.engineState, state, 1, {
+    tiles: game.tiles,
+    resolveBattle: context => ({
+      success: false,
+      outcome: "wipe",
+      day: 1,
+      attackerRoster: context.attackerMembers.map(member => ({ ...member, status: "active" })),
+      defenderRoster: context.defenderMembers.map(member => member.id === "m3"
+        ? { ...member, status: "escaped", hp: 5, maxHp: 100 }
+        : { ...member, status: "dead", hp: 0 }),
+      attackerDeaths: [],
+      defenderDeaths: ["m4"],
+      battleReport: {
+        type: "story-escape-sync",
+        winner: "attacker",
+        attackerOutcome: "Domination",
+        defenderOutcome: "Wipe",
+        attackerDeaths: 0,
+        defenderDeaths: 1
+      }
+    })
+  });
+
+  assert.equal(game.registry.adventurers.m3.status, "active");
+  assert.equal(game.registry.adventurers.m3.hp, 5);
+  assert.equal(game.registry.adventurers.m3.availableForAdventure, true);
+  assert.equal(game.registry.adventurers.m4.status, "dead");
+  assert.equal(state.pendingOperations["story-escape-op-a"].status, "resolved");
+  assert.equal(state.pendingOperations["story-escape-op-b"].status, "resolved");
 });

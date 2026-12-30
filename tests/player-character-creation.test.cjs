@@ -23,6 +23,7 @@ require("../skill-system.js");
 const classDataPath = path.join(__dirname, "..", "data", "class_catalogue.json.gz.b64");
 const encodedCatalogue = fs.readFileSync(classDataPath, "utf8").trim();
 const classDefinitions = JSON.parse(zlib.gunzipSync(Buffer.from(encodedCatalogue, "base64")).toString("utf8"));
+window.GameClassCatalogueExtension.apply(classDefinitions);
 window.GameSkillCatalogue = window.GameSkillSystem.build(classDefinitions);
 require("../engine.js");
 
@@ -30,9 +31,9 @@ const E = window.GameEngine;
 const classes = Object.values(window.GameSkillCatalogue.classes || {});
 const auraKnightClasses = classes.filter(entry =>
   String(entry.className || "").trim().toLowerCase() === "aura knight" &&
-  String(entry.rank || "").toUpperCase() === "S"
+  String(entry.rank || "").toUpperCase() === "S+"
 );
-assert.equal(auraKnightClasses.length, 1, "the shipped catalogue must contain one S-rank Aura Knight");
+assert.equal(auraKnightClasses.length, 1, "the shipped catalogue must contain one S+-rank Aura Knight");
 const auraKnight = auraKnightClasses[0];
 const startingSkills = auraKnight.active;
 
@@ -41,6 +42,7 @@ const classCatalogueLoaderSource = fs.readFileSync(path.join(__dirname, "..", "c
 function runClassCatalogueLoader(fetchImpl) {
   const browserWindow = {
     GameClassSkillProfiles: window.GameClassSkillProfiles,
+    GameClassCatalogueExtension: window.GameClassCatalogueExtension,
     GameSkillSystem: window.GameSkillSystem
   };
   vm.runInNewContext(classCatalogueLoaderSource, {
@@ -68,7 +70,7 @@ function createState(playerProfile) {
   });
 }
 
-test("S-rank Aura Knight provides exactly ten unique active starting-skill choices", () => {
+test("S+-rank Aura Knight provides exactly ten unique active starting-skill choices", () => {
   assert.ok(Array.isArray(startingSkills));
   assert.equal(startingSkills.length, 10);
   assert.equal(new Set(startingSkills.map(skill => skill.id)).size, 10);
@@ -91,14 +93,14 @@ test("class catalogue retries HTTP 503 and supplies all starting skills from its
 
   const catalogue = await ready;
   assert.equal(requests, 3, "the remote catalogue request should use the bounded retry policy");
-  assert.equal(catalogue.classes.length, 185);
+  assert.equal(catalogue.classes.length, 272);
   assert.equal(browserWindow.GameClassCatalogLoaded, true);
   assert.equal(browserWindow.GameClassCatalogSource, "bundled-fallback");
   assert.match(browserWindow.GameClassCatalogFallbackReason, /503/);
 
   const matches = Object.values(browserWindow.GameSkillCatalogue.classes).filter(entry =>
     String(entry.className || "").trim().toLowerCase() === "aura knight" &&
-    String(entry.rank || "").toUpperCase() === "S"
+    String(entry.rank || "").toUpperCase() === "S+"
   );
   assert.equal(matches.length, 1);
   assert.equal(matches[0].active.length, 10);
@@ -114,7 +116,7 @@ test("class catalogue continues to prefer a valid remote response", async () => 
 
   const catalogue = await ready;
   assert.equal(requests, 1);
-  assert.equal(catalogue.classes.length, 185);
+  assert.equal(catalogue.classes.length, 272);
   assert.equal(browserWindow.GameClassCatalogLoaded, true);
   assert.equal(browserWindow.GameClassCatalogSource, "remote");
   assert.equal(browserWindow.GameClassCatalogFallbackReason, null);
@@ -156,11 +158,13 @@ test("the selected skill and player identity survive the existing save/load roun
   assert.equal(restored.player.activeSkills[0].id, selected.id);
 });
 
-test("Aura Knight's Revenge World deterministically executes its selected active enemy character", () => {
+test("Aura Knight's Revenge World is a standard single-target finisher that damages bosses", () => {
   const state = createState();
   const aura = window.GameSkillCatalogue.classes.aura_knight;
-  const revenge = aura.ultimates.find(skill => skill.ultimateEffect?.kind === "revenge_execution");
+  const revenge = aura.ultimates.find(skill => skill.name === "World of the Unanswered Vow");
   assert.ok(revenge);
+  assert.equal(revenge.ultimateEffect?.kind, "standard_ultimate");
+  assert.equal(revenge.ultimateEffect?.scope, "one_target");
   state.player.activeSkills = [revenge];
 
   E.startCombat(state, "Aura Knight Revenge World Test", { partySize: 1 });
@@ -169,17 +173,16 @@ test("Aura Knight's Revenge World deterministically executes its selected active
   assert.ok(target, "the test battle must have a living hostile character");
   for (const enemy of battle.enemies) if (enemy !== target) enemy.status = "defeated";
   target.position = { x: battle.playerPosition.x + 1, y: battle.playerPosition.y };
+  target.isBoss = true;target.rank = "SSR";target.hp = 5000;target.maxHp = 5000;
   battle.playerFacing = "E";
   battle.bp = 100;
   battle.bpMax = 100;
+  const before = target.hp;
 
   E.combatAttack(state, target.id, revenge.id);
 
-  assert.equal(target.hp, 0);
-  assert.equal(target.status, "defeated");
-  assert.equal(target.executed, true);
-  assert.equal(target.demonLordPersonalKill, true);
-  assert.ok(battle.log.some(line => line.includes("Revenge World")));
+  assert.ok(target.hp < before, "the standard one-target finisher damages the chosen boss");
+  assert.equal(target.executed, undefined);
 });
 
 test("legacy full skill definitions refresh from the stable class catalogue ID without losing player data", () => {
@@ -260,7 +263,7 @@ test("player initialization rejects blank names, invalid genders, and skills out
     name: "Valid Name",
     gender: "Male",
     startingSkillId: "not-an-aura-knight-active-skill"
-  }), /not in the S-rank Aura Knight active-skill pool/);
+  }), /not in the S\+-rank Aura Knight active-skill pool/);
 });
 
 test("legacy and direct engine initialization without a profile keeps its safe defaults", () => {
@@ -337,8 +340,8 @@ test("Stats page uses compact ordered summary rows and places level requirements
   assert.match(dungeon, /\.stats-summary-secondary\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
   assert.match(parent, /dev\.html\?v=[^"']+/, "the refreshed dungeon UI should use a cache-busting version token");
 
-  assert.match(parent, /dev\.html\?v=class-catalogue-fallback-20261228-1/);
-  assert.match(dungeon, /class-catalogue\.js\?v=class-catalogue-fallback-20261228-1/);
+  assert.match(parent, /dev\.html\?v=demon-lord-surrender-20261228-1/);
+  assert.match(dungeon, /class-catalogue\.js\?v=story-roster-catalogue-20261229-1/);
 });
 
 test("allied human Adventurers can execute unlocked class skills without creature skill pools", () => {

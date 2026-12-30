@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 
 global.window = {
   GameItemCatalog: {
@@ -14,6 +16,34 @@ require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
 const Skills = window.GameSkillSystem;
+
+
+test("legacy tactical reinforcement preferences are ignored by profiles and raid doctrine", () => {
+  const normalized = E.normalizePlaystyle({
+    tactical: { reinforcement_preference: 100, objective_priority: 65 },
+    reinforcement_preference: 100,
+    leadership: { reinforcement_preference: 100 },
+    party_leadership: { reinforcement_preference: 100 },
+  });
+  assert.equal(Object.hasOwn(normalized.tactical, "reinforcement_preference"), false);
+  assert.equal(Object.hasOwn(normalized, "reinforcement_preference"), false);
+  assert.equal(Object.hasOwn(normalized.party_leadership, "reinforcement_preference"), false);
+  assert.equal(normalized.tactical.objective_priority, 65);
+
+  const doctrine = E.raidPartyDoctrine({
+    id: "legacy-pref-leader", status: "active", hp: 100, personality: "protective",
+    playstyle: normalized,
+  }, "dungeon_clear", []);
+  assert.equal(Object.hasOwn(doctrine, "reinforcement"), false);
+  assert.equal(typeof E.setVengeanceReinforcementDelay, "function",
+    "the separate Vengeance strategic replacement-delay API must remain available");
+});
+
+test("dungeon UI no longer classifies late troop arrivals or blocked arrivals", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
+  assert.equal(source.includes("reinforcements_arrived"), false);
+  assert.equal(source.includes("reinforcements_blocked"), false);
+});
 
 function combatState(partySize = 7) {
   const state = E.createInitialState({ id: "tactical-coordination", country: "Test", lat: 0, lng: 0 });

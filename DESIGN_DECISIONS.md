@@ -1,3 +1,23 @@
+## World-battle intelligence and witnessed leader reactions — 2026-12-29
+
+- A completed world battle is reported only by a side with surviving witnesses. Human-country reports go to that country's single authoritative ORDER intelligence report/dossier store; the player Demon Lord reports to the existing Demon Lord store; rival Demon Lords report to their own saved simulation intelligence store.
+- World-battle reports use the existing report-ingestion functions and therefore respect the existing Intelligence Sharing and Supplier agreements. They update the owner's existing dossier for the opponent, including the existing `demon_lord_identity` fact when a Demon Lord is personally witnessed. This allows existing country target-mark synchronization and intelligence-driven choices to consume the report.
+- Adventurer party discoveries, local/tactical knowledge, and expedition battle history remain in their existing party/operation records. Guilds and parties do not become new intelligence owners, and no parallel report/dossier history is created.
+- Credible returned battle reports may adjust the existing directional relationship from the receiving national leader to the opposing national leader or Demon Lord. Trust effects are restrained for ordinary battles; Bond changes only for catastrophic loss or leader death. Fear reactions remain directional and use the current Fear store.
+- A country that personally witnesses a Demon Lord always gains Fear toward that Demon Lord, even when the country wins. Casualties and defeat can amplify the reaction. This reflects the world's lack of prior knowledge of Demon Lords and the shock of seeing one directly.
+- This integration does not change the existing world autoresolver, world War Management, formal war/peace records, expedition hostility, battle progression, or save format. It adds no parallel combat, intelligence-owner, or diplomacy system.
+
+## Country-funded guilds and shared country intelligence — 2026-12-29
+
+- Adventurer guilds are lightweight extensions of their host country and its existing persistent Adventurer parties. They are not independent factions or simulated organizations.
+- Every country has one to three stable guilds based on its initialization population: below 600,000 = one; 600,000 through 1,100,000 = two; above 1,100,000 = three. A party is affiliated only with a guild in its current home country; party migration and transfer update that affiliation.
+- Countries earn 0.75 Gold-equivalent per 100,000 current population every 30 in-game days. Five percent of monthly income value is allocated to the country's guilds collectively; the country retains 95%.
+- Country and guild treasuries use separate denomination balances. 1 Gold = 100 Silver = 100,000 Copper. Explicit or payment-triggered conversion is allowed at the fixed no-fee rate; storage remains denomination-specific and conversion cannot create or destroy value.
+- Guilds fund existing Adventurer party operations and country-wide requests. Successful retained dungeon currency earnings pay 5% per denomination to the party's home guild.
+- Guilds are not intelligence owners. Each country owns one authoritative intelligence report/dossier store; guild operations append directly to that country store and do not produce guild report copies or guild dossier histories.
+- No guild management UI, promotion ladder, autonomous guild-member simulation, or separate guild lifecycle is introduced. Reputation and Renown remain the existing advancement systems.
+- This does not add world-map monster spawning or monster-hunting encounters. Monsters remain dungeon-only; hostile world-map encounters remain hostile raiding parties.
+
 ## Prisoner capture and permanent custody
 
 - Prison Cell capacity is not a prerequisite for attempting or succeeding at an ordinary battlefield capture or accepting a group surrender. Successful captures and surrendered invaders remain temporary captives and do not reserve or occupy cells while the current invading engagement is unresolved.
@@ -71,13 +91,20 @@ This document contains durable, confirmed project-wide decisions. Feature-specif
 - Update the records as work happens, not retrospectively from memory after a conversation is lost.
 - Clearly mark information as **USER-SPECIFIED**, **REPOSITORY-VERIFIED**, **HISTORICAL CONTEXT**, or **UNVERIFIED / ASSUMPTION** where provenance matters.
 
+## Tactical dungeon engagement roster and strategic Vengeance separation
+
+- A tactical dungeon engagement uses the participating roster established for that engagement. Additional troops do not arrive after the tactical battle has begun; tactical AI has no late-arrival/reinforcement preference or doctrine.
+- World-map battles remain strategic single-roll autoresolves. They do not run a tactical battle with individual skills, healing, buffs, debuffs, or turn-by-turn combat.
+- ORDER Vengeance is a separate strategic campaign system. Its local Adventurer reserve monitoring, replacement-delay tracking, allied-force travel-distance assessment, and sustainability-based campaign withdrawal remain valid strategic mechanics. These do not permit troops to join an already active tactical dungeon battle.
+- Ordinary marching/travel timing, expedition arrivals before battle resolution, initial battle deployment, and existing tactical healing, shielding, buffs, and support effects are separate mechanics and remain unchanged.
+
 ## World autoresolve: aggregate Veterancy and actual stat progression
 
 - Veterancy stars do **not** provide a flat attribute bonus or automatically grant passive perks. Preserve this distinction between star progression and the stat points that the stars award.
 - World autoresolve is a strategic power estimate, not a second tactical combat simulator. Apply the aggregate Veterancy quality percentage multiplier to every combatant category with earned stars, including ordinary creature stacks and regular units/adventurers as well as Vassals and the Demon Lord when present. The category does not change the star curve; zero stars remain neutral.
 - Do not execute individual active Veteran skills, passive effects, learned behavioral decisions, tactical buffs, healing, control or debuffs in world autoresolve. Those remain tactical-combat systems.
 - Actual stat ranks and partial SP investment/progress contribute to world power for ordinary creature stacks, Vassals and Demon Lords. Normalize individual attribute rank against the overall-rank stat component so the existing overall-rank world modifier is not counted a second time. A combatant with no usable stat data receives a neutral contribution.
-- `statInvestment` and `statProgress` are alternative/mirrored representations of partial investment, not values to add together. World power must not lose remaining points when only one field is populated or the legacy fields disagree; keep this reconciliation local to world autoresolve so tactical stat evaluation remains unchanged.
+- `statInvestment` is the cumulative lifetime total of SP invested in a stat; it never resets at natural rank-up and remains uncapped after S. `statProgress` is separate current-rank progress: subtract each rank threshold on advancement, carry any remainder forward, and keep progress at zero after S. Tactical and world-power calculations use lifetime investment once; never add `statProgress` to it as a duplicate.
 
 ## World autoresolve: casualty kill credit and ordinary XP progression
 
@@ -273,3 +300,122 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Aura Knight remains a predominantly physical longsword specialist with eight Aura Blade/longsword attack techniques and two self-buffs. Its martial/aura techniques can combine stamina and mana. Its five level-100 personal Worlds are Last Flame, Unanswered Vow, Absolute Edge, Thousand Steps, and Distant Horizon. The Unanswered Vow is a deterministic one-character execution against an active enemy character, including bosses; it does not target structures.
 - Player Demon Lords, allied Adventurers/Vassals, invading human Adventurers, and eligible creature actors use their current unlocked skills through shared tactical cost and combat execution rules. All class passives recorded as unlocked in a character's progression remain active after specialization, including passives from former classes.
 - Existing saves keep their format and IndexedDB schema/version. Saved full skill definitions refresh from the current catalogue by stable skill ID on load, while unmatched legacy definitions remain available. This design introduces no save migration or destructive skill-data conversion.
+
+## Catalogue-wide skill names and descriptions — 2026-12-28
+
+- Class skill names are concise standalone titles that describe the specific move, passive benefit, or ultimate mechanic. They do not repeat the class name, broad role/discipline label, or decorative class-focus suffix.
+- Each active, passive, and ultimate description is specific to its own definition. Active and ultimate descriptions disclose the actual target range in tiles unless the skill targets only its user; passive descriptions state their real recorded stat modifiers and values.
+- This is a catalogue presentation contract, not a combat rebalance. Existing skill IDs, ranges, target scopes, costs, damage/healing/shield values, status payloads, progression, ultimate ownership, and save compatibility remain unchanged.
+
+
+## Vlad Soara: named-story specialization exception
+
+- Vlad Soara is a guaranteed one-of-one male Human Adventurer placed in one randomly selected Russian-origin country. New generated worlds must ensure at least one Russian-origin country, and the story character is registered with a stable key in the existing named-Adventurer registry.
+- Vlad begins as an E-rank Swordsman and specializes deterministically into S+-rank Aura Knight at character level 50. Only this named story character may bypass the normal maximum-three-rank class specialization restriction.
+- The promotion preserves Vlad's earned Power/Body ranks, lifetime investments, and partial progress; it does not apply Aura Knight's generic stat floors. Mana is granted S at promotion as a free named-character stat baseline, with no SP investment fabricated; any existing lifetime Mana investment is preserved and Mana progress is cleared. Vlad receives 1 SP per level before specialization, then 3 total SP per level after Aura Knight specialization (two additional SP per level, Vlad only). The 150 post-specialization SP is invested immediately in alternating 10-point Power and Body blocks, beginning with Power: +80 Power and +70 Body by level 100. His pre-specialization automatic allocation remains Power-first with Body catching up. Reuse the existing saved rotation state and copy it between persistent, tactical, and world-battle character representations.
+- The exception does not alter generic class specialization, normal one-SP-per-level growth, or the future event/Veterancy SP-award model.
+
+## Demon Lord surrender — permanent rules
+
+- Accepted Demon Lord surrender always settles as a divided territory group; it never offers Absorb. The surrendering Demon Lord becomes the A-rank Vassal overseer of that group, and every surviving army unit is retained under the recipient.
+- The surrendering Lord's previous Vassals are demoted to ordinary units and removed from Vassal/overseer ownership. They retain their character progression and individual combat data and do not consume the recipient's Vassal capacity.
+- The recipient must have the level-five territory-group unlock and a separate living available Vassal remaining to staff the main group. The surrendered Lord staffs only the new satellite group.
+- Each accepted, uniquely identified surrender permanently adds 100 maximum AP to the recipient. The bonus is cumulative and survives all AP recalculation and save/cohort synchronization paths; rejected, invalid, or duplicate offers award nothing.
+- A player-facing surrender offer raised during a world-war battle interrupts the active combat screen with a blocking Accept Surrender / Decline & Execute popup. The popup and Diplomacy tab resolve the same persisted offer.
+- Declining surrender executes the Lord through normal direct-Demon-Lord defeat rules. These surrender-specific rules do not alter ordinary kill-based Absorb/Keep Divided behavior.
+- All new fields remain compatible with existing player/rival saves; no save-format, IndexedDB, cloud protocol, or migration version change.
+
+
+## Autonomous rival diplomacy ownership — 2026-12-28
+
+- Rival diplomacy continues to use the single canonical shared world contract/proposal/history store and stamps each rival-created record with its acting Demon Lord ID. Treaty duplicate checks and revocations are actor-scoped; per-rival relationships, fear, cooldowns, and resolution state are not copied into duplicate saved treaty arrays.
+- Legacy country-level embassy and protectionPact flags remain reserved for the player-facing path. Rival embassies and Protection Pacts use optional additive embassyActors and protectionPactsByActor records on the existing country diplomacy entry, preserving the actor's ownership without falsely setting the player's flags. Missing maps are treated as empty on older saves. Mutual Assistance and Protection Pacts remain political-only.
+- A rival's Open Borders decision uses its own home country for reciprocal country relationship updates. The existing global foreign-adventurer permission remains a country-level property; no parallel per-Lord permissions are introduced.
+- War declaration decisions remain cohort-scheduled, but target eligibility spans the full registered rival population. This permits off-cohort targets without running strategic decisions for them early. Seeded scoring is derived from existing roster, territory, playstyle, and relationship data; no non-AP pseudo-action is added to the tactical action loop.
+- Existing conquest settlement semantics remain distinct: individual core capture with a living Lord destroys the captured tile's ordinary garrison; only direct Demon Lord defeat before all cores are lost can inherit surviving units through the existing Absorb/Keep Divided evaluation. No new save migration or schema version is needed.
+
+
+### Shared intelligence contract uniqueness — 2026-12-28
+
+- Intelligence Sharing and Intelligence Supplier agreements remain one active/pending canonical contract per country, regardless of which rival proposed the record. They are market-wide shared contracts, not parallel per-Lord bilateral treaty copies.
+- Other bilateral political treaties remain actor-scoped. A separate rival may maintain its own Trade Agreement, Open Borders, Cultural Exchange, Mutual Assistance, or Protection Pact record with a country even when a different actor has its own contract.
+
+
+### Rival diplomacy world-state persistence
+
+- Actor-owned embassy and protection-pact keys are merged by the acting Demon Lord ID. Resource aid uses per-Lord before/after deltas and adds them to the canonical country tally so sequential rival simulations do not overwrite one another.
+- Open Borders' foreign-adventurer permission and reciprocal country relationship changes are merged into the canonical `world.order.countries` registry, not the separate `world.intelligence.order.countries` dossier registry.
+- Vassalage's political country fields are propagated to the canonical named-country and diplomacy-country records when the shared value has not diverged since the actor snapshot. Per-Lord merge avoids blindly replacing a newer canonical change.
+- The bounded rival context/delta passes these updates through the existing worker result. No persistent save protocol, schema version, or database migration is introduced.
+
+
+### Adventurer class-stat identity and Veterancy — 2026-12-28
+
+- Every one of the 271 canonical Adventurer classes owns an individually authored Magic/Mana/Body/Power/Knowledge stat-rank profile and an individual five-stat investment priority. The profile is based on the class's actual skill kit and identity; broad category templates are not an acceptable substitute.
+- Class rank, each individual stat rank, and overall rank are separate. Overall rank is calculated from the second-highest of the five stat ranks, preserving the current three-S, four-S, and five-S extensions. Aura Knight's exact stat identity is Magic C, Mana S, Body S, Power S, Knowledge D.
+- A class provides its own stat baselines at generation and level-50 specialization. Specialization preserves any higher earned stat rank, lifetime stat investment, partial progress, and remaining SP; it does not elevate unrelated stats to class rank or discard genuine progression. The F population fallback and the government-head S/S/A/A/A profile remain explicit role exceptions, not category templates.
+- Direct magical damage/healing retain the established Magic stat-output formula (actual Magic rank and allocated stat investment) plus staff scaling. Control/buff/debuff intensity uses a separate Magic-rank factor from F 1.00 to S 2.00, so a base 30% Rend becomes 60% at S Magic without double-counting lifetime stat investment already represented by the rank. Mana controls applied effect duration (F 1.00 to S 3.00); Knowledge controls stealth strength and detection as well as information capability. Effect application and refreshes use actual status-pipeline values, and effect-turn contribution is the useful added duration per target.
+- Adventurer Veterancy has independent kills, effective HP healing, and useful effect-turn contribution tracks. Any one track can earn a star and all three progress meters reset on a star. Stars and five SP/world-battle power bonuses work before level 50; only class-skill replacements wait for specialization. Three, six, and ten stars replace current-class skills according to the agreed Active/Passive/Ultimate milestones.
+- Adventurers do not receive Veterancy personality/behavior learning. Monster Veterancy and its behavior/skill-upgrade paths remain unchanged.
+- World autoresolve remains aggregate and single-roll. Role-specific DPS/healer/Support contributions are estimates derived from the battle outcome and class skill data, not tactical action simulation. Healer expectation is average damage per DPS member, capped by available missing HP and actual class healing capacity. Support expectation derives from useful effect scope, target count, Mana duration, and battle opportunities. Individualized Fame uses these role-normalized contributions and retains the existing witnessed/reported award gate.
+
+### Upper-rank catalogue and combat rules — 2026-12-29
+
+- The approved canonical class inventory is 271 unique classes: the prior 240-class catalogue (185 original identities, 29 new S+ identities, 18 SS identities, seven SSR identities, and one new S-rank Black Swordsman; Aura Knight is promoted from S to S+) plus exactly 31 new S-rank identities. The 31 additions are five Tank, five Physical Fighter, five Ranged Fighter, five Mage, five Healer and six Support classes. Their approved IDs are `titan_bastion`, `beskar_duelguard`, `dragon_guard`, `spartan_centurion`, `oni_ironwall`, `demon_breath_swordsman`, `dragon_fist_adept`, `moonlit_ronin`, `titan_breaker`, `phantom_thief`, `deadeye_gunslinger`, `spirit_bow_sniper`, `quickdraw_outlaw`, `explosive_marksman`, `pirate_sharpshooter`, `alchemy_savant`, `psychic_prodigy`, `cursed_sorcerer`, `solar_magus`, `blood_rune_witch`, `chakra_physician`, `white_mage`, `jade_physician`, `shrine_purifier`, `combat_chirurgeon`, `geass_strategist`, `puppetmaster_tactician`, `conqueror_marshal`, `hex_general`, `battlefield_oracle`, and `shadow_broker`. No class identity beyond this approved set is invented as part of this change.
+- All 271 classes have individual Magic/Mana/Body/Power/Knowledge baselines and a complete investment priority, ten authored Active skills, ten Passives, and five class Ultimates. Each of the new 31 also has individual existing weapon-type preferences, temperament, and AI playstyle/skill preferences. Class rank does not guarantee the same rank for individual stats.
+- Dual wield is right-hand default. Existing `equipment.weapon` / `equipment.staff` are the right-hand fallback. Only explicitly left-hand skills with a compatible required item may use the off-hand. Both equipped weapon/staff ratings are independently reduced to 65%; they are not summed. Apply -10 percentage points accuracy and -20% physical/magical tracking. Selected-hand staff scaling applies to magical damage, healing, and shields and does not stack two staffs. Single-hand equipment retains full value.
+- Ordinary Healers may recover downed characters and prevent death but cannot resurrect true-dead/defeated characters. Only the SSR Divine Sacred Beast can perform true resurrection. Healer shields are one turn; up to three targets are allowed below S, while party-wide shields require S rank or above.
+- SSR-only bespoke systems are limited to the approved seven classes: Shadow Monarch, Seal Knight of the Throne, Divine Sacred Beast, Tang Sect, Arbiter of the Covenant, Sword God, and Menace. These use canonical combat/status/equipment/death/save/world-autoresolve paths rather than duplicate registries.
+- The upper-rank/dual-wield extension is additive to saves. No save-format, IndexedDB, cloud protocol, or migration change is authorized by this decision.
+
+
+### New S-rank identity authoring boundaries — 2026-12-29
+
+- Every new class remains class rank S. Starting Magic/Mana/Body/Power/Knowledge ranks and stat-investment priority are authored individually from its role and actual skill kit; class rank does not force all five individual stats to S.
+- Each class owns ten named Actives, ten named Passives and five named Ultimates, plus an individual personality descriptor, AI playstyle/skill preferences and preferences among existing weapon types. Anime/pop-culture material is thematic inspiration for naming, temperament, weapon choice and expression of established effects only.
+- The extension must remain additive: the compressed catalogue stays at 240 base rows, and the loader's profile-owned extension produces a live/test catalogue of exactly 271 rows from both remote and bundled fallback paths. Existing class IDs and profiles remain unchanged.
+- New kits use only current HP, Stamina, Mana, BP, existing weapon types, current action/targeting/skill/Ultimate systems, and already registered statuses. No new resource, status ID, custom status handler, class mechanic, or bespoke Ultimate resolver is authorized.
+- Mage kits do not heal. Healer kits may heal, cleanse, shield for exactly one turn, repair injuries and recover downed allies, but cannot resurrect truly dead/defeated characters. Time stop, rewind, reversal or any other time manipulation is forbidden to these S-rank classes. True resurrection and time manipulation remain SSR-exclusive.
+- Existing saves remain compatible; no save-format version, IndexedDB schema/version, cloud protocol, migration, or destructive conversion change is included.
+
+## First-year named story-character autobattle protection
+
+- Explicitly registered story characters, identified through the existing stable `storyCharacterKey` and matching `storyCharacters` registry entry, cannot die from world-autobattle calculations during global turns 1–1,095 inclusive. Ordinary generated named Adventurers are not protected solely because they are named or persistent.
+- Victory, Draw, and ordinary Defeat retain normal world-autobattle HP-loss and injury calculations, but a registered story character cannot be killed by those casualty rolls. Ordinary Defeat does not force an escape.
+- When the story character's side suffers Crushing Defeat or Wipe, the story character escapes regardless of other party losses, remains alive and available, has no more than 5% of maximum HP (without being healed up to that threshold), and receives a severe battle wound. Other combatants retain the normal casualty calculation.
+- Starting at global turn 1,096, registered story characters can die normally in world autobattles.
+- This protection does not apply to player-controlled Dungeon/tactical combat. The player can personally kill a story character during the first year.
+- The implementation reuses existing story identity and turn data and does not add save fields, schema/version changes, migrations, or cloud-save changes.
+
+
+---
+
+## Eight canonical story Adventurer identities (2026-12-29)
+
+**Decision:** Story characters are unique, persistent Adventurers registered through `registry.storyCharacters` and stable `storyCharacterKey` fields. The current story roster comprises Vlad Soara, Holo William, Sung Jin-Woo, Cellinia Texas, Long Haochen, Tang San, Ryomen Sukuna and Lappland Saluzzo. A recorded death does not trigger a replacement spawn. Random Tang San and Ryomen Sukuna starting class selections persist with the character.
+
+**Decision:** Generated worlds retain or guarantee at least one Russian, Japanese, Korean and Italian origin country for story character placement. Cellinia Texas and Lappland Saluzzo share one Italian country and one party; their mutual directional Bond values may not fall below 60.
+
+**Decision:** Story-character level-50 class promotions and their stat-investment policies are identity-specific. Pre-promotion stat allocation advances the primary stat by one rank, then catches the secondary stat up. Post-promotion stat allocation uses the character's specified single-stat or repeating SP-block policy. The same policy governs normal and Veterancy SP. Event SP integration is deferred.
+
+**Compatibility:** Persist these decisions using the existing character identity/progression fields. Do not add a save schema version, migration or parallel story-character database.
+
+
+**Decision:** Long Haochen starts in the existing canonical C-rank `knight` class. Do not create or retain a separate E-rank `story_knight` identity; the generic Knight class and its profile remain unchanged. The live runtime catalogue contains 271 canonical classes plus the single story-only F-rank The Weakest Hunter row. The existing first-year autobattle protection applies to all eight canonical story characters through their matching `registry.storyCharacters` entries and stable keys.
+
+
+## Rival Demon Lord dungeons: player-only layouts and construction pauses — 2026-12-29
+
+- World-map AI-versus-AI combat remains the existing strategic autobattler. Do not run the tactical combat engine for autonomous faction battles.
+- Rival Demon Lords continue their ordinary world strategy, including troop recruitment and equipment development, but do not construct room-by-room dungeon layouts, floors, traps, special conditions, or lighting during normal strategic turns.
+- Do not save a rival's player-facing dungeon layout until the player first invades that Lord. A world-map dungeon target may exist as metadata, including an abstract floor estimate and defense profile, without saved tiles, rooms, or coordinates.
+- Each rival Lord has one initial construction/reorganization strategic skip. Each individual level gained queues one additional skip. During a queued skip, that Lord performs no ordinary strategic actions; other Lords and world systems continue. Each level gained adds one dungeon floor.
+- After the player-facing layout is first generated, its existing floors and room positions remain stable. New levels append floors rather than rerolling old geometry. Before first invasion, only compact construction/progression bookkeeping may be stored, not a dungeon layout.
+- Construction allowance is separate from ordinary strategic AP. Use the existing effective AP calculation and nine-turn simulation budget as the construction-time reference; do not spend or bank normal strategic AP. Preserve current room AP/DP costs and DP capacity.
+- Dungeon intelligence governs whether autonomous parties know a dungeon exists/where it is, select it as a target, and receive an authorized success-chance advantage in the world autobattler. It does not create or reveal a tactical dungeon map.
+- World-map parties that enter a dungeon assault remain committed on that tile for a floor-scaled 7–30 in-game-day delay. The default is 7 days for a one-floor dungeon, with one additional day per additional floor, capped at 30 days. The world result is one autobattle, not a tactical simulation; the result is applied once at completion. The player-controlled tactical invasion is separate and does not use this waiting period.
+- Abstract dungeon trap quantities and Demon Lord lair defense increase with floor progression and are weighted by Lord playstyle. Preserve current main's +5% power per counted trap (capped at +35%). The generic 1.25 Demon Lord home-court multiplier applies only when the attacking party lacks good, current intelligence about the dungeon; thorough, current intelligence removes that generic familiarity advantage (multiplier becomes 1.0). Actual trap defenses remain. Any additional floor-scaled Demon Lord lair-defense contribution is distinct from the generic home-court factor.
+- Trap detection's additional bonus is based on the detecting unit's Knowledge rank, not class, creature identity, playstyle, or skill labels: F +0, E +5, D +10, C +15, B +20, A +25, S +40 percentage points. Add this to the existing base chance determined by the unit's normal rank and cap at 99%.
+- Each initial or level-up construction/reorganization skip consumes one existing nine-global-turn cohort cycle, equal to three in-game days under the current three-global-turns-per-day clock. Do not change the global world clock or extend the skip to nine in-game days.
+- The exact depth/confidence/freshness threshold that qualifies as good dungeon intelligence for bypassing the generic home-court factor is not numerically specified. Use an existing canonical threshold if one exists; otherwise keep the threshold centralized and obtain explicit user approval before implementing the numeric cutoff.
+- No duplicate Demon Lord database, troop roster, trap system, or save pipeline is introduced. New persistent fields must be additive; no save-format version change, destructive migration, or cloud/IndexedDB protocol change is authorized by this decision.

@@ -3,6 +3,19 @@ const assert = require("node:assert/strict");
 const War = require("../war-management.js");
 const Expeditions = require("../world-expeditions.js");
 const Scheduler = require("../world-raid-scheduler.js");
+const fs = require("node:fs");
+const path = require("node:path");
+
+
+test("Vengeance retains strategic reserve replacement and travel-sustainability rules", () => {
+  const engine = fs.readFileSync(path.join(__dirname, "..", "engine.js"), "utf8");
+  const scheduler = fs.readFileSync(path.join(__dirname, "..", "world-raid-scheduler.js"), "utf8");
+  assert.ok(engine.includes("p.reinforcementDelay=local<o.vengeance.thresholds.minimumLocalAdventurers"));
+  assert.ok(engine.includes("participant.reinforcementDelay>=v.thresholds.localReplacementDelay"));
+  assert.ok(engine.includes("function setVengeanceReinforcementDelay("));
+  assert.ok(scheduler.includes("reinforcementDistance>30"));
+  assert.ok(scheduler.includes("reinforcement_impractical"));
+});
 
 const tiles = [
   { id: "A", neighbors: ["B"], terrain: "plains" },
@@ -522,4 +535,231 @@ test("mutual AI white-peace negotiation is connected after ninety days", () => {
   assert.equal(war.offers.length, 1);
   assert.equal(war.offers[0].status, "accepted");
   assert.equal(war.offers[0].concessionsApplied, true);
+});
+
+
+function configureDivisionVictor(victor) {
+  const mainVassal = {
+    id: victor.id + "-main-vassal", name: "Main Territory Overseer",
+    status: "loyal", hp: 200, maxHp: 200, level: 12, rank: "C", overallRank: "C",
+    _raidMemberType: "vassal", isVassal: true, stationTerritoryId: "A", territoryId: "A",
+    loyalty: 80
+  };
+  const conqueror = {
+    id: victor.id + "-conquest-overseer", name: "Conquest Territory Overseer",
+    status: "loyal", hp: 250, maxHp: 250, level: 30, rank: "A", overallRank: "A",
+    _raidMemberType: "vassal", isVassal: true, stationTerritoryId: "B", territoryId: "B",
+    loyalty: 95, nationalLeadership: { traits: { independence: 85, pragmatism: 85 } }
+  };
+  victor.vassals = [mainVassal, conqueror];
+  victor.members = [
+    ...victor.members,
+    { ...mainVassal }, { ...conqueror }
+  ];
+  victor.territoryGroups = [{
+    id: "main", territoryIds: ["A", "B"],
+    vassalIds: [mainVassal.id, conqueror.id], unsupervisedSinceDay: null
+  }];
+  victor.nationalLeadership = { traits: { ambition: 20, caution: 20, aggression: 75, pragmatism: 80 } };
+  return { mainVassal, conqueror };
+}
+
+function configureDefeatedRoster(defeated) {
+  const garrisonVassal = {
+    id: defeated.id + "-garrison-vassal", name: "Garrison Vassal",
+    status: "loyal", hp: 120, maxHp: 120, level: 10, rank: "C", overallRank: "C",
+    _raidMemberType: "vassal", isVassal: true,
+    stationTerritoryId: "D", territoryId: "D", count: 1
+  };
+  const stackD = {
+    id: defeated.id + "-stack-D", name: "West Garrison",
+    status: "active", hp: 400, maxHp: 400, count: 12,
+    rank: "C", overallRank: "C", level: 10, _raidMemberType: "unit",
+    attachedVassalId: garrisonVassal.id, territoryId: "D"
+  };
+  const stackE = {
+    id: defeated.id + "-stack-E", name: "Core Garrison",
+    status: "active", hp: 500, maxHp: 500, count: 16,
+    rank: "B", overallRank: "B", level: 12, _raidMemberType: "unit",
+    attachedVassalId: garrisonVassal.id, territoryId: "E"
+  };
+  defeated.members.push({ ...garrisonVassal }, stackD, stackE);
+  defeated.vassals = [garrisonVassal];
+  defeated.armies = { stacks: [stackD, stackE] };
+  return { garrisonVassal, stackD, stackE };
+}
+
+function declareAndDispatchRivalWar(world, scheduler, engineState, attacker, defender, siteRecords) {
+  const warSnapshot = War.declareDemonLordWar(world, {
+    turn: 3, declaringLord: attacker,
+    targetType: "demon_lord", target: { id: defender.id }
+  });
+  const war = War.getWar(world, warSnapshot.id, 3);
+  scheduler.dungeonSites.push(...siteRecords);
+  const dispatchNPC = options => Expeditions.dispatchNPC(world, tiles, options);
+  const deployed = Scheduler.processRivalDivineWarCampaigns(world, tiles, engineState, scheduler, 1, {
+    globalTurn: 3, dispatchNPC
+  });
+  assert.ok(deployed.some(item => item.side === "attacker"), "the attacker must dispatch a real war party");
+  assert.ok(deployed.some(item => item.side === "defender"), "the defender must dispatch a real defensive war party");
+  const operation = Object.values(scheduler.pendingOperations).find(item =>
+    item.warId === war.id && item.warSide === "attacker" && item.targetSiteId === siteRecords[siteRecords.length - 1].id);
+  assert.ok(operation, "the dispatched attacker must have an operation against the target Lord's core");
+  operation.status = "awaiting_tactical_resolution";
+  const expedition = world.expeditions.parties[operation.expeditionId];
+  expedition.status = "arrived";
+  expedition.missionStatus = "awaiting_battle";
+  return { war, operation, expedition, deployed };
+}
+
+test("rival-vs-rival campaign dispatches both sides, directly kills the defending Lord, divides holdings, inherits forces, and survives reload", () => {
+  const { world, scheduler, engineState } = makeWorld();
+  const victorInput = actor("dl-integrated-victor", "A", "country-a", 0, ["A", "B"]);
+  const { mainVassal, conqueror } = configureDivisionVictor(victorInput);
+  const defeatedInput = actor("dl-integrated-defeated", "D", "country-b", 0, ["D", "E"]);
+  const { garrisonVassal, stackD, stackE } = configureDefeatedRoster(defeatedInput);
+
+  Scheduler.registerRivalDemonLord(world, victorInput);
+  Scheduler.registerRivalDemonLord(world, defeatedInput);
+  const victor = scheduler.rivalDemonLords.find(item => item.id === victorInput.id);
+  const defeated = scheduler.rivalDemonLords.find(item => item.id === defeatedInput.id);
+  const layouts = {
+    D: { rooms: [{ id: "dungeon-D-core", template: "core" }] },
+    E: { rooms: [{ id: "dungeon-E-core", template: "core" }, { id: "vault-E", template: "vault" }] }
+  };
+  const siteRecords = [
+    { id: "integrated-defender-core", tileId: "E", ownerDemonLordId: defeated.id,
+      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: layouts.E },
+    { id: "integrated-defender-west", tileId: "D", ownerDemonLordId: defeated.id,
+      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: layouts.D }
+  ];
+  const { war, operation, expedition, deployed } = declareAndDispatchRivalWar(
+    world, scheduler, engineState, victor, defeated, siteRecords
+  );
+  assert.equal(War.countDeployedWarParties(world, war.id, "attacker", 3), deployed.filter(item => item.side === "attacker").length);
+  assert.ok(War.countDeployedWarParties(world, war.id, "defender", 3) >= 1);
+  assert.equal(expedition.kind, "rival_demon_lord");
+
+  const resolved = Scheduler.resolveOperation(world, engineState, operation.id, {
+    success: true, day: 1, defenderLordKilled: true,
+    defenderDeathIds: [defeated.id],
+    battleReport: {
+      winner: "attacker", attackerOutcome: "Victory", defenderOutcome: "Crushing Defeat",
+      attackerDeaths: 0, defenderDeaths: 1, defenderLordKilled: true,
+      defenderDeathIds: [defeated.id]
+    }
+  });
+  assert.equal(resolved.status, "resolved");
+  assert.equal(defeated.status, "dead");
+  assert.deepEqual(defeated.territoryIds, []);
+  assert.deepEqual(victor.territoryIds.sort(), ["A", "B", "D", "E"]);
+  assert.equal(victor.territoryGroups.length, 2,
+    "the existing autonomous territory-group decision should create a satellite group when it values the retained garrison");
+  const newGroup = victor.territoryGroups.find(group => group.id !== "main");
+  assert.ok(newGroup);
+  assert.deepEqual(newGroup.territoryIds.sort(), ["D", "E"]);
+  assert.equal(newGroup.overseerVassalId, conqueror.id);
+  assert.equal(victor.territoryGroups.find(group => group.id === "main").territoryIds.length, 2);
+  assert.equal(victor.vassals.find(item => item.id === mainVassal.id).stationTerritoryId, "A");
+  assert.equal(victor.vassals.find(item => item.id === conqueror.id).stationTerritoryId, "D");
+  assert.ok(victor.vassals.some(item => item.id === garrisonVassal.id),
+    "the defeated Lord's surviving Vassal should be inherited into the new group");
+  assert.ok(victor.armies.stacks.some(item => item.id === stackD.id));
+  assert.ok(victor.armies.stacks.some(item => item.id === stackE.id));
+  assert.equal(victor.armies.stacks.find(item => item.id === stackD.id).territoryGroupId, newGroup.id);
+  assert.equal(victor.armies.stacks.find(item => item.id === stackE.id).territoryGroupId, newGroup.id);
+  assert.equal(world.territoryDemonLordOwners.D, victor.id);
+  assert.equal(world.territoryDemonLordOwners.E, victor.id);
+  assert.deepEqual(victor.territoryGroups.find(group => group.id !== "main").dungeonLayouts, layouts);
+
+  const savedWorld = JSON.parse(JSON.stringify(world));
+  const loadedScheduler = Scheduler.ensure(savedWorld, 2);
+  const loadedVictor = loadedScheduler.rivalDemonLords.find(item => item.id === victor.id);
+  const loadedDefeated = loadedScheduler.rivalDemonLords.find(item => item.id === defeated.id);
+  assert.equal(loadedDefeated.status, "dead");
+  assert.deepEqual(loadedVictor.territoryIds.sort(), ["A", "B", "D", "E"]);
+  assert.deepEqual(loadedVictor.territoryGroups, victor.territoryGroups);
+  assert.ok(loadedVictor.armies.stacks.some(item => item.id === stackE.id));
+  assert.equal(War.getWar(savedWorld, war.id, 6).status, "active");
+  const settled = War.processTurn(savedWorld, 4, {
+    getLord: id => id === victor.id ? loadedVictor : loadedDefeated
+  });
+  assert.equal(settled.settled.length, 1);
+  assert.equal(settled.settled[0].result, "defender_eliminated");
+  assert.equal(War.getWar(savedWorld, war.id, 12).status, "settled");
+});
+
+test("rival direct-kill absorption deletes surviving conquered garrisons when no overseer is eligible", () => {
+  const { world, scheduler, engineState } = makeWorld();
+  const victorInput = actor("dl-absorb-victor", "A", "country-a", 0, ["A", "B"]);
+  const defeatedInput = actor("dl-absorb-defeated", "D", "country-b", 0, ["D", "E"]);
+  const { stackD, stackE } = configureDefeatedRoster(defeatedInput);
+  Scheduler.registerRivalDemonLord(world, victorInput);
+  Scheduler.registerRivalDemonLord(world, defeatedInput);
+  const victor = scheduler.rivalDemonLords.find(item => item.id === victorInput.id);
+  const defeated = scheduler.rivalDemonLords.find(item => item.id === defeatedInput.id);
+  const siteRecords = [
+    { id: "absorb-defender-core", tileId: "E", ownerDemonLordId: defeated.id,
+      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: { rooms: [{ template: "core" }] } },
+    { id: "absorb-defender-west", tileId: "D", ownerDemonLordId: defeated.id,
+      ownerCountryId: "country-b", ownerFaction: "chaos", dungeon: { rooms: [{ template: "core" }] } }
+  ];
+  const { war, operation } = declareAndDispatchRivalWar(
+    world, scheduler, engineState, victor, defeated, siteRecords
+  );
+  Scheduler.resolveOperation(world, engineState, operation.id, {
+    success: true, day: 1, defenderLordKilled: true,
+    defenderDeathIds: [defeated.id],
+    battleReport: { winner: "attacker", defenderOutcome: "Crushing Defeat",
+      defenderLordKilled: true, defenderDeathIds: [defeated.id], attackerDeaths: 0, defenderDeaths: 1 }
+  });
+  assert.equal(defeated.status, "dead");
+  assert.deepEqual(victor.territoryIds.sort(), ["A", "B", "D", "E"]);
+  assert.equal(victor.territoryGroups.length, 1, "without a spare overseer, the holdings must be absorbed into the main group");
+  assert.deepEqual(victor.territoryGroups[0].territoryIds.sort(), ["A", "B", "D", "E"]);
+  assert.equal(defeated.members.length, 0);
+  assert.equal(defeated.armies.stacks.length, 0);
+  assert.equal(victor.armies.stacks.some(item => [stackD.id, stackE.id].includes(item.id)), false,
+    "absorbed garrison units must not be inherited by the victor");
+  assert.equal(world.territoryDemonLordOwners.D, victor.id);
+  assert.equal(world.territoryDemonLordOwners.E, victor.id);
+  assert.equal(War.getWar(world, war.id, 3).status, "active");
+});
+
+test("rival-vs-rival non-final core capture destroys only the captured tile garrison while the defending Lord survives", () => {
+  const { world, scheduler, engineState } = makeWorld();
+  world.territoryDemonLordOwners = { D: "dl-core-capture-defender", E: "dl-core-capture-defender" };
+  const victorInput = actor("dl-core-capture-victor", "A", "country-a", 0, ["A"]);
+  const defeatedInput = actor("dl-core-capture-defender", "E", "country-b", 0, ["D", "E"]);
+  defeatedInput.members[0].territoryId = "E";
+  const { stackD, stackE } = configureDefeatedRoster(defeatedInput);
+  Scheduler.registerRivalDemonLord(world, victorInput);
+  Scheduler.registerRivalDemonLord(world, defeatedInput);
+  const victor = scheduler.rivalDemonLords.find(item => item.id === victorInput.id);
+  const defeated = scheduler.rivalDemonLords.find(item => item.id === defeatedInput.id);
+  const defeatedStackD = defeated.members.find(item => item.id === stackD.id);
+  const defeatedStackE = defeated.members.find(item => item.id === stackE.id);
+  const siteRecords = [
+    { id: "partial-defender-core", tileId: "E", ownerDemonLordId: defeated.id,
+      ownerCountryId: "country-b", ownerFaction: "chaos" },
+    { id: "partial-defender-west", tileId: "D", ownerDemonLordId: defeated.id,
+      ownerCountryId: "country-b", ownerFaction: "chaos" }
+  ];
+  const { operation } = declareAndDispatchRivalWar(
+    world, scheduler, engineState, victor, defeated, siteRecords
+  );
+  const resolved = Scheduler.resolveOperation(world, engineState, operation.id, {
+    success: true, day: 1, coreDestroyed: true,
+    battleReport: { winner: "attacker", coreDestroyed: true, attackerDeaths: 0, defenderDeaths: 0 }
+  });
+  assert.equal(resolved.status, "resolved");
+  assert.equal(defeated.status, "active");
+  assert.deepEqual(defeated.territoryIds, ["E"]);
+  assert.equal(defeated.tileId, "E");
+  assert.equal(defeatedStackD.status, "dead");
+  assert.equal(defeatedStackD.hp, 0);
+  assert.equal(defeatedStackE.status, "active");
+  assert.ok(victor.territoryIds.includes("D"));
+  assert.equal(world.territoryDemonLordOwners.D, victor.id);
+  assert.equal(world.territoryDemonLordOwners.E, defeated.id);
 });

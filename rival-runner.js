@@ -97,7 +97,7 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  actor.divineWarAPLockUntilTurn=Math.max(Number(actor.divineWarAPLockUntilTurn)||0,Number(existing.divineWarAPLockUntilTurn)||0);
  // Territorial battle results are world-owned. Worker refreshes must not
  // restore a dead Lord or territories already liberated/conquered.
- if (existing.status === "dead") actor.status = "dead";
+ if (["dead","vassalized","surrendered"].includes(String(existing.status||"").toLowerCase())) actor.status = String(existing.status).toLowerCase();
  if (Array.isArray(existing.territoryIds)) {
   actor.territoryIds = [...existing.territoryIds];
   actor.territoryCount = actor.territoryIds.length;
@@ -110,9 +110,17 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
   for(const item of Array.isArray(incoming)?incoming:[])if(item?.id)records.set(String(item.id),JSON.parse(JSON.stringify(item)));
   return [...records.values()];
  };
- actor.vassals=mergeById(actor.vassals,existing.vassals);
- actor.armies={...(existing.armies||{}),...(actor.armies||{}),
-  stacks:mergeById(actor.armies?.stacks,existing.armies?.stacks)};
+ if (["vassalized","surrendered"].includes(String(existing.status||"").toLowerCase())) {
+  actor.vassals=[];actor.members=[];actor.units=[];actor.armies={...(actor.armies||{}),stacks:[]};
+  actor.territoryIds=[];actor.territoryCount=0;actor.tileId="";actor.currentExpeditionId=null;
+ } else {
+  actor.vassals=mergeById(actor.vassals,existing.vassals);
+  actor.armies={...(existing.armies||{}),...(actor.armies||{}),
+   stacks:mergeById(actor.armies?.stacks,existing.armies?.stacks)};
+ }
+ actor.ap={...(actor.ap||{}),...(existing.ap||{}),
+  surrenderBonus:Math.max(Number(actor.ap?.surrenderBonus)||0,Number(existing.ap?.surrenderBonus)||0)};
+ actor.surrenderAPBonus=Math.max(Number(actor.surrenderAPBonus)||0,Number(existing.surrenderAPBonus)||0,Number(actor.ap.surrenderBonus)||0);
  // Merge persistent group layouts while keeping world-owned territory membership.
  // A prior satellite disappears only when its territories are now explicitly
  // included in an incoming group (the voluntary-consolidation signal).
@@ -132,6 +140,7 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
   }
   actor.territoryGroups=[...merged.values()];
  }
+ if (["vassalized","surrendered"].includes(String(existing.status||"").toLowerCase())) actor.territoryGroups=[];
  // Party-slot rosters are scheduler-owned deployment state. Cohort actor
  // refreshes must not reassign Vassals that are already deployed in another group.
  actor.raidPartyMemberIds = {
@@ -155,7 +164,7 @@ function getMissingRivalDemonLordIds(index, registeredActors = []) {
 }
 function isLivingWorldRaidMember(member) {
  return !!member &&
-  !["dead","defeated","captured","absorbed","retired","released","inactive"].includes(String(member.status || "active").toLowerCase()) &&
+  !["dead","defeated","captured","absorbed","retired","released","inactive","vassalized","surrendered"].includes(String(member.status || "active").toLowerCase()) &&
   Number(member.hp ?? member.maxHp ?? 1) > 0 &&
   Number(member.count ?? 1) > 0;
 }
@@ -427,16 +436,17 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
  const id = String(lord.id);
  const worldRaidState=lord.worldRaidState&&typeof lord.worldRaidState==="object"?lord.worldRaidState:{};
+ const recordStatus=String(lord.status||"active").toLowerCase();
+ const surrendered=["vassalized","surrendered"].includes(recordStatus);
  const territoryId = String(worldRaidState.tileId || lord.homeTerritoryId || lord.territoryIds?.[0] || "");
- if (!territoryId) throw new Error("A rival Demon Lord record must have a home territory before world-raid registration.");
+ if (!territoryId&&!surrendered) throw new Error("A rival Demon Lord record must have a home territory before world-raid registration.");
  const leaderHp = Math.max(0, Number(lord.hp ?? lord.maxHp ?? lord.creatureBaseData?.hp) || 0);
  const members = buildRivalDemonLordRaidMembers(lord, { marching: true });
- const recordStatus = String(lord.status || "active").toLowerCase();
  const simulated = Math.max(0, Math.floor(Number(lord.scheduler?.lastSimulatedGlobalTurn) || 0)) > 0;
  const isDead = recordStatus === "dead" || leaderHp <= 0;
  // New records wait for a strategic turn; after that only eligible march members
  // are projected. Ordinary home-garrison stacks remain in the unified database.
- const isEligible = !isDead && recordStatus === "active" && simulated && members.length > 0;
+ const isEligible = !surrendered && !isDead && recordStatus === "active" && simulated && members.length > 0;
  const safeDay = Math.max(1, Math.floor(Number(day) || 1));
  const persistedSimulationState=rivalSimulationStateFromRecord(lord);
  const hasReportHistory=!!(persistedSimulationState&&(
@@ -447,24 +457,25 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  const knownDungeonIds=hasReportHistory
   ? deriveRivalKnownDungeonIds(lord,persistedSimulationState)
   : (hasLegacyTargets?[...new Set(lord.knownDungeonIds.map(String))]:null);
- const territoryIds=[...new Set((Array.isArray(lord.territoryIds)&&lord.territoryIds.length?lord.territoryIds:[territoryId]).map(String))];
+ const territoryIds=surrendered?[]:[...new Set((Array.isArray(lord.territoryIds)&&lord.territoryIds.length?lord.territoryIds:[territoryId]).map(String))];
  const actor={
   id, name: String(lord.name || "Rival Demon Lord"), countryId: lord.countryId || null, faction: "chaos",
   tileId: territoryId, territoryIds, territoryCount:territoryIds.length,
   cohortId:lord.cohortId||null,subCohortId:lord.subCohortId||null,
   level:Math.max(1,Math.floor(Number(lord.level)||1)),rank:String(lord.rank||"E"),
+  ap:JSON.parse(JSON.stringify(lord.ap||{})),surrenderAPBonus:Math.max(0,Number(lord.surrenderAPBonus)||Number(lord.ap?.surrenderBonus)||0),
   divineWarCooldownUntilTurn:Math.max(0,Number(lord.divineWarCooldownUntilTurn)||0),
   divineWarAPLockStartTurn:Math.max(0,Number(lord.divineWarAPLockStartTurn)||0),
   divineWarAPLockUntilTurn:Math.max(0,Number(lord.divineWarAPLockUntilTurn)||0),
   nationalLeadership:JSON.parse(JSON.stringify(lord.nationalLeadership||lord.personality||{})),
   playstyle:JSON.parse(JSON.stringify(lord.playstyle||{})),
-  members,
+  members:surrendered?[]:members,
   // Keep canonical troop/Vassal records on the world actor as well as the raid
   // snapshot. Conquest and territory-group management operate on these records.
   vassals:JSON.parse(JSON.stringify(lord.vassals||[])),
   armies:{stacks:JSON.parse(JSON.stringify(lord.armies?.stacks||[]))},
   hp:Math.max(0,Number(lord.hp)||0),maxHp:Math.max(1,Number(lord.maxHp)||Number(lord.hp)||1),
-  status: isDead ? "dead" : isEligible ? "active" : "inactive",
+  status: surrendered ? "vassalized" : isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(1,Math.floor(Number(worldRaidState.nextDecisionDay??lord.worldRaidNextDecisionDay)||
    (safeDay + 1 + worldRaidDecisionOffset(id)))),
   currentExpeditionId: worldRaidState.currentExpeditionId || lord.activeExpeditionId || null,
@@ -533,7 +544,16 @@ function captureRivalSharedWorldContextBaseline(context){
  for(const [id,country] of Object.entries(context.namedAdventurers?.countries||{}))
   balances[id]={gold:Number(country.intelTreasury)||0,silver:Number(country.intelSilver)||0,copper:Number(country.intelCopper)||0};
  const market=context.market||{};
+ const politicalFields=["factionAlignment","subjectStatus","status","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"];
+ const namedCountryState={};
+ for(const [id,country] of Object.entries(context.namedAdventurers?.countries||{})){
+  namedCountryState[id]={};
+  for(const field of politicalFields)if(country?.[field]!==undefined)namedCountryState[id][field]=cloneRivalData(country[field]);
+ }
  return {balances,countryIntel:cloneRivalData(context.orderIntelCountries||{}),
+  orderCountries:cloneRivalData(context.orderCountries||{}),
+  diplomacyCountries:cloneRivalData(context.diplomacy?.countries||{}),
+  namedCountryState,
   transactionIds:new Set((market.transactions||[]).map(item=>String(item.id))),
   deliveryLedger:cloneRivalData(market.deliveryLedger||{}),
   nextTransaction:Math.max(1,Number(market.nextTransaction)||1)};
@@ -551,6 +571,42 @@ function mergeRivalCountryDossier(target,incoming){
   confidence:Math.max(Number(prior.confidence)||0,Number(next.confidence)||0),
   lastUpdatedTurn:Math.max(Number(prior.lastUpdatedTurn)||0,Number(next.lastUpdatedTurn)||0),
   marketProvenance:provenance.filter(item=>{const key=JSON.stringify(item);if(seen.has(key))return false;seen.add(key);return true;})};
+}
+function mergeRivalOrderCountryStateIntoContext(context,simWorld,baseline){
+ if(!context||!simWorld)return;
+ const sourceCountries=simWorld.order?.countries||{};
+ const sharedCountries=context.orderCountries||(context.orderCountries={});
+ for(const [countryId,source] of Object.entries(sourceCountries)){
+  if(!source||typeof source!=="object")continue;
+  const before=baseline?.orderCountries?.[countryId]||{};
+  const target=sharedCountries[countryId]||(sharedCountries[countryId]=cloneRivalData(source));
+  for(const field of ["relationship","permitsForeignAdventurers"]){
+   if(source[field]===before[field])continue;
+   if(target[field]===before[field]||target[field]===undefined)target[field]=cloneRivalData(source[field]);
+  }
+  const sourceRelations=source.relationships||{},beforeRelations=before.relationships||{};
+  target.relationships=target.relationships&&typeof target.relationships==="object"?target.relationships:{};
+  for(const [otherCountry,value] of Object.entries(sourceRelations)){
+   if(value===beforeRelations[otherCountry])continue;
+   if(target.relationships[otherCountry]===beforeRelations[otherCountry]||target.relationships[otherCountry]===undefined)
+    target.relationships[otherCountry]=cloneRivalData(value);
+  }
+ }
+}
+function mergeRivalNamedCountryStateIntoContext(context,simWorld,baseline){
+ if(!context||!simWorld)return;
+ const sourceCountries=simWorld.order?.namedAdventurers?.countries||{};
+ const sharedCountries=context.namedAdventurers?.countries||{};
+ const fields=["factionAlignment","subjectStatus","status","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"];
+ for(const [countryId,source] of Object.entries(sourceCountries)){
+  const target=sharedCountries[countryId];if(!source||!target)continue;
+  const before=baseline?.namedCountryState?.[countryId]||{};
+  for(const field of fields){
+   if(source[field]===undefined||JSON.stringify(source[field])===JSON.stringify(before[field]))continue;
+   if(target[field]===undefined||JSON.stringify(target[field])===JSON.stringify(before[field]))
+    target[field]=cloneRivalData(source[field]);
+  }
+ }
 }
 function mergeRivalDemonLordSimulationWorldIntoContext(context,simWorld,lordId){
  if(!context||!simWorld)return;
@@ -595,7 +651,9 @@ function mergeRivalDemonLordSimulationWorldIntoContext(context,simWorld,lordId){
  for(const [key,value] of Object.entries(currentMarket.deliveryLedger||{}))
   if(JSON.stringify(value)!==JSON.stringify(baseline?.deliveryLedger?.[key]))sharedMarket.deliveryLedger[key]=cloneRivalData(value);
  sharedMarket.nextTransaction=Math.max(Number(sharedMarket.nextTransaction)||1,Number(currentMarket.nextTransaction)||1);
- mergeRivalDiplomacyStateIntoContext(context,simWorld.diplomacy,lordId);
+ mergeRivalOrderCountryStateIntoContext(context,simWorld,baseline);
+ mergeRivalNamedCountryStateIntoContext(context,simWorld,baseline);
+ mergeRivalDiplomacyStateIntoContext(context,simWorld.diplomacy,lordId,baseline?.diplomacyCountries||{});
  delete simWorld.rivalDemonLordSharedContextBaseline;
 }
 
@@ -628,7 +686,7 @@ function mergeLegacyRivalDiplomacy(context,legacy,lordId){
   upsertRivalDiplomacyRecord(shared.history,copy,false);
  }
 }
-function mergeRivalDiplomacyStateIntoContext(context,simDiplomacy,lordId){
+function mergeRivalDiplomacyStateIntoContext(context,simDiplomacy,lordId,baselineCountries={}){
  if(!context||!simDiplomacy)return;
  const actorId=String(lordId),shared=context.diplomacy||(context.diplomacy={schemaVersion:1,initialized:false,countries:{},fearRelations:{},treaties:[],proposals:[],history:[],secrets:[],lastProcessedDay:0,resolutionSequence:0});
  shared.countries=shared.countries&&typeof shared.countries==="object"?shared.countries:{};
@@ -656,7 +714,30 @@ function mergeRivalDiplomacyStateIntoContext(context,simDiplomacy,lordId){
    for(const [actorId,day] of Object.entries(source.lastAiProposalDayByActor||{}))
     target.lastAiProposalDayByActor[actorId]=Math.max(Number(target.lastAiProposalDayByActor[actorId])||0,Number(day)||0);
    if(Number(target.lastAiProposalDay)===0&&Number(source.lastAiProposalDay)>0)target.lastAiProposalDay=Number(source.lastAiProposalDay);
-   for(const [key,value] of Object.entries(source))if(target[key]===undefined&&key!=="lastAiProposalDayByActor")target[key]=cloneRivalData(value);
+   const before=baselineCountries[countryId]||{};
+   for(const field of ["embassyActors","embassyEstablishedDayByActor","protectionPactsByActor"]){
+    const sourceMap=source[field]&&typeof source[field]==="object"?source[field]:{};
+    const beforeMap=before[field]&&typeof before[field]==="object"?before[field]:{};
+    const targetMap=target[field]&&typeof target[field]==="object"?target[field]:(target[field]={});
+    if(Object.prototype.hasOwnProperty.call(sourceMap,actorId))targetMap[actorId]=cloneRivalData(sourceMap[actorId]);
+    else if(Object.prototype.hasOwnProperty.call(beforeMap,actorId))delete targetMap[actorId];
+   }
+   const sourceAid=source.aidReceived&&typeof source.aidReceived==="object"?source.aidReceived:{};
+   const beforeAid=before.aidReceived&&typeof before.aidReceived==="object"?before.aidReceived:{};
+   target.aidReceived=target.aidReceived&&typeof target.aidReceived==="object"?target.aidReceived:{};
+   for(const [resource,amount] of Object.entries(sourceAid)){
+    const change=(Number(amount)||0)-(Number(beforeAid[resource])||0);
+    if(change)target.aidReceived[resource]=Math.max(0,(Number(target.aidReceived[resource])||0)+change);
+   }
+   const globalPoliticalFields=["status","factionAlignment","subjectStatus","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"];
+   for(const field of globalPoliticalFields){
+    if(source[field]===undefined||JSON.stringify(source[field])===JSON.stringify(before[field]))continue;
+    if(target[field]===undefined||JSON.stringify(target[field])===JSON.stringify(before[field]))
+     target[field]=cloneRivalData(source[field]);
+   }
+   for(const [key,value] of Object.entries(source))if(target[key]===undefined&&key!=="lastAiProposalDayByActor"&&
+     !["embassyActors","embassyEstablishedDayByActor","protectionPactsByActor","aidReceived"].includes(key)&&
+     !globalPoliticalFields.includes(key))target[key]=cloneRivalData(value);
   }
  }
  shared.initialized=shared.initialized||!!simDiplomacy.initialized;
@@ -673,6 +754,7 @@ function attachRivalDemonLordDiplomacyContext(sim,lord,context){
  named.initialized=true;
  world.order=world.order&&typeof world.order==="object"?world.order:{};
  world.order.namedAdventurers=named;
+ world.order.countries=cloneRivalData(context.orderCountries||world.order.countries||{});
  world.intelligence=world.intelligence&&typeof world.intelligence==="object"?world.intelligence:{};
  world.intelligence.order={countries:{},guilds:{}};
  for(const countryId of contacts){const entry=context.orderIntelCountries?.[countryId];if(entry)world.intelligence.order.countries[countryId]=cloneRivalData(entry);}
@@ -706,16 +788,17 @@ function saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim){
   fearRelations:cloneRivalData(diplomacy.fearRelations||previousPrivate.fearRelations||{}),
   lastProcessedDay:Math.max(0,Math.floor(Number(diplomacy.lastProcessedDay)||0)),
   resolutionSequence:Math.max(0,Math.floor(Number(diplomacy.resolutionSequence)||0))};
- const saved={namedAdventurers:order.namedAdventurers,orderIntel:intelligence.order,market:intelligence.market,baseline:world.rivalDemonLordSharedContextBaseline,
+ const saved={namedAdventurers:order.namedAdventurers,orderCountries:order.countries,orderIntel:intelligence.order,market:intelligence.market,baseline:world.rivalDemonLordSharedContextBaseline,
   diplomacy:world.diplomacy,homeCountry:world.rivalDemonLordHomeCountry,contacts:world.rivalDemonLordDiplomacyContacts};
  if(engine.pruneDefaultDiplomacyFear)world.rivalDemonLordDiplomacyPrivate.fearRelations=
   engine.pruneDefaultDiplomacyFear(sim,world.rivalDemonLordDiplomacyPrivate.fearRelations);
  try{
-  delete order.namedAdventurers;delete intelligence.order;delete intelligence.market;delete world.diplomacy;delete world.rivalDemonLordSharedContextBaseline;
+  delete order.namedAdventurers;delete order.countries;delete intelligence.order;delete intelligence.market;delete world.diplomacy;delete world.rivalDemonLordSharedContextBaseline;
   delete world.rivalDemonLordHomeCountry;delete world.rivalDemonLordDiplomacyContacts;
   return engine.save(sim);
  }finally{
   if(saved.namedAdventurers!==undefined)order.namedAdventurers=saved.namedAdventurers;
+  if(saved.orderCountries!==undefined)order.countries=saved.orderCountries;
   if(saved.orderIntel!==undefined)intelligence.order=saved.orderIntel;
   if(saved.market!==undefined)intelligence.market=saved.market;
   if(saved.diplomacy!==undefined)world.diplomacy=saved.diplomacy;
@@ -730,6 +813,8 @@ function captureRivalDiplomacyBaseline(context){
  for(const [id,country] of Object.entries(context.namedAdventurers?.countries||{}))balances[id]={gold:Number(country.intelTreasury)||0,silver:Number(country.intelSilver)||0,copper:Number(country.intelCopper)||0};
  const market=context.market||{};
  return {balances,countryIntel:cloneRivalData(context.orderIntelCountries||{}),
+  orderCountries:cloneRivalData(context.orderCountries||{}),
+  namedCountries:cloneRivalData(Object.fromEntries(Object.entries(context.namedAdventurers?.countries||{}).map(([id,country])=>[id,Object.fromEntries(["factionAlignment","subjectStatus","status","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"].filter(field=>country?.[field]!==undefined).map(field=>[field,cloneRivalData(country[field])]))]))),
   diplomacy:cloneRivalData(context.diplomacy||{}),
   transactionIds:new Set((market.transactions||[]).map(item=>String(item.id))),
   deliveryLedger:cloneRivalData(market.deliveryLedger||{}),nextTransaction:Math.max(1,Number(market.nextTransaction)||1)};
@@ -763,7 +848,25 @@ function buildRivalDiplomacyDelta(context,baseline,deltaId){
  const diplomacyDelta={initialized:!!currentDiplomacy.initialized,
   rules:cloneRivalData(currentDiplomacy.rules||null),
   treaties:upserts("treaties"),proposals:upserts("proposals"),history:upserts("history"),countries:countryDiplomacy};
- return {id:String(deltaId||""),countryBalances:balances,countryIntel,diplomacy:diplomacyDelta,
+ const orderCountries=[];
+ for(const [id,current] of Object.entries(context.orderCountries||{})){
+  const before=baseline.orderCountries?.[id]||{},changes={};
+  for(const field of ["relationship","permitsForeignAdventurers"])
+   if(current[field]!==before[field])changes[field]=cloneRivalData(current[field]);
+  const relationships={};
+  for(const [otherCountry,value] of Object.entries(current.relationships||{}))
+   if(value!==before.relationships?.[otherCountry])relationships[otherCountry]=cloneRivalData(value);
+  if(Object.keys(relationships).length)changes.relationships=relationships;
+  if(Object.keys(changes).length)orderCountries.push({countryId:id,changes});
+ }
+ const namedCountries=[];
+ for(const [id,current] of Object.entries(context.namedAdventurers?.countries||{})){
+  const before=baseline.namedCountries?.[id]||{},record={};
+  for(const field of ["factionAlignment","subjectStatus","status","protectionFaction","autonomy","loyalty","victoryProtection","originalFactionAlignment"])
+   if(current[field]!==undefined&&JSON.stringify(current[field])!==JSON.stringify(before[field]))record[field]=cloneRivalData(current[field]);
+  if(Object.keys(record).length)namedCountries.push({countryId:id,record});
+ }
+ return {id:String(deltaId||""),countryBalances:balances,countryIntel,orderCountries,namedCountries,diplomacy:diplomacyDelta,
   transactions:cloneRivalData(transactions),deliveryLedger,nextTransaction:Math.max(1,Number(market.nextTransaction)||baseline.nextTransaction)};
 }
 function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
@@ -775,6 +878,8 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
  if(Number.isFinite(Number(lord.maxHp)))sim.player.maxHp=Math.max(1,Number(lord.maxHp));
  if(Number.isFinite(Number(lord.hp)))sim.player.hp=Math.max(0,Math.min(sim.player.maxHp,Number(lord.hp)));
  if(String(lord.status||"").toLowerCase()==="dead"||sim.player.hp<=0)sim.player.status="dead";
+ if(["vassalized","surrendered"].includes(String(lord.status||"").toLowerCase()))sim.player.status="vassalized";
+ sim.player.surrenderAPBonus=Math.max(0,Number(lord.surrenderAPBonus)||Number(lord.ap?.surrenderBonus)||0);
  sim.units=cloneRivalData(lord.armies?.stacks||sim.units||[]);
  sim.vassals=cloneRivalData(lord.vassals||sim.vassals||[]);
  sim.player.vassalIds=sim.vassals.map(vassal=>String(vassal.id));

@@ -2,6 +2,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
+const vm=require("node:vm");
 const manifest=require("../data/character_names.json");
 const Naming=require("../country-naming.js");
 
@@ -34,6 +35,36 @@ test("personal name pools remain intact alongside fantasy place pools",()=>{
     const shard=JSON.parse(fs.readFileSync(path.join(__dirname,"..",relativePath),"utf8"));
     assert.equal(shard.counts.first_name,1000,origin+" first names changed");
     assert.equal(shard.counts.last_name,manifest.counts_by_origin[origin].last_name,origin+" surname count changed");
+  }
+});
+
+test("the character-name loader exposes male and female pools with unisex names shared by both",async()=>{
+  const loaderSource=fs.readFileSync(path.join(__dirname,"..","character-names.js"),"utf8");
+  const browserWindow={};
+  const mockFetch=async url=>{
+    if(url==="data/character_names.json")return {ok:true,json:async()=>manifest};
+    const match=Object.entries(manifest.shards).find(([,relativePath])=>relativePath===url);
+    assert.ok(match,"unexpected character-name shard request: "+url);
+    const shard=JSON.parse(fs.readFileSync(path.join(__dirname,"..",match[1]),"utf8"));
+    return {ok:true,json:async()=>shard};
+  };
+  vm.runInNewContext(loaderSource,{window:browserWindow,fetch:mockFetch},{filename:"character-names.js"});
+  const loaded=await browserWindow.GameCharacterNameDataReady;
+  for(const [origin,relativePath] of Object.entries(manifest.shards)){
+    const shard=JSON.parse(fs.readFileSync(path.join(__dirname,"..",relativePath),"utf8"));
+    const firstEntries=shard.entries.filter(entry=>entry.type==="first_name");
+    const expectedMale=[...new Set(firstEntries.filter(entry=>entry.gender==="b"||entry.gender==="e").map(entry=>entry.name))];
+    const expectedFemale=[...new Set(firstEntries.filter(entry=>entry.gender==="g"||entry.gender==="e").map(entry=>entry.name))];
+    const pool=loaded[origin];
+    assert.ok(pool,"missing loaded name pool for "+origin);
+    assert.equal(pool.firstNames.length,new Set(firstEntries.map(entry=>entry.name)).size);
+    assert.deepEqual(Array.from(pool.maleFirstNames).sort(),expectedMale.sort(),origin+" male pool does not match its gender tags");
+    assert.deepEqual(Array.from(pool.femaleFirstNames).sort(),expectedFemale.sort(),origin+" female pool does not match its gender tags");
+    assert.ok(pool.maleFirstNames.length>0&&pool.femaleFirstNames.length>0,origin+" needs both gender pools");
+    assert.ok(firstEntries.filter(entry=>entry.gender==="e").every(entry=>
+      pool.maleFirstNames.includes(entry.name)&&pool.femaleFirstNames.includes(entry.name)));
+    assert.ok(firstEntries.filter(entry=>!entry.gender).every(entry=>
+      !pool.maleFirstNames.includes(entry.name)&&!pool.femaleFirstNames.includes(entry.name)));
   }
 });
 

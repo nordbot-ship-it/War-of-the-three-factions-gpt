@@ -268,6 +268,7 @@ test("hidden future world events remain hidden until an intelligence operation d
   assert.match(warning.summary, /magic may weaken/i);
 
   const country = initializeCountry(state, 30000);
+  country.intelCopper = 1000;
   const party = E.getAdventurerParties(state, country.id)[0];
   const humanMission = E.startAdventurerIntelOperation(state, {
     countryId: country.id, partyId: party.id, targetType: "world",
@@ -283,8 +284,9 @@ test("hidden future world events remain hidden until an intelligence operation d
 test("country scouting consumes country funds, ties up a real adventurer party, and returns an ORDER-only report", () => {
   const state = createState();
   const country = initializeCountry(state, 30000);
+  country.intelCopper = 1000;
   const party = E.getAdventurerParties(state, country.id)[0];
-  const originalTreasury = Math.max(500, Math.min(30000, Math.round(Math.sqrt(Number(country.currentPopulation)||0) * 10)));
+  const originalCopper = country.intelCopper;
   const mission = E.startAdventurerIntelOperation(state, {
     countryId: country.id,
     partyId: party.id,
@@ -295,10 +297,11 @@ test("country scouting consumes country funds, ties up a real adventurer party, 
   });
 
   assert.equal(mission.status, "active");
-  assert.equal(mission.costZenny, 130);
+  assert.equal(mission.costCurrency, "copper");
+  assert.equal(mission.costAmount, 130);
   assert.equal(state.world.order.namedAdventurers.parties[party.id].status, "intel_mission");
   assert.ok(party.memberIds.every(id => state.world.order.namedAdventurers.adventurers[id].availableForAdventure === false));
-  assert.equal(country.intelTreasury, originalTreasury - 130);
+  assert.equal(country.intelCopper, originalCopper - 130);
   assert.equal(E.getIntelligenceDashboard(state).reports.length, 0, "human reports must not leak into the Demon Lord dossier");
 
   state.meta.turn = mission.dueTurn;
@@ -315,6 +318,7 @@ test("country scouting consumes country funds, ties up a real adventurer party, 
 test("a country party can investigate a witnessed missing adventurer and update only its country's prisoner dossier", () => {
   const state = createState();
   const country = initializeCountry(state, 30000);
+  country.intelCopper = 1000;
   const party = E.getAdventurerParties(state, country.id)[0];
   const captive = {
     id: "missing-lead-1",
@@ -353,15 +357,15 @@ test("a country party can investigate a witnessed missing adventurer and update 
   assert.equal(E.getMissingAdventurerIntelTargets(state, country.id).length, 0, "confirmed missing-adventurer leads disappear from the unresolved list");
 });
 
-test("guild guest Explore uses guild funds and delivers its report to the guild and its home country", () => {
+test("guild guest Explore spends its guild wallet and writes intelligence only to its home country", () => {
   const state = createState();
   const country = initializeCountry(state, 30000);
   const party = E.getAdventurerParties(state, country.id)[0];
   const guild = E.registerIntelligenceGuild(state, {
-    id: "test-guild",
+    id: country.guildIds[0],
     name: "Wayfarers Guild",
     partyId: party.id,
-    treasury: 1000
+    copper: 1000
   });
   const mission = E.startGuildGuestExplore(state, {
     countryId: country.id,
@@ -373,22 +377,24 @@ test("guild guest Explore uses guild funds and delivers its report to the guild 
     durationDays: 1
   });
   assert.equal(mission.objective, "exploration");
-  assert.equal(mission.costZenny, 105);
-  assert.equal(guild.treasury, 1000, "registration returns a copy; the persisted guild owns the debit");
-  assert.equal(state.world.intelligence.order.guilds[guild.id].treasury, 895);
+  assert.equal(mission.costCurrency, "copper");
+  assert.equal(mission.costAmount, 105);
+  assert.equal(guild.copper, 1000, "registration returns a copy; the persisted guild owns the debit");
+  assert.equal(state.world.intelligence.order.guilds[guild.id].copper, 895);
 
   state.meta.turn = mission.dueTurn;
   state.meta.day = 2;
   E.tickIntelOperations(state);
   assert.equal(state.world.intelligence.operations[mission.id].status, "returned");
-  assert.ok(state.world.intelligence.order.guilds[guild.id].reports.some(report => report.targetId === "old-crypt"));
-  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id));
+  assert.equal(state.world.intelligence.order.guilds[guild.id].reports, undefined, "Guilds must not own duplicate intelligence reports.");
+  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id && report.targetId === "old-crypt"));
   assert.equal(party.status, "active");
 });
 
 test("ORDER is blocked from dungeon raids during its opening disorganization, then exploration raids use combat and return reports", () => {
   const state = createState();
   const country = initializeCountry(state, 100000);
+  country.intelCopper = 100000;
   const parties = E.getAdventurerParties(state, country.id).filter(party => party.memberIds.length >= 4);
   assert.ok(parties.length > 0);
   const party = parties.sort((a, b) => b.memberIds.length - a.memberIds.length)[0];
@@ -438,36 +444,38 @@ test("Demon Lord knowledge can be shared as an unverified human rumor without au
 });
 
 
-test("guild guest Explore can pay for a real dungeon raid and receives only the returning party's observations", () => {
+test("guild guest Explore can pay for a real dungeon raid and writes one report to its country", () => {
   const state = createState();
   const country = initializeCountry(state, 100000);
   const party = E.getAdventurerParties(state, country.id).find(item => item.memberIds.length >= 4);
   assert.ok(party);
   const guild = E.registerIntelligenceGuild(state, {
-    id: "exploration-guild", name: "Surveyors' Guild", partyId: party.id, treasury: 5000
+    id: country.guildIds[0], name: "Surveyors' Guild", partyId: party.id, copper: 5000
   });
   state.meta.day = 31;
-  const beforeFunds = state.world.intelligence.order.guilds[guild.id].treasury;
+  const beforeFunds = state.world.intelligence.order.guilds[guild.id].copper;
   E.startGuildGuestExplorationRaid(state, {
-    countryId: country.id, partyId: party.id, guildId: guild.id, dungeonRank: "F", distance: 0
+    countryId: country.id, partyId: party.id, guildId: guild.id, dungeonRank: "F", distance: 0,
+    costCurrency: "copper", costAmount: 100
   });
   assert.equal(state.combat.partyState.missionSource, "guild_guest");
   assert.equal(state.combat.partyState.guildId, guild.id);
-  assert.equal(state.world.intelligence.order.guilds[guild.id].treasury, beforeFunds - (40 + 3 * state.combat.enemies.filter(member => state.world.order.namedAdventurers.adventurers[member.id]).length));
+  assert.equal(state.world.intelligence.order.guilds[guild.id].copper, beforeFunds - 100);
   state.combat.partyState.visited.push("0,0", "1,0", "1,1");
   state.combat.playerPosition = { x: 9, y: 9 };
   state.player.position = { x: 9, y: 9 };
   for (const enemy of state.combat.enemies) enemy.position = { x: 0, y: 0 };
   const result = E.combatRetreat(state);
   assert.equal(result.success, true);
-  assert.ok(state.world.intelligence.order.guilds[guild.id].reports.some(report => report.objective === "exploration"));
-  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id));
+  assert.equal(state.world.intelligence.order.guilds[guild.id].reports, undefined, "The guild must not get a duplicate report copy.");
+  assert.ok(state.world.intelligence.order.countries[country.id].reports.some(report => report.guildId === guild.id && report.objective === "exploration"));
   assert.equal(state.world.order.namedAdventurers.parties[party.id].status, "active");
 });
 
 test("dungeon exploration reports do not reveal hidden rooms that the party did not find", () => {
   const state = createState();
   const country = initializeCountry(state, 100000);
+  country.intelCopper = 100000;
   const party = E.getAdventurerParties(state, country.id).find(item => item.memberIds.length >= 4);
   assert.ok(party);
   state.meta.day = 31;
@@ -764,6 +772,8 @@ function setStrongDiplomaticAcceptance(state, country) {
 }
 
 function createCountryIntelReport(state, sourceCountryId, targetType, targetId, targetName) {
+  const sourceCountry = state.world.order.namedAdventurers.countries[sourceCountryId];
+  sourceCountry.intelCopper = Math.max(10000, Number(sourceCountry.intelCopper) || 0);
   const party = E.getAdventurerParties(state, sourceCountryId)[0];
   assert.ok(party, "The source country should have an adventurer party for field intelligence.");
   const ownerBefore = E.getOrderIntelligenceDashboard(state, sourceCountryId);
@@ -876,28 +886,29 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
   const countries = initializeMarketWorld(state);
   state.player.ap = 100;
   state.player.apMax = 100;
-  state.inventory.gold = 1000;
+  state.inventory.silver = 1000;
   const supplier = countries["market-supplier"];
   const leader = setStrongDiplomaticAcceptance(state, supplier);
   leader.stats = { ...(leader.stats || {}), Knowledge: "S" };
   leader.statRanks = { ...(leader.statRanks || {}), Knowledge: "S" };
 
-  const beforeBalance = state.inventory.gold;
+  const beforeBalance = state.inventory.silver;
   const result = E.applyDiplomacyAction(state, {
     type: "propose_treaty",
     countryId: supplier.id,
     treatyType: "intelligence_supplier",
     supplierOwnerType: "country",
-    currency: "gold"
+    currency: "silver"
   });
   assert.equal(result.accepted, true);
   const treaty = state.world.diplomacy.treaties.find(item => item.id === result.treaty.id);
   assert.equal(treaty.terms.supplier.type, "country");
   assert.equal(treaty.terms.buyer.type, "player");
   assert.equal(treaty.terms.supplierKnowledgeRank, "S");
-  assert.equal(treaty.terms.weeklyRate, 70);
+  assert.equal(treaty.terms.weeklyRate, 70, "The supplier fee is billed in the selected Silver denomination.");
+  assert.equal(treaty.terms.weeklyValueCopper, 70000);
   assert.equal(treaty.terms.expiresDay, state.meta.day + 90);
-  assert.equal(state.inventory.gold, beforeBalance - 70, "The first weekly fee is prepaid on activation.");
+  assert.equal(state.inventory.silver, beforeBalance - 70, "The first weekly fee is prepaid in Silver.");
 
   const report = createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
   const delivered = state.world.intelligence.demonLord.reports.find(item => item.originalReportId === report.id);
@@ -907,7 +918,7 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
   state.meta.day = nextInvoiceDay - 1;
   // Finishing a report on the invoice day first settles the invoice, then checks delivery eligibility.
   state.meta.turn += 1;
-  state.inventory.gold = Math.max(0, state.inventory.gold);
+  state.inventory.silver = Math.max(0, state.inventory.silver);
   const reportAtRenewal = createCountryIntelReport(state, supplier.id, "country", "market-third", "Third Realm");
   assert.ok(treaty.terms.paymentHistory.length >= 2);
   assert.equal(treaty.terms.lastPaymentDay, nextInvoiceDay);
@@ -917,7 +928,7 @@ test("Intelligence Supplier Agreement bills a weekly Knowledge-scaled fee and de
   const unpaidDay = treaty.terms.nextPaymentDay;
   state.meta.day = unpaidDay - 1;
   state.meta.turn += 1;
-  state.inventory.gold = 0;
+  state.inventory.silver = 0;
   const beforeCopies = state.world.intelligence.demonLord.reports.length;
   const defaultReport = createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
   assert.equal(treaty.status, "payment_defaulted");
@@ -930,7 +941,7 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
   const countries = initializeMarketWorld(state);
   const supplier = countries["market-supplier"];
   const target = countries["market-target"];
-  state.inventory.gold = 5000;
+  state.inventory.silver = 500000;
   state.player.ap = 100;
   state.player.apMax = 100;
 
@@ -941,39 +952,39 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
     direction: "buy",
     targetType: "country",
     targetId: target.id,
-    currency: "gold"
+    currency: "silver"
   });
   assert.ok(quoteResult.quote.amount > 0);
   assert.equal(quoteResult.quote.targetId, target.id);
   assert.equal(quoteResult.quote.seller.id, supplier.id);
-  const buyerBalance = state.inventory.gold;
-  const sellerBalance = Number(supplier.intelTreasury) || 0;
+  const buyerBalance = state.inventory.silver;
+  const sellerBalance = Number(supplier.intelSilver) || 0;
   const purchase = E.applyDiplomacyAction(state, {
     type: "complete_intel_trade",
     countryId: supplier.id,
     quoteId: quoteResult.quote.id
   });
   assert.equal(purchase.transaction.amount, quoteResult.quote.amount);
-  assert.equal(state.inventory.gold, buyerBalance - quoteResult.quote.amount);
-  assert.equal(supplier.intelTreasury, sellerBalance + quoteResult.quote.amount);
+  assert.equal(state.inventory.silver, buyerBalance - quoteResult.quote.amount);
+  assert.equal(supplier.intelSilver, sellerBalance + quoteResult.quote.amount);
   const purchasedCopy = state.world.intelligence.demonLord.reports.find(item => item.originalReportId === sellerReport.id);
   assert.ok(purchasedCopy);
   assert.equal(purchasedCopy.originalSourceOwner, "country:" + supplier.id);
   assert.equal(purchasedCopy.acquiredAsCopy, true);
   assert.ok(state.world.intelligence.demonLord.dossiers.countries[target.id].marketProvenance.length > 0);
-  const playerGoldAfterPurchase = state.inventory.gold;
+  const playerSilverAfterPurchase = state.inventory.silver;
   assert.throws(() => E.applyDiplomacyAction(state, {
     type: "quote_intel_trade",
     countryId: supplier.id,
     direction: "buy",
     targetType: "country",
     targetId: target.id,
-    currency: "gold"
+    currency: "silver"
   }), /already has this intelligence/i);
-  assert.equal(state.inventory.gold, playerGoldAfterPurchase, "Already-owned information cannot be purchased twice.");
+  assert.equal(state.inventory.silver, playerSilverAfterPurchase, "Already-owned information cannot be purchased twice.");
 
   const lordReport = createDemonLordIntelReport(state, "market-third", "Third Realm");
-  const countryBalance = supplier.intelTreasury;
+  const countryGoldBalance = supplier.intelTreasury;
   const sellQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade",
     countryId: supplier.id,
@@ -995,7 +1006,7 @@ test("one-off intel purchase and sale use separate target selection, preserve pr
   assert.equal(state.inventory.silver, playerSilver + sellQuote.quote.amount,
     "The player selling the report receives the same silver denomination.");
   assert.ok(state.world.intelligence.order.countries[supplier.id].reports.some(item => item.originalReportId === lordReport.id));
-  assert.equal(supplier.intelTreasury, countryBalance, "Gold is not converted when a sale uses silver.");
+  assert.equal(supplier.intelTreasury, countryGoldBalance, "Gold is not converted when a sale uses Silver.");
   const restored = E.load(E.save(state));
   assert.ok(restored.world.intelligence.market.transactions.some(item => item.id === sale.transaction.id));
   assert.ok(restored.world.intelligence.order.countries[supplier.id].dossiers.countries["market-third"].marketProvenance.length > 0);
@@ -1007,32 +1018,32 @@ test("intel market prices increase with supplier Knowledge, dossier confidence, 
   const supplier = countries["market-supplier"];
   const target = countries["market-target"];
   const supplierLeader = state.world.order.namedAdventurers.governmentHeads[supplier.leaderId];
-  state.inventory.gold = 5000;
+  state.inventory.silver = 5000;
 
   createCountryIntelReport(state, supplier.id, "country", target.id, target.name);
   supplierLeader.stats = { ...(supplierLeader.stats || {}), Knowledge: "E" };
   supplierLeader.statRanks = { ...(supplierLeader.statRanks || {}), Knowledge: "E" };
   const mediumMoralityQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "country", targetId: target.id, currency: "gold"
+    targetType: "country", targetId: target.id, currency: "silver"
   });
   supplierLeader.stats.Knowledge = "S";
   const highKnowledgeQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "country", targetId: target.id, currency: "gold"
+    targetType: "country", targetId: target.id, currency: "silver"
   });
   assert.ok(highKnowledgeQuote.quote.amount > mediumMoralityQuote.quote.amount);
 
   supplierLeader.stats.Knowledge = "E";
   const neutralMoralityQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "country", targetId: target.id, currency: "gold"
+    targetType: "country", targetId: target.id, currency: "silver"
   });
   const targetLeader = state.world.order.namedAdventurers.governmentHeads[target.governmentHeadId];
   targetLeader.morality = 0;
   const extremeMoralityQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "country", targetId: target.id, currency: "gold"
+    targetType: "country", targetId: target.id, currency: "silver"
   });
   assert.ok(extremeMoralityQuote.quote.amount > neutralMoralityQuote.quote.amount);
 
@@ -1041,13 +1052,13 @@ test("intel market prices increase with supplier Knowledge, dossier confidence, 
   const partyReport = createCountryIntelReport(state, supplier.id, "party", targetPartyRecord.id, targetPartyRecord.name);
   const obscureQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "party", targetId: targetParty.id, currency: "gold"
+    targetType: "party", targetId: targetParty.id, currency: "silver"
   });
   targetPartyRecord.renown = 2000;
   targetPartyRecord.infamy = -2000;
   const notoriousQuote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade", countryId: supplier.id, direction: "buy",
-    targetType: "party", targetId: targetParty.id, currency: "gold"
+    targetType: "party", targetId: targetParty.id, currency: "silver"
   });
   assert.ok(notoriousQuote.quote.amount > obscureQuote.quote.amount);
   assert.ok(partyReport.facts.some(fact => fact.key === "party_identity"));
@@ -1092,13 +1103,13 @@ test("intelligence agreements stop sharing at their 90-day expiry and do not aut
   supplierLeader.statRanks = { ...(supplierLeader.statRanks || {}), Knowledge: "B" };
   supplierState.player.ap = 100;
   supplierState.player.apMax = 100;
-  supplierState.inventory.gold = 1000;
+  supplierState.inventory.silver = 1000;
   const supplierResult = E.applyDiplomacyAction(supplierState, {
     type: "propose_treaty",
     countryId: supplier.id,
     treatyType: "intelligence_supplier",
     supplierOwnerType: "country",
-    currency: "gold"
+    currency: "silver"
   });
   assert.equal(supplierResult.accepted, true);
   const supplierTreaty = supplierState.world.diplomacy.treaties.find(item => item.id === supplierResult.treaty.id);
@@ -1114,7 +1125,7 @@ test("one-off intel quotes fail safely when the seller dossier changes before co
   const state = createState();
   const countries = initializeMarketWorld(state);
   const supplier = countries["market-supplier"];
-  state.inventory.gold = 5000;
+  state.inventory.silver = 5000;
   createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
   const quote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade",
@@ -1122,9 +1133,9 @@ test("one-off intel quotes fail safely when the seller dossier changes before co
     direction: "buy",
     targetType: "country",
     targetId: "market-target",
-    currency: "gold"
+    currency: "silver"
   });
-  const beforeGold = state.inventory.gold;
+  const beforeSilver = state.inventory.silver;
   // Change the seller's dossier in-place without advancing the world day;
   // expiry is tested separately and retains its beginning-of-next-day rule.
   const sellerDossier = state.world.intelligence.order.countries[supplier.id].dossiers.countries["market-target"];
@@ -1135,7 +1146,7 @@ test("one-off intel quotes fail safely when the seller dossier changes before co
     countryId: supplier.id,
     quoteId: quote.quote.id
   }), /dossier|Knowledge rank|report list changed/i);
-  assert.equal(state.inventory.gold, beforeGold);
+  assert.equal(state.inventory.silver, beforeSilver);
   assert.equal(state.world.intelligence.market.transactions.length, 0);
 });
 
@@ -1144,7 +1155,7 @@ test("one-day intelligence quotes expire at the beginning of the next world day"
   const state = createState();
   const countries = initializeMarketWorld(state);
   const supplier = countries["market-supplier"];
-  state.inventory.gold = 5000;
+  state.inventory.silver = 5000;
   createCountryIntelReport(state, supplier.id, "country", "market-target", "Target Realm");
   const quote = E.applyDiplomacyAction(state, {
     type: "quote_intel_trade",
@@ -1152,16 +1163,16 @@ test("one-day intelligence quotes expire at the beginning of the next world day"
     direction: "buy",
     targetType: "country",
     targetId: "market-target",
-    currency: "gold"
+    currency: "silver"
   });
-  const beforeGold = state.inventory.gold;
+  const beforeSilver = state.inventory.silver;
   state.meta.day = quote.quote.expiresDay;
   assert.throws(() => E.applyDiplomacyAction(state, {
     type: "complete_intel_trade",
     countryId: supplier.id,
     quoteId: quote.quote.id
   }), /quote has expired/i);
-  assert.equal(state.inventory.gold, beforeGold);
+  assert.equal(state.inventory.silver, beforeSilver);
   assert.equal(state.world.intelligence.market.transactions.length, 0);
 });
 

@@ -87,6 +87,22 @@
 .dip-note{border-left:3px solid #af9461;background:#252421;padding:9px 11px;color:#cbd0ce;font-size:11px;line-height:1.5}
 .country-info-diplomacy-action{display:flex;justify-content:flex-end;margin-top:14px}
 .dip-view-hidden{display:none!important}
+
+.dip-party-list{display:grid;gap:11px}
+.dip-party-card{min-width:0;padding:12px;background:#151e23;border:1px solid #34424a;border-radius:10px}
+.dip-party-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.dip-party-card-heading h3{margin:0 0 4px;color:#ecddbe;font-size:15px}
+.dip-party-card-heading .dip-subtitle+.dip-subtitle{margin-top:3px}
+.dip-party-leader-line{margin:9px 0!important;color:#d7c69f!important}
+.dip-party-member-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:10px}
+.dip-party-member{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:9px;min-width:0;padding:8px;background:#1b252b;border:1px solid #3a4850;border-radius:8px}
+.dip-party-member.leader{border-color:#8b7449;background:#292821}
+.dip-party-portrait{display:grid;place-items:center;width:36px;height:40px;border:1px solid #6d6657;border-radius:7px;background:linear-gradient(145deg,#514633,#24242b);color:#ead6a8;font-size:18px}
+.dip-party-member-copy{display:grid;gap:3px;min-width:0}
+.dip-party-member-copy strong{overflow-wrap:anywhere;color:#f0e7d4;font-size:12px}
+.dip-party-member-rank,.dip-party-member-class{color:var(--dip-muted);font-size:10px;line-height:1.35}
+.dip-party-leader-badge{align-self:start;padding:3px 5px;border:1px solid #8b7449;border-radius:5px;color:#e5cf9e;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+
 @media(max-width:1050px){
  .dip-layout{grid-template-columns:250px minmax(0,1fr)}.dip-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .dip-rules{grid-template-columns:repeat(2,minmax(0,1fr))}

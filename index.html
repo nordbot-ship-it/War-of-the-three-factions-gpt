@@ -123,7 +123,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <main>
 <section id="home" class="screen active"><div class="menu stack"><div class="small">A text-based, turn-based world simulation</div><h1>World of<br>Three Factions</h1><p>A shattered fantasy world. Three factions. Ten years to decide its fate.</p><button id="newGame">Play</button><button id="continueGame" disabled>Continue Game</button><button id="loadMenu">Load Save</button><p id="cloudSaveStatus" class="small" role="status" aria-live="polite">Checking cloud save configuration…</p><div class="notice">Mythic Continents & Elemental Isles · 20,000 land-qualified territories.</div></div></section>
 <section id="faction" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Choose your faction</h1><p>Your choice determines your starting position and the rules that govern you.</p><p class="small" id="atlasStatus" role="status">Loading the world atlas and preparing 20,000 territories…</p><div class="factions"><button class="faction chaos" id="chooseChaos" disabled><strong>Chaos</strong><span>Demon Lords · Playable</span></button><button class="faction" disabled><strong>Law / Order</strong><span>Not yet playable</span></button><button class="faction" disabled><strong>Neutral</strong><span>Not yet playable</span></button></div></section>
-<section id="character" class="screen"><button class="back" data-go="faction">← Back to Factions</button><div class="character-creation stack"><h1>Create your Demon Lord</h1><p>Choose your character identity and one starting active skill.</p><div class="panel stack"><div class="character-fields"><label class="character-field" for="characterName"><strong>Character name</strong><input id="characterName" type="text" maxlength="40" autocomplete="off" placeholder="Enter your character name"></label><div class="character-field"><strong>Gender</strong><div class="gender-options" role="radiogroup" aria-label="Character gender"><label class="gender-choice"><input type="radio" name="characterGender" value="Male"><span>Male</span></label><label class="gender-choice"><input type="radio" name="characterGender" value="Female"><span>Female</span></label></div></div></div></div><div class="panel stack"><h2>Choose one starting skill</h2><p class="small muted">Temporary choices from the S-rank Aura Knight active-skill list.</p><p id="startingSkillStatus" class="small" role="status" aria-live="polite">Loading Aura Knight skills…</p><div id="startingSkillChoices" class="skill-options"></div></div><button id="characterContinue" class="primary wide" disabled>Continue to starting territory</button></div></section>
+<section id="character" class="screen"><button class="back" data-go="faction">← Back to Factions</button><div class="character-creation stack"><h1>Create your Demon Lord</h1><p>Choose your character identity and one starting active skill.</p><div class="panel stack"><div class="character-fields"><label class="character-field" for="characterName"><strong>Character name</strong><input id="characterName" type="text" maxlength="40" autocomplete="off" placeholder="Enter your character name"></label><div class="character-field"><strong>Gender</strong><div class="gender-options" role="radiogroup" aria-label="Character gender"><label class="gender-choice"><input type="radio" name="characterGender" value="Male"><span>Male</span></label><label class="gender-choice"><input type="radio" name="characterGender" value="Female"><span>Female</span></label></div></div></div></div><div class="panel stack"><h2>Choose one starting skill</h2><p class="small muted">Temporary choices from the S+-rank Aura Knight active-skill list.</p><p id="startingSkillStatus" class="small" role="status" aria-live="polite">Loading Aura Knight skills…</p><div id="startingSkillChoices" class="skill-options"></div></div><button id="characterContinue" class="primary wide" disabled>Continue to starting territory</button></div></section>
 <section id="setup" class="screen"><button class="back" data-go="character">← Back to Character</button><h1>Choose your starting territory</h1><div class="mapwrap" id="setupWrap"><canvas id="worldMap" width="1672" height="941" aria-label="Mythic Continents and Elemental Isles world map"></canvas><div class="maphud"><span>MYTHIC CONTINENTS & ELEMENTAL ISLES</span><span id="setupZoom">Zoom 1.0×</span></div><div class="mapcontrols" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="setup" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="setup" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="setup">Reset</button></div><button type="button" id="claimTerritoryBtn" class="claim-marker" aria-label="Claim this territory and start the game" title="Claim territory" hidden><svg viewBox="0 0 68 76" aria-hidden="true"><path d="M34 3C16.9 3 3 16.2 3 32.6c0 15.8 12.7 28.6 28.5 29.3L27 73l16-11.7C55.8 57.8 65 46.3 65 32.6 65 16.2 51.1 3 34 3Z" fill="#c9a4ff" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="M19 30 15 18l13 7c4-2 8-2 12 0l13-7-4 13c2 4 2 9-1 13-3 5-8 7-14 7s-12-2-15-7c-3-4-3-9 0-14Z" fill="#57377e" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="m25 35 5 2m13-2-5 2" stroke="#f7efff" stroke-width="3.4" stroke-linecap="round"/><path d="M30 45q4 4 8 0" fill="none" stroke="#f7efff" stroke-width="2" stroke-linecap="round"/></svg></button></div></section>
 <section id="generating" class="screen generation-screen" aria-live="polite"><div class="generation-card"><div class="generation-spinner" aria-hidden="true"></div><h1>Generating World...</h1><p>This may take a few minutes. Please wait.</p><p class="small">Calculating territories, terrain, factions, and borders.</p></div></section>
 <section id="game" class="screen">
@@ -131,10 +131,10 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <div class="panel"><div class="mapwrap" id="gameMapWrap"><div class="maphud"><span>WORLD MAP</span><span id="gameZoom">Zoom 1.0×</span></div><button type="button" id="countryInfoMarker" class="claim-marker" aria-label="Open country information" title="Country information" hidden></button></div></div><div class="panel world-map-info"><div class="world-map-toolbar"><div class="mapmodes" role="group" aria-label="World map view"><button type="button" data-map-mode="default" class="active" aria-pressed="true">Default</button><button type="button" data-map-mode="factions" aria-pressed="false">Factions</button><button type="button" data-map-mode="naked" aria-pressed="false">Clear</button></div><div class="mapcontrols mapcontrols-inline" aria-label="Map zoom controls"><button type="button" data-map-zoom="out" data-map="game" aria-label="Zoom out">−</button><button type="button" data-map-zoom="in" data-map="game" aria-label="Zoom in">+</button><button type="button" class="reset" data-map-zoom="reset" data-map="game">Reset</button></div></div><p id="ownershipSummary" class="small">Territory ownership test not generated.</p><p id="territoryInfo" class="small">Select a territory to inspect it. Zoom in to see territory boundaries.</p></div>
 <div class="panel"><h2>Your Territory</h2><p id="territoryName">The Ashen Reach</p><div class="stats"><div class="stat"><span class="small">In-game day</span><b id="dayLarge">1</b></div><div class="stat"><span class="small">Turn</span><b id="turn">1 / 3</b></div><div class="stat"><span class="small">Time</span><b id="time">00:00–08:00</b></div></div><div class="row world-action-buttons"><button id="endTurn">End Turn</button><button id="saveGame">Save Game</button></div></div>
 </section>
-<section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><h1>Diplomacy</h1></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div><section id="warManagementPanel" aria-label="War Management"></section></div></section>
+<section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><h1>Diplomacy</h1></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
 <div id="raidModal" class="country-info-backdrop hidden"><section class="country-info-panel" role="dialog" aria-modal="true" aria-label="Raid parties"><h2>Raid Parties</h2><div class="row"><input id="raidName" maxlength="30" placeholder="Party name"><button type="button" id="raidNew">Form new party</button></div><div id="raidList" class="raid-list"></div><h3>Members</h3><div id="raidMembers" class="raid-members"></div><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div><button type="button" class="primary wide" id="raidClose">Close</button></section></div>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
-<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=icon-retry-20261228-3" title="Dungeon interfaces"></iframe></section>
+<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=demon-lord-surrender-20261228-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this device or the shared cloud save.</p><p id="cloudSaveStatusSaves" class="small" role="status" aria-live="polite"></p><div id="cloudSaveConflict" class="panel hidden" role="group" aria-label="Cloud save conflict"><strong>Cloud save conflict</strong><p id="cloudSaveConflictMessage" class="small">A newer cloud save exists. Your local save is safe.</p><div class="row"><button id="loadCloudSave" type="button">Load Cloud Save</button><button id="overwriteCloudSave" type="button">Replace Cloud Save With This Device</button></div></div><div id="cloudSaveHistory" class="panel hidden"><strong>Previous cloud saves</strong><p class="small">Restore one of the two previous cloud snapshots.</p><div id="cloudSaveHistoryList" class="stack"></div></div><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div id="rivalSimulationMenuPanel" class="panel" hidden role="status" aria-live="polite"><h2>Rival Demon Lord Simulation</h2><p id="rivalSimulationMenuPhase" class="small">Preparing status…</p><p id="rivalSimulationMenuDetails" class="small muted"></p></div><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
@@ -159,7 +159,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="war-management.js?v=war-completion-20261227-2"></script>
 <script src="world-expeditions.js?v=divine-war-redirect-20261227-2"></script>
 <script src="world-raid-scheduler.js?v=forced-party-departure-20261227-1"></script>
-<script src="demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1"></script>
+<script src="demon-lord-simulation.js?v=country-origin-demon-lord-names-20261228-1"></script>
 <script src="rival-runner.js?v=timing-20261229-3"></script>
 <script src="rival-worker-transfer.js?v=rival-worker-handoff-20261227-1"></script>
 <script src="shared-profiles.js?v=1"></script>
@@ -597,7 +597,8 @@ function applyRivalRaidRosterToSimulation(sim,members,engine){
 async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
  const index=state?.world?.demonLordCohorts,scheduler=state?.world?.expeditions?.scheduler;
  const noOp={getRivalDemonLordActor:()=>null,getRivalDemonLordDefenderActor:()=>null,
-  getDemonLordOwner:()=>null,onRivalRaidRosterUpdated:()=>{},finish:async()=>({loaded:0,saved:0})};
+  getDemonLordOwner:()=>null,onRivalRaidRosterUpdated:()=>{},recordDemonLordBattleIntel:()=>null,
+  finish:async()=>({loaded:0,saved:0})};
  if(!index?.ready||!(index.databaseId||index.storageSetId)||!scheduler)return noOp;
  const expeditions=state.world.expeditions?.parties||{},encounters=state.world.expeditions?.encounters||[];
  const knownLordIds=new Set([...Object.values(index.cohortIds||{}).flat(),...Object.values(index.subCohortIds||{}).flat(),...Object.values(index.territoryToDemonLordId||{})].map(String));
@@ -667,6 +668,15 @@ async function prepareRivalDemonLordRaidProfilesForDay(day,engine){
   getRivalDemonLordActor:id=>contexts.get(String(id))?.marchingActor||null,
   getRivalDemonLordDefenderActor:id=>contexts.get(String(id))?.defenderActor||null,
   getDemonLordOwner:id=>contexts.get(String(id))?.sim?.player||null,
+  recordDemonLordBattleIntel:(id,report,side)=>{
+   const context=contexts.get(String(id));
+   if(!context?.sim||typeof engine.recordWorldBattleIntelForPerspective!=="function")return null;
+   const result=engine.recordWorldBattleIntelForPerspective(context.sim,report,{
+    ownerType:"demon_lord",ownerId:String(id),side
+   });
+   if(result&&!result.duplicate)context.raidResolved=true;
+   return result;
+  },
   onRivalRaidRosterUpdated:(id,roster,role)=>{
    const context=contexts.get(String(id));if(!context)return;
    context.raidResolved=true;
@@ -1063,8 +1073,9 @@ function buildRivalDemonLordDiplomacyContext(requiredRivalDemonLordIds=null){
   nextTransaction:Math.max(1,Number(currentMarket.nextTransaction)||1)};
  const namedAdventurers={initialized:true,version:Number(source.version)||1,countries,governmentHeads,adventurers:leaderAdventurers,parties,
   guilds:{},totalPopulation:Number(source.totalPopulation)||0,totalActive:Number(source.totalActive)||0};
+ const orderCountries=rivalJsonClone(world.order?.countries||{});
  const diplomacy=rivalJsonClone(world.diplomacy||{schemaVersion:1,initialized:false,countries:{},fearRelations:{},treaties:[],proposals:[],history:[],secrets:[],lastProcessedDay:0,resolutionSequence:0});
- return {namedAdventurers,orderIntelCountries,market,homeCountriesByTerritory,diplomacy};
+ return {namedAdventurers,orderCountries,orderIntelCountries,market,homeCountriesByTerritory,diplomacy};
 }
 function applyRivalDemonLordDiplomacyDelta(delta){
  if(!delta||!state?.dungeonState?.world)return;
@@ -1082,6 +1093,23 @@ function applyRivalDemonLordDiplomacyDelta(delta){
  }
  const orderIntelRoot=world.intelligence||(world.intelligence={}),order=orderIntelRoot.order||(orderIntelRoot.order={countries:{},guilds:{}});
  order.countries=order.countries||{};
+ const worldOrder=world.order||(world.order={});
+ worldOrder.countries=worldOrder.countries&&typeof worldOrder.countries==="object"?worldOrder.countries:{};
+ const orderCountries=worldOrder.countries;
+ for(const update of delta.orderCountries||[]){
+  const id=String(update.countryId||"");if(!id||!update.changes)continue;
+  const target=orderCountries[id]||(orderCountries[id]={name:id,relationship:"neutral",permitsForeignAdventurers:false,relationships:{}});
+  const changes=update.changes;
+  if(Object.prototype.hasOwnProperty.call(changes,"relationship"))target.relationship=changes.relationship;
+  if(Object.prototype.hasOwnProperty.call(changes,"permitsForeignAdventurers"))target.permitsForeignAdventurers=!!changes.permitsForeignAdventurers;
+  target.relationships=target.relationships&&typeof target.relationships==="object"?target.relationships:{};
+  for(const [otherCountry,relationship] of Object.entries(changes.relationships||{}))target.relationships[otherCountry]=relationship;
+ }
+ for(const update of delta.namedCountries||[]){
+  const id=String(update.countryId||"");if(!id||!update.record)continue;
+  const target=countries[id];if(!target)continue;
+  for(const [field,value] of Object.entries(update.record))target[field]=rivalJsonClone(value);
+ }
  for(const update of delta.countryIntel||[]){
   const id=String(update.countryId),target=order.countries[id]||(order.countries[id]={countryId:id,reports:[],dossiers:{countries:{},parties:{},dungeons:{},prisoners:{},guilds:{}}});
   target.reports=Array.isArray(target.reports)?target.reports:[];
@@ -1140,6 +1168,11 @@ function applyRivalDemonLordDiplomacyDelta(delta){
     treatyIds:[...new Set([...(prior.treatyIds||[]),...(record.treatyIds||[])].map(String))],
     lastAiProposalDayByActor:proposalCooldowns,
     lastAiProposalDay:Math.max(Number(prior.lastAiProposalDay)||0,Number(record.lastAiProposalDay)||0)};
+   const namedCountry=countries[id];
+   if(namedCountry){
+    for(const field of ["factionAlignment","subjectStatus","status"])
+     if(record[field]!==undefined)namedCountry[field]=record[field];
+   }
   }
  }
  if(deltaId){market.appliedRivalDeltas.push(deltaId);if(market.appliedRivalDeltas.length>1000)market.appliedRivalDeltas=market.appliedRivalDeltas.slice(-1000);}
@@ -1160,11 +1193,14 @@ function buildRivalDivineWarContext(requiredRivalDemonLordIds=null){
   context[lordId]={
    ...previous,
    worldOwnedState:{
+    status:String(rival.status||"active"),
     territoryIds:[...(rival.territoryIds||[])].map(String),
-    territoryCount:Math.max(1,Number(rival.territoryCount)||rival.territoryIds?.length||1),
+    territoryCount:Math.max(0,Number(rival.territoryCount)||rival.territoryIds?.length||0),
     territoryGroups:JSON.parse(JSON.stringify(rival.territoryGroups||[])),
     vassals:JSON.parse(JSON.stringify(rival.vassals||[])),
     armies:JSON.parse(JSON.stringify(rival.armies||{stacks:[]})),
+    ap:JSON.parse(JSON.stringify(rival.ap||{})),
+    surrenderAPBonus:Math.max(0,Number(rival.surrenderAPBonus)||Number(rival.ap?.surrenderBonus)||0),
     hp:Number(rival.hp)||undefined,maxHp:Number(rival.maxHp)||undefined
    }
   };
@@ -1939,9 +1975,28 @@ function assignCountryNames(countries,seed){
  const data=window.GameCountryNameData;
  if(!data)throw new Error('Country name data has not finished loading.');
  const origins=Object.keys(data).sort(),usedByOrigin=new Map(),orderedByOrigin=new Map();
+ const displayOrigin=value=>origins.find(origin=>origin.toLowerCase()===String(value||'').trim().toLowerCase())||null;
+ const requiredOrigins=['Russian','Japanese','Korean','Italian'].filter(origin=>
+  !!displayOrigin(origin)&&(data[displayOrigin(origin)]?.country||[]).length>0
+ );
+ const protectedIndexes=new Set();
+ for(let index=0;index<countries.length;index++){
+  if(requiredOrigins.includes(displayOrigin(countries[index].origin)))protectedIndexes.add(index);
+ }
+ const forcedOriginByIndex=new Map();
+ requiredOrigins.forEach((requiredOrigin,originIndex)=>{
+  if(countries.some(country=>displayOrigin(country.origin)===requiredOrigin))return;
+  const candidates=countries.map((country,index)=>index).filter(index=>!protectedIndexes.has(index)&&!forcedOriginByIndex.has(index));
+  if(!candidates.length)return;
+  const pick=Math.floor(hash((seed||1)+61002+originIndex*97,countries.length)*candidates.length)%candidates.length;
+  const chosen=candidates[pick];
+  forcedOriginByIndex.set(chosen,requiredOrigin);
+  protectedIndexes.add(chosen);
+ });
  for(let index=0;index<countries.length;index++){
   const country=countries[index];
-  const origin=origins.includes(country.origin)?country.origin:origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length];
+  const existingOrigin=displayOrigin(country.origin);
+  const origin=forcedOriginByIndex.get(index)||existingOrigin||origins[Math.floor(hash((seed||1)+61001,index+1)*origins.length)%origins.length];
   const pool=data[origin]?.country||[];
   if(!pool.length)throw new Error('No fantasy country names are available for '+origin+'.');
   if(!orderedByOrigin.has(origin))orderedByOrigin.set(origin,window.GameCountryNaming.selectNames(pool,pool.length,String(seed||1)+'|'+origin+'|countries'));
@@ -2509,13 +2564,38 @@ window.addEventListener('message',async event=>{
          return getPlayerMarchRoster().map(member=>({...member,_raidMemberType:String(member.id)==="player"?"player":vassalIds.has(String(member.id))?"vassal":unitIds.has(String(member.id))?"unit":"member"}));
         },
         resolveForcedPartyDeparture:(memberId,sourcePartyId,createNewParty)=>raidEngine?.resolveForcedPartyDeparture?.(state.dungeonState,memberId,sourcePartyId,createNewParty)||null,
+        recordAdventurerDeath:(memberId,deathOptions={})=>raidEngine?.recordAdventurerDeath?.(state.dungeonState,memberId,deathOptions)||null,
+        recordVassalDeath:(vassalId,deathOptions={})=>raidEngine?.recordVassalDeath?.(state.dungeonState,vassalId,deathOptions)||false,
         ...buildRivalDemonLordRaidProfileSchedulerAdapters(raidProfiles),
         completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
         resolveBattle:context=>{
          if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
-         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24,
+         const outcome=raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24,
           resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
+         const report=outcome?.battleReport;
+         if(report){
+          for(const side of ["attacker","defender"]){
+           const lordId=String(report[side+"DemonLordId"]||"");
+           if(lordId&&lordId!==String(state.dungeonState?.player?.id||"player"))
+            raidProfiles.recordDemonLordBattleIntel?.(lordId,report,side);
+          }
+         }
+         return outcome;
+        },
+       onDemonLordSurrenderOffer:offer=>{
+        const frame=$('dungeonFrame')?.contentWindow,combatState=frame?.getDungeonState?.()||state.dungeonState;
+        if(String(offer.receivingDemonLordId)==="player"&&combatState?.combat?.active){
+         frame?.postMessage({type:"dungeon-demon-lord-surrender-offer",offer},"*");
         }
+        if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();
+       },
+       onDemonLordSurrenderResolved:offer=>{
+        if(String(offer.receivingDemonLordId)==="player"){
+         $('dungeonFrame')?.contentWindow?.postMessage({
+          type:"dungeon-demon-lord-surrender-resolved",offerId:String(offer.id),accepted:offer.accepted===true
+         },"*");
+        }
+       }
        });
       }finally{await raidProfiles.finish();}
      }finally{delete state.world.rivalRaidProfileProcessing;}
@@ -2542,6 +2622,14 @@ window.addEventListener('message',async event=>{
  }else if(data.type==='urban-assault-error'){
   const panel=$('warManagementPanel');const feedback=panel?.querySelector('#wmFeedback');
   if(feedback)feedback.textContent=data.message||'The urban assault could not be started.';
+ }else if(data.type==='demon-lord-surrender-response'&&state?.started&&window.WorldRaidScheduler){
+  try{
+   window.FantasyWars.resolveDemonLordSurrenderOffer(String(data.offerId||""),data.accept===true);
+  }catch(error){
+   $('dungeonFrame')?.contentWindow?.postMessage({
+    type:"dungeon-demon-lord-surrender-resolved",offerId:String(data.offerId||""),accepted:false,ok:false,message:String(error?.message||error)
+   },"*");
+  }
  }else if(data.type==='diplomacy-action-result'){
   window.DiplomacyUI?.handleActionResult(data);
  }else if(data.type==='dungeon-init-failed'){
@@ -2983,9 +3071,51 @@ window.FantasyWars=Object.freeze({
   const result=window.WarManagement.offerWhitePeace(state.world,warId,side,offer,state.globalTurn||1);
   syncWorldRaidStateToDungeon();return result;
  },
+ getPendingDemonLordSurrenders:()=>{
+  if(!window.WorldRaidScheduler||!state?.world)return [];
+  return window.WorldRaidScheduler.getPendingDemonLordSurrenders(state.world,state.day||1);
+ },
+ offerDemonLordSurrender:(targetLordId)=>{
+  if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+  const target=state.world?.expeditions?.scheduler?.rivalDemonLords?.find(item=>String(item.id)===String(targetLordId));
+  if(!target||target.status!=="active")throw new Error("That identified Demon Lord is no longer available to receive a surrender offer.");
+  const offer=window.WorldRaidScheduler.offerDemonLordSurrender(state.world,state.dungeonState,"player",String(target.id),{
+   source:"diplomacy",day:state.day||1
+  });
+  const accept=window.WorldRaidScheduler.rivalAcceptsDemonLordSurrender(target,state.dungeonState.player,{day:state.day||1});
+  let result;
+  try{
+   result=window.WorldRaidScheduler.resolveDemonLordSurrenderOffer(state.world,state.dungeonState,offer.id,accept,state.day||1);
+  }catch(error){
+   if(offer.status==="pending")throw error;
+   result={accepted:accept,offer,message:String(error?.message||error)};
+  }
+  syncWorldRaidStateToDungeon();renderGame();window.DiplomacyUI?.render();
+  return { ...result,message:result.accepted
+   ?target.name+" accepted your surrender. You became an A-rank Vassal."
+   :target.name+" declined your surrender and executed your Demon Lord." };
+ },
+ resolveDemonLordSurrenderOffer:(offerId,accept)=>{
+  if(!state?.started||!window.WorldRaidScheduler)throw new Error("The world raid scheduler is not initialized.");
+  const frame=$('dungeonFrame')?.contentWindow;
+  if(frame?.getDungeonState)state.dungeonState=frame.getDungeonState()||state.dungeonState;
+  const result=window.WorldRaidScheduler.resolveDemonLordSurrenderOffer(
+   state.world,state.dungeonState,String(offerId),accept===true,state.day||1,{
+    onResolved:offer=>{
+     frame?.postMessage({
+      type:"dungeon-demon-lord-surrender-resolved",offerId:String(offer.id),accepted:offer.accepted===true
+     },"*");
+    }
+   }
+  );
+  syncWorldRaidStateToDungeon();renderWarManagementPanel();renderGame();
+  window.DiplomacyUI?.render();
+  if($("game")?.classList.contains("active"))drawMap("game");
+  return result;
+ },
  respondWhitePeace:(warId,offerId,side,accept)=>{
   const registry=state.dungeonState?.world?.order?.namedAdventurers;
-  const result=window.WarManagement.respondWhitePeace(state.world,warId,offerId,side,accept,state.globalTurn||1,{registry});
+  const result=window.WarManagement.respondWhitePeace(state.world,warId,offerId,side,accept,state.globalTurn||1,{registry,onPartyTransferred:party=>window.GameEngine.assignPartyToCountryGuild(state,party)});
   syncWorldRaidStateToDungeon();renderGame();return result;
  },
  createTerritoryGroup:(territoryIds,vassalId,options={})=>{
@@ -3098,11 +3228,11 @@ async function loadAuraKnightStartingSkillPool(){
  const classes=Object.values(child.GameSkillCatalogue?.classes||{});
  const matches=classes.filter(entry=>{
   const name=String(entry.className||'').trim().toLowerCase();
-  return name==='aura knight'&&String(entry.rank||'').toUpperCase()==='S';
+  return name==='aura knight'&&String(entry.rank||'').toUpperCase()==='S+';
  });
- if(matches.length!==1)throw new Error('Expected exactly one S-rank Aura Knight class in the skill catalogue.');
+ if(matches.length!==1)throw new Error('Expected exactly one S+-rank Aura Knight class in the skill catalogue.');
  const active=matches[0].active;
- if(!Array.isArray(active)||active.length!==10)throw new Error('The S-rank Aura Knight must provide exactly ten active skills.');
+ if(!Array.isArray(active)||active.length!==10)throw new Error('The S+-rank Aura Knight must provide exactly ten active skills.');
  return active.map(skill=>JSON.parse(JSON.stringify(skill)));
 }
 function renderAuraKnightStartingSkills(){
@@ -3122,7 +3252,7 @@ async function beginCharacterCreation(){
  $('characterName').value=pendingPlayerProfile?.name||'';
  document.querySelectorAll('input[name="characterGender"]').forEach(input=>{input.checked=input.value===(pendingPlayerProfile?.gender||'');});
  selectedStartingSkillId=pendingPlayerProfile?.startingSkillId||'';
- $('startingSkillStatus').textContent='Loading the S-rank Aura Knight active skills…';
+ $('startingSkillStatus').textContent='Loading the S+-rank Aura Knight active skills…';
  $('startingSkillChoices').innerHTML='';
  $('characterContinue').disabled=true;
  try{
@@ -3217,10 +3347,20 @@ async function initializeRivalDemonLordCohorts(){
  if(existing?.status==="failed")throw new Error(existing.error||"Rival Demon Lord initialization previously failed.");
  if(demonLordCohortInitializationPromise)return demonLordCohortInitializationPromise;
  demonLordCohortInitializationPromise=(async()=>{
-  const generator=window.DemonLordSimulation,engine=$("dungeonFrame")?.contentWindow?.GameEngine;
+  const generator=window.DemonLordSimulation,dungeonWindow=$("dungeonFrame")?.contentWindow,engine=dungeonWindow?.GameEngine;
   if(!generator?.generateCohorts||typeof engine?.createDemonLordLeadershipProfile!=="function")
    throw new Error("The Demon Lord cohort generator or personality system is unavailable.");
   const territoryIds=tiles.filter(tile=>state.world.owners?.[tile.id]==="chaos").map(tile=>String(tile.id));
+  const atlas=state.world.countries,countryById=new Map((atlas?.countries||[]).map(country=>[String(country.id),country]));
+  const originByTerritory={};
+  for(const territoryId of territoryIds){
+   const countryId=String(atlas?.territoryCountry?.[territoryId]||""),country=countryById.get(countryId);
+   if(!country?.origin)throw new Error("Cannot generate Demon Lord names: home territory "+territoryId+" has no country with a valid cultural origin.");
+   originByTerritory[territoryId]=String(country.origin);
+  }
+  const characterNameData=dungeonWindow?.GameCharacterNameData||
+   (dungeonWindow?.GameCharacterNameDataReady?await dungeonWindow.GameCharacterNameDataReady:null);
+  if(!characterNameData)throw new Error("Cannot generate Demon Lord names: the origin-specific character-name data has not loaded.");
   const setId=makeDemonLordDatabaseId("runtime_"+state.seed);holdDemonLordDatabase(setId);
   state.world.demonLordCohorts={schemaVersion:3,ready:false,status:"generating",databaseId:null,storageSetId:null,activeDemonLordCount:territoryIds.length,cohortCounts:{A:0,B:0,C:0},subCohortCounts:{A1:0,A2:0,A3:0,B1:0,B2:0,B3:0,C1:0,C2:0,C3:0}};
   updateRivalDemonLordMenuProgress({phase:"generating",processed:0,total:territoryIds.length});
@@ -3228,6 +3368,7 @@ async function initializeRivalDemonLordCohorts(){
   const generated=await generator.generateCohorts({
    territoryIds,seed:state.seed,databaseId:setId,batchSize:50,day:state.day||1,globalTurn:Math.max(1,Number(state.globalTurn)||1),
    creatureDefinitions:engine.catalogs?.characterTemplates||{},
+   originByTerritory,characterNameData,
    createLeadershipProfile:id=>engine.createDemonLordLeadershipProfile(state.seed,id,state.day||1),
    onProgress:progress=>{
     const status=$("topStatus");
@@ -3286,8 +3427,13 @@ function startGame(){
  },40);
 }
 function renderWarManagementPanel(){
- const panel=$("warManagementPanel");
- if(!panel||!state?.started||!window.WarManagement){if(panel)panel.innerHTML="";return;}
+ const panel=$("warManagementPanel"),groupPanel=$("territoryGroupingPanel");
+ if(!panel&&!groupPanel)return;
+ if(!state?.started||!window.WarManagement){
+  if(panel)panel.innerHTML="";
+  if(groupPanel)groupPanel.innerHTML="";
+  return;
+ }
  const turn=Math.max(1,Math.floor(Number(state.globalTurn)||((Math.max(1,Number(state.day)||1)-1)*3+(Number(state.turn)||1))));
  const world=state.world||{},player=state.dungeonState?.player||{};
  const registry=state.dungeonState?.world?.order?.namedAdventurers||{};
@@ -3302,7 +3448,6 @@ function renderWarManagementPanel(){
  const groups=window.WarManagement.ensureTerritoryGroups({
   level:player.level,territoryIds:owned,territoryGroups:player.territoryGroups
  });
- const grouped=new Set(groups.flatMap(group=>group.territoryIds));
  const vassals=(state.dungeonState?.vassals||[]).filter(v=>{
   const status=String(v.status||"loyal").toLowerCase();
   return !["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(status)&&Number(v.hp??v.maxHp??1)>0;
@@ -3367,24 +3512,31 @@ function renderWarManagementPanel(){
    '<button type="button" data-wm-conquest="'+escapeCharacterOptionText(choiceId)+'">Finalize conquest</button></div>'+
    '</div>';
  }).join("");
- panel.innerHTML=
- '<style>#warManagementPanel{margin:14px 0 28px;padding:16px;border:1px solid #334650;border-radius:12px;background:#111b21;color:#e6edf0}#warManagementPanel h2{margin:0 0 10px}#warManagementPanel h3{margin:14px 0 7px}#warManagementPanel p,#warManagementPanel small{color:#aebdc4}#warManagementPanel .wm-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#warManagementPanel select,#warManagementPanel input{min-width:150px;padding:8px;background:#1c2a31;color:#fff;border:1px solid #465c67;border-radius:6px}#warManagementPanel button{padding:8px 12px}#warManagementPanel .wm-war,#warManagementPanel .wm-group,#warManagementPanel .wm-conquest{display:grid;gap:4px;padding:10px 0;border-top:1px solid #334650}#warManagementPanel .wm-muted{font-size:.88rem;color:#aebdc4}</style>'+
- '<h2>War Management</h2>'+
- '<p>Divine wars use the Evil God rules. Each side may deploy up to 10 parties simultaneously; troops within those parties are uncapped. Ordinary raids keep their existing limits.</p>'+
- '<div class="wm-row"><select id="wmTarget">'+targetHtml+'</select><button id="wmDeclare" '+(player.level<10||!targetOptions.length?"disabled":"")+' type="button">Declare Divine War</button></div><div class="wm-muted">'+escapeCharacterOptionText(status)+'</div>'+
- '<h3>Urban assaults</h3><p>During your divine war against a human country, choose a city, town, port or castle to attack on a 10×10 tactical map.</p>'+
- (uniqueUrbanTargets.length?'<div class="wm-row"><select id="wmUrbanTarget">'+urbanHtml+'</select><button id="wmUrbanStart" type="button">Assault settlement</button></div>':'<p class="wm-muted">No eligible settlements are currently available under an active divine war.</p>')+
- (conquestDecisionRows?'<h3>Pending conquest decisions</h3><p class="wm-muted">Choose how to settle the defeated Lord’s territories. Divide is shown only when level 5 and a separate living Vassal overseer are available.</p>'+conquestDecisionRows:'')+
- '<h3>Active wars</h3>'+(warRows||'<p class="wm-muted">There are no active wars recorded in this world.</p>')+
- '<h3>Territory groups</h3><p>Level 5 unlocks grouping. Every group, including the main group, needs a living stationed Vassal. An unsupervised group merges after seven days and loses its troops.</p>'+
- '<p><b>Effective AP multiplier:</b> '+Math.round(multiplier*100)+'%</p>'+
- (player.level<5?'<p class="wm-muted">Territory grouping unlocks at level 5.</p>':
- '<div>'+groupRows+'</div>'+
- '<div class="wm-row"><select id="wmStationTerritory">'+territoryOptions+'</select><select id="wmStationVassal">'+(vassalOptions||'<option value="">No eligible Vassals</option>')+'</select><button id="wmStation" type="button" '+(!vassalOptions?"disabled":"")+'>Station Vassal here</button></div>'+
- '<div class="wm-row"><select id="wmSplitTerritory">'+splitOptions+'</select><select id="wmSplitVassal">'+(vassalOptions||'<option value="">No eligible Vassals</option>')+'</select><button id="wmSplit" type="button" '+(player.level<5||ungrouped.length<=1||!vassalOptions?"disabled":"")+'>Create separate group</button></div>')+
- '<p id="wmFeedback" class="wm-muted" aria-live="polite"></p>';
- const feedback=message=>{const el=panel.querySelector("#wmFeedback");if(el)el.textContent=String(message||"");};
- panel.querySelectorAll("[data-wm-conquest]").forEach(button=>{
+ const sharedStyles='<style>#warManagementPanel,#territoryGroupingPanel{margin:14px 0 28px;padding:16px;border:1px solid #334650;border-radius:12px;background:#111b21;color:#e6edf0}#warManagementPanel h2,#territoryGroupingPanel h2{margin:0 0 10px}#warManagementPanel h3,#territoryGroupingPanel h3{margin:14px 0 7px}#warManagementPanel p,#warManagementPanel small,#territoryGroupingPanel p,#territoryGroupingPanel small{color:#aebdc4}#warManagementPanel .wm-row,#territoryGroupingPanel .wm-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#warManagementPanel select,#warManagementPanel input,#territoryGroupingPanel select,#territoryGroupingPanel input{min-width:150px;padding:8px;background:#1c2a31;color:#fff;border:1px solid #465c67;border-radius:6px}#warManagementPanel button,#territoryGroupingPanel button{padding:8px 12px}#warManagementPanel .wm-war,#warManagementPanel .wm-conquest,#territoryGroupingPanel .wm-group{display:grid;gap:4px;padding:10px 0;border-top:1px solid #334650}#warManagementPanel .wm-muted,#territoryGroupingPanel .wm-muted{font-size:.88rem;color:#aebdc4}</style>';
+ if(panel){
+  panel.innerHTML=sharedStyles+
+   '<h2>War Management</h2>'+
+   '<p>Divine wars use the Evil God rules. Each side may deploy up to 10 parties simultaneously; troops within those parties are uncapped. Ordinary raids keep their existing limits.</p>'+
+   '<div class="wm-row"><select id="wmTarget">'+targetHtml+'</select><button id="wmDeclare" '+(player.level<10||!targetOptions.length?"disabled":"")+' type="button">Declare Divine War</button></div><div class="wm-muted">'+escapeCharacterOptionText(status)+'</div>'+
+   '<h3>Urban assaults</h3><p>During your divine war against a human country, choose a city, town, port or castle to attack on a 10×10 tactical map.</p>'+
+   (uniqueUrbanTargets.length?'<div class="wm-row"><select id="wmUrbanTarget">'+urbanHtml+'</select><button id="wmUrbanStart" type="button">Assault settlement</button></div>':'<p class="wm-muted">No eligible settlements are currently available under an active divine war.</p>')+
+   (conquestDecisionRows?'<h3>Pending conquest decisions</h3><p class="wm-muted">Choose how to settle the defeated Lord’s territories. Divide is shown only when level 5 and a separate living Vassal overseer are available.</p>'+conquestDecisionRows:'')+
+   '<h3>Active wars</h3>'+(warRows||'<p class="wm-muted">There are no active wars recorded in this world.</p>')+
+   '<p id="wmFeedback" class="wm-muted" aria-live="polite"></p>';
+ }
+ if(groupPanel){
+  groupPanel.innerHTML=sharedStyles+
+   '<h2>Territory groups</h2><p>Level 5 unlocks grouping. Every group, including the main group, needs a living stationed Vassal. An unsupervised group merges after seven days and loses its troops.</p>'+
+   '<p><b>Effective AP multiplier:</b> '+Math.round(multiplier*100)+'%</p>'+
+   (player.level<5?'<p class="wm-muted">Territory grouping unlocks at level 5.</p>':
+   '<div>'+groupRows+'</div>'+
+   '<div class="wm-row"><select id="wmStationTerritory">'+territoryOptions+'</select><select id="wmStationVassal">'+(vassalOptions||'<option value="">No eligible Vassals</option>')+'</select><button id="wmStation" type="button" '+(!vassalOptions?"disabled":"")+'>Station Vassal here</button></div>'+
+   '<div class="wm-row"><select id="wmSplitTerritory">'+splitOptions+'</select><select id="wmSplitVassal">'+(vassalOptions||'<option value="">No eligible Vassals</option>')+'</select><button id="wmSplit" type="button" '+(player.level<5||ungrouped.length<=1||!vassalOptions?"disabled":"")+'>Create separate group</button></div>')+
+   '<p id="wmGroupFeedback" class="wm-muted" aria-live="polite"></p>';
+ }
+ const feedback=message=>{const el=panel?.querySelector("#wmFeedback");if(el)el.textContent=String(message||"");};
+ const groupFeedback=message=>{const el=groupPanel?.querySelector("#wmGroupFeedback");if(el)el.textContent=String(message||"");};
+ panel?.querySelectorAll("[data-wm-conquest]").forEach(button=>{
   button.addEventListener("click",()=>{
    const choiceId=String(button.getAttribute("data-wm-conquest")||"");
    const mode=$("wmConquestMode-"+choiceId)?.value||"absorb";
@@ -3397,7 +3549,7 @@ function renderWarManagementPanel(){
    }catch(error){feedback(error.message);}
   });
  });
- panel.querySelector("#wmDeclare")?.addEventListener("click",()=>{
+ panel?.querySelector("#wmDeclare")?.addEventListener("click",()=>{
   try{const [type,targetId]=String(panel.querySelector("#wmTarget")?.value||"").split("|");
    if(!type||!targetId)throw new Error("Select a valid target.");
    const war=window.FantasyWars.declareDivineWar(type,targetId);
@@ -3405,7 +3557,7 @@ function renderWarManagementPanel(){
    renderWarManagementPanel();
   }catch(error){feedback(error.message);}
  });
- panel.querySelector("#wmUrbanStart")?.addEventListener("click",()=>{
+ panel?.querySelector("#wmUrbanStart")?.addEventListener("click",()=>{
   try{
    const territoryId=String(panel.querySelector("#wmUrbanTarget")?.value||"");
    if(!territoryId)throw new Error("Select a settlement to assault.");
@@ -3414,20 +3566,20 @@ function renderWarManagementPanel(){
    if(result?.status!=="starting")feedback("Urban assault could not be started.");
   }catch(error){feedback(error.message);}
  });
- panel.querySelector("#wmStation")?.addEventListener("click",()=>{
-  try{const territory=panel.querySelector("#wmStationTerritory")?.value,vassal=panel.querySelector("#wmStationVassal")?.value;
-   const result=window.FantasyWars.stationTerritoryOverseer(vassal,territory);
-   feedback("Vassal assigned to territory "+territory+".");
+ groupPanel?.querySelector("#wmStation")?.addEventListener("click",()=>{
+  try{const territory=groupPanel.querySelector("#wmStationTerritory")?.value,vassal=groupPanel.querySelector("#wmStationVassal")?.value;
+   window.FantasyWars.stationTerritoryOverseer(vassal,territory);
+   groupFeedback("Vassal assigned to territory "+territory+".");
    renderWarManagementPanel();
-  }catch(error){feedback(error.message);}
+  }catch(error){groupFeedback(error.message);}
  });
- panel.querySelector("#wmSplit")?.addEventListener("click",()=>{
-  try{const territory=panel.querySelector("#wmSplitTerritory")?.value,vassal=panel.querySelector("#wmSplitVassal")?.value;
+ groupPanel?.querySelector("#wmSplit")?.addEventListener("click",()=>{
+  try{const territory=groupPanel.querySelector("#wmSplitTerritory")?.value,vassal=groupPanel.querySelector("#wmSplitVassal")?.value;
    if(!territory||!vassal)throw new Error("Choose a territory and an overseeing Vassal.");
    const result=window.FantasyWars.createTerritoryGroup([territory],vassal,{});
-   feedback("Created territory group "+result.id+".");
+   groupFeedback("Created territory group "+result.id+".");
    renderWarManagementPanel();
-  }catch(error){feedback(error.message);}
+  }catch(error){groupFeedback(error.message);}
  });
 }
 function renderGame(){if(!state)return;if($('diplomacy')?.classList.contains('active'))renderWarManagementPanel();$('dayLarge').textContent=state.day;$('turn').textContent=state.turn+' / 3';$('time').textContent=TURN_TIMES[state.turn-1];$('territoryName').textContent=state.territory;$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+(state.gameOver?' · GAME OVER':'');$('endTurn').disabled=!!state.gameOver||!!(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed));const counts=state.world?.counts,pop=state.world?.population;if($('ownershipSummary')&&counts)$('ownershipSummary').textContent='Territories · Demon Lord: '+counts.demonLord.toLocaleString()+' · Neutral: '+counts.neutral.toLocaleString()+' · Order: '+counts.order.toLocaleString()+(pop?' · Population: '+pop.total.toLocaleString()+' (Demon Lords '+pop.byFaction.demonLord.toLocaleString()+' / Order '+pop.byFaction.order.toLocaleString()+' / Neutral '+pop.byFaction.neutral.toLocaleString()+')' :'');renderExpeditionPanel();}

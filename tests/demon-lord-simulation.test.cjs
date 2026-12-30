@@ -21,6 +21,22 @@ const CREATURE_DEFINITIONS={
     }
   ]))
 };
+const TEST_CHARACTER_NAME_DATA={
+  "Roman / Latin":{
+    maleFirstNames:["Marcus","Gaius"],femaleFirstNames:["Julia","Aurelia"],
+    lastNames:["Aurelius","Julius"]
+  },
+  Italian:{
+    maleFirstNames:["Marco","Lorenzo"],femaleFirstNames:["Giulia","Lucia"],
+    lastNames:["Rossi","Bianchi"]
+  }
+};
+function namingOptions(territoryIds,originOverrides={}){
+  return {
+    characterNameData:TEST_CHARACTER_NAME_DATA,
+    originByTerritory:Object.fromEntries(territoryIds.map(id=>[String(id),originOverrides[String(id)]||"Roman / Latin"]))
+  };
+}
 test("guaranteed race quotas total exactly 100 percent and produce exact counts for 4,999 rivals",()=>{
   assert.equal(Simulation.RACE_WEIGHT_TOTAL,100);
   assert.equal(Simulation.RACE_DISTRIBUTION.length,11);
@@ -46,6 +62,7 @@ test("all ten playstyles exist, including Intel Broker's intelligence and opport
   assert.ok(styles.trickster.preferredActions.includes("trap_construction"));
   assert.ok(styles.mastermind.preferredActions.includes("deep_dungeon_elites"));
   assert.ok(styles.fighter.preferredActions.includes("personal_combat"));
+  assert.equal(styles.general.preferredActions.includes("tactical_reinforcement"), false);
 });
 test("Demon Lord AP maximum excludes the starting territory and nine-turn budget is aggregated",()=>{
   assert.equal(Simulation.getMaximumAP(3,1),300);
@@ -80,6 +97,7 @@ test("cohort generation stores 4,999 records in one unified database index with 
   const ids=Array.from({length:4999},(_,index)=>"FR-"+String(index+1).padStart(5,"0"));
   const result=await Simulation.generateCohorts({
     territoryIds:ids,seed:12345,databaseId:"test-db",batchSize:500,creatureDefinitions:CREATURE_DEFINITIONS,
+    ...namingOptions(ids),
     createLeadershipProfile:()=>({
       traits:Object.fromEntries(Simulation.PERSONALITY_TRAITS.map(key=>[key,50])),
       primaryGoal:"strengthen_chaos",secondaryGoals:["secure_resources"],assignedDay:1,goalVersion:1
@@ -97,6 +115,15 @@ test("cohort generation stores 4,999 records in one unified database index with 
   for(const record of result.records){
     assert.ok(record.identity.race);
     assert.ok(record.identity.elementalAffinity);
+    assert.ok(record.name&&record.name.trim(),"every rival must receive a non-empty personal name");
+    assert.ok(["Male","Female"].includes(record.gender));
+    assert.equal(record.sex,record.gender);
+    assert.equal(record.nameOrigin,"Roman / Latin");
+    assert.ok((record.gender==="Male"?TEST_CHARACTER_NAME_DATA["Roman / Latin"].maleFirstNames:TEST_CHARACTER_NAME_DATA["Roman / Latin"].femaleFirstNames).includes(record.firstName));
+    assert.ok(TEST_CHARACTER_NAME_DATA["Roman / Latin"].lastNames.includes(record.lastName));
+    assert.equal(record.name,record.firstName+" "+record.lastName);
+    assert.equal(record.identity.gender,record.gender);
+    assert.equal(record.identity.nameOrigin,record.nameOrigin);
     assert.equal(record.nationalLeadership.traits.aggression,50);
     assert.ok(Simulation.PLAYSTYLES.some(style=>style.id===record.playstyle.id));
     assert.deepEqual(record.relationships,[]);
@@ -413,4 +440,56 @@ test("an awaited rival Lord cycle emits timed activity heartbeats and clears the
   assert.equal(heartbeats[0].lordId, lord.id);
   assert.equal(heartbeats[0].position, 1);
   assert.ok(heartbeats[0].elapsedMs >= 1000);
+});
+
+test("country-origin names and gender are deterministic and use only their home country's pool",async()=>{
+  const territoryIds=["ROM-1","ITA-1","ROM-2","ITA-2"];
+  const origins={"ROM-1":"Roman / Latin","ROM-2":"Roman / Latin","ITA-1":"Italian","ITA-2":"Italian"};
+  const options={
+    territoryIds,seed:998812,databaseId:"naming-determinism-a",batchSize:10,
+    creatureDefinitions:CREATURE_DEFINITIONS,...namingOptions(territoryIds,origins)
+  };
+  const first=await Simulation.generateCohorts(options);
+  const second=await Simulation.generateCohorts({...options,databaseId:"naming-determinism-b"});
+  const byHome=records=>Object.fromEntries(records.map(record=>[record.homeTerritoryId,record]));
+  const a=byHome(first.records),b=byHome(second.records);
+  for(const territoryId of territoryIds){
+    assert.equal(a[territoryId].id,"rival-demon-lord:"+territoryId);
+    assert.equal(a[territoryId].nameOrigin,origins[territoryId]);
+    assert.ok(["Male","Female"].includes(a[territoryId].gender));
+    assert.equal(a[territoryId].name,b[territoryId].name);
+    assert.equal(a[territoryId].gender,b[territoryId].gender);
+    assert.equal(a[territoryId].firstName,b[territoryId].firstName);
+    assert.equal(a[territoryId].lastName,b[territoryId].lastName);
+    const pool=TEST_CHARACTER_NAME_DATA[origins[territoryId]];
+    assert.ok((a[territoryId].gender==="Male"?pool.maleFirstNames:pool.femaleFirstNames).includes(a[territoryId].firstName));
+    assert.ok(pool.lastNames.includes(a[territoryId].lastName));
+    assert.equal(a[territoryId].name,a[territoryId].firstName+" "+a[territoryId].lastName);
+  }
+  assert.ok(a["ROM-1"].firstName!=="Marco"&&a["ROM-1"].firstName!=="Lorenzo");
+  assert.ok(a["ITA-1"].firstName!=="Marcus"&&a["ITA-1"].firstName!=="Gaius");
+});
+
+test("rival generation fails clearly when a home territory has no country-origin mapping",async()=>{
+  await assert.rejects(
+    Simulation.generateCohorts({
+      territoryIds:["NO-ORIGIN"],seed:12,databaseId:"missing-origin-db",
+      creatureDefinitions:CREATURE_DEFINITIONS,
+      characterNameData:TEST_CHARACTER_NAME_DATA,originByTerritory:{}
+    }),
+    /home territory has no country-origin mapping/
+  );
+});
+
+test("the deterministic rival gender roll remains approximately balanced over a full rival cohort",async()=>{
+  const territoryIds=Array.from({length:1000},(_,index)=>"GENDER-"+index);
+  const generated=await Simulation.generateCohorts({
+    territoryIds,seed:18273,databaseId:"gender-balance-db",batchSize:1000,
+    creatureDefinitions:CREATURE_DEFINITIONS,...namingOptions(territoryIds)
+  });
+  const male=generated.records.filter(record=>record.gender==="Male").length;
+  const female=generated.records.filter(record=>record.gender==="Female").length;
+  assert.equal(male+female,territoryIds.length);
+  assert.ok(male>=450&&male<=550,"male gender share should stay near 50 percent (got "+male+")");
+  assert.ok(female>=450&&female<=550,"female gender share should stay near 50 percent (got "+female+")");
 });

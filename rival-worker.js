@@ -71,11 +71,11 @@ async function loadDependencies(){
   importScripts('lord-records.js?v=1');
   importScripts('items.js?v=prisoner-management-20261225-1');
   importScripts('class-skill-profiles.js?v=class-skill-redesign-20261228-3','skill-system.js?v=class-skill-redesign-20261228-3',
-   'character-names.js?v=named-adventurers-1','class-catalogue.js?v=raid-leadership-2',
+   'character-names.js?v=gendered-name-pools-20261228-1','class-catalogue.js?v=raid-leadership-2',
    'data/monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
-   'engine.js?v=timing-20261229-3',
-   'demon-lord-simulation.js?v=rival-lifecycle-progress-20261227-1',
+   'engine.js?v=country-origin-demon-lord-names-20261228-1',
+   'demon-lord-simulation.js?v=country-origin-demon-lord-names-20261228-1',
    'rival-runner.js?v=timing-20261229-3');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});

@@ -293,7 +293,9 @@
     if (!leading && offer?.borderSettlement === 'restore_original') score += 34;
     if (leading && offer?.borderSettlement === 'retain_captured') score += 34;
     score += Math.min(25, Math.max(0, (ownLosses - enemyLosses) * 0.15));
-    score += Math.min(20, Number(offer?.gold) / 1000);
+    const offerCurrency=String(offer?.currency||"gold"),offerAmount=Math.max(0,Number(offer?.amount??offer?.gold)||0);
+    const offerGoldValue=offerAmount*({gold:1,silver:.01,copper:.00001}[offerCurrency]||0);
+    score += Math.min(20, offerGoldValue / 1000);
     score += Math.min(15, Number(offer?.intelligence) * 0.15);
     if (list(offer?.partyIds).length) score += 12;
     return clamp(score, 0, 100);
@@ -306,9 +308,12 @@
     if (current - war.declaredTurn < HUMAN_PEACE_MIN_DAYS * 3) throw new Error('White peace cannot be concluded before ninety days of war.');
     if (!['attacker', 'defender'].includes(fromSide)) throw new Error('Invalid peace-offer side.');
     if (!['restore_original', 'retain_captured'].includes(offer.borderSettlement)) throw new Error('Choose an explicit border settlement.');
-    if (Number(offer.gold) < 0 || Number(offer.intelligence) < 0) throw new Error('Peace concessions cannot be negative.');
+    const currency=String(offer.currency||"gold");
+    if(!["gold","silver","copper"].includes(currency))throw new Error("Peace concessions must use gold, silver, or copper.");
+    const amount=Math.max(0,Math.floor(Number(offer.amount??offer.gold)||0));
+    if (Number(offer.gold) < 0 || Number(offer.amount)<0 || Number(offer.intelligence) < 0) throw new Error('Peace concessions cannot be negative.');
     const record = { id: nextId(ensure(world, current), 'peace'), fromSide, toSide: fromSide === 'attacker' ? 'defender' : 'attacker',
-      borderSettlement: offer.borderSettlement, gold: Math.max(0, Number(offer.gold) || 0),
+      borderSettlement: offer.borderSettlement, currency, amount, gold: currency==="gold"?amount:0,
       intelligence: Math.max(0, Number(offer.intelligence) || 0), partyIds: list(offer.partyIds).map(id),
       offeredTurn: current, status: 'pending' };
     war.offers.push(record);
@@ -316,26 +321,71 @@
     return clone(record);
   }
 
-  function transferPeaceGold(fromCountry, toCountry, amount) {
-    const value = Math.max(0, Number(amount) || 0);
-    if (!value) return 0;
-    if (!fromCountry || !toCountry) throw new Error('Both country records are required for a gold concession.');
-    let fromContainer, toContainer, key;
-    if (Number.isFinite(Number(fromCountry.gold))) {
-      fromContainer = fromCountry; toContainer = toCountry; key = 'gold';
-    } else if (fromCountry.resources && Number.isFinite(Number(fromCountry.resources.gold))) {
-      fromCountry.resources = object(fromCountry.resources); toCountry.resources = object(toCountry.resources);
-      fromContainer = fromCountry.resources; toContainer = toCountry.resources; key = 'gold';
-    } else if (Number.isFinite(Number(fromCountry.raidTreasury))) {
-      fromContainer = fromCountry; toContainer = toCountry; key = 'raidTreasury';
-    } else {
-      fromCountry.resources = object(fromCountry.resources); toCountry.resources = object(toCountry.resources);
-      fromContainer = fromCountry.resources; toContainer = toCountry.resources; key = 'gold';
+  const CURRENCY_VALUE_COPPER={gold:100000,silver:1000,copper:1};
+  function countryCurrencyKey(country,currency){
+    const primary=currency==="gold"?"intelTreasury":currency==="silver"?"intelSilver":"intelCopper";
+    if(!Number.isFinite(Number(country[primary])))country[primary]=0;
+    return {container:country,key:primary};
+  }
+  function countryCurrencyBalance(country,currency){
+    const ref=countryCurrencyKey(country,currency);return Math.max(0,Math.floor(Number(ref.container?.[ref.key])||0));
+  }
+  function setCountryCurrency(country,currency,value){
+    const ref=countryCurrencyKey(country,currency);ref.container[ref.key]=Math.max(0,Math.floor(Number(value)||0));
+  }
+  function convertCountryCurrency(country,from,to,amount){
+    const fromValue=CURRENCY_VALUE_COPPER[from],toValue=CURRENCY_VALUE_COPPER[to];
+    if(!fromValue||!toValue||from===to)throw new Error("Choose two different currencies.");
+    const requested=Math.max(0,Math.floor(Number(amount)||0));
+    if(requested<1||requested>countryCurrencyBalance(country,from))throw new Error("The offering country cannot afford that currency conversion.");
+    const targetAmount=Math.floor(requested*fromValue/toValue);
+    if(targetAmount<1)throw new Error("There is not enough currency to convert.");
+    const sourceUsed=targetAmount*toValue/fromValue;
+    if(!Number.isInteger(sourceUsed))throw new Error("The currency conversion requires whole coins.");
+    setCountryCurrency(country,from,countryCurrencyBalance(country,from)-sourceUsed);
+    setCountryCurrency(country,to,countryCurrencyBalance(country,to)+targetAmount);
+    return targetAmount;
+  }
+  function ensureCountryCurrency(country,currency,amount){
+    const required=Math.max(0,Math.floor(Number(amount)||0));
+    if(countryCurrencyBalance(country,currency)>=required)return true;
+    const walletValue=Object.keys(CURRENCY_VALUE_COPPER).reduce((sum,key)=>sum+countryCurrencyBalance(country,key)*CURRENCY_VALUE_COPPER[key],0);
+    if(walletValue<required*CURRENCY_VALUE_COPPER[currency])return false;
+    let deficit=required-countryCurrencyBalance(country,currency);
+    if(currency==="gold"){
+      const needSilver=deficit*100;
+      const fromCopper=Math.min(Math.max(0,needSilver-countryCurrencyBalance(country,"silver")),Math.floor(countryCurrencyBalance(country,"copper")/1000));
+      if(fromCopper>0)convertCountryCurrency(country,"copper","silver",fromCopper*1000);
+      if(countryCurrencyBalance(country,"silver")<needSilver)return false;
+      convertCountryCurrency(country,"silver","gold",needSilver);
+    }else if(currency==="silver"){
+      const fromCopper=Math.min(deficit,Math.floor(countryCurrencyBalance(country,"copper")/1000));
+      if(fromCopper){convertCountryCurrency(country,"copper","silver",fromCopper*1000);deficit-=fromCopper;}
+      if(deficit>0){const goldNeeded=Math.ceil(deficit/100);if(countryCurrencyBalance(country,"gold")<goldNeeded)return false;convertCountryCurrency(country,"gold","silver",goldNeeded);}
+    }else{
+      const fromSilver=Math.min(deficit,countryCurrencyBalance(country,"silver")*1000);
+      if(fromSilver){const used=Math.ceil(fromSilver/1000);convertCountryCurrency(country,"silver","copper",used);deficit-=used*1000;}
+      if(deficit>0){const goldNeeded=Math.ceil(deficit/100000);if(countryCurrencyBalance(country,"gold")<goldNeeded)return false;convertCountryCurrency(country,"gold","copper",goldNeeded);}
     }
-    if ((Number(fromContainer[key]) || 0) < value) throw new Error('The offering country does not have enough gold for this peace concession.');
-    fromContainer[key] = Math.max(0, Number(fromContainer[key]) - value);
-    toContainer[key] = Math.max(0, Number(toContainer[key]) || 0) + value;
+    return countryCurrencyBalance(country,currency)>=required;
+  }
+  function transferPeaceCurrency(fromCountry,toCountry,currency,amount){
+    const value=Math.max(0,Math.floor(Number(amount)||0));
+    if(!value)return 0;
+    if(!fromCountry||!toCountry)throw new Error("Both country records are required for a currency concession.");
+    if(!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,currency))throw new Error("Choose gold, silver, or copper for the peace concession.");
+    if(!ensureCountryCurrency(fromCountry,currency,value))throw new Error("The offering country does not have enough currency value for this peace concession.");
+    setCountryCurrency(fromCountry,currency,countryCurrencyBalance(fromCountry,currency)-value);
+    setCountryCurrency(toCountry,currency,countryCurrencyBalance(toCountry,currency)+value);
     return value;
+  }
+  function transferPeaceGold(fromCountry,toCountry,amount){
+    return transferPeaceCurrency(fromCountry,toCountry,"gold",amount);
+  }
+  function peaceOfferCurrency(offer){
+    const currency=String(offer?.currency||"gold");
+    const amount=Math.max(0,Math.floor(Number(offer?.amount??(currency==="gold"?offer?.gold:0))||0));
+    return {currency,amount};
   }
 
   function transferPeaceIntelligence(fromCountry, toCountry, amount) {
@@ -348,7 +398,7 @@
     return value;
   }
 
-  function transferPeaceParty(registry, partyId, fromCountryId, toCountryId) {
+  function transferPeaceParty(registry, partyId, fromCountryId, toCountryId, options = {}) {
     const party = registry?.parties?.[id(partyId)];
     const from = registry?.countries?.[id(fromCountryId)];
     const to = registry?.countries?.[id(toCountryId)];
@@ -379,6 +429,7 @@
     to.activeAdventurerCount = Math.max(0, Number(to.activeAdventurerCount) || 0) + count;
     party.countryId = to.id;
     party.country = to.name;
+    if(typeof options.onPartyTransferred==="function")options.onPartyTransferred(party,to,from);
     return { partyId: id(party.id), memberIds, fromCountryId: id(from.id), toCountryId: id(to.id) };
   }
 
@@ -390,13 +441,13 @@
     const fromId = id(war[proposerSide]?.countryId);
     const toId = id(war[recipientSide]?.countryId);
     const from = countries[fromId], to = countries[toId];
-    if ((Number(offer.gold) > 0 || Number(offer.intelligence) > 0 || list(offer.partyIds).length) && (!from || !to)) {
+    const money=peaceOfferCurrency(offer);
+    if ((money.amount > 0 || Number(offer.intelligence) > 0 || list(offer.partyIds).length) && (!from || !to)) {
       throw new Error('Both countries must be present to apply peace concessions.');
     }
-    if (Number(offer.gold) > 0) {
-      const balance = Number.isFinite(Number(from.gold)) ? Number(from.gold) :
-        Number.isFinite(Number(from.resources?.gold)) ? Number(from.resources.gold) : Number(from.raidTreasury) || 0;
-      if (balance < Number(offer.gold)) throw new Error('The offering country does not have enough gold for this peace concession.');
+    if (money.amount > 0 && (!Object.prototype.hasOwnProperty.call(CURRENCY_VALUE_COPPER,money.currency)||
+      !ensureCountryCurrency(clone(from),money.currency,money.amount))) {
+      throw new Error('The offering country does not have enough currency value for this peace concession.');
     }
     if (Number(offer.intelligence) > 0 && (Number(from.intelligence) || 0) < Number(offer.intelligence)) {
       throw new Error('The offering country does not have enough intelligence for this peace concession.');
@@ -429,11 +480,16 @@
     const fromId = id(war[proposerSide]?.countryId);
     const toId = id(war[recipientSide]?.countryId);
     const from = countries[fromId], to = countries[toId];
-    const applied = { gold: 0, intelligence: 0, parties: [] };
-    if (Number(offer.gold) > 0) applied.gold = transferPeaceGold(from, to, offer.gold);
+    const money=peaceOfferCurrency(offer);
+    const applied = { gold: 0, silver: 0, copper: 0, currency: money.currency, amount: 0, intelligence: 0, parties: [] };
+    if (money.amount > 0) {
+      applied.amount=transferPeaceCurrency(from,to,money.currency,money.amount);
+      applied[money.currency]=applied.amount;
+      if(money.currency==="gold")applied.gold=applied.amount;
+    }
     if (Number(offer.intelligence) > 0) applied.intelligence = transferPeaceIntelligence(from, to, offer.intelligence);
     for (const partyId of list(offer.partyIds)) {
-      applied.parties.push(transferPeaceParty(registry, partyId, fromId, toId));
+      applied.parties.push(transferPeaceParty(registry, partyId, fromId, toId, options));
     }
     offer.concessionsApplied = true;
     offer.appliedConcessions = applied;
@@ -783,6 +839,273 @@
       registry.totalReserves = Math.max(0, Number(registry.totalReserves) - reserveLost);
     }
     return { requested: amount, applied, reserveLost, remainingPopulation: country.currentPopulation };
+  }
+
+  function surrenderedDemonLordRace(lord) {
+    const raw = String(lord?.activeRace || lord?.assignedRace || lord?.identity?.assignedRace ||
+      lord?.identity?.race || lord?.race || "").trim().toLowerCase().replace(/[ -]/g, "_");
+    const race = raw === "vampire" ? "vampiric" : raw;
+    const display = race === "vampiric" ? "Vampire" :
+      race.split("_").map(part => part ? part[0].toUpperCase() + part.slice(1) : "").join(" ");
+    return { race, display };
+  }
+
+  function surrenderedLordVassalRecord(lord, victor, groupId, territoryId, offerId) {
+    const { race, display } = surrenderedDemonLordRace(lord);
+    if (!race || race === "demon_lord" || race === "unassigned") {
+      throw new Error("The surrendering Demon Lord must have an assigned race before becoming a Vassal.");
+    }
+    const record = {
+      ...clone(lord),
+      id: id(lord.id),
+      name: String(lord.name || ("A-rank " + display)),
+      race,
+      species: display,
+      raceFamily: race,
+      rank: "A",
+      overallRank: "A",
+      level: Math.max(1, integer(lord.level, 1)),
+      status: "loyal",
+      method: "demon_lord_surrender",
+      isVassal: true,
+      isDemonLord: false,
+      isRivalDemonLord: false,
+      covert: false,
+      sourceDemonLordId: id(lord.id),
+      surrenderedToDemonLordId: id(victor.id),
+      ownerDemonLordId: id(victor.id),
+      surrenderOfferId: id(offerId),
+      territoryGroupId: id(groupId),
+      stationTerritoryId: id(territoryId),
+      assignedTerritoryId: id(territoryId),
+      isTerritoryOverseer: true,
+      stackUnitId: null,
+      stackGroupId: null,
+      leadsStack: false,
+      orders: "guard",
+      xpProgressionType: "vassal"
+    };
+    for (const key of [
+      "assignedRace", "assignedRaceDefinitionId", "assignedRacePending", "activeRace",
+      "activeCreatureDefinitionId", "activeElementalAffinity", "creatureDefinitionId",
+      "territoryIds", "territoryCount", "territoryGroups", "territoryGroupsUnlocked",
+      "homeTerritoryId", "tileId", "armies", "members", "units", "vassals", "prisoners",
+      "prisonerHistory", "prisonerSystem", "resources", "dungeon", "scheduler",
+      "currentExpeditionId", "activeExpeditionId", "expeditionId", "raidPartyMemberIds",
+      "warPartyMemberIds", "cohortId", "subCohortId", "worldRaidState", "simulationState",
+      "isRivalDemonLord"
+    ]) delete record[key];
+    return record;
+  }
+
+  function demotedFormerVassalUnit(vassal, proxy, victorId, groupId, defaultTerritoryId) {
+    const source = { ...clone(vassal || {}), ...clone(proxy || {}) };
+    const vassalId = id(vassal?.id || proxy?.vassalId || proxy?.id);
+    const unitId = id(proxy?.id || ("vassal-unit-" + vassalId));
+    const terminal = ["dead", "defeated", "captured", "released", "absorbed", "inactive"];
+    const sourceStatus = id(proxy?.status || (vassal?.status === "loyal" ? "active" : vassal?.status || "active")).toLowerCase();
+    const status = terminal.includes(sourceStatus) ? sourceStatus :
+      (sourceStatus === "injured" ? "active" : "active");
+    const unit = {
+      ...source,
+      id: unitId,
+      name: String(vassal?.name || proxy?.name || "Former Vassal"),
+      race: String(vassal?.race || proxy?.race || "human"),
+      rank: String(proxy?.rank || vassal?.rank || "F"),
+      overallRank: String(proxy?.overallRank || vassal?.overallRank || vassal?.rank || "F"),
+      unitKey: String(proxy?.unitKey || vassal?.unitKey || ("vassal:" + vassalId)),
+      count: 1,
+      maxStack: 1,
+      status,
+      ownerDemonLordId: id(victorId),
+      territoryId: id(proxy?.territoryId || proxy?.stationTerritoryId || vassal?.stationTerritoryId || defaultTerritoryId),
+      territoryGroupId: id(groupId),
+      stackRootId: unitId,
+      stackGroupId: unitId,
+      xpProgressionType: "alliedStack",
+      isVassal: false,
+      vassal: false
+    };
+    for (const key of [
+      "vassalId", "vassalLeaderId", "attachedVassalId", "stackUnitId", "stackLeader",
+      "leadsStack", "isTerritoryOverseer", "stationTerritoryId", "assignedTerritoryId",
+      "intelMissionId", "expeditionId",
+      "vassalizedById", "_raidMemberType", "sourceDemonLordId", "surrenderOfferId"
+    ]) delete unit[key];
+    if (sourceStatus === "dead" || sourceStatus === "captured" || sourceStatus === "released") {
+      unit.hp = 0;
+    }
+    return unit;
+  }
+
+  function canAcceptDemonLordSurrender(victor, surrenderingLord, options = {}) {
+    if (!victor?.id || !surrenderingLord?.id || id(victor.id) === id(surrenderingLord.id)) return false;
+    if (id(victor.status || "active") !== "active" || id(surrenderingLord.status || "active") !== "active") return false;
+    const territories = [...new Set(list(surrenderingLord.territoryIds || [surrenderingLord.homeTerritoryId]).map(id).filter(Boolean))];
+    if (!territories.length || integer(victor.level, 1) < TERRITORY_GROUP_LEVEL) return false;
+    const { race } = surrenderedDemonLordRace(surrenderingLord);
+    if (!race || race === "demon_lord" || race === "unassigned") return false;
+    const groupId = id(options.groupId || ("surrender-" + id(surrenderingLord.id)));
+    const candidate = clone(victor);
+    candidate.vassals = list(candidate.vassals);
+    const proposed = surrenderedLordVassalRecord(surrenderingLord, victor, groupId, territories[0], options.offerId || "preflight");
+    if (candidate.vassals.some(vassal => id(vassal?.id) === id(proposed.id))) return false;
+    candidate.vassals.push(proposed);
+    return canRetainDividedTerritories(candidate, territories, {
+      vassalId: id(proposed.id), groupId, day: options.day
+    });
+  }
+
+  function resolveDemonLordSurrender(world, options = {}) {
+    const surrenderingLord = options.surrenderingLord;
+    const victor = options.receivingDemonLord;
+    if (!surrenderingLord?.id || !victor?.id) throw new Error("Both Demon Lord records are required for surrender settlement.");
+    const offerId = id(options.offerId);
+    if (!offerId) throw new Error("A stable surrender offer ID is required.");
+    const territories = [...new Set(list(surrenderingLord.territoryIds || [surrenderingLord.homeTerritoryId]).map(id).filter(Boolean))];
+    const groupId = id(options.groupId || ("surrender-" + id(surrenderingLord.id)));
+    const firstTerritory = territories[0];
+    const awardedIds = list(victor.surrenderAPBonusOfferIds).map(id);
+    if (awardedIds.includes(offerId)) {
+      throw new Error("This surrender offer has already been settled.");
+    }
+    if (!canAcceptDemonLordSurrender(victor, surrenderingLord, { ...options, groupId })) {
+      throw new Error("Surrender acceptance requires level 5, an eligible new overseer, and another living Vassal stationed in the main group.");
+    }
+
+    const newVassal = surrenderedLordVassalRecord(surrenderingLord, victor, groupId, firstTerritory, offerId);
+    const sourceVassals = list(surrenderingLord.vassals).map(clone);
+    const sourceStacks = list(surrenderingLord.armies?.stacks).map(clone);
+    const sourceMembers = list(surrenderingLord.members).map(clone);
+    const proxyFor = vassal => sourceStacks.find(unit =>
+      id(unit?.vassalId) === id(vassal.id) || id(unit?.id) === ("vassal-unit-" + id(vassal.id))
+    ) || sourceMembers.find(member =>
+      id(member?.vassalId || member?.id) === id(vassal.id) &&
+      (member?._raidMemberType === "vassal" || member?.isVassal === true || member?.vassal === true)
+    ) || null;
+
+    const inheritedUnitsById = new Map();
+    const vassalProxyIds = new Set(sourceVassals.map(vassal => id(proxyFor(vassal)?.id)).filter(Boolean));
+    for (const source of [...sourceStacks, ...sourceMembers.filter(member => member?._raidMemberType === "unit")]) {
+      if (!source?.id || source._raidMemberType === "demon_lord" || source.isDemonLord === true) continue;
+      if (source.vassalId || source.isVassal === true || source.vassal === true || vassalProxyIds.has(id(source.id))) continue;
+      const status = id(source.status || "active").toLowerCase();
+      if (["dead", "defeated", "captured", "absorbed", "released", "inactive", "destroyed"].includes(status) ||
+          Number(source.hp ?? 1) <= 0 || Number(source.count ?? 1) <= 0) continue;
+      const unit = {
+        ...clone(source),
+        ownerDemonLordId: id(victor.id),
+        territoryId: territories.includes(id(source.territoryId || source.stationTerritoryId || source.homeTerritoryId))
+          ? id(source.territoryId || source.stationTerritoryId || source.homeTerritoryId) : firstTerritory,
+        territoryGroupId: groupId,
+        status: "active"
+      };
+      delete unit._raidMemberType;
+      inheritedUnitsById.set(id(unit.id), unit);
+    }
+
+    for (const vassal of sourceVassals) {
+      if (!vassal?.id) continue;
+      const proxy = proxyFor(vassal);
+      const unit = demotedFormerVassalUnit(vassal, proxy, victor.id, groupId, firstTerritory);
+      if (inheritedUnitsById.has(id(unit.id))) continue;
+      inheritedUnitsById.set(id(unit.id), unit);
+    }
+    const formerVassalIds = new Set(sourceVassals.map(vassal => id(vassal?.id)).filter(Boolean));
+    for (const unit of inheritedUnitsById.values()) {
+      unit.territoryId = territories.includes(id(unit.territoryId)) ? id(unit.territoryId) : firstTerritory;
+      unit.territoryGroupId = groupId;
+      // Attached stacks become independent regular units when their former
+      // Vassal leader is demoted. Never leave links to the old Vassal record.
+      if (formerVassalIds.has(id(unit.vassalLeaderId))) delete unit.vassalLeaderId;
+      if (formerVassalIds.has(id(unit.attachedVassalId))) delete unit.attachedVassalId;
+      if (formerVassalIds.has(id(unit.vassalId))) delete unit.vassalId;
+      if (Array.isArray(unit.vassalIds)) unit.vassalIds = unit.vassalIds.filter(value => !formerVassalIds.has(id(value)));
+      unit.isVassal = false;
+      unit.vassal = false;
+    }
+    const inheritedUnits = [...inheritedUnitsById.values()];
+    const dungeonLayouts = {
+      ...object(options.dungeonLayouts),
+      ...Object.assign({}, ...list(surrenderingLord.territoryGroups).map(group => object(group?.dungeonLayouts)))
+    };
+
+    // All validation has completed before the first ownership mutation.
+    victor.vassals = list(victor.vassals);
+    victor.vassals.push(newVassal);
+    if (Array.isArray(victor.vassalIds) || String(victor.id) === "player") {
+      victor.vassalIds = [...new Set([...list(victor.vassalIds).map(id), id(newVassal.id)])];
+    }
+    const group = retainDividedTerritories(victor, territories, {
+      vassalId: newVassal.id, groupId, dungeonLayouts, inheritedUnits, day: options.day
+    });
+
+    victor.surrenderAPBonus = Math.max(0, integer(victor.surrenderAPBonus, 0)) + 100;
+    victor.surrenderAPBonusOfferIds = [...awardedIds, offerId];
+    // Rival records store strategic AP in an object. The player uses a numeric
+    // current-AP field, so never replace player.ap with an object.
+    if (String(victor.id) !== "player") {
+      victor.ap = victor.ap && typeof victor.ap === "object" ? victor.ap : {};
+      victor.ap.surrenderBonus = Math.max(0, integer(victor.ap.surrenderBonus, 0)) + 100;
+      victor.ap.surrenderBonusOfferIds = [...list(victor.ap.surrenderBonusOfferIds).map(id), offerId];
+    } else {
+      victor.apMax = Math.max(1, integer(victor.apMax, 100) + 100);
+    }
+
+    const ownerId = id(options.victorCountryId || victor.countryId || victor.id);
+    const ownership = world?.countries?.territoryCountry;
+    world.owners = object(world.owners);
+    world.territoryDemonLordOwners = object(world.territoryDemonLordOwners);
+    for (const territoryId of territories) {
+      if (ownership) setTerritoryCountryOwner(world, territoryId, ownerId, "chaos", options.registry);
+      world.owners[territoryId] = "chaos";
+      world.territoryDemonLordOwners[territoryId] = id(victor.id);
+    }
+
+    victor.members = list(victor.members);
+    const existingMemberIds = new Set(victor.members.map(member => id(member?.id)));
+    if (!existingMemberIds.has(id(newVassal.id))) {
+      victor.members.push({ ...clone(newVassal), id: id(newVassal.id), _raidMemberType: "vassal", isVassal: true });
+    }
+    for (const unit of inheritedUnits) {
+      if (!existingMemberIds.has(id(unit.id))) victor.members.push({ ...clone(unit), _raidMemberType: "unit", isVassal: false, vassal: false });
+    }
+
+    for (const site of list(options.dungeonSites)) {
+      if (!territories.includes(id(site?.tileId)) || id(site?.ownerDemonLordId) !== id(surrenderingLord.id)) continue;
+      site.ownerDemonLordId = id(victor.id);
+      site.ownerFaction = "chaos";
+      site.territoryGroupId = groupId;
+      site.groupOverseerVassalId = id(newVassal.id);
+    }
+
+    surrenderingLord.status = "vassalized";
+    surrenderingLord.vassalizedById = id(victor.id);
+    surrenderingLord.surrenderOfferId = offerId;
+    surrenderingLord.territoryIds = [];
+    surrenderingLord.territoryCount = 0;
+    surrenderingLord.tileId = "";
+    surrenderingLord.homeTerritoryId = "";
+    surrenderingLord.currentExpeditionId = null;
+    surrenderingLord.vassalIds = [];
+    surrenderingLord.members = [];
+    surrenderingLord.vassals = [];
+    surrenderingLord.units = [];
+    surrenderingLord.territoryGroups = [];
+    surrenderingLord.territoryGroupsUnlocked = false;
+    surrenderingLord.armies = surrenderingLord.armies && typeof surrenderingLord.armies === "object" ? surrenderingLord.armies : {};
+    surrenderingLord.armies.stacks = [];
+    surrenderingLord.prisoners = [];
+    surrenderingLord.prisonerHistory = [];
+    return {
+      surrenderedLordId: id(surrenderingLord.id),
+      victorId: id(victor.id),
+      vassal: clone(newVassal),
+      transferredTerritories: territories,
+      inheritedUnits: clone(inheritedUnits),
+      group: clone(group),
+      maximumAPBonus: 100
+    };
   }
 
   function resolveDemonLordDefeat(world, options = {}) {
@@ -1543,13 +1866,14 @@
     isWarActive, sideForParticipant, isWarOpponent, isProtectedFromOutside, isBilateralTruced, canAttack,
     canRegenerateAP, countDeployedWarParties, canDeployWarParty, registerWarParty,
     addCoalitionCountry, addWarMetrics, whitePeaceAcceptanceScore, offerWhitePeace,
-    respondWhitePeace, transferPeaceGold, transferPeaceIntelligence, transferPeaceParty, validatePeaceConcessions, applyPeaceConcessions,
+    respondWhitePeace, transferPeaceGold, transferPeaceCurrency, transferPeaceIntelligence, transferPeaceParty, validatePeaceConcessions, applyPeaceConcessions,
     calculateWarSideStrength, resolveHumanHumanWar, resolveUrbanAssault,
     recordTerritoryChange, applyTerritorySettlement, setTerritoryCountryOwner, isTerritoryProtected, settleWar, processTurn,
     recordPopulationCasualties, applyOrderHomelandDefense, resolveDemonLordDefeat, ensureTerritoryGroups,
     groupForTerritory, createTerritoryGroup, stationVassal, territoryGroupAPMultiplier,
     effectiveMaximumAP, processTerritoryGroups, absorbTerritories,
     retainDividedTerritories, canRetainDividedTerritories, evaluateTerritoryDivision,
+    canAcceptDemonLordSurrender, resolveDemonLordSurrender,
     evaluateTerritoryGroupRetention, consolidateTerritoryGroup, commandTerritoryGroups,
     resolveTerritoryCoreDestruction, canTargetParticipant
   });
