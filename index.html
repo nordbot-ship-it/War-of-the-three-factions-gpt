@@ -1111,12 +1111,27 @@ function applyRivalDemonLordDiplomacyDelta(delta){
   for(const [field,value] of Object.entries(update.record))target[field]=rivalJsonClone(value);
  }
  for(const update of delta.countryIntel||[]){
-  const id=String(update.countryId),target=order.countries[id]||(order.countries[id]={countryId:id,reports:[],dossiers:{countries:{},parties:{},dungeons:{},prisoners:{},guilds:{}}});
+  const id=String(update.countryId),target=order.countries[id]||(order.countries[id]={countryId:id,reports:[],dossiers:{countries:{},parties:{},dungeons:{},prisoners:{},guilds:{},demonLords:{}}});
   target.reports=Array.isArray(target.reports)?target.reports:[];
   const seen=new Set(target.reports.map(report=>String(report.id||"")));
   for(const report of update.reports||[])if(report?.id&&!seen.has(String(report.id))){target.reports.unshift(rivalJsonClone(report));seen.add(String(report.id));}
   if(target.reports.length>100)target.reports.length=100;
   target.dossiers=target.dossiers||{};
+  if(update.counterIntelligence&&typeof update.counterIntelligence==="object"){
+   const prior=target.counterIntelligence||{},incoming=rivalJsonClone(update.counterIntelligence),exposures=new Map();
+   for(const exposure of [...(prior.exposures||[]),...(incoming.exposures||[])]){
+    const key=String(exposure.id||exposure.operationId||JSON.stringify(exposure)),old=exposures.get(key);
+    if(!old||Number(exposure.day||0)>=Number(old.day||0))exposures.set(key,rivalJsonClone(exposure));
+   }
+   target.counterIntelligence={...prior,...incoming,exposures:[...exposures.values()].slice(-30),
+    experience:Math.max(Number(prior.experience)||0,Number(incoming.experience)||0),
+    investigationBonus:Math.max(Number(prior.investigationBonus)||0,Number(incoming.investigationBonus)||0),
+    surveillanceBonus:Math.max(Number(prior.surveillanceBonus)||0,Number(incoming.surveillanceBonus)||0),
+    localSecurityBonus:Math.max(Number(prior.localSecurityBonus)||0,Number(incoming.localSecurityBonus)||0),
+    informationProtection:Math.max(Number(prior.informationProtection)||0,Number(incoming.informationProtection)||0),
+    doubleAgentExperience:Math.max(Number(prior.doubleAgentExperience)||0,Number(incoming.doubleAgentExperience)||0),
+    missionsCompleted:Math.max(Number(prior.missionsCompleted)||0,Number(incoming.missionsCompleted)||0)};
+  }
   for(const [bucket,entries] of Object.entries(update.dossiers||{})){
    target.dossiers[bucket]=target.dossiers[bucket]||{};
    for(const [targetId,incoming] of Object.entries(entries||{})){
