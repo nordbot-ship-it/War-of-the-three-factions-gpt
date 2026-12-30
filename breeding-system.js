@@ -378,7 +378,9 @@
    if(!consumeFood(state,food,engine)){
     unit.breedingElapsedTurns=0;unit.pendingOffspringCount=null;result.starved++;continue;
    }
-   const child=engine.summonUnit(state,unit.unitKey,offspring,position,true);
+   const summoned=engine.summonUnit(state,unit.unitKey,offspring,position,true);
+   // summonUnit returns a defensive clone; mutate the authoritative stored stack.
+   const child=(state.units||[]).find(value=>value.id===summoned.id)||summoned;
    child.housingDenId=den.id;child.bredFromUnitId=unit.id;
    child.level=1;child.xp=0;child.skills=[];child.equipment={};
    unit.breedingElapsedTurns=0;unit.pendingOffspringCount=null;result.births+=offspring;result.processed++;
