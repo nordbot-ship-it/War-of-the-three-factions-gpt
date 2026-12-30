@@ -59,3 +59,16 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
   assert.match(devSource, /adventurer-portrait-image/);
   assert.match(worldSource, /dev\.html\?v=named-character-portraits-20261229-1/);
 });
+
+test("dungeon test tab exposes all-named-character raid and level presets", () => {
+  assert.match(devSource, /debugNamedRaid/);
+  assert.match(devSource, /Summon All Named Characters as Hostile Raid/);
+  assert.match(devSource, /debugNamedLevel50/);
+  assert.match(devSource, /debugNamedLevel100/);
+  assert.match(devSource, /debugNamedLevel1/);
+  assert.match(devSource, /getAllNamedTestCharacters/);
+  assert.match(devSource, /registry\.adventurers,registry\.governmentHeads/);
+  assert.match(devSource, /isNamedAdventurer\|\|character\.storyCharacterKey/);
+  assert.match(devSource, /divineWar:true,ignoreDungeonInvaderRestrictions:true/);
+  assert.match(devSource, /A raid uses every named Adventurer in the world registry/);
+});
