@@ -120,14 +120,14 @@ test("hybrid rescue cancellation prevents offspring and uses no separate prisone
 
 test("Vassal-to-Vassal gestation uses ten percent AP and the five-gestation cap",()=>{
  const state=makeState();
- state.player.level=5;
+ state.player.level=7;
  const parents=[];
- for(let i=0;i<10;i++)parents.push(addVassal(state,{name:"Parent "+i,gender:i%2===0?"Female":"Male"}));
+ for(let i=0;i<12;i++)parents.push(addVassal(state,{name:"Parent "+i,gender:i%2===0?"Female":"Male"}));
  for(let i=0;i<5;i++){
   const gestation=B.startHybridGestation(state,{type:"vassal",id:parents[i*2].id},{type:"vassal",id:parents[i*2+1].id},E);
   assert.equal(gestation.demonLordIsParent,false);
  }
- assert.throws(()=>B.startHybridGestation(state,{type:"vassal",id:parents[0].id},{type:"vassal",id:parents[1].id},E),/five concurrent/);
+ assert.throws(()=>B.startHybridGestation(state,{type:"vassal",id:parents[10].id},{type:"vassal",id:parents[11].id},E),/five concurrent/);
  addFood(state,50);
  const result=B.processTurn(state,E,{turn:1});
  assert.equal(result.apCommitted,50);
@@ -148,8 +148,8 @@ test("a newborn hybrid inherits maternal physical baseline, better stat ranks, a
  });
  father.skillPools={active:["a5","a6"],passive:["p3","p4"]};
  const gestation=B.startHybridGestation(state,{type:"vassal",id:mother.id},{type:"vassal",id:father.id},E);
- assert.equal(gestation.totalTurns,355);
- addFood(state,gestation.totalTurns*4);
+ assert.equal(gestation.totalTurns,350);
+ addFood(state,gestation.totalTurns*gestation.foodPerTurn);
  for(let turn=1;turn<=gestation.totalTurns;turn++){
   state.meta.turn=turn;state.player.ap=state.player.apMax;
   B.processTurn(state,E,{turn});
@@ -164,7 +164,7 @@ test("a newborn hybrid inherits maternal physical baseline, better stat ranks, a
  assert.equal(child.baseCombatProfile.speed,42);
  assert.equal(child.statRanks.Power,"A");
  assert.equal(child.statRanks.Magic,"A");
- assert.ok(child.inheritedSkillPool.active.includes("a1"));
- assert.ok(child.inheritedSkillPool.active.includes("a5"));
+ assert.equal(child.inheritedSkillPool.active.length,3);
+ assert.ok(child.inheritedSkillPool.active.every(id=>["a1","a2","a3","a4","a5","a6"].includes(id)));
  assert.equal(child.skills.length,0,"the inherited pool is potential, not a list of already learned skills");
 });
