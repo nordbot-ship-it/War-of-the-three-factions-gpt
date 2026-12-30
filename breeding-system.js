@@ -191,6 +191,7 @@
   return activeGestations(state).some(item=>(item.motherRef?.type===type&&String(item.motherRef.id)===String(id))||(item.fatherRef?.type===type&&String(item.fatherRef.id)===String(id)));
  }
  function startHybridGestation(state,motherReference,fatherReference,engine){
+  if(Number(state.player?.level||1)<3||state.player?.raceChosen!==true||normalizeRace(state.player?.race)==="demon_lord")throw new Error("Choose a qualifying Demon Lord race at level 3 before creating hybrid Vassals.");
   const data=ensureBreedingState(state),mother=resolveHybridParent(state,motherReference,engine),father=resolveHybridParent(state,fatherReference,engine);
   if(mother.type===father.type&&mother.id===father.id)throw new Error("A creature cannot be paired with itself.");
   if(!mother.gender||!father.gender||mother.gender===father.gender)throw new Error("Hybrid parents must be one Male and one Female.");
@@ -455,7 +456,7 @@
   calculateNormalBreedingInterval,rollNormalOffspring,normalBreedingFoodCost,hybridBreedingFoodCost,
   hybridApCommitmentRate,calculateHybridApCommitment,formatHybridRace,
   ensureBreedingState,startHybridGestation,cancelHybridGestation,cancelGestationsForPrisoner,
-  assignToBreedingChamber,assignCreatureHousing,processTurn,isVassalGestating,
+  assignToBreedingChamber,assignCreatureHousing,denHousingUsed,processTurn,isVassalGestating,
   addPrisonerIntelFacts,discoverForcedBreeding,forecastFood,availableFoodCount
  });
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
