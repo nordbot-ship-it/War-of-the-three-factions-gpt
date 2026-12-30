@@ -824,3 +824,16 @@ No save schema or migration change is required; existing story identity and prog
 
 
 The 271-class canonical catalogue remains unchanged. One story-only runtime row is added separately: The Weakest Hunter (F-rank) for Sung Jin-Woo. Long Haochen starts in the existing canonical C-rank `knight` class; no duplicate story-only Knight is registered. Thus the live runtime/test catalogue is 272 rows (271 canonical plus one story-only), while the approved S-rank extension remains exactly 31.
+
+
+---
+
+### Strategic counter-intelligence and misinformation — design handoff (not implemented)
+
+The current engine has the ordinary intelligence foundation described above, but does not yet implement the mature strategic counter-intelligence and misinformation design. The complete handoff for a future implementation is in [COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md](COUNTER_INTELLIGENCE_IMPLEMENTATION_GUIDE.md).
+
+**Opening-period rule:** Human/ORDER countries can continue ordinary Adventurer scouting and investigation of dungeons, Demon Lords, and other normal targets from Day 1. The Day 1–60 restriction applies only to human/ORDER counter-intelligence operations (including country-wide party assignments and anti-Demon-Lord counter-espionage jobs) and human/ORDER misinformation operations. Those unlock on Day 61. Demon Lords may conduct counter-intelligence from Day 1. Ordinary scouting does not automatically reveal that a Demon Lord is conducting covert intelligence operations.
+
+The new system is designed around one opposed five-factor detection roll, five non-progressive detection outcomes, country-wide party-based defensive strength, guild-funded timed jobs, the existing prisoner/Vassal/report lifecycle, and false claims stored in the receiving owner's existing intelligence records. It explicitly excludes per-tile counter-intelligence tracking, progressive exposure histories, and duplicate guild intelligence stores.
+
+**Implementation status:** Specification only. Do not describe these mechanics as implemented until the source code and required tests have been completed on a separate PR branch.
