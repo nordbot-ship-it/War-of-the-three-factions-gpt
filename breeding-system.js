@@ -429,12 +429,26 @@
  function processUrgentRescueAssignments(state,engine){
   const registry=engine?.ensureOrderSystems?.(state)?.namedAdventurers||state.world?.order?.namedAdventurers;
   if(!registry?.countries)return [];
-  const day=Math.max(1,Number(state.meta?.day)||1),assigned=[];
+  const day=Math.max(1,Number(state.meta?.day)||1),turn=Math.max(1,Number(state.meta?.turn)||1),assigned=[];
   const rankOrder=engine?.CHARACTER_STAT_RANKS||["F","E","D","C","B","A","S"];
   const rankScore=value=>Math.max(0,rankOrder.indexOf(String(value||"F").toUpperCase()));
   for(const country of Object.values(registry.countries)){
    const quest=country?.urgentRescueQuest;
-   if(!quest||quest.status!=="pending"||day<Number(quest.autoAssignAfterDay||Infinity))continue;
+   if(!quest)continue;
+   if(quest.status==="assigned"){
+    const party=registry.parties?.[String(quest.assignedPartyId||"")];
+    if(!party||state.combat?.active||quest.lastAutoDispatchAttemptTurn===turn||typeof engine?.startOrderExplorationRaid!=="function")continue;
+    quest.lastAutoDispatchAttemptTurn=turn;
+    try{
+     engine.startOrderExplorationRaid(state,{countryId:country.id,partyId:party.id,objective:"rescue_captive",
+      dungeonRank:quest.requiredRank||"B",distance:0,quest});
+     assigned.push({countryId:country.id,partyId:party.id,questId:quest.id,dispatched:true});
+    }catch(error){
+     quest.lastAutoDispatchError=String(error?.message||error);
+    }
+    continue;
+   }
+   if(quest.status!=="pending"||day<Number(quest.autoAssignAfterDay||Infinity))continue;
    const parties=(country.partyIds||[]).map(id=>registry.parties?.[String(id)]).filter(party=>{
     if(!party||party.status!=="active"||party.intelMissionId||party.raidMissionId||party.worldRaidExpeditionId)return false;
     const members=(party.memberIds||[]).map(id=>registry.adventurers?.[String(id)]).filter(member=>
@@ -452,9 +466,11 @@
    if(!selected)continue;
    quest.assignedPartyId=String(selected.id);quest.assignedDay=day;quest.assignmentType="automatic";
    quest.status="assigned";selected.urgentRescueQuestId=quest.id;
-   assigned.push({countryId:country.id,partyId:selected.id,questId:quest.id});
+   assigned.push({countryId:country.id,partyId:selected.id,questId:quest.id,dispatched:false});
    if(engine?.addEvent)engine.addEvent(state,"intelligence","A high-ranking Adventurer party was automatically assigned to the urgent rescue of "+quest.targetName+".",{countryId:country.id,partyId:selected.id,questId:quest.id});
   }
+  // Assignment and dispatch are separate phases so an existing active battle cannot
+  // block the country's urgent quest. The next safe world turn retries automatically.
   return assigned;
  }
  function processTurn(state,engine,options={}){
