@@ -2670,7 +2670,7 @@ No save-format version, IndexedDB schema/version, cloud-save protocol, destructi
 - DESIGN_DECISIONS.md: updated the durable 7–30 day duration, intelligence-based removal of the generic 1.25 home-court factor, and three-day construction skip rule. Correction commit: 91029540c8d81443340b7238484f8b62f23bb9d3.
 
 **Implementation boundary**
-- This remains documentation/specification work only. Do not modify gameplay source or PR #35 from this log update. The normal source-change proposal and explicit approval gate still applies.
+- This was the original planning-only documentation entry before the user's later explicit approval of source implementation. It is superseded by the implementation entry below; current gameplay work is tracked on `feature/pr35-full-rival-dungeon-lifecycle-20261229`.
 
 
 ---
