@@ -36,28 +36,31 @@
   function applyTestLevel(character, level, options = {}) {
     if (!character || typeof character !== "object") throw new Error("A named character is required.");
     const chosenLevel = Math.max(1, Math.min(100, Math.floor(Number(level) || 1)));
+    const catalogue = options.catalogue || root.GameSkillCatalogue;
+    const skillSystem = options.skillSystem || root.GameSkillSystem;
+    const progression = character.classProgression && typeof character.classProgression === "object"
+      ? character.classProgression : null;
+    const classId = String(progression?.currentClassId || character.classId || "");
+    const initialClass = catalogue?.classes?.[classId] || null;
+    const isPersistentAdventurer = character.isAdventurer === true || character.isNamedAdventurer === true;
+    const canAdvance = !!initialClass && typeof skillSystem?.advance === "function";
+    if (isPersistentAdventurer && !canAdvance) {
+      throw new Error("Named Adventurer " + String(character.name || character.id || "") +
+        " cannot be set to a test level because its current class is missing from the loaded skill catalogue.");
+    }
     character.level = chosenLevel;
     character.characterLevel = chosenLevel;
-
-    const progression = character.classProgression;
-    if (progression && typeof progression === "object") {
-      const catalogue = options.catalogue || root.GameSkillCatalogue;
-      const skillSystem = options.skillSystem || root.GameSkillSystem;
-      const classId = String(progression.currentClassId || character.classId || "");
-      const initialClass = catalogue?.classes?.[classId] || null;
-      if (initialClass && typeof skillSystem?.advance === "function") {
-        skillSystem.advance(character, chosenLevel, catalogue, initialClass);
-      } else {
-        progression.characterLevel = chosenLevel;
-        const specialized = Array.isArray(progression.previousClasses) && progression.previousClasses.length > 0;
-        progression.currentClassLevel = specialized
-          ? Math.max(1, chosenLevel - 50)
-          : Math.min(50, chosenLevel);
-      }
+    if (canAdvance) {
+      skillSystem.advance(character, chosenLevel, catalogue, initialClass);
+    } else if (progression) {
+      progression.characterLevel = chosenLevel;
+      const specialized = Array.isArray(progression.previousClasses) && progression.previousClasses.length > 0;
+      progression.currentClassLevel = specialized
+        ? Math.max(1, chosenLevel - 50)
+        : Math.min(50, chosenLevel);
     }
     return character;
   }
-
   function createRaidSnapshots(registry, level, options = {}) {
     const hasLevelOverride = level !== null && level !== undefined;
     const chosenLevel = hasLevelOverride

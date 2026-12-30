@@ -363,11 +363,13 @@
    relationshipPanel+'</div>';
  }
  function partyFactValue(facts,key){
-  const fact=(facts||[]).find(item=>String(item?.key||"")===key);
-  return fact?.value;
+  const list=Array.isArray(facts)?facts:[];
+  for(let index=list.length-1;index>=0;index--)
+   if(String(list[index]?.key||"")===key)return list[index].value;
+  return undefined;
  }
  function partyMemberFacts(facts){
-  const suffixes="class_rank|identity|race|level|rank|class|stats|equipment|status|morality";
+  const suffixes="class_rank|story_character_key|identity|race|level|rank|class|stats|equipment|status|morality";
   const memberPattern=new RegExp("^member_(.+?)_("+suffixes+")$");
   const grouped=new Map();
   for(const fact of facts||[]){
@@ -379,6 +381,8 @@
   return [...grouped.entries()].map(([id,record])=>{
    const name=String(record.identity||"").trim();
    return {
+    id,
+    storyCharacterKey:String(record.story_character_key||"").trim(),
     name:name===id||isInternalDossierCode(name)?"":name,
     className:String(record.class||"").trim(),
     classRank:String(record.class_rank||"").trim(),
@@ -407,6 +411,8 @@
    const key=member.name.toLocaleLowerCase();
    const existing=byName.get(key)||{};
    byName.set(key,{
+    id:existing.id||member.id,
+    storyCharacterKey:existing.storyCharacterKey||member.storyCharacterKey,
     name:existing.name||member.name,
     className:existing.className||member.className,
     classRank:existing.classRank||member.classRank,
@@ -474,7 +480,13 @@
     const isLeader=member.isLeader;
     const rank=member.classRank?"Class rank "+esc(member.classRank):"Class rank unknown";
     const levelLabel=member.level!==undefined&&member.level!==null&&String(member.level)!==""?"Level "+esc(member.level):"Level unknown";
-    return '<div class="dip-party-member'+(isLeader?' leader':'')+'"><span class="dip-party-portrait" aria-hidden="true">'+(isLeader?'★':'◇')+'</span><span class="dip-party-member-copy"><strong>'+esc(member.name)+'</strong><span class="dip-party-member-rank">'+rank+' · '+levelLabel+'</span><span class="dip-party-member-class">'+esc(member.className||"Class unknown")+'</span></span>'+(isLeader?'<span class="dip-party-leader-badge">Leader</span>':'')+'</div>';
+    const portraitSrc=member.storyCharacterKey
+     ?window.GameNamedCharacterPortraits?.getPortraitPath({storyCharacterKey:member.storyCharacterKey,level:member.level})
+     :null;
+    const portrait=portraitSrc
+     ?'<img class="dip-party-portrait dip-party-portrait-image" src="'+esc(portraitSrc)+'" alt="'+esc(member.name)+' portrait" loading="lazy" decoding="async">'
+     :'<span class="dip-party-portrait" aria-hidden="true">'+(isLeader?'★':'◇')+'</span>';
+    return '<div class="dip-party-member'+(isLeader?' leader':'')+'">'+portrait+'<span class="dip-party-member-copy"><strong>'+esc(member.name)+'</strong><span class="dip-party-member-rank">'+rank+' · '+levelLabel+'</span><span class="dip-party-member-class">'+esc(member.className||"Class unknown")+'</span></span>'+(isLeader?'<span class="dip-party-leader-badge">Leader</span>':'')+'</div>';
    }).join("");
    const leaderLine=leaderName?'<p class="dip-party-leader-line"><strong>Party leader:</strong> '+esc(leaderName)+'</p>':"";
    return '<article class="dip-party-card"><div class="dip-party-card-heading"><div><h3>'+esc(p.name)+'</h3>'+(meta?'<div class="dip-subtitle">'+esc(meta)+'</div>':'')+'<div class="dip-subtitle">Intelligence level '+level+'/5 · '+number(confidence)+'% confidence</div></div></div>'+leaderLine+(memberCards?'<div class="dip-party-member-grid">'+memberCards+'</div>':'<div class="dip-empty">No individual member identities have been confirmed in this dossier.</div>')+'</article>';

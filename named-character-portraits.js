@@ -6,7 +6,7 @@
   "use strict";
 
   const PORTRAIT_DIRECTORY="assets/creatures/named_characters/";
-  const CACHE_VERSION="named-character-portraits-20261229-1";
+  const CACHE_VERSION="named-character-portraits-20261230-2";
   const LEVEL_50=50;
 
   // Keys are the engine's stable storyCharacterKey values, never display names.

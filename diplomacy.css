@@ -98,6 +98,7 @@
 .dip-party-member{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:9px;min-width:0;padding:8px;background:#1b252b;border:1px solid #3a4850;border-radius:8px}
 .dip-party-member.leader{border-color:#8b7449;background:#292821}
 .dip-party-portrait{display:grid;place-items:center;width:36px;height:40px;border:1px solid #6d6657;border-radius:7px;background:linear-gradient(145deg,#514633,#24242b);color:#ead6a8;font-size:18px}
+.dip-party-portrait-image{display:block;width:36px;height:40px;object-fit:cover;border:1px solid #8b7449;border-radius:7px;background:#161b20}
 .dip-party-member-copy{display:grid;gap:3px;min-width:0}
 .dip-party-member-copy strong{overflow-wrap:anywhere;color:#f0e7d4;font-size:12px}
 .dip-party-member-rank,.dip-party-member-class{color:var(--dip-muted);font-size:10px;line-height:1.35}
