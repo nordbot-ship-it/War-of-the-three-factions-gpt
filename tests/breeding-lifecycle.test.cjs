@@ -44,7 +44,7 @@ test("the normal Demon Lord end-turn path advances gestation and deducts maximum
  const result=E.endTurn(state);
  assert.equal(result.turn,beforeTurn+1);
  assert.equal(B.ensureBreedingState(state).gestations.find(g=>g.id===gestation.id).progressTurns,1);
- assert.equal(state.player.ap,80);
+ assert.equal(state.player.ap,90,"two Vassal parents commit ten percent of maximum AP");
  assert.equal(B.availableFoodCount(state,E),0);
 });
 
@@ -82,8 +82,9 @@ test("normal breeding resets its due timer when no Food is available and never b
  let result;
  try{result=B.processTurn(state,E,{turn:1});}finally{Math.random=originalRandom;}
  assert.equal(result.normal.starved,1);
- assert.equal(stack.breedingElapsedTurns,0);
- assert.equal(stack.pendingOffspringCount,null);
+ const storedStack=state.units.find(unit=>unit.id===stack.id);
+ assert.equal(storedStack.breedingElapsedTurns,0);
+ assert.equal(storedStack.pendingOffspringCount,null);
  assert.equal(state.units.filter(unit=>unit.bredFromUnitId===stack.id).length,0);
  addFood(state,3);
  const next=Math.random;Math.random=()=>0;
@@ -95,7 +96,7 @@ test("hybrid parents require opposite genders and the gestation charges the Demo
  const state=makeState();
  const mother=addVassal(state,{name:"Female Parent",gender:"Male"});
  assert.throws(()=>B.startHybridGestation(state,{type:"player",id:"player"},{type:"vassal",id:mother.id},E),/Male and one Female/);
- mother.gender="Female";
+ state.vassals.find(value=>value.id===mother.id).gender="Female";
  state.player.gender="Male";
  const gestation=B.startHybridGestation(state,{type:"vassal",id:mother.id},{type:"player",id:"player"},E);
  assert.equal(gestation.totalTurns,270);
@@ -104,7 +105,7 @@ test("hybrid parents require opposite genders and the gestation charges the Demo
  assert.equal(result.gestationsProgressed,1);
  assert.equal(result.apCommitted,20);
  assert.equal(state.player.ap,80);
- assert.equal(mother.gestationId,gestation.id);
+ assert.equal(state.vassals.find(value=>value.id===mother.id).gestationId,gestation.id);
  assert.throws(()=>E.startDemonLordIntelOperation(state,{vassalId:mother.id,targetType:"world"}),/gestating Vassal/);
  assert.throws(()=>E.releaseVassal(state,mother.id),/hybrid gestation/);
 });
@@ -190,13 +191,13 @@ test("a newborn hybrid inherits maternal physical baseline, better stat ranks, a
   baseCombatProfile:{hp:80,damage:7,speed:42,range:2,size:2,role:"ranged"},
   statRanks:{Power:"C",Body:"C",Magic:"E",Mana:"E",Knowledge:"B"},
  });
- mother.skillPools={active:["a1","a2","a3","a4"],passive:["p1","p2"]};
- mother.skills=[];
+ state.vassals.find(value=>value.id===mother.id).skillPools={active:["a1","a2","a3","a4"],passive:["p1","p2"]};
+ state.vassals.find(value=>value.id===mother.id).skills=[];
  const father=addVassal(state,{name:"Paternal Parent",gender:"Male",race:"vampiric",
   baseCombatProfile:{hp:25,damage:3,speed:12,range:1,size:1,role:"melee"},
   statRanks:{Power:"A",Body:"E",Magic:"A",Mana:"C",Knowledge:"C"}
  });
- father.skillPools={active:["a5","a6"],passive:["p3","p4"]};
+ state.vassals.find(value=>value.id===father.id).skillPools={active:["a5","a6"],passive:["p3","p4"]};
  const gestation=B.startHybridGestation(state,{type:"vassal",id:mother.id},{type:"vassal",id:father.id},E);
  assert.equal(gestation.totalTurns,350);
  addFood(state,gestation.totalTurns*gestation.foodPerTurn);
