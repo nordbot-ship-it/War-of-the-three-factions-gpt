@@ -1,6 +1,6 @@
 ## Current task — Long Haochen uses canonical C-rank Knight; verify protection for all eight story characters (2026-12-29)
 
-**Status:** Implemented on `fix/story-roster-knight-and-protection-coverage-20261229`; PR #57 is open and configured CI validation is pending. The user approved the exact gameplay change set before implementation.
+**Status:** Implemented and validated on `fix/story-roster-knight-and-protection-coverage-20261229`; PR #57 is open. Final PR-head GitHub Actions run [52644744706](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52644744706) passed **677 tests, 0 failed, 0 skipped**. Both JavaScript syntax checks passed.
 **Baseline:** latest `main` at `35093e194068794a9ebea5f5b309b355e96765a2`.
 **Requirements source:** User's explicit correction: Long Haochen should use the existing C-rank Knight, and the separate E-rank story-only Knight should be removed; the full story-character roster must receive first-year autobattle protection.
 
@@ -33,7 +33,7 @@
 - The normal configured test suite, both JavaScript syntax checks, and embedded page-script syntax checks pass.
 - No save format, schema/version, IndexedDB schema/version, cloud-save protocol, or migration changes.
 
-### Proposed implementation scope — awaiting user approval before gameplay edits
+### Approved and implemented change set
 
 - `skill-system.js`: change Long Haochen's starting class metadata from E-rank `story_knight` to C-rank canonical `knight`.
 - `engine.js`: spawn Long Haochen through the canonical `knight` class at C rank.

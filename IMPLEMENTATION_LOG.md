@@ -1,6 +1,6 @@
 ## 2026-12-29 — Correct Long Haochen to canonical Knight and verify protection for all story characters
 
-**Status:** Implemented on branch fix/story-roster-knight-and-protection-coverage-20261229; configured CI validation is pending.
+**Status:** Implemented and CI-validated on branch fix/story-roster-knight-and-protection-coverage-20261229; PR #57 remains open for integration.
 **Baseline:** latest main at 35093e194068794a9ebea5f5b309b355e96765a2.
 **Requirements-first specification:** IMPLEMENTATION_SPEC.md, “Long Haochen uses canonical C-rank Knight; verify protection for all eight story characters”.
 **Approval:** User approved the exact implementation scope before gameplay-source changes.
@@ -25,7 +25,8 @@ No save-format/version, IndexedDB schema/version, cloud-save protocol, migration
 
 ### Validation
 
-- Pending the GitHub Actions run triggered by the pull request. Do not treat earlier PR #55/#56 validation as validation of this correction.
+- Final PR-head GitHub Actions run [52644744706](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52644744706) on source/documentation head `2581e856488fa2c508d72e6b1355230b6bef6326`: **677 passed, 0 failed, 0 skipped**. JavaScript source syntax and embedded dungeon UI script syntax checks both passed.
+- The run includes successful bundled-fallback and remote 272-class catalogue loading, the corrected cache-key assertion, and the all-eight-story-character first-year Wipe protection integration test. The latter verifies survival/escape, HP ceiling, severe injury, death-settlement exclusion, and canonical alive/available roster synchronization.
  
 ---
 
