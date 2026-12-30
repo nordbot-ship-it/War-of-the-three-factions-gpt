@@ -96,6 +96,40 @@ test("a Demon Lord owner records forced-breeding intel in its existing prisoner 
  assert.ok(E.getDiplomacyRelation(state,"original-lord","captor-lord")!==undefined||state.world.diplomacy.fearRelations);
 });
 
+
+test("successful existing prisoner-cell rescue cancels gestation and pays the country's urgent quest reward",()=>{
+ const state=createState(),country=state.world.order.namedAdventurers.countries["test-country"];
+ const cell=E.placeRoom(state,"floor-1","prison_cell",2,0);
+ const prisoner=addCapturedHuman(state);prisoner.cellId=cell.id;
+ const gestation=B.startHybridGestation(state,{type:"prisoner",id:prisoner.id},{type:"player",id:"player"},E);
+ const incident=B.discoverForcedBreeding(state,country.id,prisoner.id,E);
+ const quest=country.urgentRescueQuest;
+ assert.ok(quest);assert.equal(quest.incidentId,incident.id);
+ quest.status="dispatched";quest.assignedPartyId="rescue-party";
+ country.intelTreasury=100000;country.intelSilver=0;country.intelCopper=0;
+ state.player.position={x:9,y:9};
+ state.units=[];
+ state.combat={
+  active:true,turn:1,floorId:"floor-1",log:[],
+  enemies:[{id:"rescue-agent",name:"Rescue Agent",status:"active",hp:20,position:{x:cell.x+1,y:cell.y}}],
+  partyState:{objective:"rescue_captive",rescueCellId:cell.id,rescueProgressTurns:0,
+   primaryPartyId:"rescue-party",raidPartyIds:["rescue-party"],guildId:null,quest}
+ };
+ let result=null;
+ for(let turn=1;turn<=3;turn++){
+  state.meta.turn=turn;state.combat.turn=turn;
+  result=E.processPrisonCellRescue(state);
+ }
+ assert.equal(result.progress,3);
+ assert.equal(result.rescued,1);
+ assert.equal(result.rewardPaid,25000);
+ assert.equal(state.prisoners.length,0);
+ assert.equal(B.ensureBreedingState(state).gestations.find(g=>g.id===gestation.id).status,"cancelled");
+ assert.equal(quest.status,"completed");
+ assert.equal(quest.rewardPaid,25000);
+ assert.equal(B.ensureBreedingState(state).incidents.find(x=>x.id===incident.id).status,"rescued");
+});
+
 test("nonhuman captive discovery does not create the human-country urgent rescue mission",()=>{
  const state=createState(),country=state.world.order.namedAdventurers.countries["test-country"];
  const prisoner={id:"captured-slime",capturedFromId:"slime-target",name:"Captured Slime",status:"prisoner",
