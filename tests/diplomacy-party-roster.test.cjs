@@ -56,28 +56,35 @@ function createWorld() {
 
 function installDiplomacyDocument() {
   const elements = new Map();
-  global.document = {
-    getElementById(id) {
-      if (!elements.has(id)) {
-        elements.set(id, {
-          id,
-          innerHTML: "",
-          textContent: "",
-          value: "",
-          querySelector() { return null; },
-          addEventListener() {},
-          setAttribute() {},
-          focus() {},
-          setSelectionRange() {}
-        });
-      }
-      return elements.get(id);
+  let getElement;
+  const createElement = id => ({
+    id,
+    innerHTML: "",
+    textContent: "",
+    value: "",
+    selectionStart: 0,
+    selectionEnd: 0,
+    querySelector(selector) {
+      const match = String(selector).match(/^#([A-Za-z0-9_-]+)$/);
+      return match ? getElement(match[1]) : null;
+    },
+    addEventListener() {},
+    setAttribute() {},
+    focus() {},
+    setSelectionRange(start, end) {
+      this.selectionStart = start;
+      this.selectionEnd = end;
     }
+  });
+  getElement = id => {
+    if (!elements.has(id)) elements.set(id, createElement(id));
+    return elements.get(id);
   };
+  global.document = { getElementById: getElement };
   return elements;
 }
 
-function renderKnownPartyTab(state, registry) {
+function renderDiplomacyTab(state, registry, tab) {
   const elements = installDiplomacyDocument();
   const countriesForMap = Object.values(registry.countries).map(country => ({
     ...country,
@@ -90,16 +97,20 @@ function renderKnownPartyTab(state, registry) {
     dungeonState: state,
     world: { countries: { countries: countriesForMap } }
   };
-  const content = elements.get("diplomacyContent") || global.document.getElementById("diplomacyContent");
+  const content = elements.get("diplomacyContent");
   window.DiplomacyUI.render();
   content.onclick({
     target: {
       closest(selector) {
-        return selector === "[data-dip-tab]" ? { dataset: { dipTab: "parties" } } : null;
+        return selector === "[data-dip-tab]" ? { dataset: { dipTab: tab } } : null;
       }
     }
   });
-  return content.innerHTML;
+  return { elements, content };
+}
+
+function renderKnownPartyTab(state, registry) {
+  return renderDiplomacyTab(state, registry, "parties").content.innerHTML;
 }
 
 test("Vlad survives spawn, party membership, Give All Intel, and the Diplomacy Known Parties roster", () => {
@@ -160,4 +171,74 @@ test("Known Parties can render ordinary party_members summary facts without expo
   assert.match(html, /Class rank E/);
   assert.match(html, /Level 1/);
   assert.doesNotMatch(html, /party_members|party_identity|member_story-vlad-soara_identity|story-vlad-soara/);
+});
+
+
+test("Known Countries search matches dossier-confirmed country name and origin", () => {
+  const { state, registry } = createWorld();
+  E.debugRevealAllWorldIntel(state);
+  const { elements } = renderDiplomacyTab(state, registry, "countries");
+  const search = elements.get("dipCountrySearch");
+
+  search.value = "russian realm a";
+  search.oninput();
+  let rows = elements.get("diplomacyCountryList").innerHTML;
+  assert.match(rows, /Russian Realm A/);
+  assert.doesNotMatch(rows, /Russian Realm B|Italian Realm/);
+
+  search.value = "italian";
+  search.oninput();
+  rows = elements.get("diplomacyCountryList").innerHTML;
+  assert.match(rows, /Italian Realm/);
+  assert.doesNotMatch(rows, /Russian Realm/);
+});
+
+test("Known Parties search matches party names and identified character names", () => {
+  const { state, registry, party } = createWorld();
+  E.debugRevealAllWorldIntel(state);
+  const { elements, content } = renderDiplomacyTab(state, registry, "parties");
+  const search = elements.get("dipPartySearch");
+
+  search.value = "Vlad Soara";
+  search.oninput();
+  assert.match(content.innerHTML, /Vlad Soara/);
+  assert.ok(content.innerHTML.includes(party.name));
+
+  search.value = "no-known-party-or-character";
+  search.oninput();
+  assert.match(content.innerHTML, /No identified parties or character names match/);
+  assert.doesNotMatch(content.innerHTML, /Vlad Soara/);
+});
+
+test("Demon Lord search matches the identified name and stable rival home tile identifier", () => {
+  const { state, registry } = createWorld();
+  E.debugRevealAllWorldIntel(state);
+  const dossiers = state.world.intelligence.demonLord.dossiers.demonLords;
+  dossiers["rival-demon-lord:T-17"] = {
+    id: "rival-demon-lord:T-17",
+    name: "The Ashen Lord",
+    level: 1,
+    confidence: 100,
+    facts: [{ key: "demon_lord_identity", value: "The Ashen Lord" }]
+  };
+  dossiers["rival-demon-lord:T-29"] = {
+    id: "rival-demon-lord:T-29",
+    name: "The Cinder Lord",
+    level: 1,
+    confidence: 100,
+    facts: [{ key: "demon_lord_identity", value: "The Cinder Lord" }]
+  };
+  const { elements, content } = renderDiplomacyTab(state, registry, "demonlords");
+  const search = elements.get("dipDemonLordSearch");
+
+  search.value = "ashen";
+  search.oninput();
+  assert.match(content.innerHTML, /The Ashen Lord/);
+  assert.doesNotMatch(content.innerHTML, /The Cinder Lord/);
+
+  search.value = "17";
+  search.oninput();
+  assert.match(content.innerHTML, /The Ashen Lord/);
+  assert.match(content.innerHTML, /Tile T-17/);
+  assert.doesNotMatch(content.innerHTML, /The Cinder Lord/);
 });
