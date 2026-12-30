@@ -1912,12 +1912,23 @@
     return site.id==="player-dungeon"||String(site.ownerDemonLordId||"")==="player"||
       (options?.startTerritoryId&&String(site.tileId)===String(options.startTerritoryId));
   }
+  function dungeonAssaultDurationDays(floorCount){
+    const floors=Math.max(1,Math.floor(number(floorCount,1)));
+    return Math.min(30,7+Math.max(0,floors-1));
+  }
+  function isAutonomousDungeonBattle(operation,targetKind,site,options){
+    if(targetKind!=="dungeon"||!site||playerDungeonTarget(site,options))return false;
+    return operation?.operationType==="rival_raid"||
+      ["dungeon_clear","vengeance","dungeon_snipe","rival_attack","war_attack","war_recruitment"].includes(String(operation?.mission||""));
+  }
   function processAutoBattles(world,engineState,state,day,options){
     const registry=registryOf(engineState),completed=[];
-    const pending=Object.values(state.pendingOperations).filter(operation=>operation&&operation.status==="awaiting_tactical_resolution");
+    const pending=Object.values(state.pendingOperations).filter(operation=>operation&&
+      ["awaiting_tactical_resolution","awaiting_assault_completion"].includes(operation.status));
     for(const operation of pending){
-      if(operation.status!=="awaiting_tactical_resolution"||operation.operationType==="migration")continue;
-      if(operation.autoResolveAttemptDay===day)continue;
+      if(!["awaiting_tactical_resolution","awaiting_assault_completion"].includes(operation.status)||operation.operationType==="migration")continue;
+      if(operation.status==="awaiting_assault_completion"&&day<Math.max(1,Math.floor(number(operation.assaultCompletionDay,day+1))))continue;
+      if(operation.status==="awaiting_tactical_resolution"&&operation.autoResolveAttemptDay===day)continue;
       const expedition=world?.expeditions?.parties?.[operation.expeditionId];
       if(!expedition)continue;
       const attacker=operation.operationType==="rival_raid"
@@ -2132,6 +2143,18 @@
         }
       }
       if(targetKind==="player_dungeon")defenderMembers=[];
+      if(operation.status!=="awaiting_assault_completion"&&targetKind==="dungeon"&&site){
+        const existingAssault=Object.values(state.pendingOperations).find(other=>other&&String(other.id)!==String(operation.id)&&
+          String(other.targetSiteId||"")===String(site.id)&&other.status==="awaiting_assault_completion");
+        if(existingAssault){
+          operation.autoResolveAttemptDay=day;
+          operation.waitingForDungeonAssaultOperationId=String(existingAssault.id);
+          operation.autoResolveError="Another expedition is already assaulting this dungeon; this party remains committed until that assault finishes.";
+          appendHistory(state,{day,type:"dungeon_assault_queued",operationId:operation.id,
+            waitingForOperationId:String(existingAssault.id),targetSiteId:String(site.id)});
+          continue;
+        }
+      }
       if(targetKind==="player_party"&&defenderMembers.length<1){
         operation.autoResolveAttemptDay=day;
         operation.autoResolveError="The player raid roster could not be recovered for the interception.";
@@ -2180,7 +2203,8 @@
         defenderActor?.party?.leaderId||defenderActor?.rival?.leaderId||
         (defenderMembers.find(member=>String(member?.id)==="player")?.id)||
         defenderMembers.find(member=>member?.isLeader===true||member?.isDemonLord===true)?.id||site?.guardianId||null;
-      if(typeof options.resolveBattle!=="function"){
+      const resumingDungeonAssault=operation.status==="awaiting_assault_completion";
+      if(!resumingDungeonAssault&&typeof options.resolveBattle!=="function"){
         operation.autoResolveAttemptDay=day;
         operation.autoResolveError="The tactical autoresolve bridge is not connected.";
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
@@ -2188,7 +2212,9 @@
       }
       operation.autoResolveAttemptDay=day;
       let outcome;
-      try{
+      if(resumingDungeonAssault){
+        outcome=clone(operation.pendingBattleOutcome);
+      }else try{
         outcome=options.resolveBattle({
           operation:clone(operation),targetOperation:targetOperation?clone(targetOperation):null,
           targetExpedition:targetExpedition?clone(targetExpedition):null,
@@ -2196,6 +2222,7 @@
           attackerMembers:attacker.members.map(clone),defenderMembers:defenderMembers.map(clone),
           attackerPartyId:attacker.partyId||null,defenderPartyId:defenderActor?.partyId||null,
           attackerParty:attacker.party||attacker.rival||null,defenderParty:defenderActor?.party||defenderActor?.rival||null,
+          attackerDungeonIntel:operation.attackerDungeonIntel||attacker.party?.dungeonIntelligence?.[String(site?.id||"")]||attacker.party?.knownDungeonReports?.[String(site?.id||"")]||null,
           attackerLeaderId,defenderLeaderId,battleTile:battleTile?{id:battleTile.id,terrain:battleTile.terrain}:null,
           battleTileId,terrain:battleTile?.terrain||site?.terrain||"plains",ambushSide:ambushSide||null,
           attackerName:operation.operationType==="rival_raid"?(state.rivalDemonLords.find(item=>item.id===operation.rivalId)?.name||"Rival Demon Lord"):(attacker.party?.name||"Adventurer Party"),
@@ -2216,10 +2243,55 @@
         logEvent(state,engineState,day,"battle_resolve_failed","The world battle power roll could not be completed: "+operation.autoResolveError,{operationId:operation.id,expeditionId:operation.expeditionId});
         continue;
       }
+      if(!resumingDungeonAssault){
+      }
+      if(!resumingDungeonAssault&&isAutonomousDungeonBattle(operation,targetKind,site,options)){
+        const floors=Math.max(1,Math.floor(number(site.floorCount||site.estimatedFloorCount,number(site.ownerDemonLordLevel,1))));
+        const durationDays=dungeonAssaultDurationDays(floors);
+        operation.status="awaiting_assault_completion";
+        operation.pendingBattleOutcome=clone(outcome);
+        operation.assaultStartDay=day;
+        operation.assaultDurationDays=durationDays;
+        operation.assaultCompletionDay=day+durationDays;
+        operation.assaultFloorCount=floors;
+        operation.autoResolveAttemptDay=day;
+        operation.autoResolveError=null;
+        expedition.status="arrived";
+        expedition.missionStatus="assaulting_dungeon";
+        expedition.dungeonAssaultCommitted=true;
+        expedition.dungeonAssaultStartDay=day;
+        expedition.dungeonAssaultCompletionDay=operation.assaultCompletionDay;
+        const assaultParty=operation.partyId?registry?.parties?.[String(operation.partyId)]:null;
+        if(assaultParty){
+          assaultParty.worldRaidStatus="assaulting_dungeon";
+          assaultParty.dungeonAssaultCommitted=true;
+          assaultParty.dungeonAssaultCompletionDay=operation.assaultCompletionDay;
+        }
+        appendHistory(state,{day,type:"dungeon_assault_started",operationId:operation.id,
+          targetSiteId:String(site.id),durationDays,completionDay:operation.assaultCompletionDay,
+          floorCount:floors,battleOutcomeSaved:true});
+        continue;
+      }
       if(!outcome||typeof outcome!=="object"||typeof outcome.success!=="boolean"){
         operation.autoResolveError="The tactical autoresolver returned no valid outcome.";
         appendHistory(state,{day,type:"battle_resolve_failed",operationId:operation.id,error:operation.autoResolveError});
         continue;
+      }
+      if(resumingDungeonAssault){
+        operation.assaultCompletedDay=day;
+        delete operation.pendingBattleOutcome;
+        delete operation.waitingForDungeonAssaultOperationId;
+        expedition.dungeonAssaultCommitted=false;
+        delete expedition.dungeonAssaultStartDay;
+        delete expedition.dungeonAssaultCompletionDay;
+        const assaultParty=operation.partyId?registry?.parties?.[String(operation.partyId)]:null;
+        if(assaultParty){
+          assaultParty.dungeonAssaultCommitted=false;
+          delete assaultParty.dungeonAssaultCompletionDay;
+        }
+        appendHistory(state,{day,type:"dungeon_assault_completed",operationId:operation.id,
+          targetSiteId:String(site?.id||operation.targetSiteId||""),durationDays:operation.assaultDurationDays,
+          battleOutcomeReused:true});
       }
       if(outcome.battleReport)operation.battleReport=clone(outcome.battleReport);
       if(outcome.attackerRoster&&operation.operationType==="rival_raid"){
@@ -4532,7 +4604,7 @@
     rivalAcceptsDemonLordSurrender,
     processVengeanceCampaigns,processHumanHumanWars,processRivalDivineWarDeclarations,processRivalDivineWarCampaigns,processHumanHumanWarDeclarations,declareEligibleVengeanceWars,
     PARTY_REORGANIZATION_INTERVAL_DAYS,processPartyReorganization,
-    objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,
+    objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,dungeonAssaultDurationDays,RIVAL_DUNGEON_DEFENSE_BALANCE,
     countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel,
     markCountryTarget,unmarkCountryTarget,getCountryTargetMarks:(engineState,countryId)=>clone(countryIntelRecord(engineState,countryId)?.targetMarks||[]),
     processGuildWarRecruitmentContracts
