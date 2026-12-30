@@ -1150,135 +1150,6 @@
     const f={id,level:s.dungeon.floors.length+1,name,width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false};
     s.dungeon.floors.push(f);addEvent(s,"dungeon",`${name} constructed for 1,000 AP.`);return clone(f);
   }
-  function createRivalDungeonFloor(level){
-    const cells=[];
-    for(let y=0;y<10;y++)for(let x=0;x<10;x++)
-      cells.push({x,y,type:x===0&&y===0?"entrance":x===9&&y===9?"core":"empty",room:null,unitIds:[],artVariant:randomDungeonArtVariant()});
-    return {id:"rival-floor-"+level,level,name:"Floor "+level,width:10,height:10,cells,
-      entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false};
-  }
-  function rivalDungeonRouteSets(){
-    return [
-      [{x:0,y:0},...Array.from({length:9},(_,i)=>({x:i+1,y:0})),...Array.from({length:9},(_,i)=>({x:9,y:i+1}))],
-      [...Array.from({length:4},(_,i)=>({x:0,y:i+1})),...Array.from({length:9},(_,i)=>({x:i+1,y:4})),...Array.from({length:5},(_,i)=>({x:9,y:i+5}))],
-      [...Array.from({length:4},(_,i)=>({x:i+1,y:0})),...Array.from({length:9},(_,i)=>({x:4,y:i+1})),...Array.from({length:5},(_,i)=>({x:i+5,y:9}))]
-    ];
-  }
-  const RIVAL_DUNGEON_ROOM_BALANCE=Object.freeze({
-    default:["barracks","armory","monster_den","vault","trap_corridor_horizontal"],
-    fighter:["barracks","armory","prison_cell","safe_room","trap_corridor_vertical"],
-    trickster:["trap_corridor_horizontal","trap_corridor_vertical","vault","monster_den","chest"],
-    mastermind:["vault","trap_corridor_horizontal","trap_corridor_vertical","monster_den","prison_cell"],
-    ambusher:["trap_corridor_vertical","monster_den","safe_room","chest","barracks"],
-    mage:["chamber","breeding_chamber","armory","vault","trap_corridor_horizontal"]
-  });
-  const RIVAL_DUNGEON_ROOM_POSITIONS=Object.freeze([
-    {x:2,y:2},{x:4,y:2},{x:6,y:2},{x:2,y:6},{x:6,y:6},{x:7,y:4},{x:4,y:7},{x:2,y:4},{x:7,y:7}
-  ]);
-  function setRivalDungeonFloorRoutes(dungeon){
-    for(const f of dungeon.floors||[])if(!Array.isArray(f.rivalRoutes))f.rivalRoutes=clone(rivalDungeonRouteSets());
-    return dungeon;
-  }
-  function placeRivalDungeonRoomsFromConstructionCredit(s){
-    const player=s?.player,progress=player?.dungeonProgression||{};
-    if(!player?.playerRaidDungeon?.generated||!s?.dungeon)
-      return {built:0,spent:0,remainingCredit:Math.max(0,Number(progress.constructionAPCredit)||0)};
-    const credit=Math.max(0,Number(progress.constructionAPCredit)||0);
-    if(credit<=0)return {built:0,spent:0,remainingCredit:0};
-    const previousAP=Math.max(0,Number(player.ap)||0);
-    const playstyle=String(player.playstyle?.id||"").toLowerCase();
-    const preferred=RIVAL_DUNGEON_ROOM_BALANCE[playstyle]||RIVAL_DUNGEON_ROOM_BALANCE.default;
-    const candidates=[...preferred,...RIVAL_DUNGEON_ROOM_BALANCE.default].filter((key,index,list)=>list.indexOf(key)===index);
-    player.ap=credit;
-    let built=0;
-    for(const f of s.dungeon.floors||[]){
-      for(const roomKey of candidates){
-        const def=ROOM_CATALOG[roomKey];if(!def||player.ap<def.ap||player.dpUsed+def.dp>player.dpCapacity)continue;
-        let placed=false;
-        for(const position of RIVAL_DUNGEON_ROOM_POSITIONS){
-          if(canPlaceRoom(s,f.id,roomKey,position.x,position.y)){
-            try{placeRoom(s,f.id,roomKey,position.x,position.y);built++;placed=true;break;}catch(error){}
-          }
-        }
-        if(placed&&built>=Math.max(1,s.dungeon.floors.length*3))break;
-      }
-      if(built>=Math.max(1,s.dungeon.floors.length*3))break;
-    }
-    const remaining=Math.max(0,Number(player.ap)||0);
-    player.ap=previousAP;
-    progress.constructionAPCredit=remaining;
-    progress.lastConstructionBuildAPSpent=credit-remaining;
-    progress.lastConstructionBuildDay=Math.max(1,Math.floor(Number(s.meta?.day)||1));
-    player.dungeonProgression=progress;
-    player.playerRaidDungeon.layout=clone(s.dungeon);
-    player.playerRaidDungeon.roomCount=s.dungeon.rooms.length;
-    player.playerRaidDungeon.dpUsed=Math.max(0,Number(player.dpUsed)||0);
-    player.playerRaidDungeon.trapCount=s.dungeon.rooms.filter(room=>isActiveDungeonTrap(room)).length;
-    return {built,spent:credit-remaining,remainingCredit:remaining};
-  }
-  function applyRivalDemonLordDungeonConstruction(s,progression=null){
-    if(!s?.player?.playerRaidDungeon?.generated)return {built:0,spent:0,remainingCredit:0};
-    if(progression&&typeof progression==="object")s.player.dungeonProgression=clone(progression);
-    return placeRivalDungeonRoomsFromConstructionCredit(s);
-  }
-  function generateRivalDemonLordRaidDungeon(record,options={}){
-    if(!record?.id)throw new Error("A persistent rival Demon Lord record is required for dungeon generation.");
-    const terrain=String(options.terrain||record.dungeon?.terrain||"plains");
-    const simulation=createRivalDemonLordState(record,{...(options.territory||{}),terrain});
-    const player=simulation.player,progress=player.dungeonProgression||{};
-    const previous=player.playerRaidDungeon?.generated===true?player.playerRaidDungeon:null;
-    const previousLevel=Math.max(0,Math.floor(Number(previous?.generatedThroughLevel)||0));
-    const targetLevel=Math.max(1,Math.floor(Number(record.level)||Number(player.level)||1));
-    if(previous?.layout)simulation.dungeon=clone(previous.layout);
-    if(!Array.isArray(simulation.dungeon.floors)||!simulation.dungeon.floors.length)
-      throw new Error("The current-main dungeon floor template is unavailable.");
-    for(let level=simulation.dungeon.floors.length+1;level<=targetLevel;level++)
-      simulation.dungeon.floors.push(createRivalDungeonFloor(level));
-    setRivalDungeonFloorRoutes(simulation.dungeon);
-    if(!previous){
-      const free=rivalFreeDungeonPositions(simulation,"floor-1");
-      let next=0;
-      for(const unit of simulation.units||[]){
-        if(unit.status!=="active"||unit.hp<=0)continue;
-        const current=unit.position&&unit.floorId==="floor-1"&&
-          !simulation.dungeon.rooms.some(room=>room.floorId==="floor-1"&&room.x===unit.position.x&&room.y===unit.position.y);
-        if(current)continue;
-        const position=free[next++]||free[free.length-1]||{x:1,y:1};
-        unit.floorId="floor-1";unit.position={...position};unit.guardPosition=unit.guardPosition||{...position};
-      }
-    }
-    const progression={
-      ...progress,layoutGenerated:true,constructionSkipsPending:Math.max(0,Number(progress.constructionSkipsPending)||0),
-      constructionSkipsConsumed:Math.max(0,Number(progress.constructionSkipsConsumed)||0),
-      constructionAPCredit:Math.max(0,Number(progress.constructionAPCredit)||0),
-      pendingFloorCount:0,levelsGainedSinceGeneration:0,generatedThroughLevel:targetLevel,
-      floorCount:simulation.dungeon.floors.length,terrain,
-      layoutGeneratedAtDay:Math.max(1,Number(simulation.meta?.day)||1)
-    };
-    player.dungeonProgression=progression;
-    player.playerRaidDungeon={
-      ...(previous||{}),generated:true,layoutId:String(previous?.layoutId||("rival-raid-dungeon:"+record.id)),
-      generatedThroughLevel:targetLevel,floorCount:simulation.dungeon.floors.length,terrain,
-      layout:clone(simulation.dungeon),roomCount:simulation.dungeon.rooms.length,
-      dpUsed:Math.max(0,Number(player.dpUsed)||0),trapCount:simulation.dungeon.rooms.filter(room=>isActiveDungeonTrap(room)).length,
-      createdAtDay:previous?.createdAtDay||Math.max(1,Number(simulation.meta?.day)||1)
-    };
-    const construction=placeRivalDungeonRoomsFromConstructionCredit(simulation);
-    player.playerRaidDungeon.generatedThroughLevel=targetLevel;
-    player.playerRaidDungeon.floorCount=simulation.dungeon.floors.length;
-    player.playerRaidDungeon.layout=clone(simulation.dungeon);
-    player.dungeonProgression=progression;
-    const layout=clone(simulation.dungeon);
-    const trapCount=Math.max(0,Math.floor(layout.rooms.filter(room=>isActiveDungeonTrap(room)).length));
-    const metadata={generated:true,layoutGenerated:true,revision:Math.max(1,Number(record.dungeon?.revision)||0)+1,
-      floorCount:layout.floors.length,estimatedFloorCount:targetLevel,roomCount:layout.rooms.length,
-      trapCount,terrain,constructionSkipsPending:progression.constructionSkipsPending,
-      constructionSkipsConsumed:progression.constructionSkipsConsumed,constructionAPCredit:progression.constructionAPCredit,
-      pendingFloorCount:0,levelsGainedSinceGeneration:0};
-    return {lordId:String(record.id),playerRaidDungeon:clone(player.playerRaidDungeon),dungeon:metadata,
-      layout,construction,defenders:{units:clone(simulation.units||[]),vassals:clone(simulation.vassals||[])},
-      simulationState:save(simulation)};
-  }
   function addCondition(s,key) {
     const def=CONDITION_CATALOG[key];if(!def)throw new Error("Unknown condition. Conditions requiring AI approval must be reviewed before they can be added.");
     if(s.dungeon.conditions.length>=3)throw new Error("The dungeon already has the maximum of three special conditions.");
@@ -1761,13 +1632,6 @@
       throw new Error("No canonical Demon Lord creature profile exists for assigned race "+assignedRace+".");
     const genericDefinition=BASE_CHARACTER_CATALOG.demon_lord;
     if(!genericDefinition)throw new Error("The canonical unselected Demon Lord profile is unavailable.");
-    player.dungeonProgression=clone(record.dungeon||{constructionSkipsPending:1,constructionSkipsConsumed:0,constructionAPCredit:0,pendingFloorCount:0});
-    player.playerRaidDungeon=record.playerRaidDungeon&&typeof record.playerRaidDungeon==="object"?clone(record.playerRaidDungeon):null;
-    if(player.playerRaidDungeon?.generated===true&&player.playerRaidDungeon.layout){
-      s.dungeon=clone(player.playerRaidDungeon.layout);
-      player.dpUsed=(s.dungeon.rooms||[]).reduce((sum,room)=>sum+Math.max(0,Number(room.dp)||0),0)+
-        (s.dungeon.conditions||[]).reduce((sum,condition)=>sum+Math.max(0,Number(condition.dp)||0),0);
-    }
     const resourceBefore=demonLordResourceSnapshot(player);
     player.race="Demon Lord";player.raceChosen=false;
     applyDemonLordCreatureDefinition(player,genericDefinition);
@@ -2242,13 +2106,11 @@
           preferredFor:["intel_broker","mastermind","general"]});
       }
     }
-    return actions.filter(action=>!["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
+    return actions;
   }
   function executeRivalDemonLordAction(s,action){
     if(!s?.player||!action?.type)throw new Error("A rival Demon Lord and a valid action are required.");
     if(s.player.isRivalDemonLord)activateRivalAssignedDemonLordRace(s);
-    if(["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")))
-      throw new Error("Rival Demon Lords cannot construct player-facing dungeon layouts during ordinary strategic turns.");
     const before=Math.max(0,Number(s.player.ap)||0);let result=null;
     if(action.type==="place_room")result=placeRoom(s,action.floorId||"floor-1",action.roomKey,action.x,action.y);
     else if(action.type==="summon_unit")result=summonUnit(s,action.unitKey,action.count,action.position);
@@ -2458,15 +2320,28 @@
   const RANK_INDEX=Object.freeze({F:0,E:1,D:2,C:3,B:4,A:5,S:6,"S+":7,SS:8,SSR:9,SSS:10});
 
   const TRAP_DETECTION_RANK_CHANCES=Object.freeze({F:10,E:20,D:30,C:45,B:65,A:75,S:90,"S+":93,SS:95,SSR:97,SSS:99});
-  const TRAP_KNOWLEDGE_BONUSES=Object.freeze({F:0,E:5,D:10,C:15,B:20,A:25,S:40});
-  const TRAP_DETECTION_CAP=99;
+  const TRAP_STEALTH_SPECIALIST_BONUS=15,TRAP_SCOUT_BONUS=10,TRAP_DETECTION_CAP=99;
   function trapDetectionBonus(unit={}){
-    const stats=unit?.stats||{},ranks=unit?.statRanks||{};
-    const hasKnowledgeRank=ranks.Knowledge!=null||ranks.knowledge!=null||
-      unit?.knowledgeStatRank!=null||unit?.knowledgeRank!=null||
-      stats.KnowledgeRank!=null||typeof stats.Knowledge==="string";
-    const knowledgeRank=hasKnowledgeRank?String(combatStatRank(unit,"knowledge")||"F").toUpperCase().trim():"F";
-    return TRAP_KNOWLEDGE_BONUSES[knowledgeRank]??0;
+    const classIdentity=[unit.className,unit.class_name,unit.characterClass,unit.character_class,unit.class,unit.role,unit.combatClassName]
+      .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
+    const classSpecialist=/\b(rogue|assassin|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(classIdentity);
+    const classScout=/\b(scout|ranger|pathfinder)\b/.test(classIdentity);
+    if(classSpecialist)return TRAP_STEALTH_SPECIALIST_BONUS;
+    const identity=[unit.unitKey,unit.creatureDefinitionId,unit.id,unit.name,unit.species,unit.race,unit.raceFamily,unit.description]
+      .filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
+    const definition=creatureDefinitionById(unit.unitKey||unit.creatureDefinitionId||unit.id)||null;
+    const catalogProfile=unit.playstyle||definition?.playstyle||{};
+    const tactical=catalogProfile.tactical||catalogProfile.party_leadership||{};
+    const stealth=Number(tactical.stealth_preference??tactical.stealthPreference??0);
+    const ambush=Number(tactical.ambush_preference??tactical.ambushPreference??0);
+    const skills=[...(Array.isArray(unit.skillList)?unit.skillList:[]),...(Array.isArray(unit.skills)?unit.skills:[]),
+      ...(Array.isArray(unit.selectedSkills)?unit.selectedSkills:[]),...(Array.isArray(definition?.skillList)?definition.skillList:[])]
+      .map(skill=>typeof skill==="string"?skill:(skill?.name||skill?.id||"")).join(" ").toLowerCase();
+    const catalogStealthy=stealth>=55&&ambush>=55;
+    const identityStealthy=/\b(imp|rat|bat|goblin|kobold|dark elf|assassin|rogue|thief|ninja|shadow|stalker|infiltrator|spy)\b/.test(identity);
+    const skillStealthy=/\b(stealth|shadow|sneak|skulk|fade|mist form|night flight|ambush|backstab|burrow|conceal|concealed|smoke|invisible|vanish|stalker|quickstep|quick step|cloak|hide|bat swarm|elusive)\b/.test(skills);
+    if(catalogStealthy||identityStealthy||skillStealthy)return TRAP_STEALTH_SPECIALIST_BONUS;
+    return classScout||/\b(scout|ranger|pathfinder)\b/.test(identity)||/\bscout\b/.test(skills)?TRAP_SCOUT_BONUS:0;
   }
   function trapDetectionChance(unit={}){
     const rank=String(unit.rank||unit.overallRank||unit.classRank||"F").toUpperCase().trim();
@@ -13693,7 +13568,7 @@ XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,DEMON_LORD_KILL_BASE_X
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,pruneDefaultDiplomacyFear,getDiplomacyRelation,adjustDiplomacyFear,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,CURRENCY_VALUE_COPPER,convertCountryCurrency,convertGuildCurrency,convertWalletCurrency,processCountryEconomy,ensureCountryGuilds,assignPartyToCountryGuild,desiredCountryGuildCount,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,settleGuildDungeonEarnings,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,rightHandItem,leftHandItem,isDualWielding,effectiveHandRating,skillWeaponForHand,skillWeaponAvailable,arbiterAttackAllowed,applyArbiterSkillTerms,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,startUrbanAssault,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,generateRivalDemonLordRaidDungeon,applyRivalDemonLordDungeonConstruction,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,applySkillStatusEffect,applySkillSecondaryEffects,applySSRCombatStart,restoreSSRCombatForms,tickSSRClassCombatEffects,executeClassUltimate,captureShadowFromTarget,summonShadowFromPool,magicStatMultiplier,manaEffectDurationMultiplier,currentStatPartialProgress,statusIncomingDamageMultiplier,recordAdventurerEffectTurns,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
