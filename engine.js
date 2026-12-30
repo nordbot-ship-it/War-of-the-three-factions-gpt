@@ -7908,28 +7908,55 @@ function blockRatingFor(unit,category="melee") {
     return clone(operation);
   }
   function finishMisinformationOperation(s,operation){
+    const v=operation.owner==="demonLord"?(s.vassals||[]).find(item=>item.id===operation.actorId):null;
+    const registry=operation.owner==="order"?ensureOrderSystems(s).namedAdventurers:null;
+    const party=registry?.parties?.[operation.partyId]||null;
+    const detection=operation.owner==="demonLord"
+      ?resolveCounterIntelligenceDetection(s,{attackerType:"demonLord",defenderType:"country",defenderId:operation.recipientId,agent:v,operation:{...operation,method:"informant",ownerFaction:"Chaos"}})
+      :resolveCounterIntelligenceDetection(s,{attackerType:"order",defenderType:"demonLord",agent:party||{},operation:{...operation,method:"infiltration",agentFaction:registry?.countries?.[operation.countryId]?.alignment||registry?.countries?.[operation.countryId]?.faction||"ORDER"},targetSnapshot:{id:s.player?.id||"player",isDemonLord:true,stats:{...(s.player?.stats||{})},statRanks:{...(s.player?.statRanks||{})},level:s.player?.level,rank:s.player?.rank,counterIntelligence:ensureDemonLordCounterIntelligence(s)}});
+    operation.counterIntelResolution=clone(detection);
+    if(detection.outcome==="Network Exposed"){
+      if(v&&v.intelMissionId===operation.id){delete v.intelMissionId;v.fieldLocation={type:"home"};}
+      if(party){party.status="active";delete party.counterIntelMissionId;}
+      for(const memberId of operation.memberIds||[]){const member=registry?.adventurers?.[memberId];if(member)member.availableForAdventure=true;}
+      operation.status="intercepted";operation.completedTurn=s.meta?.turn||1;operation.interceptedTurn=s.meta?.turn||1;
+      addEvent(s,"intelligence","A misinformation operation was intercepted after its network was exposed; no false claim was delivered.",{knowledgeOwner:operation.owner==="demonLord"?"demonLord":"order",countryId:operation.countryId||null,exposureId:detection.exposure?.id||null});
+      return null;
+    }
     const falseClaim={
       key:operation.claimKey,value:operation.claimValue,claimDirection:operation.claimDirection||"weakness",falseClaim:true,
       source:operation.owner==="demonLord"?operation.actorName:operation.partyName,sourceType:"misinformation operation",
-      turn:s.meta?.turn||1,day:s.meta?.day||1,confidence:clamp(Number(operation.confidence)||35,10,65),verified:false
+      turn:s.meta?.turn||1,day:s.meta?.day||1,confidence:clamp(Number(operation.confidence)||35,10,65),verified:false,
+      operationId:operation.id,exposureOutcome:detection.outcome
     };
     const report={type:"misinformation_claim",title:"Unverified military intelligence: "+operation.claimKey.replace(/_/g," "),
       summary:"A source claims: "+operation.claimValue+". This is unverified intelligence and may be deliberately misleading.",
       source:falseClaim.source,sourceType:falseClaim.sourceType,confidence:falseClaim.confidence,verified:false,
       targetType:operation.recipientType==="country"?"country":"demonLord",targetId:operation.recipientId,
-      facts:[falseClaim],claims:[falseClaim],misinformation:true,staleAfterTurns:Math.max(18,operation.durationDays*9)};
+      facts:[falseClaim],claims:[falseClaim],misinformation:true,counterIntelOutcome:detection.outcome,staleAfterTurns:Math.max(18,operation.durationDays*9)};
     let stored;
-    if(operation.recipientType==="country")stored=addOrderIntelReport(s,operation.recipientId,report);
-    else stored=addDemonLordIntelReport(s,report);
-    const v=operation.owner==="demonLord"?(s.vassals||[]).find(item=>item.id===operation.actorId):null;
-    if(v&&v.intelMissionId===operation.id){delete v.intelMissionId;v.fieldLocation={type:"home"};}
-    if(operation.owner==="order"){
-      const registry=ensureOrderSystems(s).namedAdventurers,party=registry.parties[operation.partyId];
-      if(party){party.status="active";delete party.counterIntelMissionId;party.lastMisinformationTurn=s.meta?.turn||1;}
-      for(const memberId of operation.memberIds||[]){const member=registry.adventurers[memberId];if(member)member.availableForAdventure=true;}
+    if(operation.recipientType==="country"){
+      stored=addOrderIntelReport(s,operation.recipientId,report);
+      const owner=ensureOrderIntelCountry(s,operation.recipientId),dossierKey=String(operation.ownerDemonLordId||s.player?.id||"demonLord");
+      owner.dossiers.demonLords=owner.dossiers.demonLords||{};
+      const dossier=owner.dossiers.demonLords[dossierKey]||(owner.dossiers.demonLords[dossierKey]={id:dossierKey,name:operation.ownerDemonLordName||"Unknown Demon Lord",level:0,facts:[]});
+      dossier.facts=Array.isArray(dossier.facts)?dossier.facts:[];
+      if(!dossier.facts.some(fact=>fact.operationId===operation.id)){dossier.facts.push({...falseClaim,targetType:"misinformation"});if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);}
+      dossier.level=Math.max(Number(dossier.level)||0,1);dossier.confidence=falseClaim.confidence;dossier.lastUpdatedTurn=s.meta?.turn||1;
+    }else{
+      stored=addDemonLordIntelReport(s,report);
+      const root=ensureIntelligenceSystems(s),dossierKey=String(operation.countryId||"unknown-country");
+      root.demonLord.dossiers.countries=root.demonLord.dossiers.countries||{};
+      const dossier=root.demonLord.dossiers.countries[dossierKey]||(root.demonLord.dossiers.countries[dossierKey]={id:dossierKey,name:operation.countryName||dossierKey,level:0,facts:[]});
+      dossier.facts=Array.isArray(dossier.facts)?dossier.facts:[];
+      if(!dossier.facts.some(fact=>fact.operationId===operation.id)){dossier.facts.push({...falseClaim,targetType:"misinformation"});if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);}
+      dossier.level=Math.max(Number(dossier.level)||0,1);dossier.confidence=falseClaim.confidence;dossier.lastUpdatedTurn=s.meta?.turn||1;
     }
+    if(v&&v.intelMissionId===operation.id){delete v.intelMissionId;v.fieldLocation={type:"home"};}
+    if(party){party.status="active";delete party.counterIntelMissionId;party.lastMisinformationTurn=s.meta?.turn||1;}
+    for(const memberId of operation.memberIds||[]){const member=registry?.adventurers?.[memberId];if(member)member.availableForAdventure=true;}
     operation.status="returned";operation.completedTurn=s.meta?.turn||1;operation.reportId=stored.id;
-    addEvent(s,"intelligence","A false intelligence claim was planted in the opposing faction's report store as unverified information.",{knowledgeOwner:operation.owner==="demonLord"?"demonLord":"order",countryId:operation.countryId||null,reportId:stored.id});
+    addEvent(s,"intelligence","A false intelligence claim was planted in the opposing faction's report store as unverified information.",{knowledgeOwner:operation.owner==="demonLord"?"demonLord":"order",countryId:operation.countryId||null,reportId:stored.id,counterIntelOutcome:detection.outcome});
     return stored;
   }
   function resolveCounterIntelAgentAction(s,options={}){
