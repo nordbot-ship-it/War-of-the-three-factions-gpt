@@ -90,9 +90,10 @@ function addVassal(state, options = {}) {
   return vassal;
 }
 
-function operationCurrencyBalance(guild, currency) {
-  if (currency === "gold") return Number(guild.treasury) || 0;
-  return Number(guild[currency]) || 0;
+function guildWalletValue(guild) {
+  return (Number(guild.treasury) || 0) * 100000
+    + (Number(guild.silver) || 0) * 1000
+    + (Number(guild.copper) || 0);
 }
 
 function setDemonLordKnowledge(state, rank) {
@@ -151,7 +152,7 @@ test("human counter-intelligence and misinformation are blocked through Day 60 a
   const country = initializeCountry(state);
   const party = selectParty(state, country);
   const guild = state.world.intelligence.order.guilds[party.guildId];
-  const beforeWallet = operationCurrencyBalance(guild, "copper");
+  const beforeWallet = guildWalletValue(guild);
 
   const operation = E.startOrderCounterIntelligenceMission(state, {
     countryId: country.id,
@@ -163,7 +164,7 @@ test("human counter-intelligence and misinformation are blocked through Day 60 a
   assert.equal(operation.status, "active");
   assert.equal(operation.objective, "counter_intelligence");
   assert.equal(party.status, "counter_intel_mission");
-  assert.ok(operationCurrencyBalance(guild, operation.costCurrency) < beforeWallet, "The guild, not the country treasury, funds the operation.");
+  assert.ok(guildWalletValue(guild) < beforeWallet, "The guild, not the country treasury, funds the operation.");
   assert.equal(E.getCountryCounterIntelligenceProfile(state, country.id).activePartyCount, 1);
 
   completeOperation(state, operation);
