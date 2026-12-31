@@ -252,5 +252,17 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
   assert.match(dev, /dungeon-atlas-20261226-1/);
   assert.match(dev, /ensureDungeonAtlasLoaded/);
   assert.match(dev, /atlas could not be loaded/);
+  const summonStart=dev.indexOf("function units(){");
+  const summonEnd=dev.indexOf("\\nfunction unitTrainingPanel",summonStart);
+  assert.ok(summonStart>=0&&summonEnd>summonStart,"the Summon screen renderer is present");
+  const summonSource=dev.slice(summonStart,summonEnd);
+  assert.match(summonSource,/ensureDungeonAtlasLoaded\\(tileSet\\)/,
+    "the Summon screen loads the selected dungeon atlas");
+  assert.match(summonSource,/tileArtStyle\\(f,x,y,r,c,tileSet\\)/,
+    "the Summon grid uses the same atlas tile-art renderer as the Dungeon page");
+  assert.match(summonSource,/data-summon-tile=/,
+    "atlas rendering retains existing tile selection controls");
+  assert.match(dev,/Choose a parent/,
+    "hybrid breeding starts with unselected parent controls");
   assert.match(parent, /dev\.html\?v=[^\"']+/);
 });
