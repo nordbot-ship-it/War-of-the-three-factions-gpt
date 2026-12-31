@@ -420,6 +420,11 @@ test("NPC promotion splits one creature, keeps the stack's proportional HP and p
   assert.equal(savedVassal.level, 12);
   assert.equal(savedVassal.xp, sourceXP);
   assert.equal(savedVassal.xpProgressionType, "alliedStack");
+  assert.equal(savedVassal.xpNext, E.xpThresholdForLevel(13, "alliedStack"));
+  E.grantCharacterXP(savedVassal, 1, { type: "vassal" });
+  assert.equal(savedVassal.level, 12);
+  assert.equal(savedVassal.xpProgressionType, "alliedStack",
+    "future Vassal XP awards preserve the recruited creature's progression curve");
   assert.equal(savedVassal.veterancyRecord.stars, 2);
   assert.equal(proxy.veterancyRecord.stars, 2);
   assert.deepEqual(savedVassal.statInvestment, { Power: 4, Magic: 2 });
