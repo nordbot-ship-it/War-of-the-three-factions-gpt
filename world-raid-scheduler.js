@@ -4712,7 +4712,7 @@
     for(const member of Object.values(registry.governmentHeads||{}))if(member?.id)unique.set(String(member.id),member);
     let recovered=0,skipped=0;
     for(const member of unique.values()){
-      if(String(member.status||"active").toLowerCase()!=="active"||
+      if(!["active","alive","government"].includes(String(member.status||"active").toLowerCase())||
         !Number.isFinite(Number(member.hp))||!Number.isFinite(Number(member.maxHp))||
         Number(member.hp)<=0||Number(member.maxHp)<=0){skipped++;continue;}
       const deployed=(list(member.deployedWorldDays).map(Number).includes(current)||
