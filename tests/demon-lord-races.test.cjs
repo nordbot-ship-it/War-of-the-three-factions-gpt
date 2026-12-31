@@ -247,7 +247,7 @@ test("standard races enforce their attribute requirements and race acceptance ca
   assert.equal(result.race, "oni");
   assert.equal(state.player.raceChosen, true);
   assert.equal(E.effectiveDemonLordStatRank(state.player, "Body"), "B");
-  assert.equal(state.player.maxHp, 210, "the Oni Body bonus should immediately raise maximum HP");
+  assert.equal(state.player.maxHp, 214, "the Oni Body bonus scales race HP and the level-3 Lord receives four additive level HP");
   assert.equal(state.player.maxStamina, 252, "the Oni Body bonus should immediately raise maximum stamina using its Orc species multiplier");
 });
 
@@ -577,6 +577,6 @@ test("Demon Lord HP keeps Body as the base multiplier and adds flat level and Ve
   const loaded=E.load(E.save(state));
   assert.equal(loaded.player.baseMaxHp,Math.round(levelOneMax*1.25+198+100),
     "level 100 adds 198 HP and ten stars add 100 HP after the Body-scaled base");
-  assert.equal(loaded.player.maxHp-loaded.player.hp,20,
-    "save hydration preserves the same absolute missing HP after derived maxima are rebuilt");
+  assert.equal(loaded.player.hp,Math.round(loaded.player.maxHp*(state.player.hp/state.player.maxHp)),
+    "save hydration preserves the existing health-percentage behavior while rebuilding derived maxima");
 });
