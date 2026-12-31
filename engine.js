@@ -924,11 +924,12 @@
     if(!s?.player)throw new Error("No active player Demon Lord exists.");
     const level=Math.floor(Number(requestedLevel));
     if(![1,10].includes(level))throw new Error("The TEST level controls support only level 1 or level 10.");
-    const previousLevel=Math.max(1,Math.floor(Number(s.player.level)||1));
+    const previousLevel=Math.max(1,Math.floor(Number(s.player.level)||1)),resourceBefore=demonLordResourceSnapshot(s.player);
     s.player.level=level;
     s.player.xp=0;
     s.player.xpNext=xpThresholdForLevel(level+1,"demonLord");
     s.player.xpProgressionType="demonLord";
+    refreshDemonLordDerivedResources(s.player,{previous:resourceBefore});
     addEvent(s,"testing","TEST control set Demon Lord level to "+level+".",{fromLevel:previousLevel,toLevel:level});
     return {level,xp:s.player.xp,xpNext:s.player.xpNext,previousLevel};
   }
@@ -978,6 +979,17 @@
     if(character.status)add("status",character.status);
     if(character.morality!==undefined)add("morality",Math.round(Number(character.morality)||0));
     if(character.storyCharacterKey)add("story_character_key",character.storyCharacterKey);
+    const skillSystem=window.GameSkillSystem,catalogue=window.GameSkillCatalogue;
+    if(skillSystem&&catalogue){
+      try{
+        const summarize=skill=>({id:skill.id,name:skill.name,rank:skill.rank||"",kind:skill.kind||"active",
+          description:skill.description||"",actionType:skill.actionType||"",costs:skill.costs?clone(skill.costs):{}});
+        const active=(skillSystem.getUnlockedSkills(character,catalogue)||[]).map(summarize);
+        const passive=(skillSystem.getUnlockedPassives(character,catalogue)||[]).map(summarize);
+        if(active.length)add("active_skills",JSON.stringify(active));
+        if(passive.length)add("passive_skills",JSON.stringify(passive));
+      }catch(error){}
+    }
     return facts;
   }
   function debugRevealAllWorldIntel(s,rivalLordRecords=[]){
@@ -1091,11 +1103,12 @@
   }
   function levelUp(s) {
     const check=checkLevelRequirements(s);if(!check.canLevel)throw new Error(check.reason);
-    const old=s.player.level;s.player.level++;s.player.sp+=5;
+    const resourceBefore=demonLordResourceSnapshot(s.player),old=s.player.level;s.player.level++;s.player.sp+=5;
     if(s.player.level>=5)s.player.territoryGroupsUnlocked=true;
     if(s.player.isRivalDemonLord)activateRivalAssignedDemonLordRace(s);
     s.player.xpProgressionType="demonLord";s.player.xpNext=xpThresholdForLevel(s.player.level+1,"demonLord");
     s.player.apMax+=100;if(Number.isFinite(Number(s.player.baseApMax))){s.player.baseApMax+=100;syncVassalApCapacity(s);}s.player.dpCapacity+=2;
+    refreshDemonLordDerivedResources(s.player,{previous:resourceBefore});
     const floors=s.dungeon.floors.length;
     addEvent(s,"leveling",`Demon Lord level increased to ${s.player.level}. AP capacity increased by 100.`,{from:old,to:s.player.level});
     return {level:s.player.level,spGained:5,apMax:s.player.apMax,dpCapacity:s.player.dpCapacity,unlockedFloor:s.player.level>floors};
@@ -3760,7 +3773,10 @@
   function demonLordMaxHpFor(unit={}) {
     const definition=demonLordCreatureDefinition(unit),base=Number(definition?.baseResources?.hp??definition?.hp)||100;
     const bodyRank=combatStatRank(unit,"body");
-    return Math.max(1,Math.round(base*demonLordStatRankMultiplier(unit,"Body",bodyRank)));
+    const bodyScaledBase=base*demonLordStatRankMultiplier(unit,"Body",bodyRank);
+    const level=Math.max(1,Math.floor(Number(unit?.level)||1));
+    const veterancyStars=Math.max(0,Math.min(10,Math.floor(Number(unit?.veterancyRecord?.stars??unit?.veterancyStars??unit?.veterancyLevel)||0)));
+    return Math.max(1,Math.round(bodyScaledBase+2*(level-1)+10*veterancyStars));
   }
   function demonLordResourceSnapshot(unit={}) {
     return {
@@ -9344,7 +9360,13 @@ function blockRatingFor(unit,category="melee") {
     record.history.push({type:"xp",turn:record.lastUpdatedTurn,label:String(label||"Combat contribution").slice(0,80),xp:Math.round(gain*100)/100,starsGained});
     if(record.history.length>VETERANCY_HISTORY_LIMIT)record.history.splice(0,record.history.length-VETERANCY_HISTORY_LIMIT);
     character.veterancyXP=record.xp;character.veterancyStars=record.stars;character.veterancySP=record.veterancySP;
-    if(starsGained>0)applyVeterancyState(character);
+    if(starsGained>0){
+      applyVeterancyState(character);
+      if(character.id==="player"){
+        const resourceBefore=demonLordResourceSnapshot(character);
+        refreshDemonLordDerivedResources(character,{previous:resourceBefore});
+      }
+    }
     return {awarded:gain,starsGained,totalXP:record.xp,stars:record.stars,veterancySP:record.veterancySP};
   }
   function investVeterancyStat(character,stat,amount=1){

@@ -247,7 +247,7 @@ test("standard races enforce their attribute requirements and race acceptance ca
   assert.equal(result.race, "oni");
   assert.equal(state.player.raceChosen, true);
   assert.equal(E.effectiveDemonLordStatRank(state.player, "Body"), "B");
-  assert.equal(state.player.maxHp, 210, "the Oni Body bonus should immediately raise maximum HP");
+  assert.equal(state.player.maxHp, 214, "the Oni Body bonus scales race HP and the level-3 Lord receives four additive level HP");
   assert.equal(state.player.maxStamina, 252, "the Oni Body bonus should immediately raise maximum stamina using its Orc species multiplier");
 });
 
@@ -546,4 +546,37 @@ test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks"
   assert.ok(!requirements.includes("undisclosed"));
   assert.ok(requirements.indexOf("Player kills:") < requirements.indexOf("knowledgeRank>=3?"), "only XP should be behind the Knowledge gate");
   assert.ok(ui.includes("u.isNamedAdventurer===true||u.isAdventurer===true"), "resource temperament is an adventurer-only control");
+});
+
+test("Demon Lord HP keeps Body as the base multiplier and adds flat level and Veterancy HP",()=>{
+  const state=createState();
+  state.player.hp=80;
+  const levelOneMax=state.player.maxHp;
+  state.player.xp=state.player.xpNext;
+  E.levelUp(state);
+  assert.equal(state.player.level,2);
+  assert.equal(state.player.baseMaxHp,levelOneMax+2,"each level above one adds exactly two base HP");
+  assert.equal(state.player.hp,state.player.maxHp-20,"leveling preserves the absolute missing HP amount");
+
+  state.player.sp=2;
+  E.investDemonLordStat(state,"Body",2);
+  assert.equal(state.player.stats.Body,"D");
+  assert.equal(state.player.baseMaxHp,Math.round(levelOneMax*1.25+2),
+    "Body multiplies the race base HP while the level bonus remains flat");
+  assert.equal(state.player.hp,state.player.maxHp-20,"Body investment preserves absolute missing HP");
+
+  state.player.veterancyRecord={stars:0,xp:70,veterancySP:0,spAwardVersion:2};
+  const beforeStar=state.player.maxHp;
+  E.recordVeterancyEvent(state,state.player,"battle",{won:true,survived:true});
+  assert.equal(state.player.veterancyStars,1);
+  assert.equal(state.player.baseMaxHp,beforeStar+10,"a Veterancy star adds ten flat HP");
+  assert.equal(state.player.hp,state.player.maxHp-20,"Veterancy growth preserves absolute missing HP");
+
+  state.player.level=100;
+  state.player.veterancyRecord.stars=10;
+  const loaded=E.load(E.save(state));
+  assert.equal(loaded.player.baseMaxHp,Math.round(levelOneMax*1.25+198+100),
+    "level 100 adds 198 HP and ten stars add 100 HP after the Body-scaled base");
+  assert.equal(loaded.player.hp,Math.round(loaded.player.maxHp*(state.player.hp/state.player.maxHp)),
+    "save hydration preserves the existing health-percentage behavior while rebuilding derived maxima");
 });

@@ -95,6 +95,8 @@ test("normal breeding resets its due timer when no Food is available and never b
 test("hybrid parents require opposite genders and the gestation charges the Demon Lord's AP pool",()=>{
  const state=makeState();
  const mother=addVassal(state,{name:"Female Parent",gender:"Male"});
+ assert.throws(()=>B.startHybridGestation(state,{type:"player",id:"player"},{type:"demon_lord",id:"player"},E),/paired with itself/,
+  "the same player character must not bypass self-pair validation through a Demon Lord alias");
  assert.throws(()=>B.startHybridGestation(state,{type:"player",id:"player"},{type:"vassal",id:mother.id},E),/Male and one Female/);
  state.vassals.find(value=>value.id===mother.id).gender="Female";
  state.player.gender="Male";

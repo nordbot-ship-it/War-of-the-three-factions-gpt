@@ -111,7 +111,7 @@ test("selecting a Demon Lord race switches to its creature profile for identity,
   assert.equal(state.player.range, definition.range);
   assert.equal(state.player.elementalAffinity, definition.elementalAffinity);
   assert.equal(state.player.baseXP, definition.baseXP);
-  assert.equal(state.player.maxHp, 210, "Oni's Body bonus should be applied to its 100 HP base");
+  assert.equal(state.player.maxHp, 214, "Oni Body scales the 100 HP race base and the level-3 Lord adds four flat HP");
   assert.equal(state.player.maxStamina, 252, "Oni species stamina multiplier and racial Body bonus should be applied to the 100-point base");
   assert.equal(state.player.maxMana, 85, "Oni species mana multiplier should be applied to the 100-point base");
 });

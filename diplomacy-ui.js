@@ -1,7 +1,7 @@
 (function(){
  "use strict";
  const byId=id=>document.getElementById(id);
- let selectedCountryId=null,selectedPartyId=null,activeTab="overview",countrySearchText="",partySearchText="",demonLordSearchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false,preserveCountryOnNextEnter=false,pendingIntelQuote=null,intelTradeDirection="buy",intelTradeCurrency="silver",intelTradeTarget="";
+ let selectedCountryId=null,selectedPartyId=null,selectedPartyMemberId=null,activeTab="overview",countrySearchText="",partySearchText="",demonLordSearchText="",flashMessage="",flashError=false,lastMessage="",actionPending=false,preserveCountryOnNextEnter=false,pendingIntelQuote=null,intelTradeDirection="buy",intelTradeCurrency="silver",intelTradeTarget="";
  const countryOrder=["neutral","chaos","order"];
  const label=value=>String(value??"—").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
  const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -368,8 +368,13 @@
    if(String(list[index]?.key||"")===key)return list[index].value;
   return undefined;
  }
+ function partyFactJson(value){
+  if(value===undefined||value===null||value==="")return null;
+  if(typeof value!=="string")return value;
+  try{return JSON.parse(value)}catch(error){return null}
+ }
  function partyMemberFacts(facts){
-  const suffixes="class_rank|story_character_key|veterancy_stars|identity|race|level|rank|class|stats|equipment|status|morality";
+  const suffixes="class_rank|story_character_key|veterancy_stars|active_skills|passive_skills|identity|race|level|rank|class|stats|equipment|status|morality";
   const memberPattern=new RegExp("^member_(.+?)_("+suffixes+")$");
   const grouped=new Map();
   for(const fact of facts||[]){
@@ -388,6 +393,14 @@
     className:String(record.class||"").trim(),
     classRank:String(record.class_rank||"").trim(),
     level:record.level,
+    race:String(record.race||"").trim(),
+    overallRank:String(record.rank||"").trim(),
+    stats:partyFactJson(record.stats),
+    equipment:partyFactJson(record.equipment),
+    status:String(record.status||"").trim(),
+    morality:record.morality===undefined?null:Number(record.morality),
+    activeSkills:partyFactJson(record.active_skills)||[],
+    passiveSkills:partyFactJson(record.passive_skills)||[],
     veterancyStars
    };
   }).filter(member=>member.name);
@@ -419,6 +432,14 @@
     className:existing.className||member.className,
     classRank:existing.classRank||member.classRank,
     level:existing.level??member.level,
+    race:existing.race||member.race,
+    overallRank:existing.overallRank||member.overallRank,
+    stats:existing.stats||member.stats,
+    equipment:existing.equipment||member.equipment,
+    status:existing.status||member.status,
+    morality:existing.morality??member.morality,
+    activeSkills:existing.activeSkills||member.activeSkills,
+    passiveSkills:existing.passiveSkills||member.passiveSkills,
     veterancyStars:existing.veterancyStars??member.veterancyStars
    });
   }
@@ -496,15 +517,39 @@
   const leaderRank=partyFact("leader_class_rank")||"Unknown",leaderLevel=partyFact("leader_level")||"Unknown",leaderClass=partyFact("leader_class")||leaderValue.split(" · ").slice(1).join(" · ")||"Unknown";
   const members=knownPartyRoster(facts,leaderName==="Unknown"?"":leaderName,{
    className:partyFact("leader_class"),classRank:partyFact("leader_class_rank"),level:partyFact("leader_level"),
+   storyCharacterKey:partyFact("leader_story_character_key"),race:partyFact("leader_race"),overallRank:partyFact("leader_rank"),
+   stats:partyFactJson(partyFact("leader_stats")),equipment:partyFactJson(partyFact("leader_equipment")),
+   status:partyFact("leader_status"),morality:partyFact("leader_morality")===undefined?null:Number(partyFact("leader_morality")),
+   activeSkills:partyFactJson(partyFact("leader_active_skills"))||[],passiveSkills:partyFactJson(partyFact("leader_passive_skills"))||[],
    veterancyStars:partyFact("leader_veterancy_stars")===undefined?null:Number(partyFact("leader_veterancy_stars"))
   });
+  const selectedMember=members.find(member=>member.id&&String(member.id)===String(selectedPartyMemberId))||null;
   const memberTiles=members.map(member=>{
    const stars=member.veterancyStars===undefined||member.veterancyStars===null?null:Math.max(0,Math.min(10,Math.floor(Number(member.veterancyStars)||0)));
    const portraitPath=window.GameNamedCharacterPortraits?.getPortraitPath({storyCharacterKey:member.storyCharacterKey,level:member.level});
    const portrait=portraitPath?'<img class="dip-party-portrait-image" src="'+esc(portraitPath)+'" alt="'+esc(member.name)+' portrait" loading="lazy" decoding="async">':"";
    const starsText=stars===null?"Veterancy unknown":'★'.repeat(stars)+'☆'.repeat(10-stars)+' <span class="dip-member-star-count">'+stars+'/10</span>';
-   return '<article class="dip-party-roster-member">'+portrait+'<div class="dip-party-roster-stars">'+starsText+'</div><strong>'+esc(member.name)+'</strong><span>'+esc(member.classRank||"Unknown")+':'+esc(member.level??"Unknown")+' · '+esc(member.className||"Unknown class")+'</span></article>';
+   const chosen=member.id&&String(member.id)===String(selectedPartyMemberId);
+   const body=portrait+'<div class="dip-party-roster-stars">'+starsText+'</div><strong>'+esc(member.name)+'</strong><span>'+esc(member.classRank||"Unknown")+':'+esc(member.level??"Unknown")+' · '+esc(member.className||"Unknown class")+'</span>';
+   return member.id
+    ?'<button type="button" class="dip-party-roster-member dip-party-roster-member-button '+(chosen?'selected':'')+'" data-dip-party-member="'+esc(member.id)+'" aria-pressed="'+(chosen?'true':'false')+'" aria-label="View details for '+esc(member.name)+'">'+body+'</button>'
+    :'<article class="dip-party-roster-member">'+body+'</article>';
   }).join("");
+  const factRows=record=>record&&typeof record==="object"
+   ?Object.entries(record).filter(([,value])=>value!==undefined&&value!==null&&value!=="").map(([key,value])=>{
+     const display=typeof value==="object"?(value.name||value.displayName||value.weaponType||value.kind||"Recorded"):String(value);
+     return '<div class="dip-member-fact"><span>'+esc(label(key))+'</span><b>'+esc(display)+'</b></div>';
+    }).join("")
+   : "";
+  const skillRows=(skills,kind)=>Array.isArray(skills)&&skills.length
+   ?skills.map(skill=>{
+     const item=typeof skill==="string"?{name:skill}:skill||{},meta=[item.rank,item.kind==="ultimate"?"Ultimate":kind].filter(Boolean).join(" · ");
+     return '<div class="dip-member-skill"><div class="row"><strong>'+esc(item.name||"Unknown skill")+'</strong>'+(meta?'<span>'+esc(meta)+'</span>':"")+'</div>'+(item.description?'<p>'+esc(item.description)+'</p>':"")+'</div>';
+    }).join("")
+   :'<p class="dip-member-undiscovered">No '+esc(kind.toLowerCase())+' skills have been confirmed in this dossier.</p>';
+  const memberDetail=selectedMember
+   ?'<section class="dip-party-member-detail" aria-label="Known Adventurer details"><div class="dip-party-member-detail-heading"><div><div class="dip-registry-eyebrow">Known Adventurer</div><h3>'+esc(selectedMember.name)+'</h3><p>'+esc(selectedMember.overallRank||"Rank unknown")+' · '+esc(selectedMember.classRank||"Class rank unknown")+' · Level '+esc(selectedMember.level??"Unknown")+' · '+esc(selectedMember.className||"Class unknown")+'</p></div><button type="button" class="dip-party-modal-close" data-dip-party-member-close aria-label="Close character details">×</button></div><div class="dip-member-fact-grid">'+factRows({Race:selectedMember.race,Status:selectedMember.status,Morality:selectedMember.morality,Veterancy:selectedMember.veterancyStars===null?"Unknown":selectedMember.veterancyStars+"/10 stars"})+'</div><h4>Attributes</h4>'+(factRows(selectedMember.stats)||'<p class="dip-member-undiscovered">Attributes have not been confirmed in this dossier.</p>')+'<h4>Equipment</h4>'+(factRows(selectedMember.equipment)||'<p class="dip-member-undiscovered">Equipment has not been confirmed in this dossier.</p>')+'<div class="dip-member-skill-grid"><section><h4>Active and Ultimate Skills</h4>'+skillRows(selectedMember.activeSkills,"Active")+'</section><section><h4>Passive Skills</h4>'+skillRows(selectedMember.passiveSkills,"Passive")+'</section></div></section>'
+   :"";
   const partySize=partyFact("party_size");
   const bannerRecord=ctx.registry?.parties?.[party.id]||null;
   const bannerId=String(bannerRecord?.bannerId||"");
@@ -529,7 +574,7 @@
    '<section class="dip-registry-section"><h3>National Registry</h3><div class="dip-registry-stats">'+registryStats+'</div></section>'+
    '<section class="dip-registry-head"><div><h3>Head of Government</h3><strong>'+esc(headName)+'</strong><p>'+esc(headRank)+':'+esc(headLevel)+' · '+esc(headClass)+'</p></div></section>'+
    '<section class="dip-registry-section dip-registry-party"><div class="dip-registry-party-summary"><div class="dip-registry-party-title"><div><div class="dip-registry-eyebrow">Selected Adventurer Party</div><h3>'+esc(party.name)+'</h3><p>Intel Level '+esc(partyIntelLevel||"Unknown")+' · Confidence '+esc(number(partyConfidence))+'%</p><p>Leader: '+esc(leaderName)+' · '+esc(leaderRank)+':'+esc(leaderLevel)+' · '+esc(leaderClass)+'</p></div></div><div class="dip-party-modal-banner-wrap">'+banner+'</div></div><div class="dip-registry-stats">'+detailStats+'</div></section>'+
-   '<section class="dip-registry-section"><h3>Known Party Members</h3><div class="dip-party-roster-grid">'+(memberTiles||'<div class="dip-empty">No individual member details have been confirmed by this dossier yet.</div>')+'</div></section>'+
+   '<section class="dip-registry-section"><h3>Known Party Members</h3><div class="dip-party-roster-grid">'+(memberTiles||'<div class="dip-empty">No individual member details have been confirmed by this dossier yet.</div>')+'</div>'+memberDetail+'</section>'+
   '</section></div>';
  }
  function renderKnownParties(ctx){
@@ -625,9 +670,11 @@
  }
  function bindContent(content){
   content.onclick=event=>{
-   const partyBanner=event.target.closest("[data-dip-party-banner]");if(partyBanner){selectedPartyId=partyBanner.dataset.dipPartyBanner;render();return}
-   const partyBackdrop=event.target.closest("[data-dip-party-backdrop]");if(partyBackdrop&&event.target===partyBackdrop){selectedPartyId=null;render();return}
-   const partyClose=event.target.closest("[data-dip-party-close]");if(partyClose){selectedPartyId=null;render();return}
+   const partyBanner=event.target.closest("[data-dip-party-banner]");if(partyBanner){selectedPartyId=partyBanner.dataset.dipPartyBanner;selectedPartyMemberId=null;render();return}
+   const partyMember=event.target.closest("[data-dip-party-member]");if(partyMember){selectedPartyMemberId=partyMember.dataset.dipPartyMember;render();return}
+   const partyMemberClose=event.target.closest("[data-dip-party-member-close]");if(partyMemberClose){selectedPartyMemberId=null;render();return}
+   const partyBackdrop=event.target.closest("[data-dip-party-backdrop]");if(partyBackdrop&&event.target===partyBackdrop){selectedPartyId=null;selectedPartyMemberId=null;render();return}
+   const partyClose=event.target.closest("[data-dip-party-close]");if(partyClose){selectedPartyId=null;selectedPartyMemberId=null;render();return}
    const info=event.target.closest("[data-dip-info]");if(info){window.openCountryInfo(info.dataset.dipInfo);return}
    const countryButton=event.target.closest("[data-dip-country]");
    if(countryButton){selectedCountryId=countryButton.dataset.dipCountry;activeTab="countries";flashMessage="";render();return}
