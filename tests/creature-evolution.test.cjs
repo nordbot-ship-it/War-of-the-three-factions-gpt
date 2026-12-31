@@ -425,7 +425,13 @@ test("Uncaring Slimes prefer Devour and do not spend turns on support skills", (
   target.position = { x: unit.position.x + 1, y: unit.position.y };
   for (const enemy of state.combat.enemies) if (enemy !== target) enemy.status = "defeated";
   unit.turnBP = 10;
-  E.nextBattleTurn(state);
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0.5;
+    E.nextBattleTurn(state);
+  } finally {
+    Math.random = originalRandom;
+  }
 
   assert.ok(state.combat.log.some(line => line.includes(unit.name + " used Devour")),
     "Devour should be selected when unlocked and prey is in range");
