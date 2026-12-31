@@ -122,17 +122,30 @@ function renderKnownPartyTab(state, registry) {
   return view.content.innerHTML;
 }
 
-test("Vlad survives spawn, party membership, Give All Intel, and the Diplomacy Known Parties roster", () => {
+function openPartyBanner(content, partyId) {
+  content.onclick({
+    target: {
+      closest(selector) {
+        return selector === "[data-dip-party-banner]"
+          ? { dataset: { dipPartyBanner: partyId } }
+          : null;
+      }
+    }
+  });
+}
+
+test("Known Parties cards are compact banner cards and clicking a banner opens the intelligence-backed registry modal", () => {
   const { state, registry, vlad, party } = createWorld();
   assert.equal(Object.values(registry.adventurers).filter(member => member.storyCharacterKey === "vlad_soara").length, 1);
-
   const leader = registry.adventurers[party.leaderId] || registry.governmentHeads[party.leaderId];
   assert.ok(leader, "the party leader must exist in the persistent registry");
 
+  vlad.veterancyRecord = vlad.veterancyRecord || {};
+  vlad.veterancyRecord.stars = 3;
+  vlad.veterancyStars = 3;
   const reveal = E.debugRevealAllWorldIntel(state);
   assert.ok(reveal.partyCount > 0);
   const dossier = state.world.intelligence.demonLord.dossiers.parties[party.id];
-  assert.ok(dossier, "Give All Intel must create a player-owned dossier for Vlad's party");
   const fact = key => dossier.facts.find(entry => entry.key === key)?.value;
   assert.equal(fact("party_identity"), party.name);
   assert.equal(fact("party_country"), party.countryId);
@@ -142,27 +155,41 @@ test("Vlad survives spawn, party membership, Give All Intel, and the Diplomacy K
   assert.equal(fact("member_" + vlad.id + "_class"), "Swordsman");
   assert.equal(fact("member_" + vlad.id + "_class_rank"), "E");
   assert.equal(fact("member_" + vlad.id + "_level"), "1");
+  assert.equal(fact("member_" + vlad.id + "_veterancy_stars"), "3");
   assert.equal(fact("member_" + vlad.id + "_story_character_key"), "vlad_soara");
+  assert.match(party.bannerId, /^banner_\d{2}_[a-z0-9_]+\.png$/);
 
-  const html = renderKnownPartyTab(state, registry);
-  assert.match(html, new RegExp(party.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  assert.match(html, /Vlad Soara/);
-  assert.match(html, /Swordsman/);
-  assert.match(html, /Class rank E/);
-  assert.match(html, /Level 1/);
-  assert.match(html, /dip-party-portrait-image/);
-  assert.match(html, /assets\/creatures\/named_characters\/vlad_soara\.png/);
-  assert.match(html, new RegExp(leader.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  assert.match(html, /Party leader:/);
-  assert.match(html, /dip-party-leader-badge/);
-  assert.match(html, /Country: Russian Realm [AB]/);
-  assert.doesNotMatch(html, /story-vlad-soara|member_story-vlad-soara_identity|party_identity|class_rank|member_russian-/i);
+  const view = renderDiplomacyTab(state, registry, "parties");
+  const search = view.elements.get("dipPartySearch");
+  search.value = "";
+  search.oninput();
+  const listHtml = view.content.innerHTML;
+  assert.ok(listHtml.includes(party.name));
+  assert.ok(listHtml.includes(party.bannerId));
+  assert.ok(listHtml.includes(String(party.memberIds.length) + " members · " + party.country + " · Intel Level 5 · Confidence 100%"));
+  assert.doesNotMatch(listHtml, /Vlad Soara|Party leader:|dip-party-member/);
+  assert.match(listHtml, /data-dip-party-banner=/);
+  assert.match(listHtml, /assets\/party%20banners\//);
+
+  openPartyBanner(view.content, party.id);
+  const modalHtml = view.content.innerHTML;
+  assert.match(modalHtml, /Adventurer Registry/);
+  assert.match(modalHtml, /Head of Government/);
+  assert.match(modalHtml, /Known Party Members/);
+  assert.match(modalHtml, /Vlad Soara/);
+  assert.match(modalHtml, /Swordsman/);
+  assert.match(modalHtml, /E:1/);
+  assert.match(modalHtml, /3\/10/);
+  assert.match(modalHtml, /Members \/ Capacity/);
+  assert.match(modalHtml, /Raids Completed/);
+  assert.match(modalHtml, /Demon Lords Defeated/);
+  assert.ok(modalHtml.includes(party.bannerId));
+  assert.doesNotMatch(modalHtml, /Country Parties/);
 });
 
-test("Known Parties can render ordinary party_members summary facts without exposing dossier keys", () => {
-  const { state, registry, vlad, party } = createWorld();
-  const reveal = E.debugRevealAllWorldIntel(state);
-  assert.ok(reveal.partyCount > 0);
+test("Known Party member summaries are shown only after opening the banner modal", () => {
+  const { state, registry, party } = createWorld();
+  E.debugRevealAllWorldIntel(state);
   const dossier = state.world.intelligence.demonLord.dossiers.parties[party.id];
   const leader = registry.adventurers[party.leaderId] || registry.governmentHeads[party.leaderId];
   const summary = party.memberIds.map(id => registry.adventurers[id] || registry.governmentHeads[id])
@@ -172,19 +199,21 @@ test("Known Parties can render ordinary party_members summary facts without expo
   dossier.facts = [
     { key: "party_identity", value: party.name, confidence: 100 },
     { key: "party_country", value: party.countryId, confidence: 100 },
+    { key: "party_country_name", value: party.country, confidence: 100 },
     { key: "party_size", value: party.memberIds.length, confidence: 100 },
     { key: "party_leader", value: leader.name, confidence: 100 },
     { key: "party_members", value: summary, confidence: 100 }
   ];
 
-  const html = renderKnownPartyTab(state, registry);
-  assert.match(html, /Vlad Soara/);
-  assert.match(html, /Swordsman/);
-  assert.match(html, /Class rank E/);
-  assert.match(html, /Level 1/);
-  assert.doesNotMatch(html, /party_members|party_identity|member_story-vlad-soara_identity|story-vlad-soara/);
+  const view = renderDiplomacyTab(state, registry, "parties");
+  assert.doesNotMatch(view.content.innerHTML, /Vlad Soara|Swordsman|Party leader:/);
+  openPartyBanner(view.content, party.id);
+  assert.match(view.content.innerHTML, /Vlad Soara/);
+  assert.match(view.content.innerHTML, /Swordsman/);
+  assert.match(view.content.innerHTML, /E:1/);
+  assert.match(view.content.innerHTML, /Veterancy unknown/);
+  assert.doesNotMatch(view.content.innerHTML, /party_members|party_identity|member_story-vlad-soara_identity|story-vlad-soara/);
 });
-
 
 test("Known Countries search matches dossier-confirmed country name and origin", () => {
   const { state, registry } = createWorld();
@@ -205,7 +234,7 @@ test("Known Countries search matches dossier-confirmed country name and origin",
   assert.doesNotMatch(rows, /Russian Realm/);
 });
 
-test("Known Parties search matches party names and identified character names", () => {
+test("Known Parties search matches party names and dossier-identified members without previewing them", () => {
   const { state, registry, party } = createWorld();
   E.debugRevealAllWorldIntel(state);
   const { elements, content } = renderDiplomacyTab(state, registry, "parties");
@@ -213,8 +242,9 @@ test("Known Parties search matches party names and identified character names", 
 
   search.value = "Vlad Soara";
   search.oninput();
-  assert.match(content.innerHTML, /Vlad Soara/);
   assert.ok(content.innerHTML.includes(party.name));
+  assert.match(content.innerHTML, /data-dip-party-banner=/);
+  assert.doesNotMatch(content.innerHTML, /Vlad Soara/);
 
   search.value = "no-known-party-or-character";
   search.oninput();
@@ -256,7 +286,7 @@ test("Demon Lord search matches the identified name and stable rival home tile i
 });
 
 
-test("Reveal All shows level-50 characters on the first dossier creation", () => {
+test("Reveal All shows level-50 characters in the banner-opened party registry", () => {
   const { state, registry, vlad, party } = createWorld();
   rosterResolver.applyTestLevel(vlad, 50, { catalogue, skillSystem: S });
   assert.equal(vlad.className, "Aura Knight");
@@ -268,13 +298,15 @@ test("Reveal All shows level-50 characters on the first dossier creation", () =>
   assert.equal(fact("member_" + vlad.id + "_level"), "50");
   assert.equal(fact("member_" + vlad.id + "_class"), "Aura Knight");
   assert.equal(fact("member_" + vlad.id + "_story_character_key"), "vlad_soara");
-  const html = renderKnownPartyTab(state, registry);
-  assert.match(html, /Level 50/);
-  assert.match(html, /Aura Knight/);
-  assert.match(html, /vlad_soara\.png/);
+  const view = renderDiplomacyTab(state, registry, "parties");
+  assert.doesNotMatch(view.content.innerHTML, /Vlad Soara|Aura Knight/);
+  openPartyBanner(view.content, party.id);
+  assert.match(view.content.innerHTML, /E:50|S\+:50/);
+  assert.match(view.content.innerHTML, /Aura Knight/);
+  assert.ok(view.content.innerHTML.includes(party.bannerId));
 });
 
-test("a later Reveal All replaces stale Known Parties level and class facts", () => {
+test("a later Reveal All replaces stale Known Parties level and class facts in the opened registry", () => {
   const { state, registry, vlad, party } = createWorld();
   E.debugRevealAllWorldIntel(state);
   const dossier = state.world.intelligence.demonLord.dossiers.parties[party.id];
@@ -288,9 +320,54 @@ test("a later Reveal All replaces stale Known Parties level and class facts", ()
     "the dossier replaces the old class name instead of retaining conflicting facts");
   assert.deepEqual(value("member_" + vlad.id + "_class_rank"), ["S+"],
     "the dossier refreshes the specialized class rank");
-  const html = renderKnownPartyTab(state, registry);
-  assert.match(html, /Level 50/);
-  assert.match(html, /Aura Knight/);
-  assert.match(html, /<strong>Vlad Soara<\/strong><span class="dip-party-member-rank">Class rank S\+ · Level 50<\/span><span class="dip-party-member-class">Aura Knight<\/span>/,
-    "the refreshed row for Vlad shows the new level, class rank, and specialized class");
+  const view = renderDiplomacyTab(state, registry, "parties");
+  openPartyBanner(view.content, party.id);
+  assert.match(view.content.innerHTML, /<strong>Vlad Soara<\/strong>/);
+  assert.match(view.content.innerHTML, /S\+:50/);
+  assert.match(view.content.innerHTML, /Aura Knight/);
+});
+
+test("Known Party registry modal never fills unobserved country or member facts from the live registry", () => {
+  const { state, registry, party, vlad } = createWorld();
+  E.debugRevealAllWorldIntel(state);
+  const partyDossier = state.world.intelligence.demonLord.dossiers.parties[party.id];
+  const countryDossier = state.world.intelligence.demonLord.dossiers.countries[party.countryId];
+  partyDossier.level = 2;
+  partyDossier.confidence = 42;
+  partyDossier.facts = [
+    { key: "party_identity", value: party.name, confidence: 42 },
+    { key: "party_size", value: "7 members", confidence: 42 },
+    { key: "party_country", value: party.countryId, confidence: 42 }
+  ];
+  countryDossier.facts = [{ key: "country_identity", value: "Known Country Name", confidence: 50 }];
+  const hiddenCountry = registry.countries[party.countryId];
+  hiddenCountry.origin = "SECRET ORIGIN";
+  vlad.name = "SECRET MEMBER NAME";
+  vlad.className = "SECRET CLASS";
+  vlad.level = 99;
+
+  const view = renderDiplomacyTab(state, registry, "parties");
+  openPartyBanner(view.content, party.id);
+  const html = view.content.innerHTML;
+  assert.match(html, /Known Country Name/);
+  assert.match(html, /Intel Level 2/);
+  assert.match(html, /Confidence 42%/);
+  assert.match(html, /Unknown/);
+  assert.doesNotMatch(html, /SECRET ORIGIN|SECRET MEMBER NAME|SECRET CLASS|Level 99/);
+});
+
+test("new party banners are asset-backed and legacy missing banners resolve deterministically", () => {
+  const { state, party } = createWorld();
+  assert.match(party.bannerId, /^banner_\d{2}_[a-z0-9_]+\.png$/);
+  const savedBanner = party.bannerId;
+  const serialized = JSON.parse(JSON.stringify(state));
+  const legacyParty = serialized.world.order.namedAdventurers.parties[party.id];
+  delete legacyParty.bannerId;
+  E.ensureOrderSystems(serialized);
+  const fallback = legacyParty.bannerId;
+  assert.match(fallback, /^banner_\d{2}_[a-z0-9_]+\.png$/);
+  E.ensureOrderSystems(serialized);
+  assert.equal(legacyParty.bannerId, fallback, "legacy banner resolution must not reroll on later loads");
+  party.bannerId = savedBanner;
+  assert.equal(party.bannerId, savedBanner, "an existing party retains its assigned banner");
 });

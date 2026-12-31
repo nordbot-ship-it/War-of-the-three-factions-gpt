@@ -721,3 +721,42 @@ test("foreign Demon Lord cohort turns refresh Veterancy for monster roots, stack
   assert.equal(vassal.veterancyRecord.lastRefreshedTurn, 12);
   assert.equal(proxy.veterancyRecord.stars, 2, "the deployed vassal proxy mirrors its canonical Veterancy state");
 });
+
+
+test("TEST preset sets named Adventurers to ten stars, awards only missing Veterancy SP, and preserves ordinary progression", () => {
+  const state = createState();
+  const hero = makeHero();
+  const ordinary = { level: hero.level, xp: hero.xp, totalXP: hero.totalXP, classLevel: hero.classProgression.currentClassLevel };
+  state.world.order.namedAdventurers = {
+    initialized: true,
+    adventurers: { [hero.id]: hero },
+    governmentHeads: {},
+    countries: {},
+    parties: {},
+    storyCharacters: {}
+  };
+
+  const first = E.debugSetAllNamedCharactersMaxVeterancy(state);
+  assert.equal(first.updated, 1);
+  assert.equal(first.stars, 10);
+  assert.equal(first.spAwarded, 50);
+  assert.equal(first.spInvested + first.spRemaining, 50);
+  assert.equal(hero.veterancyRecord.stars, 10);
+  assert.equal(hero.veterancyRecord.veterancySPAwardedTotal, 50);
+  assert.equal(hero.veterancyStars, 10);
+  assert.equal(hero.veterancyBadge, "★★★★★★★★★★");
+  assert.equal(hero.veterancyRecord.veterancySP, hero.veterancySP);
+  assert.ok(first.spInvested > 0, "the existing class investment policy should auto-invest available Veterancy SP");
+
+  const second = E.debugSetAllNamedCharactersMaxVeterancy(state);
+  assert.equal(second.spAwarded, 0, "repeating the test preset must not award the same SP again");
+  assert.equal(second.spInvested, 0);
+  assert.equal(hero.veterancyRecord.veterancySPAwardedTotal, 50);
+  assert.equal(hero.veterancyRecord.stars, 10);
+  assert.deepEqual({
+    level: hero.level,
+    xp: hero.xp,
+    totalXP: hero.totalXP,
+    classLevel: hero.classProgression.currentClassLevel
+  }, ordinary, "ordinary character level and XP must remain unchanged");
+});

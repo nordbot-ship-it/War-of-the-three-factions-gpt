@@ -1,3 +1,48 @@
+## Current task — Ultimate Skills, Max Veterancy TEST preset, and persistent party banners / compact Known Parties registry (2026-12-30)
+
+**Status:** Implemented and regression-validated on the feature branch; draft PR #71 open for review/testing (not merged).
+**Baseline:** `main` at `75b67b26ffcb3db50fcb6dbf73ef068228ceb877`.
+**Authorization:** User approved the exact scope proposed in this conversation. Keep this work on `feature/ultimate-skills-veterancy-party-registry-20261230`; do not merge without a separate instruction.
+
+### User-specified requirements
+
+1. In Inspect → Skills, add an **Ultimate Skills** section after Active Skills and Passive Skills. Resolve and display only the Ultimate skills already unlocked by the inspected character's `classProgression.unlockedUltimates`, using the existing skill catalogue/system.
+2. Add a TEST control that sets all registered named characters in the same named-character collection used by the Level 1/50/100 presets to **10 Veterancy Stars**. For each character, use the existing Veterancy record, award the normal five Veterancy SP per newly reached star without double-awarding, auto-invest through the existing character/class stat-investment policy, apply the existing Veterancy skill replacements, and synchronize the matching already-loaded active-combat snapshots by exact character ID. Do not change ordinary character level, ordinary XP, class specialization, combat-owned HP/Mana/Stamina/status/equipment or unrelated progression. Non-specialized characters remain on their existing class pool; do not invent a specialization.
+3. Replace Known Parties cards with a compact presentation: bold party name; one metadata line exactly in the form `X members · Country · Intel Level X · Confidence X%`; and the party's banner image. Remove the party-leader line and all member-preview/member-card content from the list cards.
+4. Clicking the banner opens a compact overlay/modal for the selected known party. Use the requested Adventurer Registry / country-and-party detail layout: country origin and registry summary (population, field roster, reserves, party count), country head of government, selected party's leader and party statistics (rank, members/capacity, renown, fame, infamy, guild, raids completed/failed, Demon Lords/Vassals defeated, member losses), its assigned banner art, and member tiles with Veterancy stars, name, class-rank/level and class. Do not include the left-side Country Parties selector box.
+5. Display only facts present in the viewer's existing authoritative intelligence dossiers at their corresponding confidence/level. Unobserved details must remain unknown or omitted; do not read hidden live registry values to fill an intelligence view. The banner itself may be read from the party record because it is presentation metadata, not secret intelligence.
+6. Assign one of the 40 existing party banner assets randomly when a new party is created. Persist the selected `bannerId` on the party record so it remains consistent across saves. For legacy parties without a banner, derive a stable fallback from the party ID and persist it; never re-roll an existing party's banner on load.
+7. Preserve existing save compatibility. Only additive party `bannerId` persistence is in scope; no save schema/version, migration, IndexedDB/cloud-save protocol or destructive conversion changes.
+
+### Planned files
+
+- `dev.html`: Inspect Ultimate Skills section and new named-character Max Veterancy TEST control/handler; refresh its relevant cache key.
+- `engine.js`: shared max-Veterancy debug/test operation using existing Veterancy record, SP award, investment and replacement functions; persistent/stable banner assignment during party creation and initialization; expose only the required API.
+- `named-story-character-roster.js`: exact-ID synchronization of Veterancy progression data to already-loaded active combat snapshots, preserving combat-owned state; bump its cache key where loaded.
+- `diplomacy-ui.js`: simplified Known Parties cards, banner click selection, compact intelligence-backed registry overlay and close behavior.
+- `diplomacy.css`: responsive card/banner/modal presentation.
+- `index.html`: bump relevant diplomacy, stylesheet and Dungeon iframe cache keys.
+- `tests/veterancy.test.cjs`, `tests/dungeon-test-menu.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/diplomacy-party-roster.test.cjs`: cover max-star progression/SP/investment/replacement, no ordinary level/resource changes, TEST wiring, exact-ID active combat sync, intel-bounded party modal, compact cards, and persistent/random-plus-legacy-stable banner assignment.
+- Update existing cache-key assertions in `tests/player-character-creation.test.cjs` and `tests/named-character-portraits.test.cjs` as needed.
+- `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and `DESIGN_DECISIONS.md`: maintain this approved contract, implementation record, and the enduring party-banner persistence decision.
+
+### Acceptance criteria
+
+- Inspect → Skills renders Active, Passive, then Ultimate sections; only unlocked ultimates appear.
+- The TEST preset moves every registered named character to 10 stars, grants only the missing 5-SP-per-star awards, runs the current auto-investment and class-specific Veterancy replacement logic, and does not change ordinary level/XP or combat resources.
+- Active combat Inspect reflects the updated Veterancy/star/skill state immediately for exact-ID matches; same-name/different-ID combatants remain untouched.
+- Known Parties cards contain only the approved party name, metadata line and banner; no leader or member preview rows remain.
+- Clicking a banner opens the compact selected-party overlay and does not expose dossier facts above their existing intelligence level/confidence.
+- New parties receive a random one-of-40 banner; their ID is retained in saves. Existing parties retain an already-saved banner, and legacy party IDs always resolve to the same fallback banner across reloads.
+- Existing saves load without schema migration/version change. Existing intelligence, Veterancy, party generation and combat behavior remains intact.
+- Relevant Node tests and the configured CI suite pass; report any checks not executable in this environment honestly.
+
+### Save impact and non-goals
+
+The only new serialized field is an additive party `bannerId`. No save-version bump, format migration, IndexedDB/cloud protocol change or unrelated save conversion is authorized. Do not merge this branch or open a PR until implementation and tests are ready; merging remains a separate user decision.
+
+---
+
 ## Current task — Synchronize named Adventurer level and Skills inspection with active combat (2026-12-30)
 
 **Status:** Implemented and merged to `main` through PR #69 on 2026-12-31. Merge commit: `a4cae5f206907087b2091170fc6291e4e57d23c2`. Final PR head: `5b2e6c69ec7443fb7740f558883d543fa455bbbf`. PR #70 was closed as an unmerged duplicate.
