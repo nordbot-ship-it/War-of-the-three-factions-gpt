@@ -231,7 +231,7 @@
       ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0,surrenderBonus:0,surrenderBonusOfferIds:[]},
       threat:0,infamy:0,averageIntelLevel:0,intelligence:{knownTargets:[],reports:[]},
       relationships:[],territorialClaims:[],activeExpeditionId:null,cohortId:mainCohort,subCohortId:subCohort,status:"active",
-      scheduler:{lastSimulatedGlobalTurn:0,lastVassalRecruitmentGlobalTurn:0,lastSimulatedDay:0,lastSimulatedSubCohort:null,nextSimulationGlobalTurn:null,pendingEvents:[]}
+      scheduler:{lastSimulatedGlobalTurn:0,lastVassalRecruitmentGlobalTurn:Math.max(0,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3))),lastSimulatedDay:0,lastSimulatedSubCohort:null,nextSimulationGlobalTurn:null,pendingEvents:[]}
     };
   }
   function yieldToEventLoop(){return new Promise(resolve=>setTimeout(resolve,0));}
