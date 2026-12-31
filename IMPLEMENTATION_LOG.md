@@ -3141,7 +3141,7 @@ GitHub Actions run [#52884713842](https://github.com/nordbot-ship-it/War-of-the-
 
 ## 2026-12-30 — Rival Demon Lord autonomous Vassal recruitment
 
-**Status:** Implemented on the feature branch; draft PR #78 is open. CI validation is pending.  
+**Status:** Implemented and validated on the feature branch; PR #78 is open and ready for review (not merged).  
 **Baseline:** main at 30056959905e71470a2436f4abbbe902b427d290.  
 **Branch:** feature/rival-vassal-recruitment-20261230.  
 **PR:** https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/78
@@ -3165,4 +3165,7 @@ GitHub Actions run [#52884713842](https://github.com/nordbot-ship-it/War-of-the-
 
 ### Validation
 
-- GitHub Actions is expected to run the configured tactical-skill suite on the PR. Do not treat the implementation as fully validated until the workflow has completed successfully; update this section with the actual run URL and totals.
+- GitHub Actions run **#52907835309**: [Tactical skill AI checks](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52907835309) — **success** on branch head `989cd84beb53153fa6fbf0ad7ae814b2be4bbcc3`.
+- JavaScript syntax check: **passed**. Dungeon UI script syntax check: **passed**.
+- Full tactical skill AI test suite: **779 passed, 0 failed, 0 skipped**. All rival Vassal recruitment tests passed, including slot rolls/retries, humanoid-first behavior, prisoner recruitment, source progression/save-load, raid roster projection, 54-turn cadence and full-cycle AP consumption.
+- No known recruitment-related test failures remain.
