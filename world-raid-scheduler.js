@@ -4564,6 +4564,158 @@
       }
     }
   }
+
+  function addWorldDayMarker(member,field,day){
+    if(!member||typeof member!=="object")return false;
+    const target=Math.max(1,Math.floor(number(day,1))),values=list(member[field]).map(value=>Math.floor(number(value))).filter(value=>value>0);
+    if(values.includes(target))return false;
+    values.push(target);values.sort((a,b)=>a-b);
+    member[field]=values.slice(-45);
+    return true;
+  }
+  function markCanonicalBattleDay(engineState,state,member,day){
+    if(!member||typeof member!=="object")return 0;
+    const target=Math.max(1,Math.floor(number(day,1))),id=String(member.id||""),vassalId=String(member.vassalId||"");
+    member.lastWorldBattleDay=target;
+    const registry=registryOf(engineState);
+    const human=registry?.adventurers?.[id]||registry?.governmentHeads?.[id];
+    if(human)human.lastWorldBattleDay=target;
+    let updated=human?1:0;
+    const player=engineState?.player;
+    if(id==="player"||member.isDemonLord===true&&String(member.ownerDemonLordId||"")==="player"){
+      if(player){player.lastWorldBattleDay=target;updated++;}
+    }
+    const unit=(engineState?.units||[]).find(item=>String(item.id||"")===id||
+      (vassalId&&String(item.vassalId||"")===vassalId));
+    if(unit){unit.lastWorldBattleDay=target;updated++;}
+    const vassal=(engineState?.vassals||[]).find(item=>String(item.id||"")===vassalId||String(item.id||"")===id);
+    if(vassal){vassal.lastWorldBattleDay=target;updated++;}
+    const ownerId=String(member.ownerDemonLordId||member.demonLordId||"");
+    const rivals=list(state?.rivalDemonLords);
+    const owners=ownerId?rivals.filter(item=>String(item.id)===ownerId):
+      rivals.filter(item=>list(item.members).some(candidate=>String(candidate?.id||"")===id||
+        String(candidate?.vassalId||"")===vassalId));
+    for(const owner of owners){
+      if(String(owner.id)===id)owner.lastWorldBattleDay=target;
+      for(const candidate of list(owner.members))if(String(candidate?.id||"")===id||
+        (vassalId&&String(candidate?.vassalId||"")===vassalId))candidate.lastWorldBattleDay=target;
+      for(const candidate of list(owner.vassals))if(String(candidate?.id||"")===vassalId||String(candidate?.id||"")===id)candidate.lastWorldBattleDay=target;
+      const stacks=list(owner.armies?.stacks);
+      for(const candidate of stacks)if(String(candidate?.id||"")===id||
+        (vassalId&&String(candidate?.vassalId||"")===vassalId))candidate.lastWorldBattleDay=target;
+      updated++;
+    }
+    return updated;
+  }
+  function markBattleRosterDay(engineState,state,roster,day){
+    const unique=new Set();
+    for(const member of list(roster)){
+      const key=String(member?.id||"")+"|"+String(member?.vassalId||"");
+      if(!key||key==="| "||unique.has(key))continue;
+      unique.add(key);markCanonicalBattleDay(engineState,state,member,day);
+    }
+    return unique.size;
+  }
+  function isWorldExpeditionDeployed(expedition){
+    return !!expedition&&["in_transit","encounter","arrived"].includes(String(expedition.status||""))&&
+      String(expedition.missionStatus||"")!=="returned";
+  }
+  function markRivalMemberDeployed(owner,memberId,day){
+    if(!owner||!memberId)return false;
+    const id=String(memberId),target=Math.max(1,Math.floor(number(day,1)));
+    let marked=false;
+    if(String(owner.id||"")===id){marked=addWorldDayMarker(owner,"deployedWorldDays",target)||marked;}
+    for(const member of list(owner.members))if(String(member?.id||"")===id){
+      marked=addWorldDayMarker(member,"deployedWorldDays",target)||marked;
+      if(String(owner.id||"")===id)owner.lastWorldDeploymentDay=target;
+    }
+    for(const member of list(owner.vassals))if(String(member?.id||"")===id)
+      marked=addWorldDayMarker(member,"deployedWorldDays",target)||marked;
+    for(const member of list(owner.armies?.stacks))if(String(member?.id||"")===id)
+      marked=addWorldDayMarker(member,"deployedWorldDays",target)||marked;
+    return marked;
+  }
+  function markWorldDeploymentForDay(world,engineState,state,day){
+    const target=Math.max(1,Math.floor(number(day,1))),registry=registryOf(engineState);
+    const deployedPlayerIds=new Set(),deployedHumanIds=new Set();
+    for(const expedition of Object.values(world?.expeditions?.parties||{})){
+      if(!isWorldExpeditionDeployed(expedition))continue;
+      const ids=(Array.isArray(expedition.memberIds)?expedition.memberIds:
+        (Array.isArray(expedition.membersSnapshot)?expedition.membersSnapshot.map(member=>member?.id):[]))
+        .map(String).filter(Boolean);
+      if(String(expedition.kind||"")==="player"){
+        for(const id of ids)deployedPlayerIds.add(id);
+      }else if(String(expedition.kind||"")==="rival_demon_lord"){
+        const lordId=String(expedition.demonLordId||expedition.partyId||"");
+        const owner=list(state.rivalDemonLords).find(item=>String(item.id)===lordId);
+        for(const id of ids)if(owner)markRivalMemberDeployed(owner,id,target);
+      }else{
+        const party=registry?.parties?.[String(expedition.partyId||"")];
+        for(const id of ids){
+          deployedHumanIds.add(id);
+          const member=registry?.adventurers?.[id]||registry?.governmentHeads?.[id];
+          if(member)addWorldDayMarker(member,"deployedWorldDays",target);
+        }
+        if(party)addWorldDayMarker(party,"deployedWorldDays",target);
+      }
+    }
+    if(deployedPlayerIds.size){
+      engineState.meta=engineState.meta||{};
+      engineState.meta.deployedMemberIdsByDay=object(engineState.meta.deployedMemberIdsByDay);
+      const key=String(target),ids=new Set(list(engineState.meta.deployedMemberIdsByDay[key]).map(String));
+      for(const id of deployedPlayerIds)ids.add(id);
+      engineState.meta.deployedMemberIdsByDay[key]=[...ids];
+      for(const id of deployedPlayerIds){
+        const member=(engineState.units||[]).find(item=>String(item.id)===id)||
+          (engineState.vassals||[]).find(item=>String(item.id)===id);
+        if(member)addWorldDayMarker(member,"deployedWorldDays",target);
+      }
+    }
+    for(const id of deployedHumanIds){
+      const member=registry?.adventurers?.[id]||registry?.governmentHeads?.[id];
+      if(member&&member.partyId){
+        const party=registry?.parties?.[String(member.partyId)];
+        if(party)party.lastWorldDeploymentDay=target;
+      }
+    }
+    return {player:deployedPlayerIds.size,humans:deployedHumanIds.size};
+  }
+  function humanMemberHasActiveOperation(world,state,registry,member){
+    const party=registry?.parties?.[String(member?.partyId||"")];
+    if(member?.worldRaidOperationId||member?.worldRaidExpeditionId||member?.expeditionId)return true;
+    if(party?.worldRaidOperationId||party?.worldRaidExpeditionId||
+      ["travelling","migrating","awaiting_tactical_resolution","awaiting_assault_completion","active"].includes(String(party?.worldRaidStatus||"")))return true;
+    const partyId=String(party?.id||member?.partyId||"");
+    for(const operation of Object.values(state?.pendingOperations||{})){
+      if(!operation||String(operation.partyId||"")!==partyId||
+        !["in_transit","awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")))continue;
+      const expedition=world?.expeditions?.parties?.[String(operation.expeditionId||"")];
+      if(!expedition||isWorldExpeditionDeployed(expedition)||operation.status!=="in_transit")return true;
+      if(operation.status==="in_transit")return true;
+    }
+    return false;
+  }
+  function processHumanDailyHPRecovery(world,engineState,state,day){
+    const registry=registryOf(engineState);if(!registry?.initialized)return {recovered:0,skipped:0};
+    const current=Math.max(1,Math.floor(number(day,1))),unique=new Map();
+    for(const member of Object.values(registry.adventurers||{}))if(member?.id)unique.set(String(member.id),member);
+    for(const member of Object.values(registry.governmentHeads||{}))if(member?.id)unique.set(String(member.id),member);
+    let recovered=0,skipped=0;
+    for(const member of unique.values()){
+      if(String(member.status||"active").toLowerCase()!=="active"||
+        !Number.isFinite(Number(member.hp))||!Number.isFinite(Number(member.maxHp))||
+        Number(member.hp)<=0||Number(member.maxHp)<=0){skipped++;continue;}
+      const deployed=(list(member.deployedWorldDays).map(Number).includes(current)||
+        Number(member.lastWorldDeploymentDay)===current);
+      const inBattle=Number(member.lastWorldBattleDay)===current;
+      if(deployed||inBattle||humanMemberHasActiveOperation(world,state,registry,member)){skipped++;continue;}
+      const maxHp=Math.max(1,Number(member.maxHp)),before=Number(member.hp);
+      const gain=Math.min(maxHp-before,maxHp*.10);
+      if(gain>0){member.hp=before+gain;recovered++;}
+    }
+    return {recovered,skipped};
+  }
+
   function processDay(world,engineState,tiles,day,options={}){
     const target=Math.max(1,Math.floor(number(day,1))),state=ensure(world,target);
     world.schedulerSeed=Math.max(1,Math.floor(number(options.seed,number(world.seed,1))));
