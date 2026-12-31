@@ -36,6 +36,8 @@
 - `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: maintain the approved scope, implementation, validation, and merge record.
 - `DESIGN_DECISIONS.md`: record the confirmed full-width, banner-first Known Parties presentation as a lasting UI decision.
 
+- Existing page-integration tests that pin the previous `dev.html` iframe cache key are updated to the new key in `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/player-character-creation.test.cjs`.
+
 ### Compatibility boundary
 
 Presentation and display-resolution only. Do not alter Veterancy replacement milestones, skill unlock records, tactical combat eligibility, party dossiers, banner persistence, save serialization, save schema/version, migrations, or gameplay state.
