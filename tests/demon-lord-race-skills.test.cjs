@@ -129,6 +129,30 @@ test("assigned race stays dormant before level three and specializes to its tail
   assert.ok(raceSkills.getUnlockedSkills(rival).every(skill => skill.raceKey === "dragon"));
 });
 
+test("race unlocks use effective racial Body/Magic ranks and cap SS at S", () => {
+  const priorEngine = global.window.GameEngine;
+  global.window.GameEngine = {
+    effectiveDemonLordStatRank(member, stat) {
+      return member.effectiveRanks?.[stat] || member.stats?.[stat] || "E";
+    }
+  };
+  const lord = {
+    id: "player", isDemonLord: true, level: 3, raceChosen: true, race: "human",
+    stats: { Body: "E", Magic: "E" },
+    effectiveRanks: { Body: "D", Magic: "C" }
+  };
+  const unlocked = raceSkills.getUnlockedSkills(lord);
+  assert.equal(unlocked.filter(skill => skill.raceSkillCategory === "physical").length, 2);
+  assert.equal(unlocked.filter(skill => skill.raceSkillCategory === "magical").length, 4);
+  lord.effectiveRanks = { Body: "SS", Magic: "SS" };
+  const capped = raceSkills.getUnlockSummary(lord);
+  assert.equal(capped.bodyRank, "S");
+  assert.equal(capped.magicRank, "S");
+  assert.equal(capped.physicalUnlocked, capped.physicalTotal);
+  assert.equal(capped.magicalUnlocked, capped.magicalTotal);
+  global.window.GameEngine = priorEngine;
+});
+
 test("D-rank skills are usable with level-one Demon Lord resource pools", () => {
   for (const race of raceKeys) {
     const pool = raceSkills.catalogues[race];

@@ -201,6 +201,7 @@
   const growth=[.12,.14,.16,.18,.2];
   function normalizeRank(value){
     const rank=String(value||"E").trim().toUpperCase().replace(/[^A-Z+]/g,"");
+    if(rank==="SS"||rank==="SSS"||rank.startsWith("S+"))return "S";
     return Object.prototype.hasOwnProperty.call(rankIndex,rank)?rank:"E";
   }
   function distributeUnlocks(count){
@@ -273,6 +274,11 @@
   catalogues.generic=catalogues.human;
   function statRank(member,stat){
     const key=stat==="physical"?"Body":"Magic";
+    const engine=(root.window||root).GameEngine||root.GameEngine;
+    if(member?.isDemonLord===true&&typeof engine?.effectiveDemonLordStatRank==="function"){
+      const effective=engine.effectiveDemonLordStatRank(member,key);
+      if(effective)return normalizeRank(effective);
+    }
     const source=member?.stats?.[key]??member?.statRanks?.[key]??member?.statRanks?.[key.toLowerCase()]??member?.[key.toLowerCase()+"Rank"]??member?.[key.toLowerCase()+"StatRank"];
     return normalizeRank(source);
   }

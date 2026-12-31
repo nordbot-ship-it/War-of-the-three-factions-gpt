@@ -267,7 +267,6 @@
       playerGender=String(suppliedProfile.gender||suppliedProfile.sex||"");
       if(!playerName)throw new Error("Player character creation requires a non-empty character name.");
       if(!["Male","Female"].includes(playerGender))throw new Error("Player character creation requires Male or Female.");
-      startingSkill=clone(startingSkill);
     }
     const initialPlayer={id:"player",creatureDefinitionId:demonLordBase.id,isDemonLord:true,
       race:"Demon Lord",raceChosen:false,species:demonLordBase.species,baseSpeed:demonLordBase.speed,
