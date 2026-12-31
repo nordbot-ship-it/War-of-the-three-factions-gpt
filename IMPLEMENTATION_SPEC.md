@@ -9237,3 +9237,80 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 - Creature stack splitting, Vassal progression/equipment/skills/Veterancy/identity, existing save/load, and world-raid roster behavior are correct.
 - Existing player vassal recruitment regressions and relevant rival simulation/raid integrations pass.
 - No new database, continuous/worldwide candidate scan, save schema/version migration, IndexedDB/cloud change, or player ritual change.
+
+
+## 2026-12-31 — Order Adventurer equipment economy, salvage, durability, and repair
+
+**Status:** Requirements captured from the 2026-12-31 user discussion. This section is a specification update only. Do not change gameplay code or merge gameplay implementation until the user approves the exact implementation change set. Numerical defaults marked pending below require confirmation before implementation.
+
+### 1. Order Adventurer starting equipment
+
+- Apply this starting-equipment policy only to Adventurers belonging to countries whose authoritative faction alignment is Order. Do not change Chaos, Neutral, player Demon Lord, or other non-Order unit loadouts.
+- Cover every Order Adventurer creation path: the initial field roster, country government-head Adventurers, reserve materialization, replacements, story/named Adventurers, and later newly created Order Adventurers.
+- Each newly created Order Adventurer receives only the lowest-grade weapon loadout matching the class's existing preferred weapon type(s). Preserve the class's weapon preference, including a second weapon only where the class's existing dual-wield definition requires it. This includes the appropriate weapon/staff/wand catalogue category.
+- The starting weapon must be F-rank Copper. Copper is not currently present in the F-rank material list; add it as the lowest F-rank material and add the corresponding catalogue gear definitions needed for the existing weapon preferences. Copper armor definitions are also needed for possible later chest drops, but no Order Adventurer may start with armor.
+- Order Adventurers start with no armor and no additional free equipment. Their class rank must not grant a higher-rank starting weapon.
+- Mark the initial issue so later combat preparation, class-playstyle attachment, story-character weapon policies, reserve promotion, or other loadout refreshes cannot silently recreate or upgrade a lost/broken starting weapon. A broken or lost weapon must remain absent until the Adventurer acquires another through an allowed loot source.
+- Preserve current class preferences and combat capabilities. Do not solve the rule by globally changing the weapon loadout of non-Order units.
+
+### 2. Allowed Order gear acquisition
+
+Order Adventurers acquire equipment only through these two sources:
+
+1. Actual equipment recovered from enemy units they kill. Only equipment really present on the defeated combatant may be recovered; do not create a drop for an enemy that was not equipped with that item.
+2. Weapon or armor rewards from dungeon chests/vault loot. The existing chest reward path must be extended so its equipment reward is a real catalogue item instance, rather than an unrelated generic inventory item.
+
+Do not give Order Adventurers equipment through free spawn loadouts after their initial Copper weapon, automatic rank-based re-equipping, or unrelated free rewards. This does not prohibit non-equipment chest rewards such as the existing currency rewards.
+
+### 3. Tactical-battle and world-autobattle salvage timing
+
+- In player-controlled tactical combat, when an invading party defeats the local defender group, recover the dead defenders' actual equipped gear at the end of that localized battle. Settle it once when that battle is complete; do not wait for the entire dungeon raid or expedition to finish.
+- Store recovered equipment in the invading Adventurer party's persistent equipment inventory. The current persistent party record has no equipment-inventory field, so an additive party inventory field is required. Preserve each item's unique instance identity and durability; do not duplicate the same instance between the defeated unit and the party inventory.
+- In a world autoresolved battle, only the winning side receives equipment from members who actually died on the losing side. A draw transfers no equipment to either side. Do not strip equipment from surviving, escaped, or captured combatants.
+- For a world-autobattled dungeon assault, distribute/assign the raid's dungeon gear only after the dungeon battle has completed. It must not improve the attacking side's power calculation in the battle that produced the reward.
+- Reuse the existing Demon Lord item stock where it contains suitable gear: the player's `s.inventory.items` and the rival Lord's persisted `resources.inventoryItems` are synchronized representations of the simulation item inventory. The separate rival `resources.weapons` and `resources.armor` arrays currently have no population or consumption path and must not be treated as an existing working equipment pool.
+- Gear assigned from a Lord's stock or generated as a dungeon reward must not exceed the applicable Lord's Alchemy rank. The Demon Lord data model has `stats.Alchemy`. Order country leaders currently have no Alchemy stat; do not invent one or assume a value without a separate confirmed decision. The Order-party cap therefore remains an explicit unresolved design point before assigning Order parties gear above F rank.
+- Keep equipment attached to canonical party/member/Lord records so it survives the existing save/load and rival-worker synchronization paths. Do not create a parallel troop roster or a new save format/version migration.
+
+### 4. Loot condition and durability
+
+Every piece of equipment recovered after combat receives a condition roll with these tiers, from worst to best: Broken, Heavily damaged, Damaged, Worn, Pristine.
+
+- Broken equipment is destroyed: the recipient receives nothing and the broken item instance/record is removed.
+- Equipment received after combat must never be pristine. Dungeon drops are especially poor: most dungeon results must be Broken through Damaged, Worn must be rare, and Pristine must have a zero-percent chance.
+- Preserve an item's prior wear; a loot-condition roll may worsen current durability but must never repair or improve it.
+- Exact roll probabilities and the durability bands represented by Heavily damaged, Damaged, and Worn are not specified by the user and require approved balance defaults before implementation.
+- Armor durability already decreases during tactical hit resolution. Armor at zero durability provides no mitigation on subsequent hits. The hit that reduces armor to zero currently uses the armor's pre-hit rating; subsequent hits are unmitigated by that armor.
+- Standard weapons/staffs currently have no durability lifecycle in the item catalogue. If the condition and repair rules are to cover weapons as well as armor, add weapon/staff durability and real-time combat wear, and make a broken weapon provide no weapon-rating benefit. Durability starting values and per-action wear rates require explicit balance defaults.
+- Keep the existing damage pipeline authoritative; do not introduce a parallel damage calculation. Verify that broken armor gives no protection on subsequent hits and that any broken weapon/staff no longer contributes its equipment rating.
+
+### 5. Repairs
+
+- Equipment may be repaired to full/pristine durability only while its owner is out of combat and has returned to its own territory, at an eligible city or dungeon.
+- Repair must cover equipped items and eligible stored equipment, and must not operate during an active tactical/world battle.
+- Charge the owner's existing reserve currency: Order party Zenny reserve (`party.rewardBalanceZenny`); player Demon Lord Zenny (`s.inventory.gold`); and rival Demon Lord Zenny (`resources.gold`). Whether AP should also be charged, and the exact repair-cost formula, remain pending approval. Do not invent a cost that silently consumes AP or currency.
+
+### 6. Acceptance criteria and focused tests
+
+- New Order Adventurers of every supported class receive only the class-preferred F-rank Copper weapon loadout and no armor. Government-head, named/story, reserve, replacement, and later-spawn paths are covered.
+- Later combat setup and class-playstyle attachment never refill an Order Adventurer's missing/broken weapon for free or replace acquired equipment with a free higher-rank loadout. Non-Order loadouts are unchanged.
+- Copper item definitions cover the supported preferred weapon types and provide Copper armor for chest loot; all catalogue IDs are unique and item instances initialize valid durability.
+- Chest equipment rewards are actual weapon/armor catalogue instances. A killed equipped enemy can yield its actual items; an unequipped enemy yields none.
+- Tactical salvage is idempotent and occurs at localized battle completion, not whole-raid completion. A party wipe cannot create loot that a surviving party could not carry; the exact handling of a total wipe needs confirmation.
+- World-autobattle winner salvage contains only dead losing-side equipment; a draw yields none; survivors/captives/escaped units retain equipment; no item instance is duplicated.
+- World dungeon gear is assigned only after its battle resolves and respects the applicable Lord's Alchemy cap.
+- Loot condition tests cover all five tiers, broken-item destruction, no pristine post-combat gear, the harsher dungeon distribution, and non-increasing durability on salvage.
+- Tactical durability tests verify armor loses durability during battle, broken armor gives no mitigation on following hits, and broken weapons/staffs no longer contribute rating if weapon durability is included.
+- Repair tests verify home-territory restrictions, out-of-combat restrictions, full restoration to pristine, correct currency owner/debit, and insufficient-funds behavior.
+- Relevant test suites include `tests/named-adventurers.test.cjs`, `tests/player-character-creation.test.cjs`, `tests/defensive-reactions.test.cjs`, `tests/world-autoresolve.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/rival-world-raid-integration.test.cjs`, plus focused equipment-loot/repair tests as needed.
+
+### 7. Anticipated implementation files
+
+- `items.js`: Copper F-rank material family and weapon/armor item definitions; add standard weapon/staff durability initialization.
+- `engine.js`: Order-only initial loadout policy and no-free-refill guard; tactical chest rewards and localized battle salvage; combat equipment wear; repair API and eligibility/cost checks; world-autobattle salvage and post-dungeon reward settlement where the canonical battle result is produced.
+- `world-raid-scheduler.js`: persist world-autobattle gear awards to the canonical winning party/Lord inventory and preserve draw/no-death behavior.
+- `rival-runner.js`: preserve any new canonical Lord inventory fields only if required; prefer the existing `resources.inventoryItems` synchronization path.
+- `diplomacy-ui.js` or the relevant party/equipment UI: expose party equipment inventory/repair controls only where the existing player-facing interface permits it without leaking hidden intelligence.
+- `ITEM_CATALOG.md`, `SYSTEMS.md`, `IMPLEMENTATION_LOG.md`, and `DESIGN_DECISIONS.md`: update after implementation; add lasting design decisions only after the user confirms them.
+
+No gameplay files are changed by this specification entry. Implementation remains blocked pending explicit approval of the final change set and the unresolved Alchemy/repair/loot-balance choices.
