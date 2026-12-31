@@ -33,6 +33,44 @@
     return roster;
   }
 
+  const ACTIVE_COMBAT_PROGRESSION_FIELDS = Object.freeze([
+    "level", "characterLevel", "rank", "overallRank", "classRank",
+    "classId", "className", "classCategory", "classProgression",
+    "skills", "unlockedSkills", "unlockedSkillIds", "activeSkills", "passiveSkills",
+    "startingSkill", "unlockedActiveSkillIds", "unlockedPassiveSkillIds", "unlockedUltimateSkillIds"
+  ]);
+
+  function syncActiveCombatProgression(registry, combat) {
+    if (!registry || typeof registry !== "object" || !combat || combat.active !== true ||
+        !Array.isArray(combat.enemies)) return { updated: 0 };
+
+    const sourceById = new Map();
+    for (const records of [registry.adventurers, registry.governmentHeads]) {
+      for (const [recordId, character] of Object.entries(records || {})) {
+        if (!character || typeof character !== "object") continue;
+        const id = String(character.id || "").trim();
+        if (!id || id !== String(recordId || "").trim() ||
+            !(character.isNamedAdventurer === true || !!character.storyCharacterKey)) continue;
+        sourceById.set(id, character);
+      }
+    }
+
+    let updated = 0;
+    for (const combatant of combat.enemies) {
+      if (!combatant || typeof combatant !== "object") continue;
+      const id = String(combatant.id || "").trim();
+      const character = sourceById.get(id);
+      if (!id || !character || String(character.id || "").trim() !== id) continue;
+
+      for (const field of ACTIVE_COMBAT_PROGRESSION_FIELDS) {
+        if (!Object.prototype.hasOwnProperty.call(character, field) || character[field] === undefined) continue;
+        combatant[field] = JSON.parse(JSON.stringify(character[field]));
+      }
+      updated += 1;
+    }
+    return { updated };
+  }
+
   function applyTestLevel(character, level, options = {}) {
     if (!character || typeof character !== "object") throw new Error("A named character is required.");
     const chosenLevel = Math.max(1, Math.min(100, Math.floor(Number(level) || 1)));
@@ -88,5 +126,5 @@
     });
   }
 
-  return Object.freeze({ getStoryCharacterRoster, applyTestLevel, createRaidSnapshots });
+  return Object.freeze({ getStoryCharacterRoster, applyTestLevel, createRaidSnapshots, syncActiveCombatProgression });
 });
