@@ -3019,3 +3019,37 @@ PR #66 is not merged. The class stat-rank fix remains a separate follow-up PR.
 - The first run found five issues in the new presentation tests and stale test expectations; those were corrected and the complete suite passed on the current head.
 - No save schema/version or migration change is included. Only the additive party `bannerId` is stored.
 - No merge is authorized or performed.
+
+
+## 2026-12-30 — Correct Veterancy skill visibility and expand Known Parties banners
+
+**Status:** Merged to `main` through PR #74 on 2026-12-31. Merge commit: `846217cec402cdbe5a1e445cee296e5ede0715cc`.  
+**Baseline:** `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`.  
+**Feature branch:** `fix/inspect-veterancy-skills-wide-party-banners-20261230`.  
+**Final PR head:** `8064228621e6a02809d9113e3afd15b9646a2388`.  
+**Authorization:** User approved the combined Inspect skill-display and Known Parties layout correction and explicitly authorized the merge.
+
+### Implemented
+
+- `dev.html`: Inspect → Skills now uses `GameSkillSystem.getUnlockedSkills()` for usable Active and Ultimate skills and `getUnlockedPassives()` for usable Passives. It no longer presents Veterancy-replaced historical IDs as currently usable.
+- The historical skill IDs, `replacedSkillIds`, and replacement history remain intact. The canonical combat skill resolver and current engine combat paths already exclude replaced IDs; no gameplay eligibility logic was changed.
+- `diplomacy-ui.js`: selected-party identity, intelligence summary, and leader appear above the party banner.
+- `diplomacy.css`: Known Parties list cards use a full-width banner below party name/metadata; the banner is the full-width click target. The selected-party registry expands to the available viewport width and displays its banner full-width below party details, with responsive mobile sizing.
+- `index.html`: refreshed the embedded `dev.html`, Diplomacy stylesheet, and Diplomacy script cache keys.
+- Updated existing integration-test expectations for the new `dev.html` cache key in `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/player-character-creation.test.cjs`. The distinct named-story roster script cache key remains unchanged.
+- Added regression coverage in `tests/class-skill-retention.test.cjs` and `tests/diplomacy-party-roster.test.cjs`.
+- Recorded the durable banner-first layout rule in `DESIGN_DECISIONS.md` and documented scope/acceptance in `IMPLEMENTATION_SPEC.md`.
+
+### Validation
+
+GitHub Actions run [#52884713842](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52884713842) on final PR head `8064228621e6a02809d9113e3afd15b9646a2388` completed successfully:
+- JavaScript syntax check: passed.
+- Embedded `dev.html` script syntax check: passed.
+- Configured Node test suite: **762 passed / 762 total, 0 failures, 0 skipped**.
+- Both newly added regression tests passed, and the three existing cache-key integration expectations passed after refresh.
+
+### Compatibility and merge
+
+- UI presentation and skill-list display only. No Veterancy milestones, combat behavior, class data, intelligence facts, or persistent party/banner records changed.
+- No save payload/schema/version changes, migrations, or save compatibility changes.
+- PR #74 merged successfully into `main` using a merge commit: `846217cec402cdbe5a1e445cee296e5ede0715cc`.
