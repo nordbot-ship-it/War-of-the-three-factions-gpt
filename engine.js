@@ -10809,7 +10809,12 @@ function blockRatingFor(unit,category="melee") {
       const reward=entry?.reward,item=reward?.item;
       if(!item||!isEquipmentItem(item))continue;
       if(item.conditionBand==="broken"||Number(item.durability)===0){destroyed++;continue;}
-      addToCarrier(item,entry.partyId||partyIds[0]);
+      const originalCarrier=carried.get(String(item.carrierId||""));
+      if(originalCarrier&&(!["active","escaped"].includes(String(originalCarrier.member.status||""))||Number(originalCarrier.member.hp)<=0)){
+        appendUniqueEquipment(s.inventory.items||(s.inventory.items=[]),item);returned++;continue;
+      }
+      if(!addToCarrier(item,entry.partyId||partyIds[0]))
+        appendUniqueEquipment(s.inventory.items||(s.inventory.items=[]),item);
     }
     // Actual equipment from dead defending stacks and Vassals is casualty salvage.
     const casualties=[
