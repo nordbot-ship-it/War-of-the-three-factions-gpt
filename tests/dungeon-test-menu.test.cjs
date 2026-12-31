@@ -252,3 +252,10 @@ test("Units screen exposes player-only unit training and wires start/stop action
   assert.match(worldSource, /getPlayerUnitTrainingMemberIds\?\.\(source\)/);
   assert.match(worldSource, /deployedMemberIds:\[\.\.\.new Set\(getPlayerDeployedExpeditions\(\)/);
 });
+
+
+test("player expedition dispatch and recall immediately refresh training availability in the embedded Units screen", () => {
+  assert.match(worldSource, /function dispatchSelectedExpedition\(\)[\s\S]*?syncWorldRaidStateToDungeon\(\)/);
+  assert.match(worldSource, /function recallPlayerExpedition\(\)[\s\S]*?syncWorldRaidStateToDungeon\(\)/);
+  assert.match(worldSource, /payload\.playerDeployedMemberIds=\[\.\.\.new Set\(getPlayerDeployedExpeditions\(\)/);
+});
