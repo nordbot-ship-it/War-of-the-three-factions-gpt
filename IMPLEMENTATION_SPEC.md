@@ -1,3 +1,46 @@
+## Current task — Rebalance all class starting stat ranks (2026-12-30)
+
+**Status:** Implemented and validated on `fix/class-stat-rank-balance-20261230`; PR #73 remains open against `main` and has not been merged.
+**Baseline:** latest `main` at `cbea0e8d4ae7d0e27a8614754a829b644ebb2909` (2026-12-31 refresh).
+**Authorization:** The user approved correcting the complete class catalogue after the audit. This scope is limited to authored class starting stat ranks, documentation of the class-stat rules, and regression tests.
+
+### User-specified requirements
+
+1. Rebalance all 271 canonical class profiles, including all 31 added S-rank classes and all S+, SS, and SSR identities. Also preserve the explicitly story-only F-rank The Weakest Hunter as F/F/F/F/F.
+2. For E-, D-, C-, B-, and A-rank classes, use this approximate distribution across all 174 classes: **80% have exactly two stats at the class's overall rank** (the other three are lower); **10% have one identity stat one rank above and a second exactly at class rank** (the other three are lower); and **10% have exactly three stats at class rank** (the other two are lower). The practical target is 140 / 17 / 17 profiles respectively (80.5% / 9.8% / 9.8%). A small adjustment by class rank or identity is acceptable where it makes a specific class more coherent.
+3. Preserve the declared class rank. Runtime overall rank is the second-highest individual stat, so the specialist pattern is one stat at +1 and a second at the class rank; a second stat below class rank would lower the class's calculated overall rank and is not the intended pattern. No stat may be more than one rank above the class's overall rank.
+4. The identity stats must follow each class's individually authored investment priority and actual combat identity (for example, a Tank emphasizes Body; a physical fighter emphasizes Power; a Rogue may emphasize Body and Knowledge; a caster or Healer emphasizes the appropriate Magic/Mana/Knowledge combination). Choose the one-above or three-at-rank pattern for genuinely distinctive or hybrid identities, not randomly and not by a single category-wide template.
+5. Keep non-identity stats meaningfully lower. Avoid flat profiles such as C/C/C/C/C or S/S/S/S/S for classes below SSR; most stats not tied to the class identity should be low or very low.
+6. Upper-tier exact S-stat counts are mandatory: S = exactly 2 S stats; S+ = exactly 3; SS = exactly 4; SSR = exactly 5. These are exact counts, not minimums or maximums.
+7. Keep the existing five stat names (Magic, Mana, Body, Power, Knowledge), valid F–S individual stat ranks, class identities, skill pools, investment priorities, weapon preferences, playstyles, rank progression, and existing save behavior.
+
+### Planned files
+
+- `class-skill-profiles.js`: rebalance the 240 base profile stat assignments and the 31 additive S-rank class stat declarations. Preserve each class's individual investment priority and identity metadata.
+- `skill-system.js`: make the individually authored class profile authoritative for `statRanks` and `statInvestmentPriority` when an older duplicate is merged from a nested catalogue `skill_profile`. Continue merging all other nested skill metadata.
+- `tests/class-skill-design.test.cjs`: enforce the 140 / 17 / 17 E–A distribution (two-at-rank / one-above-plus-one-at-rank / three-at-rank), preserve the second-highest-stat class-rank rule and +1 ceiling, verify exact S-count rules for S/S+/SS/SSR, and retain The Weakest Hunter's story-only F baseline.
+- `CLASS_SKILL_DESIGN.md`: update the published starting-stat table for all 31 added S-rank classes.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: record the confirmed class-stat balance rules.
+- `IMPLEMENTATION_LOG.md`: record files, validation, CI, and PR status after implementation.
+
+### Acceptance criteria
+
+- Every one of the 271 canonical classes has five valid F–S starting stat ranks and a complete five-stat investment priority.
+- E–A profiles follow the approved 140 / 17 / 17 distribution: 140 have two stats at class rank, 17 have one stat +1 and a second at class rank, and 17 have three stats at class rank. All remaining stats are below class rank; no stat exceeds +1.
+- Exactly 2/3/4/5 S stats appear on S/S+/SS/SSR classes respectively.
+- Every added S-rank profile's documented table values exactly match its runtime profile.
+- Runtime catalogue hydration cannot let stale nested `skill_profile.statRanks` or `statInvestmentPriority` override the canonical authored profile values.
+- Existing class skill/ultimate pools, stat priorities, class IDs/ranks, specializations, named story progression and save/load behavior remain unchanged.
+- Focused class-design tests and the configured current-main test suite pass on the final branch head.
+- No save schema/version, serialization, migration, IndexedDB, cloud-save, XP, stat-investment, or progression changes.
+
+### Implementation boundary
+
+Only authored starting stat values, the narrow loader precedence required to keep those canonical values authoritative over stale nested duplicates, and directly related documentation/regression tests may change. Do not alter class ranks, stat-investment priorities, class skills, skill costs/effects, AI mechanics, promotions, character progression, world combat, or any save/persistence field.
+ 
+
+---
+
 ## Current task — Correct Veterancy skill visibility and expand Known Parties banners (2026-12-30)
 
 **Status:** Implemented, validated, and merged to `main` through PR #74 on 2026-12-31. Merge commit: `846217cec402cdbe5a1e445cee296e5ede0715cc`.  
