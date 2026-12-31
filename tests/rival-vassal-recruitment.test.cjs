@@ -571,7 +571,7 @@ test("low-level rival Lords still check only once per 54-turn cadence until race
     io: { loadRecords: async () => [lord], saveRecords: async () => {} }
   });
   assert.deepEqual(checks.map(result => result.due), [true, false, true]);
-  assert.deepEqual(checks.map(result => result.eligible), [false, undefined, false]);
+  assert.deepEqual(checks.map(result => result.eligible), [false, false, false]);
   assert.equal(lord.scheduler.lastVassalRecruitmentGlobalTurn, 108);
 });
 
