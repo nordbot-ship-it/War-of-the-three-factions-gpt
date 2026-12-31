@@ -3785,6 +3785,7 @@ function dispatchSelectedExpedition(){
     ...(warAssignment||{}),name:party?.name||"Demon Lord's Raiding Party"
    });
   }
+  syncWorldRaidStateToDungeon();
   expeditionEstimateCacheKey="";renderGame();drawMap("game");
  }catch(error){alert("Expedition order failed: "+String(error?.message||error));}
 }
@@ -3793,6 +3794,7 @@ function recallPlayerExpedition(){
  const raidPartyId=String(state.world.raidPartyId||"legacy");
  try{
   window.WorldExpeditions.recallPlayer(state.world,tiles,Number(state.day)||1,getPlayerMarchRoster(),raidPartyId);
+  syncWorldRaidStateToDungeon();
   expeditionEstimateCacheKey="";renderGame();drawMap("game");
  }catch(error){alert("Recall failed: "+String(error?.message||error));}
 }
