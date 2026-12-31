@@ -1,3 +1,38 @@
+## 2026-12-30 — Synchronize active combat Inspect level and skills (implementation and CI validation complete)
+
+**Status:** Reapplied on top of latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` in `fix/combat-inspect-level-skills-sync-20261230`; PR #69 remains open and unmerged. The earlier pre-rebase source/test commit `52c50618c0741ce42b9d66ef68036aa8f55c9bfc` passed 752/752 tests in workflow [#52868551739](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52868551739); post-rebase validation is pending.
+**Baseline:** latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` (includes the merged mobile landscape map fit/scroll work).
+**Authorization:** User approved the exact active-combat snapshot synchronization, Inspect display fallback, regression coverage, and cache-key changes in this conversation.
+
+### Implemented
+
+- `named-story-character-roster.js`: added `syncActiveCombatProgression`. It resolves named Adventurer / story-character source records from the existing `adventurers` and `governmentHeads` registries, matches active combatants by exact ID only, and copies only level, class identity, class progression, and existing skill collections.
+- `dev.html`: the three named-character TEST level presets now synchronize matching combatants already loaded in the active encounter. The Inspect header and Skills tab use the resolved total level with character/progression fallbacks. Updated the roster-helper cache key.
+- `index.html`: updated the Dungeon iframe cache key.
+- `tests/named-story-character-raid.test.cjs`: added an active-raid regression covering Level 100 synchronization, current class and active/passive unlock collections, same-name/different-ID isolation, combat-resource preservation, and retention after a combat turn advances the global world turn.
+- `tests/player-character-creation.test.cjs` and `tests/named-character-portraits.test.cjs`: updated existing assertions for the Dungeon iframe cache key.
+
+### Compatibility boundary
+
+- No save schema/version, serialization, migration, IndexedDB, cloud-save, or persistent data changes.
+- No XP is awarded by world-turn advancement. The synchronization runs only after an explicit TEST level preset.
+- HP, Mana, Stamina, status, position, equipment, and other combat-owned values are not copied from the registry.
+- No changes to `engine.js`, class/skill catalogues, combat formulas, or unrelated gameplay behavior.
+- `DESIGN_DECISIONS.md` remains unchanged; this is a scoped UI/test synchronization correction, not a new durable gameplay rule.
+
+### Validation
+
+- Pre-rebase validation: GitHub Actions workflow [#52868551739](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52868551739) passed on retry for source/test commit `52c50618c0741ce42b9d66ef68036aa8f55c9bfc`: **752 passed / 752 total, 0 failures**.
+- The first attempt in the same workflow had one failure in the unrelated existing `Uncaring Slimes prefer Devour and do not spend turns on support skills` regression. Re-running the failed job passed the full suite. No Slime or creature-AI files were changed in this PR.
+- JavaScript syntax checks passed, including the embedded `dev.html` UI script.
+- The active-combat Inspect regression passed as subtest **325**, covering exact-ID sync, active/passive skill unlocks, combat-resource isolation, and persistence across a global world-turn tick. This is the pre-rebase result; the current-main rerun remains pending.
+
+### Pull request
+
+- [PR #69](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/69) remains open and unmerged.
+
+
+---
 ## 2026-12-30 — Creature breeding, hybrid Vassals, and forced-breeding rescue (merged to main; final validation recorded)
 
 **Status:** Merged into `main` through PR #63 on 2026-12-30. Merge commit: `fe4a2e094d8ff960b620c19cce295afef33bb2b4`. Final PR head: `5f514151dd6d5a43129f743bef44030759704d7a`.
