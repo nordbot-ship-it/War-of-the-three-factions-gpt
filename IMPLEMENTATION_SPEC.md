@@ -1,6 +1,6 @@
 ## Current task — Correct Veterancy skill visibility and expand Known Parties banners (2026-12-30)
 
-**Status:** Approved; implementation in progress.  
+**Status:** Implemented, validated, and merged to `main` through PR #74 on 2026-12-31. Merge commit: `846217cec402cdbe5a1e445cee296e5ede0715cc`.  
 **Baseline:** `main` at `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`.  
 **Branch:** `fix/inspect-veterancy-skills-wide-party-banners-20261230`.  
 **Authorization:** The user approved the combined Inspect skill-display and Known Parties banner/modal layout correction and explicitly authorized merging the completed change to `main`.
@@ -41,6 +41,14 @@
 ### Compatibility boundary
 
 Presentation and display-resolution only. Do not alter Veterancy replacement milestones, skill unlock records, tactical combat eligibility, party dossiers, banner persistence, save serialization, save schema/version, migrations, or gameplay state.
+
+### Completion record
+
+- PR: [#74 — Fix Veterancy Inspect skills and full-width party banners](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/74).
+- Final PR head: `8064228621e6a02809d9113e3afd15b9646a2388`; merged into `main` with commit `846217cec402cdbe5a1e445cee296e5ede0715cc`.
+- GitHub Actions run [#52884713842](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52884713842): JavaScript syntax passed; embedded `dev.html` syntax passed; **762/762 tests passed, 0 failures, 0 skipped**.
+- Three pre-existing integration tests pinned the old `dev.html` cache key; their expected value was updated for the required cache bust. The separate named-story roster cache key was preserved.
+- No gameplay, combat eligibility, save serialization, save schema/version, or migration changes were made.
  
 ---
 
