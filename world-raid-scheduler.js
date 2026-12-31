@@ -3336,7 +3336,9 @@
     return operation.equipmentSettlement;
   }
   function settleDungeonCurrencyReward(world,state,engineState,operation,outcome,party,day){
-    if(!party||operation.currencyRewardSettlement?.settled)return operation.currencyRewardSettlement||{settled:false};
+    if(operation.currencyRewardSettlement?.settled)return operation.currencyRewardSettlement||{settled:false};
+    const attackerRival=state.rivalDemonLords.find(item=>String(item.id)===String(operation.rivalId||""))||null;
+    if(!party&&!attackerRival)return {settled:false};
     const site=state.dungeonSites.find(item=>String(item.id)===String(operation.targetSiteId))||operation.targetSiteSnapshot||null;
     const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
     const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
@@ -3353,7 +3355,7 @@
     else if(label==="draw"&&appeases){low=0;high=.05;}
     else if(["defeat","crushing defeat"].includes(label)&&appeases&&
       (outcome.peacefulWithdrawal===true||report.peacefulWithdrawal===true||outcome.withdrawalDisposition==="peaceful")&&
-      list(outcome.attackerRoster).some(member=>!["dead","defeated","captured"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)>0)){
+      list(outcome.attackerRoster||report.attackerRoster).some(member=>!["dead","defeated","captured"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)>0)){
       low=0;high=.05;
     }else{
       operation.currencyRewardSettlement={settled:true,day,amounts:{gold:0,silver:0,copper:0},reason:label||"no_reward"};
@@ -3366,13 +3368,20 @@
       const amount=Math.min(available,Math.floor(available*fraction));
       resources[currency]=available-amount;amounts[currency]=amount;
     }
-    party.rewardBalanceZenny=Math.max(0,number(party.rewardBalanceZenny))+amounts.gold;
-    party.rewardBalanceSilver=Math.max(0,number(party.rewardBalanceSilver))+amounts.silver;
-    party.rewardBalanceCopper=Math.max(0,number(party.rewardBalanceCopper))+amounts.copper;
+    if(party){
+      party.rewardBalanceZenny=Math.max(0,number(party.rewardBalanceZenny))+amounts.gold;
+      party.rewardBalanceSilver=Math.max(0,number(party.rewardBalanceSilver))+amounts.silver;
+      party.rewardBalanceCopper=Math.max(0,number(party.rewardBalanceCopper))+amounts.copper;
+    }else{
+      attackerRival.resources=object(attackerRival.resources);
+      for(const currency of ["gold","silver","copper"])
+        attackerRival.resources[currency]=Math.max(0,number(attackerRival.resources[currency]))+amounts[currency];
+    }
     if(appeases&&fraction>0){
-      party.dungeonIntel=object(party.dungeonIntel);
+      const perception=party?(party.dungeonIntel=object(party.dungeonIntel),party.dungeonIntel):
+        (attackerRival.perceivedDungeonIntel=object(attackerRival.perceivedDungeonIntel),attackerRival.perceivedDungeonIntel);
       const key=String(site.id||operation.targetSiteId);
-      const intel=party.dungeonIntel[key]=object(party.dungeonIntel[key]);
+      const intel=perception[key]=object(perception[key]);
       const rank=String(intel.perceivedRank||intel.rank||site.rank||"F").toUpperCase();
       const rankIndex=RANKS.indexOf(rank);
       if(rankIndex>0)intel.perceivedRank=RANKS[rankIndex-1];
