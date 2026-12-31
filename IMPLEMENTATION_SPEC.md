@@ -9051,7 +9051,7 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 - The first check occurs after six cohort cycles / 54 global turns for each Lord, and subsequent checks are exactly 54 global turns apart.
 - Each available slot has a stable independent roll; repeating the same check with identical inputs cannot duplicate or reroll recruitment; failed slots can be retried at the next due check.
 - No recruitment below level 3 or before assigned-race activation; no recruitment for dead/inactive/surrendered Lords; capacity is never exceeded.
-- Any successful recruitment makes the current cohort cycle use zero AP for all other work, including hybrid-breeding AP reservation and pending construction skips.
+- Any successful recruitment makes only the recruiting Lord's own nine-global-turn cycle use zero AP for other work, including hybrid-breeding AP reservation and pending construction skips. Other Lords in the same cohort/batch still process normally with their own AP.
 - All playstyles select sensibly, including Zerger backline mage/ranged preferences, and strength/rank remains dominant.
 - A weapon-capable humanoid Vassal is prioritized and one slot stays reserved until acquired.
 - NPC prisoner recruitment bypasses Will only for rival AI, removes the prisoner and updates existing prisoner history; player Force Vassal retains its Will requirement.
