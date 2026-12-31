@@ -3168,3 +3168,50 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 - Presentation-only change. No party banner assignment, dossier content/visibility, intelligence behavior, gameplay systems, or persistent party records changed.
 - No save payload/schema/version changes or migrations.
 - PR #79 merged successfully into `main` using a merge commit: `dae52e3d211b7e5fff111be8301fa1150b04ad97`.
+
+## 2026-12-30 — Rival Demon Lord autonomous Vassal recruitment
+
+**Status:** Follow-up requested: recruitment base chance raised to 50% and per-Lord AP isolation explicitly tested; latest CI validation pending. PR #78 remains open and unmerged.  
+**Baseline:** main at 30056959905e71470a2436f4abbbe902b427d290.  
+**Branch:** feature/rival-vassal-recruitment-20261230.  
+**PR:** https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/78
+
+### Implemented
+
+- IMPLEMENTATION_SPEC.md was updated before gameplay edits with the conversation's approved rules and acceptance criteria.
+- demon-lord-simulation.js: one cadence field is initialized from the Lord's creation day/global turn. A recruitment pre-action callback runs on its 54-global-turn cadence. If any Vassal is recruited, only that Lord's strategic cycle returns before construction skip, breeding, ordinary actions or troop commands, with that Lord's own available nine-turn AP budget discarded. Other Lords in the same cohort/sub-cohort/batch continue processing with their own AP; pending construction skips remain pending for the recruiting Lord.
+- rival-runner.js: the existing runner loads/hydrates the Lord's simulation only when recruitment is due, checks active status and the cadence field, calls the engine helper, records every eligible check (including failed/empty checks), and syncs successful Vassal/prisoner/army state to the existing record.
+- engine.js: added deterministic per-slot chance rolls, race chance modifiers/flavours, rank-first candidate selection and playstyle suitability (including Zerger backline preferences), weapon-capable humanoid-first priority/slot reservation, and personality-gated prisoner candidates. If an eligible humanoid is available but fails its roll, a non-humanoid cannot become the first Vassal that cycle. NPC prisoner recruitment bypasses Will only behind an isRivalDemonLord guard and uses the rival_recruitment method. Player ritual and Will guards remain intact.
+- Canonical Vassal creation now preserves recruited source progression (including XP curve through save/load and future Vassal XP awards), profile, equipment, skills, Veterancy, stack count and proportional HP. Humanoid/weapon flags flow through Vassal and unit proxy records to existing infiltration and raid paths.
+- tests/rival-vassal-recruitment.test.cjs: added regression coverage for deterministic per-slot rolls, retry cadence, all eleven racial modifiers and resulting chances from the 50% base, NPC shortcuts, rank/playstyle selection, humanoid reservation, prisoner personality and Will bypass, stack splitting/progression save-load, world-raid roster projection, 54-turn scheduling, and an actual two-Lord cohort-batch test proving only the recruiting Lord loses AP.
+- .github/workflows/tactical-skill-ai.yml: added syntax checking and execution of the new regression suite.
+- SYSTEMS.md and DESIGN_DECISIONS.md: documented runtime behavior and lasting design rules.
+
+### Compatibility
+
+- Reuses the existing scheduler, vassals[], army units/proxies and prisoner-history records.
+- No new database, save version, schema migration, IndexedDB/cloud protocol or player-facing recruitment behavior was added.
+- Existing player recruitment rituals and prisoner Will-breaking remain unchanged.
+
+### Validation
+
+- GitHub Actions run **#52907835309**: [Tactical skill AI checks](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52907835309) — **success** on branch head `989cd84beb53153fa6fbf0ad7ae814b2be4bbcc3`.
+- JavaScript syntax check: **passed**. Dungeon UI script syntax check: **passed**.
+- Prior validated head: 989cd84beb53153fa6fbf0ad7ae814b2be4bbcc3 passed the full tactical skill AI suite (**779 passed, 0 failed, 0 skipped**). The 50% chance and two-Lord AP-isolation follow-up requires a fresh CI run before this log is considered current.
+- No known recruitment-related test failures remain.
+
+
+## 2026-12-30 — Rebalance rival Demon Lord Vassal recruitment by race
+
+**Status:** Implemented on `feature/rival-vassal-recruitment-20261230`; PR #78 remains open and unmerged.
+
+- Kept the base chance at 50% per vacant Vassal slot and changed only racial percentage-point modifiers: Human −5; Oni +10; Demonic +8; Elf −10; Dwarf 0; Slime +8; Beast +5; Fairy +5; Vampiric −10; Dragon +10; Fallen Angel −15.
+- Resulting slot chances: Human 45%; Oni 60%; Demonic 58%; Elf 40%; Dwarf 50%; Slime 58%; Beast 55%; Fairy 55%; Vampiric 40%; Dragon 60%; Fallen Angel 35%.
+- Updated the deterministic chance regression to assert both the exact modifier and the exact final chance for all eleven races.
+- Updated `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` so implementation and documented balance values agree.
+- No cadence, candidate selection, per-Lord AP commitment/isolation, recruitment flow, player ritual, save field, schema/version, or migration behavior changed.
+
+### Validation
+
+- Fresh GitHub Actions validation for this modifier update is pending.
+- The preceding run [#52911177307](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52911177307) reached the full suite but failed one unrelated test: `Aura Knight's Revenge World` asserted boss damage after the remote class-catalogue request returned HTTP 503 and the bundled catalogue fallback was selected. The new same-batch AP-isolation regression itself passed in that run.

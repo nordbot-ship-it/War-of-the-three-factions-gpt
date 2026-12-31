@@ -16,6 +16,10 @@
     alliedStack:Object.freeze({scale:14,exponent:1.8})
   });
   function xpProgressionType(character,explicitType=""){
+    // NPC-promoted units keep their source progression curve even when later Vassal
+    // systems explicitly request the normal Vassal curve for an XP operation.
+    if(character?.method==="rival_recruitment"&&character?.xpProgressionType&&XP_PROGRESSION_CURVES[character.xpProgressionType])
+      return character.xpProgressionType;
     if(explicitType&&XP_PROGRESSION_CURVES[explicitType])return explicitType;
     if(character?.xpProgressionType&&XP_PROGRESSION_CURVES[character.xpProgressionType])return character.xpProgressionType;
     if(character?.id==="player")return "demonLord";
@@ -4802,6 +4806,187 @@ function blockRatingFor(unit,category="melee") {
   const VASSAL_SACRIFICE_AP_MIN=Object.freeze({F:20,E:40,D:80,C:200,B:500,A:1200,S:3000});
   const VASSAL_CHALLENGE_METHODS=Object.freeze({oni:"oni_submission",slime:"slime_absorption",beast:"beast_sympathy",dragon:"dragon_domination",fallen_angel:"fallen_angel_convert"});
   function vassalCapacityForLevel(level){return 5+Math.floor(Math.max(0,(Number(level)||3)-3)/2)*5;}
+
+  // Race modifiers below are percentage-point adjustments to each vacant slot's 50% base roll.
+  const RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE=50;
+  const RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS=54;
+  const RIVAL_VASSAL_RECRUITMENT_RACE_RULES=Object.freeze({
+    human:Object.freeze({chanceModifier:-5,flavor:"allegiance"}),
+    oni:Object.freeze({chanceModifier:10,flavor:"submission"}),
+    demonic:Object.freeze({chanceModifier:8,flavor:"sacrifice"}),
+    elf:Object.freeze({chanceModifier:-10,flavor:"covenant"}),
+    dwarf:Object.freeze({chanceModifier:0,flavor:"ceremony"}),
+    slime:Object.freeze({chanceModifier:8,flavor:"absorption"}),
+    beast:Object.freeze({chanceModifier:5,flavor:"sympathy"}),
+    fairy:Object.freeze({chanceModifier:5,flavor:"trust"}),
+    vampiric:Object.freeze({chanceModifier:-10,flavor:"blood_oath"}),
+    dragon:Object.freeze({chanceModifier:10,flavor:"domination"}),
+    fallen_angel:Object.freeze({chanceModifier:-15,flavor:"conversion"})
+  });
+  function normalizeRivalRecruitmentRace(value){
+    const race=String(value||"").trim().toLowerCase().replace(/[ -]/g,"_");
+    return race==="vampire"?"vampiric":race;
+  }
+  function rivalVassalRecruitmentChance(race){
+    const key=normalizeRivalRecruitmentRace(race),rule=RIVAL_VASSAL_RECRUITMENT_RACE_RULES[key];
+    return clamp(RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE+Number(rule?.chanceModifier||0),5,95);
+  }
+  function rivalVassalRecruitmentRandom(seed,key){
+    const value=String(seed??1)+"|"+String(key??"");
+    let hash=2166136261;
+    for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    let state=(hash>>>0)||0x6d2b79f5;
+    state^=state<<13;state^=state>>>17;state^=state<<5;
+    return (state>>>0)/4294967296;
+  }
+  function rivalVassalRolePreference(target,playstyleId){
+    const style=String(playstyleId||"general").toLowerCase().replace(/[ -]/g,"_");
+    const tags=[target?.role,target?.className,target?.classCategory,target?.classType,target?.combatRole,
+      target?.playstyle?.id,target?.playstyle?.role,...(Array.isArray(target?.behaviors)?target.behaviors:[])].filter(Boolean).join(" ").toLowerCase();
+    const has=(terms)=>terms.some(term=>tags.includes(term));
+    const preferences={
+      mage:[["mage","caster","spell","healer","support"],2.8,[["ranged","backline","control"],1.7],[["tank","frontline","guardian"],1.2]],
+      fighter:[["tank","frontline","melee","bruiser","fighter","guardian"],2.7,[["physical","damage","warrior"],1.6]],
+      head_on:[["tank","frontline","melee","bruiser","guardian"],2.5,[["fighter","physical","damage"],1.7]],
+      zerger:[["mage","caster","spell","ranged","backline"],3,[["healer","support"],2.4]],
+      ambusher:[["assassin","rogue","stealth","scout","fast","mobile"],2.8,[["ranged","flanker"],1.6]],
+      trickster:[["infiltrator","rogue","assassin","stealth","scout"],2.8,[["humanoid","ranged"],1.4]],
+      intel_broker:[["infiltrator","scout","spy","humanoid","ranged"],2.7,[["support","healer"],1.4]],
+      mastermind:[["tactical","intelligent","humanoid","support","control"],2.2,[["mage","ranged","healer"],1.5]],
+      crafter:[["support","healer","defender","guardian","tank"],2.4,[["frontline","ranged"],1.3]],
+      general:[["mage","ranged","tank","frontline","melee","support"],1]
+    };
+    const entry=preferences[style]||preferences.general;
+    let bonus=has(entry[0])?entry[1]:0;
+    for(const group of entry.slice(2))if(has(group[0]))bonus=Math.max(bonus,group[1]);
+    if(target?.isHumanoid===true&&["trickster","intel_broker","mastermind"].includes(style))bonus+=.35;
+    return bonus;
+  }
+  function rivalVassalRecruitmentCandidateScore(target,playstyleId,kind="unit"){
+    const rank=String(target?.overallRank||target?.rank||"F").toUpperCase();
+    const rankOrder=["F","E","D","C","B","A","S","S+","SS","SSR"];
+    const rankIndex=Math.max(0,rankOrder.indexOf(rank));
+    const level=Math.min(100,Math.max(1,Math.floor(Number(target?.level??target?.characterLevel)||1)));
+    const stars=Math.max(0,Number(target?.veterancyStars??target?.veterancyRecord?.stars??target?.veterancyRecord?.starCount)||0);
+    const veterancyXP=Math.max(0,Number(target?.veterancyXP??target?.veterancyRecord?.xp??target?.veterancyRecord?.experience)||0);
+    const preference=rivalVassalRolePreference(target,playstyleId);
+    const prisonerBonus=kind==="prisoner"&&["intel_broker","trickster","mastermind"].includes(String(playstyleId||"").toLowerCase())?2500:0;
+    return rankIndex*1000000000+level*1000000+Math.min(10,stars)*10000+Math.min(9999,veterancyXP/100)+preference*2500+prisonerBonus;
+  }
+  function rivalVassalCandidateAnatomy(target){
+    const definition=UNIT_CATALOG[target?.unitKey]||BASE_CHARACTER_CATALOG[target?.creatureDefinitionId]||
+      BASE_CHARACTER_CATALOG[String(target?.race||"").toLowerCase().replace(/[ -]/g,"_")]||{};
+    const isHumanoid=target?.isHumanoid!==undefined?target.isHumanoid===true:
+      (target?.baseCombatProfile?.isHumanoid===true||definition.isHumanoid===true||normalizeRivalRecruitmentRace(target?.race||target?.species)==="human");
+    const canUseWeapons=target?.canUseWeapons!==undefined?target.canUseWeapons===true:
+      (target?.baseCombatProfile?.canUseWeapons===true||unitCanUseWeapons(target));
+    return {isHumanoid,canUseWeapons,qualifiesAsInfiltrator:isHumanoid&&canUseWeapons};
+  }
+  function rivalVassalPrisonerRecruitmentAllowed(s,playstyleId){
+    const style=String(playstyleId||"general").toLowerCase().replace(/[ -]/g,"_");
+    if(["intel_broker","trickster","mastermind"].includes(style))return true;
+    const traits=s?.player?.nationalLeadership?.traits||s?.player?.personality?.traits||s?.player?.personality||{};
+    return Number(traits.deceitfulness||0)>=60||Number(traits.pragmatism||0)>=60;
+  }
+  function rivalVassalCandidateIsAlive(vassal){
+    const status=String(vassal?.status||"loyal").toLowerCase();
+    return !["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(status)&&
+      Number(vassal?.hp??vassal?.maxHp??1)>0;
+  }
+  function collectRivalVassalRecruitmentCandidates(s,playstyleId){
+    const candidates=[],seen=new Set();
+    const add=(target,kind)=>{
+      const id=String(target?.id||"").trim();if(!id||seen.has(id))return;
+      seen.add(id);
+      const anatomy=rivalVassalCandidateAnatomy(target);
+      const candidate={id,target,kind,...anatomy,score:rivalVassalRecruitmentCandidateScore(target,playstyleId,kind)};
+      candidate.isAvailable=()=>{
+        if(kind==="unit")return (s.units||[]).includes(target)&&!target.vassal&&!target.vassalId&&
+          target.status==="active"&&!!target.unitKey&&Math.max(1,Number(target.count)||1)>0&&
+          !target.expeditionId&&!target.intelMissionId&&!target.gestationId;
+        const prisoner=prisonerRecordForCharacter(s,id);
+        return !!prisoner&&["prisoner","captured"].includes(String(prisoner.status||"prisoner").toLowerCase())&&
+          !["vassalized","released","executed","dead","escaped"].includes(String(prisoner.actualStatus||"held").toLowerCase());
+      };
+      candidates.push(candidate);
+    };
+    for(const unit of s.units||[]){
+      if(!unit||unit.vassal||unit.vassalId||unit.status!=="active"||!unit.unitKey||
+        Number(unit.count??1)<=0||Number(unit.hp??1)<=0||unit.expeditionId||unit.intelMissionId||unit.gestationId)continue;
+      add(unit,"unit");
+    }
+    if(rivalVassalPrisonerRecruitmentAllowed(s,playstyleId)){
+      for(const prisoner of s.prisoners||[]){
+        if(!prisoner||!["prisoner","captured"].includes(String(prisoner.status||"prisoner").toLowerCase())||
+          ["vassalized","released","executed","dead","escaped"].includes(String(prisoner.actualStatus||"held").toLowerCase()))continue;
+        const target=prisoner.character||prisoner.snapshot||findCharacter(s,prisoner.capturedFromId);
+        if(!target||!target.id)continue;
+        const anatomy=rivalVassalCandidateAnatomy(target),race=normalizeRivalRecruitmentRace(target.race||target.species);
+        if(!anatomy.isHumanoid&&race!=="human")continue;
+        add(target,"prisoner");
+      }
+    }
+    candidates.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+    return candidates;
+  }
+  function recruitRivalDemonLordVassals(s,options={}){
+    const player=s?.player;
+    if(!player?.isRivalDemonLord)return {eligible:false,recruitedCount:0,reason:"not_a_rival_demon_lord"};
+    const lordStatus=String(options.lordStatus||"active").toLowerCase();
+    if(lordStatus!=="active"||["dead","defeated","surrendered","vassalized","absorbed","retired","inactive"].includes(String(player.status||"active").toLowerCase())||Number(player.hp??player.maxHp??1)<=0)
+      return {eligible:false,recruitedCount:0,reason:"lord_inactive"};
+    const level=Math.max(1,Math.floor(Number(player.level)||1));
+    const race=normalizeRivalRecruitmentRace(player.race);
+    if(level<3||player.raceChosen!==true||!RIVAL_VASSAL_RECRUITMENT_RACE_RULES[race])
+      return {eligible:false,recruitedCount:0,reason:"race_not_activated"};
+    const capacity=vassalCapacityForLevel(level),openSlots=Math.max(0,capacity-(s.vassals||[]).length);
+    if(openSlots<=0)return {eligible:true,recruitedCount:0,openSlots:0,capacity,rolls:[],recruited:[]};
+    const playstyleId=String(player.playstyle?.id||"general");
+    const candidates=collectRivalVassalRecruitmentCandidates(s,playstyleId);
+    if(!candidates.length)return {eligible:true,recruitedCount:0,openSlots,capacity,rolls:[],recruited:[]};
+    const hasHumanoidVassal=(s.vassals||[]).some(vassal=>rivalVassalCandidateIsAlive(vassal)&&
+      (vassal.isHumanoid===true&&vassal.canUseWeapons===true||vassalCanPassAsHuman(vassal)));
+    const failedCandidateIds=new Set(),rolls=[],recruited=[];
+    const hasInitialHumanoidCandidate=candidates.some(candidate=>candidate.qualifiesAsInfiltrator&&candidate.isAvailable());
+    const chance=rivalVassalRecruitmentChance(race);
+    const seed=options.seed??s.meta?.seed??1;
+    const checkTurn=Math.max(1,Math.floor(Number(options.globalTurn)||Number(s.meta?.turn)||1));
+    let hasInfiltratorHumanoid=hasHumanoidVassal;
+    for(let slot=0;slot<openSlots;slot++){
+      const slotsRemaining=openSlots-slot-1;
+      const available=candidates.filter(candidate=>!failedCandidateIds.has(candidate.id)&&candidate.isAvailable());
+      if(!available.length)break;
+      const humanoidCandidates=available.filter(candidate=>candidate.qualifiesAsInfiltrator);
+      let candidate=null;
+      if(!hasInfiltratorHumanoid&&humanoidCandidates.length){
+        candidate=humanoidCandidates[0];
+      }else{
+        // If a humanoid was available when this cycle began but every eligible
+        // humanoid roll failed, do not let a non-humanoid become the first Vassal.
+        // The humanoid remains eligible for a fresh roll at the next 18-day check.
+        if(!hasInfiltratorHumanoid&&hasInitialHumanoidCandidate)break;
+        if(!hasInfiltratorHumanoid&&slotsRemaining<1)break;
+        const generalCandidates=hasInfiltratorHumanoid?available:available.filter(item=>!item.qualifiesAsInfiltrator);
+        candidate=generalCandidates[0]||null;
+      }
+      if(!candidate)break;
+      const roll=rivalVassalRecruitmentRandom(seed,String(player.id)+"|vassal-slot|"+checkTurn+"|"+slot)*100;
+      const passed=roll<chance;
+      rolls.push({slot:slot+1,candidateId:candidate.id,candidateName:String(candidate.target.name||candidate.id),chance,roll:Number(roll.toFixed(5)),passed});
+      if(!passed){failedCandidateIds.add(candidate.id);continue;}
+      try{
+        const flavor=RIVAL_VASSAL_RECRUITMENT_RACE_RULES[race].flavor;
+        const vassal=completeVassalRecruitment(s,candidate.id,{rivalRecruitment:true,recruitmentFlavor:flavor});
+        recruited.push({id:vassal.id,sourceCharacterId:candidate.id,name:vassal.name,sourceKind:candidate.kind,flavor});
+        if(vassal.isHumanoid===true&&vassal.canUseWeapons===true)hasInfiltratorHumanoid=true;
+      }catch(error){
+        failedCandidateIds.add(candidate.id);
+        rolls[rolls.length-1].error=error?.message||String(error);
+      }
+    }
+    return {eligible:true,recruitedCount:recruited.length,openSlots,capacity,chance,rolls,recruited,
+      humanoidRequirementMet:hasInfiltratorHumanoid};
+  }
   function vassalRankIndex(unit){const rank=String(unit?.rank||"F").toUpperCase();return Math.max(0,CHARACTER_STAT_RANKS.indexOf(rank));}
   function vassalApRankCost(table,s,unit,minimum=1){
     const rank=String(unit?.rank||"F").toUpperCase(),rate=Number(table[rank]||table.F||0);
@@ -5152,15 +5337,18 @@ function blockRatingFor(unit,category="melee") {
   }
   function completeVassalRecruitment(s,targetId,options={}){
     if(s.combat?.active)throw new Error("Vassalization can only be completed after combat ends.");
+    const rivalRecruitment=options.rivalRecruitment===true&&s.player?.isRivalDemonLord===true;
+    if(options.rivalRecruitment===true&&!rivalRecruitment)throw new Error("NPC-only recruitment is reserved for rival Demon Lords.");
     const target=vassalTargetById(s,targetId);if(!target)throw new Error("The vassalization target is no longer available.");
     const heldPrisoner=prisonerRecordForCharacter(s,target.id),isPrisoner=!!heldPrisoner,isEnemy=isPrisoner||(s.combat?.enemies||[]).some(member=>member.id===target.id),isFriendly=(s.units||[]).some(member=>member.id===target.id&&!member.vassal&&!member.vassalId);
-    if(isPrisoner&&Number(heldPrisoner.will??100)>0)throw new Error("The prisoner's Will must be completely broken before Force Vassal can complete.");
+    if(isPrisoner&&!rivalRecruitment&&Number(heldPrisoner.will??100)>0)throw new Error("The prisoner's Will must be completely broken before Force Vassal can complete.");
     if(isPrisoner&&(Number(s.player?.level)<3||s.player?.raceChosen!==true))throw new Error("Force Vassal requires Demon Lord level 3 and a selected race.");
+    if(rivalRecruitment&&(Number(s.player?.level)<3||s.player?.raceChosen!==true||normalizeRivalRecruitmentRace(s.player?.race)==="demon_lord"))throw new Error("Rival Vassal recruitment requires an activated race and Demon Lord level 3.");
     if(!isEnemy&&!isFriendly)throw new Error("Choose a valid friendly unit or captured enemy.");
-    if(isEnemy&&!isCapturedVassalTarget(s,target))throw new Error("An enemy must be captured before vassalization.");
+    if(isEnemy&&!isCapturedVassalTarget(s,target)&&!(rivalRecruitment&&isPrisoner))throw new Error("An enemy must be captured before vassalization.");
     if(isFriendly&&target.status!=="active")throw new Error("Only an active allied unit can become a vassal.");
-    const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),status=vassalRecruitmentStatus(s,target),method=status.method||"recruitment";
-    if(race==="dwarf"&&options.dwarvenCeremonyComplete!==true)throw new Error("A Dwarf Demon Lord must win the existing Drinking Bout.");
+    const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),status=rivalRecruitment?{allowed:true,method:"rival_recruitment"}:vassalRecruitmentStatus(s,target),method=status.method||"recruitment";
+    if(!rivalRecruitment&&race==="dwarf"&&options.dwarvenCeremonyComplete!==true)throw new Error("A Dwarf Demon Lord must win the existing Drinking Bout.");
     if(["oni_submission","slime_absorption","beast_sympathy","dragon_domination","fallen_angel_convert"].includes(method)){
       const challenge=s.vassalChallenge;
       if(options.challengeComplete!==true||challenge?.status!=="won"||challenge.targetId!==targetId||challenge.method!==method)throw new Error("Complete the matching vassalization minigame first.");
@@ -5172,8 +5360,38 @@ function blockRatingFor(unit,category="melee") {
     if(method==="fairy_trust"&&s.player.ap<status.apCost)throw new Error("Not enough AP for the Fairy Trust oath.");
     if(method==="fallen_angel_convert"&&s.player.ap<status.apCost)throw new Error("Not enough AP to convert this target.");
     if(method==="elven_covenant")syncVassalApCapacity(s);
-    const originalRace=String(target.race||target.unitKey||"human"),name=String(target.name||originalRace),definition=UNIT_CATALOG[target.unitKey]||{};
+    const originalRace=String(target.race||target.unitKey||"human"),name=String(target.name||originalRace),definition=UNIT_CATALOG[target.unitKey]||BASE_CHARACTER_CATALOG[target.creatureDefinitionId]||{};
     const isFallen=method==="fallen_angel_convert";
+    const sourceRaceKey=String(originalRace||"human").toLowerCase().trim().replace(/[ -]/g,"_"),sourceBaseline=VASSAL_RACE_BASELINES[sourceRaceKey]||VASSAL_RACE_BASELINES[String(target.unitKey||"").toLowerCase().replace(/[ -]/g,"_")]||VASSAL_RACE_BASELINES.human;
+    const sourceCount=isFriendly?Math.max(1,Number(target.count)||1):1;
+    const sourceUnitMaxHp=Math.max(1,Number(target.unitMaxHp)||((Number(target.maxHp)||0)/sourceCount)||Number(target.maxHp)||100);
+    const sourceStackMaxHp=Math.max(1,Number(target.maxHp)||sourceUnitMaxHp*sourceCount);
+    const sourceHealthRatio=target.hp===undefined?1:Math.max(0,Math.min(1,(Number(target.hp)||0)/sourceStackMaxHp));
+    const targetOverallRank=String(target.overallRank||target.rank||"E").toUpperCase();
+    const targetCombatRank=String(target.rank||"").toUpperCase();
+    const sourceVassalRank=RANKS.includes(targetOverallRank)?targetOverallRank:
+      ["S+","SS","SSR"].includes(targetOverallRank)?"S":
+      RANKS.includes(targetCombatRank)?targetCombatRank:"E";
+    const sourceVassalLevel=Math.min(100,Math.max(1,Math.floor(Number(target.level)||1)));
+    const sourceRankScale=VASSAL_RANK_MULTIPLIER[sourceVassalRank]||1;
+    const sourceLevelScale=1+(sourceVassalLevel-1)*.06;
+    const sourceCombinedScale=sourceRankScale*sourceLevelScale;
+    const sourceRankSpeedBonus=Math.max(0,RANKS.indexOf(sourceVassalRank)-1)*3;
+    const sourceLevelSpeedBonus=(sourceVassalLevel-1)*.35;
+    const sourceIsHumanoid=target.isHumanoid!==undefined?target.isHumanoid===true:
+      (target.baseCombatProfile?.isHumanoid===true||definition.isHumanoid===true||normalizeRivalRecruitmentRace(target.race||target.species)==="human");
+    const sourceCanUseWeapons=target.canUseWeapons!==undefined?target.canUseWeapons===true:
+      (target.baseCombatProfile?.canUseWeapons===true||unitCanUseWeapons(target));
+    const rivalCombatProfile=rivalRecruitment?{
+      ...(target.baseCombatProfile?clone(target.baseCombatProfile):{}),
+      hp:sourceUnitMaxHp/sourceCombinedScale,
+      damage:Math.max(1,Number(target.damage)||Number(definition.damage)||sourceBaseline.damage)/sourceCombinedScale,
+      speed:Math.max(1,(Number(target.speed)||Number(definition.speed)||sourceBaseline.speed)-sourceLevelSpeedBonus-sourceRankSpeedBonus),
+      range:Math.max(1,Number(target.range)||Number(definition.range)||sourceBaseline.range),
+      size:Math.max(.1,Number(target.size)||Number(definition.size)||sourceBaseline.size),
+      role:String(target.role||definition.role||sourceBaseline.role),
+      isHumanoid:sourceIsHumanoid,canUseWeapons:sourceCanUseWeapons
+    }:null;
     let sacrificedItem=null;
     if(sacrifice){
       const current=target.equipment?.[sacrifice.slot];
@@ -5190,7 +5408,6 @@ function blockRatingFor(unit,category="melee") {
       chalice.count=Math.max(0,Number(chalice.count)-1);if(!chalice.count)s.inventory.items=s.inventory.items.filter(item=>item!==chalice);
     }
     const carriedEquipment=clone(target.equipment||{});
-    const sourceRaceKey=String(originalRace||"human").toLowerCase().trim().replace(/[ -]/g,"_"),sourceBaseline=VASSAL_RACE_BASELINES[sourceRaceKey]||VASSAL_RACE_BASELINES[String(target.unitKey||"").toLowerCase().replace(/[ -]/g,"_")]||VASSAL_RACE_BASELINES.human;
     const baseCombatProfile=isFallen?{
       hp:Math.max(1,Number(target.unitMaxHp)||Number(definition.unitMaxHp)||sourceBaseline.hp),
       damage:Number.isFinite(Number(target.damage))?Number(target.damage):(Number.isFinite(Number(definition.damage))?Number(definition.damage):sourceBaseline.damage),
@@ -5203,12 +5420,16 @@ function blockRatingFor(unit,category="melee") {
       ...clone(target),
       name,
       race:isFallen?"fallen_angel":originalRace,
-      baseCombatProfile:isFallen?baseCombatProfile:target.baseCombatProfile,
+      baseCombatProfile:rivalRecruitment?rivalCombatProfile:(isFallen?baseCombatProfile:target.baseCombatProfile),
+      isHumanoid:sourceIsHumanoid,canUseWeapons:sourceCanUseWeapons,
+      creatureDefinitionId:target.creatureDefinitionId||target.unitKey||null,
+      unitKey:target.unitKey||null,
+      overallRank:target.overallRank||target.rank||definition.rank||"F",
       hybridBaseRace:isFallen?originalRace:(target.hybridBaseRace||null),
       hybridDisplayName:isFallen?("Fallen Angel × "+String(originalRace).replace(/_/g," ")):target.hybridDisplayName,
       method,
       level:target.level||1,
-      rank:target.rank||definition.rank||"F",
+      rank:target.overallRank||target.rank||definition.rank||"F",
       equipment:carriedEquipment,
       skills:clone(target.skills||[]),
       activeSkills:clone(target.activeSkills||[]),
@@ -5225,6 +5446,52 @@ function blockRatingFor(unit,category="melee") {
     // must be attached to the canonical record stored in s.vassals.
     const v=s.vassals.find(member=>member.id===createdVassal.id)||createdVassal;
     v.sourceCharacterId=target.id;
+    if(rivalRecruitment){
+      v.method="rival_recruitment";v.recruitmentFlavor=String(options.recruitmentFlavor||"allegiance");
+      v.rank=sourceVassalRank;
+      v.isHumanoid=sourceIsHumanoid;v.canUseWeapons=sourceCanUseWeapons;
+      v.creatureDefinitionId=target.creatureDefinitionId||target.unitKey||null;v.unitKey=target.unitKey||null;
+      v.overallRank=String(target.overallRank||target.rank||v.rank||"F").toUpperCase();
+      const sourceXP=Math.max(0,Number(target.xp)||0,Number(target.totalXP)||0,Number(target.totalXp)||0);
+      v.xp=sourceXP;v.totalXP=sourceXP;
+      v.xpProgressionType=xpProgressionType(target);
+      v.xpNext=xpThresholdForLevel(v.level+1,v.xpProgressionType);
+      v.baseXP=Math.max(0,Number(target.baseXP)||Number(definition.baseXP)||0);
+      v.sp=Math.max(0,Number(target.sp)||0);
+      v.statRanks=clone(target.statRanks||target.stats||v.statRanks||{});
+      v.statInvestment=clone(target.statInvestment||v.statInvestment||{});
+      v.statProgress=clone(target.statProgress||v.statProgress||{});
+      v.evolution=clone(target.evolution||v.evolution||{unlockedMilestones:[]});
+      v.veterancyRecord=target.veterancyRecord?clone(target.veterancyRecord):v.veterancyRecord;
+      v.veterancyStars=target.veterancyStars??v.veterancyStars;v.veterancyLevel=target.veterancyLevel??v.veterancyLevel;
+      v.veterancyXP=target.veterancyXP??v.veterancyXP;v.veterancySP=target.veterancySP??v.veterancySP;
+      v.veterancyRank=target.veterancyRank??v.veterancyRank;
+      v.veterancyTitle=target.veterancyTitle??v.veterancyTitle;
+      v.veterancyBadge=target.veterancyBadge??v.veterancyBadge;
+      v.veterancyPersonality=target.veterancyPersonality?clone(target.veterancyPersonality):v.veterancyPersonality;
+      v.veterancySkillState=target.veterancySkillState?clone(target.veterancySkillState):v.veterancySkillState;
+      const promotedStats=vassalCombatStats(v);
+      v.maxHp=promotedStats.hp;v.damage=promotedStats.damage;v.speed=promotedStats.speed;
+      v.hp=Math.max(1,Math.min(v.maxHp,Math.round(v.maxHp*sourceHealthRatio)));
+      const promotedProxy=s.units.find(unit=>unit.vassalId===v.id);
+      if(promotedProxy){promotedProxy.isHumanoid=sourceIsHumanoid;promotedProxy.canUseWeapons=sourceCanUseWeapons;
+        promotedProxy.creatureDefinitionId=v.creatureDefinitionId;promotedProxy.unitKey=v.unitKey;promotedProxy.overallRank=v.overallRank;
+        promotedProxy.xp=v.xp;promotedProxy.totalXP=v.totalXP;promotedProxy.xpNext=v.xpNext;promotedProxy.xpProgressionType=v.xpProgressionType;promotedProxy.baseXP=v.baseXP;
+        promotedProxy.hp=v.hp;promotedProxy.maxHp=v.maxHp;promotedProxy.unitMaxHp=v.maxHp;
+        promotedProxy.damage=promotedStats.damage;promotedProxy.speed=promotedStats.speed;promotedProxy.baseSpeed=promotedStats.speed;
+        promotedProxy.range=promotedStats.range;promotedProxy.size=promotedStats.size;promotedProxy.totalSize=promotedStats.size;
+        promotedProxy.role=promotedStats.role;promotedProxy.className=promotedStats.role;
+        promotedProxy.rank=v.rank;promotedProxy.level=v.level;promotedProxy.statRanks=clone(v.statRanks);
+        promotedProxy.statInvestment=clone(v.statInvestment);promotedProxy.statProgress=clone(v.statProgress);
+        promotedProxy.veterancyRecord=v.veterancyRecord?clone(v.veterancyRecord):undefined;
+        promotedProxy.veterancyStars=v.veterancyStars;promotedProxy.veterancyLevel=v.veterancyLevel;
+        promotedProxy.veterancyXP=v.veterancyXP;promotedProxy.veterancySP=v.veterancySP;
+        promotedProxy.veterancyRank=v.veterancyRank;promotedProxy.veterancyTitle=v.veterancyTitle;
+        promotedProxy.veterancyBadge=v.veterancyBadge;
+        promotedProxy.veterancyPersonality=v.veterancyPersonality?clone(v.veterancyPersonality):undefined;
+        promotedProxy.veterancySkillState=v.veterancySkillState?clone(v.veterancySkillState):undefined;
+        promotedProxy.evolution=clone(v.evolution);}
+    }
     if(isFriendly&&target.unitKey){
       const count=Math.max(1,Number(target.count)||1),unitHp=Math.max(1,Number(target.unitMaxHp)||Number(target.maxHp)/count||1000000),ratio=Math.max(0,Math.min(1,(Number(target.hp)||0)/Math.max(1,Number(target.maxHp)||unitHp*count)));
       v.sourceUnitKey=target.unitKey;
@@ -5243,7 +5510,8 @@ function blockRatingFor(unit,category="melee") {
     }
     if(method==="beast_sympathy")v.maxHpSacrifice=.15;
     if(method==="slime_absorption")v.absorptionClone={sourceCharacterId:target.id,sourceRace:originalRace,createdTurn:s.meta.turn};
-    const upgradedStat=isFallen?(String(v.statRanks.Magic||"F").toUpperCase()==="S"?"Knowledge":"Magic"):"Power",statIncrease=increaseCharacterStatRank(v,upgradedStat);
+    const upgradedStat=rivalRecruitment?null:(isFallen?(String(v.statRanks.Magic||"F").toUpperCase()==="S"?"Knowledge":"Magic"):"Power");
+    const statIncrease=upgradedStat?increaseCharacterStatRank(v,upgradedStat):null;
     const proxy=s.units.find(unit=>unit.vassalId===v.id);
     if(proxy){
       proxy.statRanks=clone(v.statRanks);proxy.statInvestment=clone(v.statInvestment);proxy.statProgress=clone(v.statProgress);
@@ -5254,7 +5522,7 @@ function blockRatingFor(unit,category="melee") {
     if(isFallen){v.originalRace=originalRace;v.hybridBaseRace=originalRace;v.hybridDisplayName="Fallen Angel × "+String(originalRace).replace(/_/g," ").replace(/(^| )([a-z])/g,(match,space,char)=>space+char.toUpperCase());v.fallenAngelRewardStat=upgradedStat;v.elementalAffinity="light";if(proxy)proxy.elementalAffinity="light";}
     if(sacrificedItem)v.sacrificedItem=sacrificedItem;
     if(options.challengeComplete&&s.vassalChallenge){s.vassalChallenge.status="won";s.vassalChallenge.vassalId=v.id;}
-    addEvent(s,"vassal",name+" became a "+(isFallen?(v.hybridDisplayName+" "):"")+ "vassal through "+method.replace(/_/g," ")+".",{vassalId:v.id,sourceCharacterId:target.id,originalRace,statIncrease,apCapacityPenalty:v.apCapacityPenalty||0,skillsLost:v.lostSkills||[],sacrificedItem});
+    addEvent(s,"vassal",name+" became a "+(isFallen?(v.hybridDisplayName+" "):"")+ "vassal through "+method.replace(/_/g," ")+".",{vassalId:v.id,sourceCharacterId:target.id,originalRace,statIncrease,apCapacityPenalty:v.apCapacityPenalty||0,skillsLost:v.lostSkills||[],sacrificedItem,recruitmentFlavor:rivalRecruitment?v.recruitmentFlavor:undefined});
     if(isEnemy&&s.combat?.enemies)updateBattleClearState(s.combat);
     return clone(v);
   }
@@ -5306,7 +5574,7 @@ function blockRatingFor(unit,category="melee") {
   function vassalUnitFor(s,v,position=null){
     const stats=vassalCombatStats(v),floorId=v.deployment?.floorId||"floor-1",f=floor(s,floorId);
     const throne=s.dungeon.rooms.find(r=>r.floorId===floorId&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9},p=position||v.deployment?.position||throne;
-    return {id:"vassal-unit-"+v.id,vassalId:v.id,stackUnitId:v.stackUnitId||null,stackGroupId:v.stackGroupId||null,stackLeader:!!v.leadsStack,unitKey:"vassal:"+v.id,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,battlePoints:battlePointsForSize(stats.size),hp:v.hp===undefined?stats.hp:Math.max(0,Number(v.hp)||0),maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,baseSpeed:stats.speed,range:stats.range,elementalAffinity:v.elementalAffinity||RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",skills:v.skills||[],activeSkills:v.activeSkills||[],unlockedActiveSkillIds:v.unlockedActiveSkillIds||[],unlockedPassiveSkillIds:v.unlockedPassiveSkillIds||[],unlockedUltimateSkillIds:v.unlockedUltimateSkillIds||[],skillPools:clone(v.skillPools||{}),creatureSkillPools:!!v.creatureSkillPools,playstyle:clone(v.playstyle||{}),classPersonality:clone(v.classPersonality||{}),veterancyPersonality:clone(v.veterancyPersonality||{}),isVassal:true,veterancyRecord:v.veterancyRecord?clone(v.veterancyRecord):undefined,veterancyStars:v.veterancyStars,veterancyLevel:v.veterancyLevel,veterancyXP:v.veterancyXP,veterancySP:v.veterancySP,veterancySkillState:v.veterancySkillState?clone(v.veterancySkillState):undefined,personality:v.personality||"brave",personalityProfileVersion:Number(v.personalityProfileVersion)||1,orders:v.orders||"guard",status:["dead","injured"].includes(v.status)?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],sp:v.sp||0,statRanks:clone(v.statRanks||{}),statInvestment:clone(v.statInvestment||{}),statProgress:clone(v.statProgress||{}),evolution:clone(v.evolution||{}),vassal:true};
+    return {id:"vassal-unit-"+v.id,vassalId:v.id,xp:Math.max(0,Number(v.xp)||0),totalXP:Math.max(0,Number(v.totalXP)||Number(v.xp)||0),xpNext:Number(v.xpNext)||undefined,xpProgressionType:v.xpProgressionType||"vassal",stackUnitId:v.stackUnitId||null,stackGroupId:v.stackGroupId||null,stackLeader:!!v.leadsStack,unitKey:"vassal:"+v.id,creatureDefinitionId:v.creatureDefinitionId||null,isHumanoid:v.isHumanoid===true,canUseWeapons:v.canUseWeapons===true,overallRank:v.overallRank||stats.rank,name:v.name,race:v.race,rank:stats.rank,level:stats.level,role:stats.role,className:stats.role,size:stats.size,totalSize:stats.size,count:1,maxStack:1,poise:stats.size*10,battlePoints:battlePointsForSize(stats.size),hp:v.hp===undefined?stats.hp:Math.max(0,Number(v.hp)||0),maxHp:stats.hp,unitMaxHp:stats.hp,damage:stats.damage,speed:stats.speed,baseSpeed:stats.speed,range:stats.range,elementalAffinity:v.elementalAffinity||RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark",skills:v.skills||[],activeSkills:v.activeSkills||[],unlockedActiveSkillIds:v.unlockedActiveSkillIds||[],unlockedPassiveSkillIds:v.unlockedPassiveSkillIds||[],unlockedUltimateSkillIds:v.unlockedUltimateSkillIds||[],skillPools:clone(v.skillPools||{}),creatureSkillPools:!!v.creatureSkillPools,playstyle:clone(v.playstyle||{}),classPersonality:clone(v.classPersonality||{}),veterancyPersonality:clone(v.veterancyPersonality||{}),isVassal:true,veterancyRecord:v.veterancyRecord?clone(v.veterancyRecord):undefined,veterancyStars:v.veterancyStars,veterancyLevel:v.veterancyLevel,veterancyXP:v.veterancyXP,veterancySP:v.veterancySP,veterancySkillState:v.veterancySkillState?clone(v.veterancySkillState):undefined,personality:v.personality||"brave",personalityProfileVersion:Number(v.personalityProfileVersion)||1,orders:v.orders||"guard",status:["dead","injured"].includes(v.status)?"defeated":"active",floorId,position:{x:p.x,y:p.y},guardPosition:{x:p.x,y:p.y},skills:v.skills||[],equipment:v.equipment||{},wounds:v.wounds||[],statusEffects:v.statusEffects||[],sp:v.sp||0,statRanks:clone(v.statRanks||{}),statInvestment:clone(v.statInvestment||{}),statProgress:clone(v.statProgress||{}),evolution:clone(v.evolution||{}),vassal:true};
   }
   function detachVassalFromStack(s,v,unit=s.units.find(x=>x.vassalId===v.id)){const oldId=unit?.stackUnitId||v.stackUnitId,oldGroup=unit?.stackGroupId||v.stackGroupId;for(const stack of s.units||[])if(!stack.vassal&&(stack.id===oldId||(oldGroup&&(stack.stackGroupId||stack.id)===oldGroup))){stack.vassalIds=(stack.vassalIds||[]).filter(vassalId=>vassalId!==v.id);if(stack.vassalLeaderId===v.id)delete stack.vassalLeaderId;}v.stackUnitId=null;v.stackGroupId=null;v.leadsStack=false;if(unit){unit.stackUnitId=null;unit.stackGroupId=null;unit.stackLeader=false;}}
   function syncVassalUnit(s,v){
@@ -5356,7 +5624,7 @@ function blockRatingFor(unit,category="melee") {
     const cap=vassalCapacityForLevel(s.player.level);if(s.vassals.length>=cap&&!options.allowOverCap)throw new Error(`Vassal capacity reached (${cap}).`);
     if(!character||!character.name||!character.race||!character.method)throw new Error("Vassal candidate details are incomplete.");
     const initialRank=CHARACTER_STAT_RANKS.includes(String(character.rank||"").toUpperCase())?String(character.rank).toUpperCase():"E";
-    const v={id:uid("vassal"),name:character.name,race:character.race,gender:character.gender||character.sex||"",isHybridVassal:character.isHybridVassal===true,hybridParents:character.hybridParents?clone(character.hybridParents):undefined,inheritedSkillPool:character.inheritedSkillPool?clone(character.inheritedSkillPool):undefined,hybridMotherRace:character.hybridMotherRace||null,hybridFatherRace:character.hybridFatherRace||null,level:Math.min(100,Math.max(1,Math.floor(Number(character.level)||1))),rank:initialRank,method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),baseCombatProfile:character.baseCombatProfile?clone(character.baseCombatProfile):null,hybridBaseRace:character.hybridBaseRace||null,hybridDisplayName:character.hybridDisplayName||null,skills:clone(character.skills||[]),activeSkills:clone(character.activeSkills||[]),skillPools:clone(character.skillPools||{}),creatureSkillPools:!!character.creatureSkillPools,playstyle:clone(character.playstyle||{}),classPersonality:clone(character.classPersonality||{}),veterancyPersonality:clone(character.veterancyPersonality||{}),isVassal:true,veterancyRecord:character.veterancyRecord?clone(character.veterancyRecord):undefined,veterancyStars:character.veterancyStars,veterancyLevel:character.veterancyLevel,veterancyXP:character.veterancyXP,veterancySP:character.veterancySP,veterancySkillState:character.veterancySkillState?clone(character.veterancySkillState):undefined,personality:character.personality||"brave",personalityProfileVersion:Number(character.personalityProfileVersion)||1,unlockedActiveSkillIds:clone(character.unlockedActiveSkillIds||[]),unlockedPassiveSkillIds:clone(character.unlockedPassiveSkillIds||[]),unlockedUltimateSkillIds:clone(character.unlockedUltimateSkillIds||[]),maxHpMultiplier:Math.max(.1,Number(character.maxHpMultiplier)||1),xp:0,sp:Math.max(0,Number(character.sp)||0),statRanks:clone(character.statRanks||Object.fromEntries(CHARACTER_STAT_NAMES.map(stat=>[stat,initialRank]))),statInvestment:clone(character.statInvestment||{}),statProgress:clone(character.statProgress||{}),evolution:clone(character.evolution||{unlockedMilestones:[]}),stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
+    const v={id:uid("vassal"),name:character.name,race:character.race,gender:character.gender||character.sex||"",isHumanoid:character.isHumanoid===true,canUseWeapons:character.canUseWeapons===true,creatureDefinitionId:character.creatureDefinitionId||null,unitKey:character.unitKey||null,overallRank:character.overallRank||character.rank||initialRank,role:character.role||character.baseCombatProfile?.role||null,isHybridVassal:character.isHybridVassal===true,hybridParents:character.hybridParents?clone(character.hybridParents):undefined,inheritedSkillPool:character.inheritedSkillPool?clone(character.inheritedSkillPool):undefined,hybridMotherRace:character.hybridMotherRace||null,hybridFatherRace:character.hybridFatherRace||null,level:Math.min(100,Math.max(1,Math.floor(Number(character.level)||1))),rank:initialRank,method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),baseCombatProfile:character.baseCombatProfile?clone(character.baseCombatProfile):null,hybridBaseRace:character.hybridBaseRace||null,hybridDisplayName:character.hybridDisplayName||null,skills:clone(character.skills||[]),activeSkills:clone(character.activeSkills||[]),skillPools:clone(character.skillPools||{}),creatureSkillPools:!!character.creatureSkillPools,playstyle:clone(character.playstyle||{}),classPersonality:clone(character.classPersonality||{}),veterancyPersonality:clone(character.veterancyPersonality||{}),isVassal:true,veterancyRecord:character.veterancyRecord?clone(character.veterancyRecord):undefined,veterancyStars:character.veterancyStars,veterancyLevel:character.veterancyLevel,veterancyXP:character.veterancyXP,veterancySP:character.veterancySP,veterancySkillState:character.veterancySkillState?clone(character.veterancySkillState):undefined,personality:character.personality||"brave",personalityProfileVersion:Number(character.personalityProfileVersion)||1,unlockedActiveSkillIds:clone(character.unlockedActiveSkillIds||[]),unlockedPassiveSkillIds:clone(character.unlockedPassiveSkillIds||[]),unlockedUltimateSkillIds:clone(character.unlockedUltimateSkillIds||[]),maxHpMultiplier:Math.max(.1,Number(character.maxHpMultiplier)||1),xp:0,sp:Math.max(0,Number(character.sp)||0),statRanks:clone(character.statRanks||Object.fromEntries(CHARACTER_STAT_NAMES.map(stat=>[stat,initialRank]))),statInvestment:clone(character.statInvestment||{}),statProgress:clone(character.statProgress||{}),evolution:clone(character.evolution||{unlockedMilestones:[]}),stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
     ensureCharacterStats(v);recordEvolutionMilestones(v);
     const stats=vassalCombatStats(v),f=floor(s,"floor-1"),throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9};
     v.hp=stats.hp;v.maxHp=stats.hp;v.damage=stats.damage;v.speed=stats.speed;v.deployment.position={x:throne.x,y:throne.y};
@@ -8121,6 +8389,7 @@ function blockRatingFor(unit,category="melee") {
     return result;
   }
   function vassalCanPassAsHuman(vassal){
+    if(vassal?.isHumanoid===true&&vassal?.canUseWeapons===true)return true;
     if(vassal?.baseCombatProfile?.isHumanoid===true&&vassal?.baseCombatProfile?.canUseWeapons===true)return true;
     const slug=value=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
     const candidates=[vassal?.creatureDefinitionId,vassal?.baseCreatureId,vassal?.unitKey,vassal?.species,vassal?.hybridBaseRace,vassal?.race].map(slug).filter(Boolean);
@@ -14902,7 +15171,7 @@ XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,con
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,pruneDefaultDiplomacyFear,getDiplomacyRelation,adjustDiplomacyFear,recordWorldBattleIntelForPerspective,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,CURRENCY_VALUE_COPPER,convertCountryCurrency,convertGuildCurrency,convertWalletCurrency,processCountryEconomy,ensureCountryGuilds,assignPartyToCountryGuild,desiredCountryGuildCount,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,settleGuildDungeonEarnings,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,rightHandItem,leftHandItem,isDualWielding,effectiveHandRating,skillWeaponForHand,skillWeaponAvailable,arbiterAttackAllowed,applyArbiterSkillTerms,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,processPrisonCellRescue,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,startUrbanAssault,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,COUNTER_INTEL_MISSION_TYPES,COUNTER_INTEL_OUTCOMES,vassalCanPassAsHuman,intelligenceFactSensitivity,applyIntelligenceProtectionToFacts,getCountryCounterIntelligenceProfile,getDemonLordCounterIntelligenceProfile,getCounterIntelligenceDashboard,startOrderCounterIntelligenceMission,startDemonLordCounterIntelligenceMission,startDemonLordMisinformationOperation,startOrderMisinformationOperation,resolveCounterIntelligenceDetection,resolveCounterIntelAgentAction,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,generateRivalDemonLordRaidDungeon,applyRivalDemonLordDungeonConstruction,rivalDungeonAbstractTrapCount,RIVAL_DUNGEON_DEFENSE_BALANCE,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,COUNTER_INTEL_MISSION_TYPES,COUNTER_INTEL_OUTCOMES,vassalCanPassAsHuman,intelligenceFactSensitivity,applyIntelligenceProtectionToFacts,getCountryCounterIntelligenceProfile,getDemonLordCounterIntelligenceProfile,getCounterIntelligenceDashboard,startOrderCounterIntelligenceMission,startDemonLordCounterIntelligenceMission,startDemonLordMisinformationOperation,startOrderMisinformationOperation,resolveCounterIntelligenceDetection,resolveCounterIntelAgentAction,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE,RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS,RIVAL_VASSAL_RECRUITMENT_RACE_RULES,rivalVassalRecruitmentChance,rivalVassalRecruitmentCandidateScore,rivalVassalRecruitmentRandom,recruitRivalDemonLordVassals,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,generateRivalDemonLordRaidDungeon,applyRivalDemonLordDungeonConstruction,rivalDungeonAbstractTrapCount,RIVAL_DUNGEON_DEFENSE_BALANCE,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,applySkillStatusEffect,applySkillSecondaryEffects,applySSRCombatStart,restoreSSRCombatForms,tickSSRClassCombatEffects,executeClassUltimate,captureShadowFromTarget,summonShadowFromPool,magicStatMultiplier,manaEffectDurationMultiplier,currentStatPartialProgress,statusIncomingDamageMultiplier,recordAdventurerEffectTurns,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,breedingRules:window.GameBreedingSystem||null,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
