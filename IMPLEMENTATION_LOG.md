@@ -1,6 +1,6 @@
 ## 2026-12-30 — Synchronize active combat Inspect level and skills (implementation and CI validation complete)
 
-**Status:** Reapplied on top of latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` in `fix/combat-inspect-level-skills-sync-20261230`; PR #69 remains open and unmerged. The earlier pre-rebase source/test commit `52c50618c0741ce42b9d66ef68036aa8f55c9bfc` passed 752/752 tests in workflow [#52868551739](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52868551739); post-rebase validation is being rerun on the reopened PR head.
+**Status:** Reapplied on top of latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` in `fix/combat-inspect-level-skills-sync-final-20261230`; PR #70 remains open and unmerged. The earlier pre-rebase source/test commit `52c50618c0741ce42b9d66ef68036aa8f55c9bfc` passed 752/752 tests in workflow [#52868551739](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52868551739); post-rebase validation is being rerun on the reopened PR head.
 **Baseline:** latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` (includes the merged mobile landscape map fit/scroll work).
 **Authorization:** User approved the exact active-combat snapshot synchronization, Inspect display fallback, regression coverage, and cache-key changes in this conversation.
 
@@ -22,6 +22,7 @@
 
 ### Validation
 
+- Final latest-main validation: GitHub Actions run [#52870761950](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52870761950) on PR #70 head `f3b042499b3dd47e0149af9fa2eae0e7d522e0e3`: **757 passed / 757 total, 0 failures**. JavaScript syntax checks and the embedded `dev.html` script syntax check passed. This run also includes all five mobile-landscape map regressions inherited from current main.
 - Pre-rebase validation: GitHub Actions workflow [#52868551739](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52868551739) passed on retry for source/test commit `52c50618c0741ce42b9d66ef68036aa8f55c9bfc`: **752 passed / 752 total, 0 failures**.
 - The first attempt in the same workflow had one failure in the unrelated existing `Uncaring Slimes prefer Devour and do not spend turns on support skills` regression. Re-running the failed job passed the full suite. No Slime or creature-AI files were changed in this PR.
 - JavaScript syntax checks passed, including the embedded `dev.html` UI script.
@@ -29,7 +30,7 @@
 
 ### Pull request
 
-- [PR #69](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/69) remains open and unmerged.
+- [PR #70](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/69) remains open and unmerged.
 
 
 ---
