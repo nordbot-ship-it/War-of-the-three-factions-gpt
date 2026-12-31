@@ -6322,6 +6322,8 @@ function blockRatingFor(unit,category="melee") {
     if(window.GameSkillCatalogue?.classes&&!cls&&requestedRank!=="F"&&!governmentHead)
       throw new Error("No eligible catalogue class exists for the requested "+requestedRank+"-rank Adventurer.");
     const id=String(options.id||uid("adventurer"));
+    const canonicalCountry=registry.countries?.[String(country.id)]||null;
+    const countryAlignment=String(country.factionAlignment||canonicalCountry?.factionAlignment||"order").toLowerCase();
     const generatedName=adventurerName(country,registry.nextNameIndex++);
     const name={firstName:options.firstName||generatedName.firstName,lastName:options.lastName||generatedName.lastName,name:options.name||generatedName.name};
     const classId=cls?.classId||("fallback-"+String(classRank).toLowerCase()+"-"+String(options.role||"fighter"));
@@ -6346,9 +6348,9 @@ function blockRatingFor(unit,category="melee") {
       speed:Number(HUMAN_BASE_DEFINITION.speed)||25,baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,range:Number(HUMAN_BASE_DEFINITION.range)||1,
       name:name.name,firstName:name.firstName,lastName:name.lastName,sex:options.sex|| (Math.random()<.5?"Female":"Male"),age:Number(options.age)||18+Math.floor(Math.random()*35),
       country:country.name,countryId:country.id,origin:country.origin||null,
-      factionAlignment:String(country.factionAlignment||"").toLowerCase(),status:options.governmentHead?"government":"active",
+      factionAlignment:countryAlignment,status:options.governmentHead?"government":"active",
       isAdventurer:true,isNamedAdventurer:true,governmentHead:!!options.governmentHead,availableFromDay:options.governmentHead?366:1,
-      ...(String(country.factionAlignment||"").toLowerCase()==="order"?{orderStarterEquipmentIssued:false}:{}),
+      ...(countryAlignment==="order"?{orderStarterEquipmentIssued:false}:{}),
        ...(options.storyCharacterKey?{storyCharacterKey:String(options.storyCharacterKey),storyProgression:{}}:{}),
       classId,className,classCategory:cls?.category||"Physical Fighter",role:adventurerRoleForClass(cls),classRank:String(classRank).toUpperCase(),
       level:1,characterLevel:1,statRanks,rank:"F",overallRank:"F",morality:50,partyId:null,
