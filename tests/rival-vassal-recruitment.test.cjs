@@ -261,13 +261,23 @@ test("a failed slot can be attempted again at the next 18-day recruitment check"
 
 test("all eleven Demon Lord races have explicit NPC recruitment flavour and modest chance modifiers", () => {
   assert.equal(Object.keys(E.RIVAL_VASSAL_RECRUITMENT_RACE_RULES).length, 11);
-  assert.equal(E.RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE, 20);
-  assert.equal(E.rivalVassalRecruitmentChance("human"), 20);
-  assert.equal(E.rivalVassalRecruitmentChance("oni"), 25);
-  assert.equal(E.rivalVassalRecruitmentChance("slime"), 25);
-  assert.equal(E.rivalVassalRecruitmentChance("fairy"), 15);
-  assert.equal(E.rivalVassalRecruitmentChance("dragon"), 15);
-  assert.equal(E.rivalVassalRecruitmentChance("fallen_angel"), 15);
+  assert.equal(E.RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE, 50);
+  const expectedSlotChances = {
+    human: 50,
+    oni: 55,
+    demonic: 50,
+    elf: 50,
+    dwarf: 50,
+    slime: 55,
+    beast: 50,
+    fairy: 45,
+    vampiric: 50,
+    dragon: 45,
+    fallen_angel: 45
+  };
+  for (const [race, chance] of Object.entries(expectedSlotChances)) {
+    assert.equal(E.rivalVassalRecruitmentChance(race), chance, race);
+  }
   for (const [race, rule] of Object.entries(E.RIVAL_VASSAL_RECRUITMENT_RACE_RULES)) {
     assert.ok(Number.isFinite(rule.chanceModifier), race);
     assert.ok(rule.flavor.length > 0, race);
@@ -556,6 +566,60 @@ test("any successful recruitment consumes the entire cohort AP budget before con
   assert.equal(breedingCalls, 0);
   assert.equal(actionCalls, 0);
   assert.equal(groupActionCalls, 0);
+});
+
+test("recruiting one Lord consumes only that Lord's AP when multiple Lords share a cohort batch", async () => {
+  const makeLord = id => ({
+    id,
+    status: "active",
+    level: 3,
+    rank: "E",
+    territoryIds: [id + "-HOME"],
+    territoryCount: 1,
+    territoryGroups: [{ id: "main", territoryIds: [id + "-HOME"], vassalIds: [] }],
+    ap: {},
+    scheduler: {},
+    dungeon: { constructionSkipsPending: 0 },
+    playstyle: { id: "general" },
+    nationalLeadership: { traits: { ambition: 50, pragmatism: 50 } }
+  });
+  const recruitingLord = makeLord("rival-demon-lord:recruits");
+  const unaffectedLord = makeLord("rival-demon-lord:unaffected");
+  const records = new Map([
+    [recruitingLord.id, recruitingLord],
+    [unaffectedLord.id, unaffectedLord]
+  ]);
+  const index = {
+    ready: true,
+    lastProcessedGlobalTurn: 0,
+    subCohortIds: {
+      A1: [recruitingLord.id, unaffectedLord.id],
+      A2: [], A3: [], B1: [], B2: [], B3: [], C1: [], C2: [], C3: []
+    }
+  };
+
+  const result = await Simulation.processDueCohorts(index, 1, {
+    loadRecords: async ids => ids.map(id => records.get(id)).filter(Boolean),
+    saveRecords: async () => {}
+  }, {
+    processVassalRecruitment: async lord => ({
+      eligible: true,
+      recruitedCount: lord.id === recruitingLord.id ? 1 : 0
+    }),
+    getAvailableActions: () => [{ id: "routine", apCost: 10 }],
+    executeAction: (_lord, action) => ({ success: true, apCost: action.apCost, event: "routine action" }),
+    maxActions: 1
+  });
+
+  assert.equal(result.cycles[0].activeProcessed, 2);
+  assert.equal(recruitingLord.ap.lastUnusedAP, 0);
+  assert.equal(recruitingLord.ap.remainingSimulationAP, 0);
+  assert.equal(recruitingLord.scheduler.lastSimulationHistory[0].id, "vassal_recruitment");
+  assert.equal(unaffectedLord.ap.lastUnusedAP > 0, true);
+  assert.equal(unaffectedLord.ap.remainingSimulationAP > 0, true);
+  assert.equal(unaffectedLord.scheduler.lastSimulationHistory.some(item => item.id === "vassal_recruitment"), false);
+  assert.equal(unaffectedLord.scheduler.lastSimulationHistory.some(item => item.id === "routine"), true);
+  assert.deepEqual(result.cycles[0].results.map(item => item.lordId), [recruitingLord.id, unaffectedLord.id]);
 });
 
 test("low-level rival Lords still check only once per 54-turn cadence until race activation", async () => {
