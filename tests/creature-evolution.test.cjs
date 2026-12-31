@@ -407,6 +407,7 @@ test("Uncaring Slimes ignore fear, low-health retreat, distrust, and resource wi
 
 test("Uncaring Slimes prefer Devour and do not spend turns on support skills", () => {
   const { state, unit } = summon("slime", "slime");
+  unit.id = "slime-devour-deterministic-actor";
   assert.equal(unit.personality, "uncaring");
   const devour = unit.skillPools.active.find(skill => skill.name === "Devour");
   const regenerate = unit.skillPools.active.find(skill => skill.name === "Regenerate");
@@ -422,6 +423,7 @@ test("Uncaring Slimes prefer Devour and do not spend turns on support skills", (
 
   E.startCombat(state, "Slime Devour Preference Test", { partySize: 2 });
   const target = state.combat.enemies[0];
+  target.id = "slime-devour-deterministic-target";
   target.position = { x: unit.position.x + 1, y: unit.position.y };
   for (const enemy of state.combat.enemies) if (enemy !== target) enemy.status = "defeated";
   unit.turnBP = 10;
@@ -496,6 +498,7 @@ test("shared tactical skill resolver returns a creature's unlocked active and ul
 
 test("creature active skill executes in combat and applies damage", () => {
   const { state, unit } = summon("rat", "rat");
+  unit.id = "rat-skill-deterministic-actor";
   const skill = unit.skillPools.active.filter(entry => entry.actionType === "physical")
     .sort((left, right) => Number(right.damageMultiplier || 1) - Number(left.damageMultiplier || 1))[0];
   assert.ok(skill);
@@ -512,6 +515,7 @@ test("creature active skill executes in combat and applies damage", () => {
   E.startCombat(state, "Creature Skill Test", { partySize: 2 });
   const enemies = state.combat.enemies;
   const target = enemies[0];
+  target.id = "rat-skill-deterministic-target";
   target.position = { x: unit.position.x + 1, y: unit.position.y };
   target.stamina = 0; // Prevent random dodge, block, or parry reactions.
   target.evasion = 0;
