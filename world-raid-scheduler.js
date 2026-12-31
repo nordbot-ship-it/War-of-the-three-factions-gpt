@@ -3262,7 +3262,7 @@
     }
     const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
     const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
-    const ownerInventory=ownerId==="player"?engineState?.inventory:(owner?.resources||(owner.resources={}));
+    const ownerInventory=ownerId==="player"?engineState?.inventory:(owner?(owner.resources||(owner.resources={})):null);
     const lordDeath=outcome.demonLordKilled===true||report.defenderLordKilled===true||
       report.attackerLordKilled===true||losingRoster.some(member=>(member?.isDemonLord===true||String(member?.id||"")===ownerId)&&
         ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
