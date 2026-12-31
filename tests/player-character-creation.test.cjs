@@ -17,6 +17,7 @@ global.window = {
 
 require("../data/monster_catalogue.js");
 require("../data/race_monster_catalogue.js");
+require("../data/demon_lord_race_skills.js");
 require("../class-skill-profiles.js");
 require("../skill-system.js");
 
@@ -70,19 +71,12 @@ function createState(playerProfile) {
   });
 }
 
-test("S+-rank Aura Knight provides exactly ten unique active starting-skill choices", () => {
+test("Aura Knight remains in the class catalogue but is not a new-game starting-skill choice", () => {
   assert.ok(Array.isArray(startingSkills));
-  assert.equal(startingSkills.length, 10);
-  assert.equal(new Set(startingSkills.map(skill => skill.id)).size, 10);
-  for (const skill of startingSkills) {
-    assert.equal(skill.kind, "active");
-    assert.equal(skill.classId, auraKnight.classId);
-    assert.equal(skill.className, "Aura Knight");
-    assert.ok(skill.name);
-    assert.ok(skill.description);
-  }
+  assert.equal(startingSkills.length, 10, "the class catalogue remains available to Adventurers");
+  const parent = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.doesNotMatch(parent, /Choose one starting skill|startingSkillChoices|Aura Knight/i);
 });
-
 
 test("class catalogue retries HTTP 503 and supplies all starting skills from its bundled fallback", async () => {
   let requests = 0;
@@ -122,67 +116,59 @@ test("class catalogue continues to prefer a valid remote response", async () => 
   assert.equal(browserWindow.GameClassCatalogFallbackReason, null);
 });
 
-test("new player initialization stores the trimmed name, gender, and one full starting active skill", () => {
-  const selected = startingSkills[4];
-  const state = createState({
-    name: "  Vexa Storm  ",
-    gender: "Female",
-    startingSkillId: selected.id
-  });
-
+test("new Demon Lord initialization stores name and gender only", () => {
+  const state = createState({ name: "  Vexa Storm  ", gender: "Female" });
   assert.equal(state.player.name, "Vexa Storm");
   assert.equal(state.player.gender, "Female");
   assert.equal(state.player.sex, "Female");
-  assert.equal(state.player.startingSkillId, selected.id);
-  assert.deepEqual(state.player.startingSkill, selected);
-  assert.equal(state.player.activeSkills.length, 1);
-  assert.deepEqual(state.player.activeSkills[0], selected);
-  assert.equal(state.player.activeSkills[0].kind, "active");
+  assert.deepEqual(state.player.activeSkills, []);
+  assert.equal(Object.hasOwn(state.player, "startingSkillId"), false);
+  assert.equal(Object.hasOwn(state.player, "startingSkill"), false);
+  assert.deepEqual(E.demonLordRaceSkillsFor(state.player), [], "E-rank Lords have no unlocked racial skills");
+  assert.equal(E.basicAttackSkillFor(state.player).id, "basic_attack");
 });
 
-test("the selected skill and player identity survive the existing save/load round trip", () => {
-  const selected = startingSkills[2];
-  const original = createState({
-    name: "Mordane",
-    gender: "Male",
-    startingSkillId: selected.id
-  });
+test("name, gender, and empty initial skill roster survive save/load", () => {
+  const original = createState({ name: "Mordane", gender: "Male" });
   const restored = E.load(E.save(original));
-
   assert.equal(restored.player.name, "Mordane");
   assert.equal(restored.player.gender, "Male");
   assert.equal(restored.player.sex, "Male");
-  assert.equal(restored.player.startingSkillId, selected.id);
-  assert.deepEqual(restored.player.startingSkill, selected);
-  assert.equal(restored.player.activeSkills.length, 1);
-  assert.equal(restored.player.activeSkills[0].id, selected.id);
+  assert.deepEqual(restored.player.activeSkills, []);
+  assert.equal(Object.hasOwn(restored.player, "startingSkill"), false);
 });
 
-test("Aura Knight's Revenge World is a standard single-target finisher that damages bosses", () => {
-  const state = createState();
-  const aura = window.GameSkillCatalogue.classes.aura_knight;
-  const revenge = aura.ultimates.find(skill => skill.name === "World of the Unanswered Vow");
-  assert.ok(revenge);
-  assert.equal(revenge.ultimateEffect?.kind, "standard_ultimate");
-  assert.equal(revenge.ultimateEffect?.scope, "one_target");
-  state.player.activeSkills = [revenge];
+test("legacy Adventurer class skills are not treated as Demon Lord racial abilities", () => {
+  const state = createState({ name: "Legacy Class Holder", gender: "Male" });
+  state.player.activeSkills = [startingSkills[0]];
+  E.startCombat(state, "Legacy class skill isolation", { partySize: 1 });
+  const target = state.combat.enemies.find(enemy => enemy.status === "active");
+  assert.ok(target);
+  assert.deepEqual(E.demonLordRaceSkillsFor(state.player), []);
+  assert.throws(() => E.combatAttack(state, target.id, startingSkills[0].id), /not currently unlocked/);
+});
 
-  E.startCombat(state, "Aura Knight Revenge World Test", { partySize: 1 });
+test("player Basic Attack costs exactly 1 BP and 3 stamina without skill-only effects", () => {
+  const state = createState({ name: "Basic Tester", gender: "Male" });
+  E.startCombat(state, "Basic Attack Resource Test", { partySize: 1 });
   const battle = state.combat;
   const target = battle.enemies.find(enemy => enemy.status === "active");
-  assert.ok(target, "the test battle must have a living hostile character");
+  assert.ok(target);
   for (const enemy of battle.enemies) if (enemy !== target) enemy.status = "defeated";
   target.position = { x: battle.playerPosition.x + 1, y: battle.playerPosition.y };
-  target.isBoss = true;target.rank = "SSR";target.hp = 5000;target.maxHp = 5000;
   battle.playerFacing = "E";
-  battle.bp = 100;
-  battle.bpMax = 100;
-  const before = target.hp;
-
-  E.combatAttack(state, target.id, revenge.id);
-
-  assert.ok(target.hp < before, "the standard one-target finisher damages the chosen boss");
-  assert.equal(target.executed, undefined);
+  battle.bp = 5;
+  state.player.stamina = 80;
+  const staminaBefore = state.player.stamina;
+  const manaBefore = state.player.mana;
+  const statusBefore = structuredClone(target.statusEffects || []);
+  const result = E.combatAttack(state, target.id, "basic_attack");
+  assert.equal(result.skillId, "basic_attack");
+  assert.equal(result.bpCost, 1);
+  assert.equal(battle.bp, 4);
+  assert.equal(state.player.stamina, staminaBefore - 3);
+  assert.equal(state.player.mana, manaBefore);
+  assert.deepEqual(target.statusEffects || [], statusBefore);
 });
 
 test("legacy full skill definitions refresh from the stable class catalogue ID without losing player data", () => {
@@ -247,23 +233,14 @@ test("combat UI shows every declared skill resource and disables skills the cast
   assert.equal(resolved.costs.hp, 0);
 });
 
-test("player initialization rejects blank names, invalid genders, and skills outside the Aura Knight active pool", () => {
-  const selected = startingSkills[0];
-  assert.throws(() => createState({
-    name: "   ",
-    gender: "Male",
-    startingSkillId: selected.id
-  }), /non-empty character name/);
-  assert.throws(() => createState({
-    name: "Valid Name",
-    gender: "Other",
-    startingSkillId: selected.id
-  }), /Male or Female/);
-  assert.throws(() => createState({
-    name: "Valid Name",
-    gender: "Male",
-    startingSkillId: "not-an-aura-knight-active-skill"
-  }), /not in the S\+-rank Aura Knight active-skill pool/);
+test("new player creation requires only a non-empty name and Male/Female gender", () => {
+  assert.throws(() => createState({ name: "   ", gender: "Male" }), /non-empty character name/);
+  assert.throws(() => createState({ name: "Valid Name", gender: "Other" }), /Male or Female/);
+  const state = createState({ name: "Valid Name", gender: "Male", startingSkillId: "ignored-legacy-selection" });
+  assert.equal(state.player.name, "Valid Name");
+  assert.equal(state.player.gender, "Male");
+  assert.equal(state.player.startingSkillId, undefined);
+  assert.deepEqual(state.player.activeSkills, []);
 });
 
 test("legacy and direct engine initialization without a profile keeps its safe defaults", () => {
@@ -271,8 +248,8 @@ test("legacy and direct engine initialization without a profile keeps its safe d
   assert.equal(state.player.name, "Demon Lord");
   assert.equal(state.player.gender, "");
   assert.equal(state.player.sex, "");
-  assert.equal(state.player.startingSkillId, null);
-  assert.equal(state.player.startingSkill, null);
+  assert.equal(Object.hasOwn(state.player, "startingSkillId"), false);
+  assert.equal(Object.hasOwn(state.player, "startingSkill"), false);
   assert.deepEqual(state.player.activeSkills, []);
 });
 
@@ -284,12 +261,12 @@ test("the main flow gates Chaos behind character creation and the dungeon Stats 
   assert.match(parent, /\$\('chooseChaos'\)\.onclick=\(\)=>beginCharacterCreation\(\)/);
   assert.match(parent, /name="characterGender" value="Male"/);
   assert.match(parent, /name="characterGender" value="Female"/);
-  assert.match(parent, /function loadAuraKnightStartingSkillPool\(\)/);
-  assert.match(parent, /child\.GameSkillCatalogue\?\.classes/);
+  assert.doesNotMatch(parent, /loadAuraKnightStartingSkillPool|startingSkillChoices|Aura Knight/i);
   assert.match(parent, /playerProfile:state\.playerProfile\|\|null/);
   assert.match(dungeon, /Character name/);
   assert.match(dungeon, /p\.gender\|\|p\.sex/);
-  assert.match(dungeon, /startingSkill\?\.name/);
+  assert.match(dungeon, /getUnlockSummary/);
+  assert.match(dungeon, /Basic Attack/);
 });
 
 test("Stats page uses compact ordered summary rows and places level requirements and SP in their new locations", () => {

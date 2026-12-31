@@ -14477,7 +14477,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const severity={tiny:.4,small:.75,medium:1,large:1.5,severe:2.1,critical:2.5,obliterated:3};
       const woundSeverity=wounds.reduce((sum,wound)=>sum+(severity[String(wound?.size||"").toLowerCase()]||.65),0);
       const injuryMultiplier=clampBattle(1-injuryCount*.025-woundSeverity*.025,.55,1);
-      const activeCount=Math.max((member.activeSkills||[]).length,(member.unlockedActiveSkillIds||[]).length);
+      const activeCount=Math.max(activeSkills.length,(member.unlockedActiveSkillIds||[]).length);
       const passiveCount=(member.unlockedPassiveSkillIds||[]).length;
       const ultimateCount=(member.unlockedUltimateSkillIds||[]).length;
       const skillCount=Math.max(activeCount,(member.skills||[]).length);

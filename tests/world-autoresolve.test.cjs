@@ -16,6 +16,7 @@ window.GameSkillCatalogue = window.GameSkillSystem.build(classSource);
 
 require("../data/monster_catalogue.js");
 require("../data/race_monster_catalogue.js");
+require("../data/demon_lord_race_skills.js");
 require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
@@ -976,10 +977,11 @@ test("default world dungeon guards use Human base damage and preferred weapons",
     "the weapon is not counted a second time as generic equipment");
 });
 
-test("world Demon Lord attack power requires an unlocked offensive skill", () => {
+test("world autobattler preserves composite power and floors attack at universal Basic Attack", () => {
   const game = createWorldState();
   const lord = {
     id: "player", name: "Demon Lord", isDemonLord: true,
+    race: "Demon Lord", raceChosen: false,
     baseDamage: 5, damage: 5, rank: "E", overallRank: "E", level: 3,
     isHumanoid: true, canUseWeapons: true, hp: 100, maxHp: 100,
     stats: { Body: "E", Magic: "E", Knowledge: "E", Creation: "E", Alchemy: "E" },
@@ -987,26 +989,69 @@ test("world Demon Lord attack power requires an unlocked offensive skill", () =>
     equipment: {}
   };
   const noSkill = E.resolveWorldRaidBattle(game.state, {
-    operation: { id: "lord-no-basic", mission: "dungeon_clear" },
+    operation: { id: "lord-basic-floor", mission: "dungeon_clear" },
     attackerMembers: [lord],
     defenderMembers: [{ id: "target-guard", name: "Target Guard", baseDamage: 1, damage: 1, hp: 65, maxHp: 65, rank: "E", overallRank: "E", level: 1 }],
     targetSite: { id: "target", tileId: "target", name: "Target", rank: "E" },
     targetKind: "party", mission: "dungeon_clear", random: () => 0.5
   });
-  assert.equal(noSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0].effectiveAttackPower, 0,
-    "the Demon Lord receives no free basic attack in strategic combat");
+  const floorBreakdown = noSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0];
+  assert.ok(floorBreakdown.basicAttackFloor > 0,
+    "a skill-less E-rank Demon Lord contributes its base-damage Basic Attack");
+  assert.equal(floorBreakdown.effectiveAttackPower, floorBreakdown.basicAttackFloor,
+    "without an offensive skill, attack contribution equals the basic floor");
+  assert.ok(floorBreakdown.levelMultiplier >= 1 && floorBreakdown.rankMultiplier >= 1,
+    "character-level and overall-rank multipliers remain in the composite power formula");
+  assert.ok(floorBreakdown.statPowerMultiplier >= 1 && floorBreakdown.skillMultiplier >= 1,
+    "stat and skill multipliers remain in the composite power formula");
 
-  lord.activeSkills = [{ id: "lord-spell", kind: "active", actionType: "spell", baseDamage: 40, range: 4 }];
+  lord.race = "human";
+  lord.demonLordRace = "human";
+  lord.raceChosen = true;
+  lord.stats.Body = "D";
+  lord.stats.Magic = "D";
   lord.equipment = { staff: { kind: "staff", weaponType: "Staff", rank: "F", rating: 1000 } };
-  const withSkill = E.resolveWorldRaidBattle(game.state, {
-    operation: { id: "lord-unlocked-spell", mission: "dungeon_clear" },
+  const withRacialSkills = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "lord-racial-unlocks", mission: "dungeon_clear" },
     attackerMembers: [lord],
     defenderMembers: [{ id: "target-guard-2", name: "Target Guard", baseDamage: 1, damage: 1, hp: 65, maxHp: 65, rank: "E", overallRank: "E", level: 1 }],
     targetSite: { id: "target-2", tileId: "target-2", name: "Target", rank: "E" },
     targetKind: "party", mission: "dungeon_clear", random: () => 0.5
   });
-  assert.ok(withSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0].effectiveAttackPower > 40,
-    "an unlocked spell uses Magic scaling and the staff bonus");
+  const unlocked = withRacialSkills.battleReport.powerBreakdown.attacker.unitBreakdown[0];
+  assert.ok(unlocked.effectiveAttackPower > floorBreakdown.effectiveAttackPower,
+    "Body-rank-unlocked Demon Lord physical skills can exceed the basic floor");
+  assert.ok(unlocked.effectiveAttackPower >= unlocked.basicAttackFloor,
+    "skill-derived attack never falls below the Basic Attack floor");
+  assert.ok(unlocked.basicAttackFloor > 0,
+    "the floor remains present after racial skill unlocks");
+
+  const staffLord = {
+    ...lord, race: "human", raceChosen: true, isDemonLord: true, role: "mage",
+    stats: { Body: "E", Magic: "D", Knowledge: "E", Creation: "E", Alchemy: "E" },
+    baseDamage: 1, damage: 1, baseSpellDamage: 5, activeSkills: [],
+    equipment: { staff: { kind: "staff", weaponType: "Staff", rank: "F", rating: 0 } }
+  };
+  const staffLow = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "staff-basic-low", mission: "dungeon_clear" },
+    attackerMembers: [staffLord],
+    defenderMembers: [{ id: "staff-target-1", name: "Target Guard", baseDamage: 1, damage: 1, hp: 65, maxHp: 65, rank: "E", overallRank: "E", level: 1 }],
+    targetSite: { id: "staff-target-a", tileId: "staff-target-a", name: "Target", rank: "E" },
+    targetKind: "party", mission: "dungeon_clear", random: () => 0.5
+  });
+  staffLord.equipment = { staff: { kind: "staff", weaponType: "Staff", rank: "F", rating: 1000 } };
+  const staffHigh = E.resolveWorldRaidBattle(game.state, {
+    operation: { id: "staff-basic-high", mission: "dungeon_clear" },
+    attackerMembers: [staffLord],
+    defenderMembers: [{ id: "staff-target-2", name: "Target Guard", baseDamage: 1, damage: 1, hp: 65, maxHp: 65, rank: "E", overallRank: "E", level: 1 }],
+    targetSite: { id: "staff-target-b", tileId: "staff-target-b", name: "Target", rank: "E" },
+    targetKind: "party", mission: "dungeon_clear", random: () => 0.5
+  });
+  const staffLowBreakdown = staffLow.battleReport.powerBreakdown.attacker.unitBreakdown[0];
+  const staffHighBreakdown = staffHigh.battleReport.powerBreakdown.attacker.unitBreakdown[0];
+  assert.equal(staffLowBreakdown.effectiveAttackPower, staffHighBreakdown.effectiveAttackPower,
+    "staff rating does not add flat weapon damage or a Basic Attack damage multiplier");
+  assert.equal(staffLowBreakdown.basicAttackFloor, staffHighBreakdown.basicAttackFloor);
 });
 
 test("world raid power calculation uses each rival combatant's own stat and equipment profile", () => {
