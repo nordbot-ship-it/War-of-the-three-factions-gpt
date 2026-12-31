@@ -508,3 +508,9 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - The story-only F-rank The Weakest Hunter is an explicit exception to the E–A one/two-stat distribution and retains its intentionally weak F/F/F/F/F baseline.
 - Runtime hydration treats `class-skill-profiles.js` as the authoritative source for starting `statRanks` and `statInvestmentPriority`; older nested `skill_profile` duplicates may contribute skill metadata but cannot override those two authored fields.
 - This rule governs authored class starting baselines only. It does not lower earned character stats, alter stat-investment priorities or promotion preservation, or change XP, save formats, persistence, or migration behavior.
+
+## Adventurer skill-title naming
+
+- Active, Passive, and Ultimate skill titles are concise names for the actual technique, trait, or signature effect. Do not mechanically prepend the owning class name or class theme to generic skill names; class ownership is already represented by the skill's class metadata.
+- Preserve individually authored, thematically meaningful titles. When an authored title redundantly starts with the full class name or its possessive form, rename it to a distinct thematic title rather than blindly truncating it.
+- This naming convention changes display/content strings only. It does not change skill IDs, mechanics, costs, descriptions, targets, unlocks, Veterancy replacements, AI preferences, or save records.
