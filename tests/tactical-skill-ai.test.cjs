@@ -31,6 +31,18 @@ const purge = {
 };
 const strike = fighter.active.find(skill => skill.actionType === "physical");
 
+test("action-type preferences apply when a skill omits its category tag", () => {
+  const untaggedPhysical = {
+    id: "untagged-physical-skill",
+    name: "Untagged Physical Skill",
+    kind: "active",
+    actionType: "physical",
+    tags: ["assassin", "single_target"]
+  };
+  assert.equal(S.preferenceScore(untaggedPhysical, { physical: 100 }), 100,
+    "physical skill preference must apply even when the skill has no physical tag");
+  assert.equal(S.preferenceScore(untaggedPhysical, { physical: 0 }), 0);
+});
 test("healing skills are only eligible when the selected ally actually needs healing", () => {
   const urgent = {
     distance: 1, allyNeedsHealing: true, allyHpRatio: 0.35, allyCritical: false,

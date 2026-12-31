@@ -789,6 +789,11 @@
   function preferenceScore(skill,preferences={}) {
     const tags=Array.isArray(skill?.tags)?skill.tags:[];
     const values=tags.filter(tag=>Object.prototype.hasOwnProperty.call(preferences,tag)).map(tag=>Math.max(0,Math.min(100,Number(preferences[tag])||0)));
+    const actionType=String(skill?.actionType||"").toLowerCase();
+    const actionPreferenceKey=actionType==="spell"?"magic":actionType==="debuff"?"control":actionType;
+    if(actionPreferenceKey&&Object.prototype.hasOwnProperty.call(preferences,actionPreferenceKey)&&!tags.includes(actionPreferenceKey)){
+      values.push(Math.max(0,Math.min(100,Number(preferences[actionPreferenceKey])||0)));
+    }
     return values.length?values.reduce((a,b)=>a+b,0)/values.length:50;
   }
   function choosePreferredSkill(pool,preferences={},seed=1) {
