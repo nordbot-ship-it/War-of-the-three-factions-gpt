@@ -1,8 +1,8 @@
 ## Current task — Remove redundant class-name prefixes from Adventurer skills (2026-12-31)
 
-**Status:** Implemented; refreshed onto `main` after PR #73 merged. Revalidation on the refreshed branch is pending.
+**Status:** Implemented, validated, and merged to `main` through PR #76 on 2026-12-31. Merge commit: `2934c22c020678337b2cdbe78561ffc0160b055d`.
 **Baseline:** `main` at `4b750932cf5719d5d61d92dc726d37f6552c7d75`.  
-**Branch:** `fix/remove-redundant-skill-name-prefixes-20261231`.
+**Merged branch:** `fix/remove-redundant-skill-name-prefixes-main-refresh-20261231`.
 
 ### User requirements
 
@@ -42,7 +42,7 @@ The current compressed canonical catalogue contains no F-rank class rows (its lo
 
 ## Current task — Rebalance all class starting stat ranks (2026-12-30)
 
-**Status:** Implemented, refreshed to latest `main`, and validated on `fix/class-stat-rank-balance-20261230`; PR #73 remains open and unmerged. Latest-main CI passed 762/762 tests in run #52885624747.
+**Status:** Implemented, validated, and merged to `main` through PR #73 on 2026-12-31. Merge commit: `4b750932cf5719d5d61d92dc726d37f6552c7d75`. GitHub Actions run [#52885624747](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52885624747) passed 762/762 tests.
 **Baseline:** latest `main` at `cbea0e8d4ae7d0e27a8614754a829b644ebb2909` (2026-12-31 refresh).
 **Authorization:** The user approved correcting the complete class catalogue after the audit. This scope is limited to authored class starting stat ranks, documentation of the class-stat rules, and regression tests.
 
