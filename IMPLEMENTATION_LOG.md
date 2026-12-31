@@ -3137,3 +3137,34 @@ GitHub Actions run [#52884713842](https://github.com/nordbot-ship-it/War-of-the-
 - UI presentation and skill-list display only. No Veterancy milestones, combat behavior, class data, intelligence facts, or persistent party/banner records changed.
 - No save payload/schema/version changes, migrations, or save compatibility changes.
 - PR #74 merged successfully into `main` using a merge commit: `846217cec402cdbe5a1e445cee296e5ede0715cc`.
+
+
+## 2026-12-30 — Correct Known Parties banner sizing and selected-party layout
+
+**Status:** Implemented and merged to `main` through PR #79 on 2026-12-31. Merge commit: `dae52e3d211b7e5fff111be8301fa1150b04ad97`.  
+**Baseline:** latest `main` at `30056959905e71470a2436f4abbbe902b427d290`.  
+**Feature branch:** `fix/known-party-banner-sizing-layout-20261230`.  
+**Final PR head:** `1ece438e8d00212621bce5003cbb020561648a41`.  
+**Authorization:** User approved the exact corrective scope and asked for implementation to `main`.
+
+### Implemented
+
+- `diplomacy.css`: Known Parties list banners now use fixed horizontal strips, 88px high on desktop and 68px on mobile, with `object-fit: cover` so the image does not expand the card vertically.
+- `diplomacy-ui.js`: the Selected Adventurer Party label, party name, Intel Level / Confidence, and Leader details now share a row with the banner positioned to their right.
+- The detail banner occupies 40% of the section at 96px high on desktop and 34% at 78px on mobile. It reaches the party section's right edge. Party statistics and member details remain below the combined row.
+- `index.html`: refreshed the Diplomacy CSS and JS cache keys to `known-party-banner-fit-20261230-2`.
+- `tests/diplomacy-party-roster.test.cjs`: added checks for desktop/mobile banner heights, right-side banner placement, section-edge alignment, stats ordering, and updated cache keys.
+- `IMPLEMENTATION_SPEC.md` and `DESIGN_DECISIONS.md` record the approved requirements and lasting presentation rule.
+
+### Validation
+
+GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52915835214) on PR head `1ece438e8d00212621bce5003cbb020561648a41` completed successfully:
+- JavaScript syntax checks: passed.
+- Embedded `index.html` and `dev.html` script syntax checks: passed.
+- Configured Node integration suite: **763 passed / 763 total, 0 failures, 0 skipped** (45.26 seconds).
+
+### Compatibility and merge
+
+- Presentation-only change. No party banner assignment, dossier content/visibility, intelligence behavior, gameplay systems, or persistent party records changed.
+- No save payload/schema/version changes or migrations.
+- PR #79 merged successfully into `main` using a merge commit: `dae52e3d211b7e5fff111be8301fa1150b04ad97`.
