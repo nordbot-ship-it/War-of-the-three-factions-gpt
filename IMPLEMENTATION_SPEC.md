@@ -9370,10 +9370,12 @@ Every equipment item received through chest loot or battle salvage is subject to
 
 - `items.js`: add weapon/staff durability defaults to existing catalogue instances; preserve Bronze as the lowest F-rank weapon material. Do not add Copper as an equipment/material definition; retain the existing Copper coin denomination. Make the existing recipe table the single editable source of truth for Gold/Silver/Copper currency recipes at 1 Gold / 100 Silver / 100,000 Copper per 350 AP; derive catalogue presentation metadata from those recipes and replace obsolete pricing.
 - `engine.js`: Order-only F-rank Bronze starting loadout and no-free-refill guard; retain current chest offer-pool behavior; create/consume actual gear item instances for item offers; tactical localized-battle salvage; weapon/staff durability wear and broken-rating behavior; repair API and eligibility/cost checks; world-battle salvage at canonical battle settlement.
-- `world-raid-scheduler.js`: preserve and distribute world-autobattle casualty gear only to the winner; ensure draws transfer nothing; settle AI dungeon chest offers and battle salvage together at dungeon-assault completion without double-counting.
-- `rival-runner.js`: round-trip the existing offer pool if AI dungeon chest simulation requires it, and preserve canonical item/party inventory contents through current record synchronization.
-- Party/equipment UI files (likely `diplomacy-ui.js` and relevant party views): expose party-held equipment and repair controls only where existing ownership and visibility rules allow.
-- `ITEM_CATALOG.md`, `SYSTEMS.md`, `IMPLEMENTATION_LOG.md`, and `DESIGN_DECISIONS.md`: update after implementation; record lasting decisions only after implementation and user confirmation.
+- `world-raid-scheduler.js`: preserve and distribute world-autobattle casualty gear only to the winner; ensure draws transfer nothing; settle AI dungeon chest offers, objective treasury bonuses, outcome-based currency gifts, battle salvage, and Trickster/Mastermind appeasement together at dungeon-assault completion without double-counting.
+- `demon-lord-simulation.js`: use existing Lord playstyles and personality decisions for bounded appeasement and reward preferences; do not create parallel behavior data.
+- `rival-runner.js`: round-trip the existing offer pool and canonical item/coin inventory changes through the rival record and worker synchronization.
+- `dev.html`: add party-held equipment and repair controls to the existing Adventurer Registry; surface the editable currency recipes through the existing Alchemy/Inventory interface.
+- `index.html`: refresh the embedded dungeon UI cache key after the `dev.html` update.
+- `SYSTEMS.md`, `ITEM_CATALOG.md`, and `IMPLEMENTATION_LOG.md`: document the shipped behavior and canonical recipe source after implementation. Update `DESIGN_DECISIONS.md` only for lasting decisions confirmed by the user.
 
 ### 9. AI dungeon-autobattle currency, objective-aware gear rewards, and loot recovery
 
