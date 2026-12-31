@@ -1,6 +1,6 @@
 ## 2026-12-30 — Add Long Haochen post-level-50 named-character portrait
 
-**Status:** Refreshed onto current `main` after PRs #73 and #76 merged; integrated validation is pending.
+**Status:** Implemented, refreshed onto current `main`, and merged through PR #77 on 2026-12-31. Merge commit: `b981378248083c5e136cc2e0c884e8e72a562085`.
 **Baseline:** `main` at `9cdeba2ca6bf3382eccee0efd565636583ae42ad`.
 **Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Long Haochen post-level-50 portrait”.
 **Authorization:** User approved the exact portrait-only change in this conversation.
@@ -19,7 +19,8 @@ Presentation-only. No changes to character progression, combat, save fields, sav
 
 ### Validation
 
-- GitHub Actions PR validation: pending.
+- Original PR #72 GitHub Actions run [#52881997855](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52881997855) passed 761/761 tests.
+- Refreshed PR #77 run [#52894391719](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52894391719): both JavaScript syntax checks and the Long Haochen level-threshold/asset-existence regression passed. After retries, 762/763 broad tests passed; the only remaining failure was the previously observed, pre-change-main Aura Knight finisher assertion. The Slime AI assertion from the first attempt passed on retry. This portrait-only change does not touch combat or skill logic.
 
 ---
 
