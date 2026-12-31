@@ -1,3 +1,42 @@
+## Current task — Synchronize named Adventurer level and Skills inspection with active combat (2026-12-30)
+
+**Status:** Implemented on `fix/combat-inspect-level-skills-sync-20261230` from latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540`; post-rebase CI validation pending. PR #69 is open and unmerged.
+**Baseline:** latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540`, including the merged PR #67 mobile landscape map fit/scroll changes and their final validation records.
+**Authorization:** User approved the exact implementation scope proposed in this conversation. Only the files and behaviors listed below are authorized.
+
+### User-specified requirements
+
+1. The TEST controls for setting all registered named Adventurers to Level 50, Level 100, or Level 1 must also update matching characters that are already loaded into the active combat encounter. Do not require the user to start a new raid for the current combat Inspect screen to reflect a test-level change.
+2. Match the persistent source record to the combat snapshot by exact character ID only. Use the existing named Adventurer / story-character registry records that the TEST level preset updates. Do not match by display name, class, race, portrait, roster order, or fuzzy identity.
+3. Synchronize the current total level and class progression presentation fields needed by Inspect, including `level`, `characterLevel`, rank/class identity fields, `classProgression`, and the existing unlocked-skill collections. The Skills tab must immediately show the current class and the active/passive skills actually unlocked by that progression.
+4. The Inspect header must display the current total character level, with the established character/progression level fields as fallbacks when older or partial combat snapshots omit the primary `level` value.
+5. A subsequent combat/world-turn advancement must retain the synchronized level and skill progression. Do not re-copy stale persistent records over combatants as a general turn hook, because combat snapshots can legitimately gain their own progression during a battle.
+6. This is a TEST-level synchronization only. Do not grant XP, synthesize skill unlocks outside the existing progression system, or change normal combat/world-turn XP rules.
+7. Keep combat-only state such as HP, Mana, Stamina, status, position, equipment durability, and turn resources owned by the active combat snapshot; this synchronization must not replace those fields.
+
+### Planned files
+
+- `named-story-character-roster.js`: add an exact-ID synchronization helper that copies only the approved level/class/progression fields from named registry records into matching members of the supplied active combat's enemy roster. Export the helper through the existing frozen API.
+- `dev.html`: invoke the helper after the existing TEST level preset updates the persistent named-character records; make the Inspect level label use the canonical level field with safe progression fallbacks; refresh its browser cache key.
+- `index.html`: bump the Dungeon iframe cache key so the updated helper/UI is loaded.
+- `tests/named-story-character-raid.test.cjs`: cover updating a raid that is already active, matching by exact ID, immediate level/current-class/active/passive skill presentation data, and retention across a subsequent combat turn that advances the global world turn. Update the existing iframe cache-key assertions in `tests/player-character-creation.test.cjs` and `tests/named-character-portraits.test.cjs` to match the refreshed asset URL.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: record the approved contract, files, tests, final CI result, and branch/PR status.
+
+### Acceptance criteria
+
+- Start the eight-character story raid before changing TEST levels; apply Level 100 afterward; the corresponding active combat snapshots immediately match their registered source records' total level, current class, class progression, and unlocked active/passive skill IDs.
+- The same synchronization works for Level 50 and Level 1, including a specialized character whose class identity differs from its starting class.
+- A combatant whose ID does not exactly match a registry record is untouched, even if its display name matches.
+- The Inspect header reads the updated total level. The Skills panel resolves the updated current class and shows the skills recorded in the refreshed `classProgression`.
+- After a combat turn triggers a global world-turn advancement, the updated level and skills remain present; combat resources and other combat-owned state are not overwritten.
+- Existing raid snapshot, level-preset, XP-level-up, and progression behavior stays green. Syntax checks and the configured full CI suite pass.
+- No edits to `engine.js`, class/skill catalogue data, save schema/version, migrations, or unrelated combat behavior.
+
+### Save impact
+
+No save schema, save version, serialization format, migration, IndexedDB, cloud-save, or persistence changes. The helper updates only the in-memory active combat snapshot after the explicitly invoked TEST level controls run. Normal combat and world-turn progression retain their current authority and behavior.
+
+---
 ## Current task — Creature breeding, hybrid Vassals, and forced-breeding rescue operations (2026-12-30)
 
 **Status:** Implemented and merged to `main` through PR #63 on 2026-12-30 (merge commit `fe4a2e094d8ff960b620c19cce295afef33bb2b4`).
