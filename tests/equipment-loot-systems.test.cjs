@@ -147,3 +147,61 @@ test("rival equipment that has no troop recipient is retained as an actual stock
   assert.ok(stock.maxDurability>0);
   assert.ok(stock.durability>0);
 });
+
+
+test("weapon durability is charged once per item and action, including a repeated multi-target token",()=>{
+  const weapon=E.createCatalogItem("f-bronze-long-sword");
+  const actor={id:"durability-action-test",equipment:{weapon}};
+  const first=E.consumeWeaponUseDurability(actor,"right","multi-target-action");
+  assert.equal(first.spent,1);
+  assert.equal(weapon.durability,999);
+  const secondTarget=E.consumeWeaponUseDurability(actor,"right","multi-target-action");
+  assert.equal(secondTarget.spent,0);
+  assert.equal(weapon.durability,999);
+  assert.equal(E.consumeWeaponUseDurability(actor,"right","next-action").spent,1);
+  assert.equal(weapon.durability,998);
+});
+
+test("block and parry spend exactly 15 durability on the defensive weapon",()=>{
+  const weapon=E.createCatalogItem("f-bronze-long-sword");
+  const defender={id:"defensive-wear-test",equipment:{weapon}};
+  const result=E.consumeDefensiveReactionDurability(defender,{reaction:"block",outcome:"blocked"});
+  assert.equal(result.length,1);
+  assert.equal(result[0].spent,15);
+  assert.equal(weapon.durability,985);
+});
+
+test("first loot acquisition rolls the documented condition and transfer does not reroll",()=>{
+  const broken=E.createCatalogItem("f-bronze-long-sword");
+  const brokenResult=E.rollEquipmentLootCondition(broken,()=>.2);
+  assert.equal(brokenResult.broken,true);
+  assert.equal(broken.conditionBand,"broken");
+  assert.equal(broken.durability,0);
+
+  const worn=E.createCatalogItem("f-bronze-long-sword");
+  const rolls=[.96,.5];
+  const wornResult=E.rollEquipmentLootCondition(worn,()=>rolls.shift());
+  assert.equal(wornResult.broken,false);
+  assert.equal(worn.condition,"Worn");
+  const durability=worn.durability;
+  E.rollEquipmentLootCondition(worn,()=>.1);
+  assert.equal(worn.durability,durability);
+});
+
+test("repairs restore full durability using Copper and the AP-based formula",()=>{
+  const s=state();
+  const item=E.createCatalogItem("f-bronze-long-sword");
+  item.durability=500;
+  s.inventory.items.push(item);
+  s.inventory.copper=100;
+  s.player.factionAlignment="chaos";
+  s.player.territoryIds=["repair-city"];
+  s.world=s.world||{};
+  s.world.owners={"repair-city":"chaos"};
+  s.world.tiles={"repair-city":{type:"city"}};
+  const result=E.repairEquipment(s,{tileId:"repair-city"});
+  assert.equal(result.repaired,1);
+  assert.equal(result.copperCost,60);
+  assert.equal(item.durability,item.maxDurability);
+  assert.equal(s.inventory.copper,40);
+});
