@@ -1,7 +1,7 @@
-## 2026-12-30 — Creature breeding, hybrid Vassals, and forced-breeding rescue (implementation complete; pre-merge review passed)
+## 2026-12-30 — Creature breeding, hybrid Vassals, and forced-breeding rescue (merged to main; final validation recorded)
 
-**Status:** Implementation complete on `feature/creature-breeding-hybrid-vassals`. The user requested merge of PR #63 after review; the current feature-head workflow passed and the PR is ready for merge.
-**Latest-main baseline:** ff6a166b2817a01b775714fc708d1f929ccdc757. The feature branch's changed files have been reapplied to this latest main snapshot; the branch must retain this commit as an ancestor before PR review.
+**Status:** Merged into `main` through PR #63 on 2026-12-30. Merge commit: `fe4a2e094d8ff960b620c19cce295afef33bb2b4`. Final PR head: `5f514151dd6d5a43129f743bef44030759704d7a`.
+**Pre-merge main baseline:** `ff6a166b2817a01b775714fc708d1f929ccdc757`; this was PR #63's merge base and is retained in the merged history.
 **Requirements-first source:** The complete standalone contract at the top of IMPLEMENTATION_SPEC.md, preserved above the latest-main spec content.
 **Save compatibility:** No save schema/version bump, migration, IndexedDB version, cloud-save protocol, or parallel storage system was introduced. Breeding records are additive fields under the existing state.world, with parent/unit/Vassal metadata on existing records.
 
@@ -33,13 +33,13 @@
 - tests/dungeon-tiles.test.cjs: Monster Den is non-hostile and has 20 capacity.
 - .github/workflows/tactical-skill-ai.yml includes all three breeding suites while preserving the latest-main test command, including current character/portrait coverage.
 
-### Validation result — current implementation green
+### Validation result — feature tests pass; inherited mainline failure documented
 
 - Current `main` baseline: `ff6a166b2817a01b775714fc708d1f929ccdc757`.
-- Validated source head: `9ea58da55820114d8d30680aa373f6c5b59f838c`.
-- GitHub Actions run [#52865016664](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52865016664) completed successfully on validated source head `9ea58da55820114d8d30680aa373f6c5b59f838c`: **751 tests passed, 0 failed**. The JavaScript syntax check and embedded dungeon UI script syntax check also passed.
-- The preceding retry reported one non-repeatable existing Uncaring Slime Devour-selection failure; the successful current-head run #52865016664 subsequently passed the complete configured suite. The latest-main baseline's own separate Aura Knight finisher failure is unrelated to this feature's passing run.
-- Review against `main` at `ff6a166b2817a01b775714fc708d1f929ccdc757` confirmed that this source head was 86 commits ahead and 0 behind, with the merge base equal to current `main`; GitHub also reported the PR as mergeable. No source-level conflict resolution was required.
+- Final validated PR head: `5f514151dd6d5a43129f743bef44030759704d7a`; merged to `main` in commit `fe4a2e094d8ff960b620c19cce295afef33bb2b4`.
+- GitHub Actions run [#52865016664](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52865016664) passed **751/751** tests on the earlier implementation source head. The JavaScript syntax check and embedded dungeon UI script syntax check also passed.
+- Final PR-head GitHub Actions run [#52866732855](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52866732855) ran all **751 tests**: **750 passed, 1 failed**. The only failure was the existing `Aura Knight's Revenge World` finisher assertion. The exact same assertion failed on the pre-merge `main` baseline in run [#52862298915](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52862298915), which passed 725/726 tests; this failure therefore predates PR #63. All breeding, rescue, and Worker tests passed on the final PR head.
+- Final PR comparison: 98 commits ahead, 0 behind; merge base `ff6a166b2817a01b775714fc708d1f929ccdc757`. GitHub reported the PR mergeable, and it was merged using a merge commit.
 - No save schema/version migration, IndexedDB version, cloud-save protocol, or destructive migration was introduced.
 
 ---
