@@ -4694,7 +4694,7 @@
     const party=registry?.parties?.[String(member?.partyId||"")];
     if(member?.worldRaidOperationId||member?.worldRaidExpeditionId||member?.expeditionId)return true;
     if(party?.worldRaidOperationId||party?.worldRaidExpeditionId||
-      ["travelling","migrating","awaiting_tactical_resolution","awaiting_assault_completion","active"].includes(String(party?.worldRaidStatus||"")))return true;
+      ["travelling","migrating","awaiting_tactical_resolution","awaiting_assault_completion","assaulting_dungeon"].includes(String(party?.worldRaidStatus||"")))return true;
     const partyId=String(party?.id||member?.partyId||"");
     for(const operation of Object.values(state?.pendingOperations||{})){
       if(!operation||String(operation.partyId||"")!==partyId||
