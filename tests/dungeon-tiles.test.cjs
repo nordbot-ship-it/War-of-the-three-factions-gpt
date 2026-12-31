@@ -256,9 +256,9 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
   const summonEnd=dev.indexOf("function unitTrainingPanel",summonStart);
   assert.ok(summonStart>=0&&summonEnd>summonStart,"the Summon screen renderer is present");
   const summonSource=dev.slice(summonStart,summonEnd);
-  assert.match(summonSource,/ensureDungeonAtlasLoaded\\(tileSet\\)/,
+  assert.match(summonSource,/ensureDungeonAtlasLoaded\(tileSet\)/,
     "the Summon screen loads the selected dungeon atlas");
-  assert.match(summonSource,/tileArtStyle\\(f,x,y,r,c,tileSet\\)/,
+  assert.match(summonSource,/tileArtStyle\(f,x,y,r,c,tileSet\)/,
     "the Summon grid uses the same atlas tile-art renderer as the Dungeon page");
   assert.match(summonSource,/data-summon-tile=/,
     "atlas rendering retains existing tile selection controls");
