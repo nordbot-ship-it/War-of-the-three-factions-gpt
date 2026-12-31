@@ -171,3 +171,23 @@
 
 .dip-party-portrait-image{width:48px;height:62px;align-self:center;object-fit:cover;object-position:top center;border:1px solid #6e6757;border-radius:5px;background:#11191e}
 .dip-party-roster-member{align-items:flex-start}
+
+.dip-party-roster-member-button{box-sizing:border-box;width:100%;margin:0;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.dip-party-roster-member-button:hover,.dip-party-roster-member-button:focus-visible{border-color:#a58a58;outline:none}
+.dip-party-roster-member-button.selected{border-color:#c2a268;background:#28291f;box-shadow:inset 0 0 0 1px #8b7449}
+.dip-party-member-detail{margin-top:12px;padding:12px;border:1px solid #786744;border-radius:9px;background:#111b20}
+.dip-party-member-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.dip-party-member-detail-heading h3{margin:3px 0;color:#f0dfbd;font-size:15px}
+.dip-party-member-detail-heading p{margin:0;color:var(--dip-muted);font-size:11px}
+.dip-party-member-detail>h4,.dip-member-skill-grid h4{margin:12px 0 7px;color:#e4d4b1;font-size:12px}
+.dip-member-fact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin:8px 0}
+.dip-member-fact{display:flex;min-width:0;justify-content:space-between;gap:8px;padding:7px;border:1px solid #34434b;border-radius:6px;background:#1b272d;font-size:10px}
+.dip-member-fact span{color:#a9b4b6}
+.dip-member-fact b{color:#eee2c7;text-align:right;overflow-wrap:anywhere}
+.dip-member-skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dip-member-skill{padding:8px;margin:5px 0;border:1px solid #34434b;border-radius:7px;background:#1b272d}
+.dip-member-skill .row{align-items:flex-start;justify-content:space-between;gap:8px}
+.dip-member-skill strong{color:#eee2c7;font-size:11px}
+.dip-member-skill .row span{color:#c9ae76;font-size:9px;white-space:nowrap}
+.dip-member-skill p,.dip-member-undiscovered{margin:5px 0 0;color:#aeb9bb;font-size:10px;line-height:1.45}
+@media(max-width:620px){.dip-member-skill-grid{grid-template-columns:1fr}.dip-party-member-detail{padding:9px}}
