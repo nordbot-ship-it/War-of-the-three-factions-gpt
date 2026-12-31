@@ -639,7 +639,7 @@ function playerCombatSkills(){
  const player=state?.player||{};
  const basic=E.basicAttackSkillFor(player);
  const racial=E.demonLordRaceSkillsFor(player)||[];
- const skills=[basic,...(player.activeSkills||[]).filter(skill=>skill&&skill.kind!=="passive"),...racial];
+ const skills=[basic,...racial];
  const unique=new Map();
  for(const skill of skills){if(skill&&skill.id&&skill.kind!=="passive")unique.set(String(skill.id),skill);}
  return [...unique.values()].filter(skill=>["physical","ranged","spell","control","debuff","support"].includes(String(skill.actionType||"physical").toLowerCase()));
