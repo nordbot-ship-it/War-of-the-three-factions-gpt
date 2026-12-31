@@ -10578,6 +10578,218 @@ function blockRatingFor(unit,category="melee") {
     b.log.unshift("Demon Lord "+(sprint?"dashed two tiles":"walked one tile")+(inPartyCombat?" · "+actualBPCost+" BP · "+staminaCost+" stamina.":" · exploration movement (no BP or stamina cost)."));
     return clone(b.playerPosition);
   }
+  function isEquipmentItem(item){
+    if(!item||typeof item!=="object")return false;
+    const id=String(item.catalogId||item.key||item.id||"");
+    const definition=id?window.GameItemCatalog?.get?.(id):null;
+    return ["weapon","staff","armor","armor-set"].includes(String(definition?.kind||item.kind||""));
+  }
+  function rollEquipmentLootCondition(item,random=Math.random){
+    if(!isEquipmentItem(item))return {item,broken:false,rolled:false};
+    if(item.conditionRollApplied===true||item.condition){
+      if(["weapon","staff"].includes(String(item.kind)))initializeWeaponDurability(item);
+      return {item,broken:String(item.conditionBand||"").toLowerCase()==="broken"||Number(item.durability)===0,rolled:false};
+    }
+    if(["weapon","staff"].includes(String(item.kind)))initializeWeaponDurability(item);
+    const maxDurability=Math.max(1,Number(item.maxDurability)||Number(item.durability)||1);
+    item.maxDurability=maxDurability;
+    const roll=clamp(Number(random())||0,0,.999999);
+    item.conditionRollApplied=true;
+    item.conditionRoll=roll;
+    let condition,minPct,maxPct;
+    if(roll<.40){
+      item.condition="Broken";item.conditionBand="broken";item.durability=0;
+      return {item,broken:true,rolled:true};
+    }else if(roll<.70){condition="Heavily damaged";minPct=10;maxPct=30;}
+    else if(roll<.95){condition="Damaged";minPct=31;maxPct=60;}
+    else{condition="Worn";minPct=61;maxPct=85;}
+    const pct=minPct+(maxPct-minPct)*clamp(Number(random())||0,0,.999999);
+    item.condition=condition;item.conditionBand=condition.toLowerCase().replace(/[^a-z]+/g,"_");
+    item.durability=Math.max(1,Math.min(maxDurability,Math.round(maxDurability*pct/100)));
+    return {item,broken:false,rolled:true};
+  }
+  function equipmentInstanceId(item){
+    if(!item)return "";
+    if(!item.instanceId)item.instanceId=uid("equipment");
+    return String(item.instanceId);
+  }
+  function appendUniqueEquipment(destination,item){
+    if(!Array.isArray(destination))return false;
+    const id=equipmentInstanceId(item);
+    if(destination.some(existing=>String(existing?.instanceId||"")===id))return false;
+    destination.push(clone(item));return true;
+  }
+  function partyRaidMembers(b,partyId,includeDefeated=false){
+    return (b?.enemies||[]).filter(member=>(!partyId||String(member.partyId||"")===String(partyId))&&
+      (includeDefeated||(["active","escaped"].includes(String(member.status||""))&&Number(member.hp)>0)));
+  }
+  function tacticalLootCarrier(b,partyId){
+    const candidates=partyRaidMembers(b,partyId);
+    const preferredIds=new Set((b?.partyState?.lootTeamIds||[]).map(String));
+    return candidates.find(member=>preferredIds.has(String(member.id)))||
+      candidates.find(member=>String(member.id)===String(b?.partyState?.leaderId||""))||candidates[0]||null;
+  }
+  function setTacticalPlayerDungeonProvenance(item,carrier){
+    item.sourceOwnerId=String(item.sourceOwnerId||"player");
+    item.provenance="tactical_player_dungeon";
+    item.carrierId=String(carrier?.id||item.carrierId||"");
+    return item;
+  }
+  function equipmentFromSlots(owner){
+    const output=[],seen=new Set(),equipment=owner?.equipment||{};
+    for(const [slot,item] of Object.entries(equipment)){
+      if(!isEquipmentItem(item))continue;
+      const key=String(item.instanceId||item.id||item.name||slot);
+      if(seen.has(key))continue;seen.add(key);output.push({slot,item});
+    }
+    return output;
+  }
+  function clearEquipmentInstanceFromOwner(owner,item){
+    const equipment=owner?.equipment||{},id=String(item?.instanceId||"");
+    for(const slot of Object.keys(equipment)){
+      const current=equipment[slot];
+      if(current===item||(id&&String(current?.instanceId||"")===id))equipment[slot]=null;
+    }
+  }
+  function playerDungeonTacticalRaid(s,b){
+    return !!(b?.partyState?.orderRaid===true&&b.rivalDungeonInvasion!==true&&
+      String(b.dungeonOwnerDemonLordId||s?.player?.id||"player")===String(s?.player?.id||"player"));
+  }
+  function stockEquipmentInstances(source){
+    const output=[];
+    for(const entry of Array.isArray(source)?source:[]){
+      if(!isEquipmentItem(entry))continue;
+      const id=String(entry.catalogId||entry.key||entry.id||"");
+      const count=Math.max(1,Math.floor(Number(entry.count)||1));
+      if(entry.instanceId){
+        const existing=clone(entry);existing.count=1;output.push({item:existing,existing:true});
+        for(let i=1;i<count;i++){
+          const fresh=window.GameItemCatalog?.createInstance?.(id);
+          if(fresh)output.push({item:fresh,existing:false});
+        }
+      }else{
+        for(let i=0;i<count;i++){
+          const fresh=window.GameItemCatalog?.createInstance?.(id);
+          if(fresh)output.push({item:fresh,existing:false});
+        }
+      }
+    }
+    return output;
+  }
+  function settleTacticalPlayerDungeonEquipment(s,b){
+    if(!playerDungeonTacticalRaid(s,b)||b.tacticalEquipmentSettlement?.settled)return {settled:false};
+    const partyState=b.partyState,registry=s.world?.order?.namedAdventurers;
+    const partyIds=[...new Set((partyState.raidPartyIds||[partyState.primaryPartyId]).filter(Boolean).map(String))];
+    const allRaiders=partyRaidMembers(b,null,true);
+    const surviving=allRaiders.filter(member=>["active","escaped"].includes(String(member.status||""))&&Number(member.hp)>0);
+    const carried=new Map(allRaiders.map(member=>[String(member.id),{member,partyId:String(member.partyId||partyIds[0]||""),items:[]}]));
+    const addToCarrier=(item,partyId)=>{
+      let carrier=carried.get(String(item.carrierId||""));
+      if(!carrier||!["active","escaped"].includes(String(carrier.member.status||""))||Number(carrier.member.hp)<=0){
+        const candidates=surviving.filter(member=>!partyId||String(member.partyId||"")===String(partyId));
+        const chosen=candidates.find(member=>String(member.id)===String(partyState.leaderId||""))||candidates[0];
+        carrier=chosen?carried.get(String(chosen.id)):null;
+      }
+      if(!carrier)return false;
+      setTacticalPlayerDungeonProvenance(item,carrier.member);
+      carrier.items.push(item);
+      return true;
+    };
+    let returned=0,dropped=0,retained=0,salvaged=0,destroyed=0,fullGearTransferred=0;
+    // If the party is wiped, all its already-collected player-dungeon gear
+    // returns to the owner. There is no winning carrier for further rewards.
+    if(!surviving.length){
+      for(const entry of partyState.lootCollected||[]){
+        const item=entry?.reward?.item;
+        if(item?.provenance==="tactical_player_dungeon"||item?.sourceOwnerId==="player")
+          appendUniqueEquipment(s.inventory.items||(s.inventory.items=[]),item);
+      }
+      b.tacticalEquipmentSettlement={settled:true,partyWiped:true,returned:(partyState.lootCollected||[]).filter(entry=>entry?.reward?.item?.sourceOwnerId==="player").length};
+      return {settled:true,...b.tacticalEquipmentSettlement};
+    }
+    // Chest equipment is already a real item instance with its one condition roll.
+    for(const entry of partyState.lootCollected||[]){
+      const reward=entry?.reward,item=reward?.item;
+      if(!item||!isEquipmentItem(item))continue;
+      if(item.conditionBand==="broken"||Number(item.durability)===0){destroyed++;continue;}
+      addToCarrier(item,entry.partyId||partyIds[0]);
+    }
+    // Actual equipment from dead defending stacks and Vassals is casualty salvage.
+    const casualties=[
+      ...(s.units||[]).filter(unit=>unit&&!unit.vassal&&["dead","defeated"].includes(String(unit.status||"").toLowerCase())&&Number(unit.hp)<=0),
+      ...(s.vassals||[]).filter(vassal=>vassal&&["dead","defeated"].includes(String(vassal.status||"").toLowerCase())&&Number(vassal.hp)<=0)
+    ];
+    const salvagedIds=new Set();
+    for(const owner of casualties){
+      for(const {item:ownedItem} of equipmentFromSlots(owner)){
+        const candidate=clone(ownedItem),id=equipmentInstanceId(candidate);
+        if(salvagedIds.has(id))continue;
+        const condition=rollEquipmentLootCondition(candidate);
+        clearEquipmentInstanceFromOwner(owner,ownedItem);
+        salvagedIds.add(id);
+        if(condition.broken){destroyed++;continue;}
+        if(addToCarrier(candidate,partyIds[0]))salvaged++;
+        else appendUniqueEquipment(s.inventory.items||(s.inventory.items=[]),candidate);
+      }
+    }
+    const coreList=b.cores||[b.coreUnit].filter(Boolean);
+    const coreWiped=coreList.length>0&&coreList.every(core=>Number(core?.hp)<=0||String(core?.status||"")==="destroyed");
+    const lordKilled=String(s.player.status||"").toLowerCase()==="dead"||Number(s.player.hp)<=0;
+    if(lordKilled||coreWiped){
+      for(const {item:ownedItem} of equipmentFromSlots(s.player)){
+        const candidate=clone(ownedItem),id=equipmentInstanceId(candidate);
+        if(salvagedIds.has(id))continue;
+        clearEquipmentInstanceFromOwner(s.player,ownedItem);
+        if(addToCarrier(candidate,partyIds[0])){fullGearTransferred++;salvagedIds.add(id);}
+        else appendUniqueEquipment(s.inventory.items||(s.inventory.items=[]),candidate);
+      }
+      const source=Array.isArray(s.inventory.items)?s.inventory.items:[];
+      const keep=[];
+      for(const entry of source){
+        if(!isEquipmentItem(entry)){keep.push(entry);continue;}
+        const entries=stockEquipmentInstances([entry]);
+        for(const record of entries){
+          const candidate=record.item,id=equipmentInstanceId(candidate);
+          if(salvagedIds.has(id))continue;
+          if(!record.existing){
+            const condition=rollEquipmentLootCondition(candidate);
+            if(condition.broken){destroyed++;continue;}
+          }
+          if(addToCarrier(candidate,partyIds[0])){fullGearTransferred++;salvagedIds.add(id);}
+          else appendUniqueEquipment(keep,candidate);
+        }
+      }
+      s.inventory.items=keep;
+    }
+    // A dead/defeated/captured carrier returns all gear it was carrying.
+    // A personal flee abandons 2–5 items; a coordinated withdrawal abandons 0–2.
+    for(const record of carried.values()){
+      const member=record.member,dead=["dead","defeated","captured"].includes(String(member.status||"").toLowerCase())||Number(member.hp)<=0;
+      if(!record.items.length)continue;
+      let dropCount=0;
+      if(!dead&&member.routBehavior==="bolt")dropCount=2+Math.floor(Math.random()*4);
+      else if(!dead&&partyState.retreatReason&&partyState.retreatPlan)dropCount=Math.floor(Math.random()*3);
+      const toDrop=new Set();
+      while(toDrop.size<Math.min(record.items.length,dropCount))toDrop.add(Math.floor(Math.random()*record.items.length));
+      for(let i=0;i<record.items.length;i++){
+        const item=record.items[i];
+        if(dead||toDrop.has(i)){
+          appendUniqueEquipment(s.inventory.items||(s.inventory.items=[]),item);
+          if(dead)returned++;else dropped++;
+        }else{
+          delete item.sourceOwnerId;delete item.provenance;delete item.carrierId;
+          const party=registry?.parties?.[record.partyId]||registry?.parties?.[partyIds[0]];
+          if(party){
+            party.equipmentInventory=Array.isArray(party.equipmentInventory)?party.equipmentInventory:[];
+            appendUniqueEquipment(party.equipmentInventory,item);retained++;
+          }else appendUniqueEquipment(s.inventory.items||(s.inventory.items=[]),item);
+        }
+      }
+    }
+    b.tacticalEquipmentSettlement={settled:true,partyWiped:false,returned,dropped,retained,salvaged,destroyed,fullGearTransferred};
+    addEvent(s,"loot","Tactical dungeon equipment: "+retained+" extracted, "+returned+" returned by carrier death, "+dropped+" abandoned, "+destroyed+" broken, and "+fullGearTransferred+" inherited from the Demon Lord.");
+    return {settled:true,...b.tacticalEquipmentSettlement};
+  }
   function rollDungeonChestLoot(s) {
     const inv=s.inventory||(s.inventory={items:[],materials:{},gold:0,silver:0,copper:0});
     inv.gold=Math.max(0,Number(inv.gold)||0);inv.silver=Math.max(0,Number(inv.silver)||0);inv.copper=Math.max(0,Number(inv.copper)||0);
@@ -10604,7 +10816,19 @@ function blockRatingFor(unit,category="melee") {
         for(let i=0;i<pool.length;i++){roll-=total?weights[i]:Math.max(0,Number(pool[i].count)||0);if(roll<0){chosen=pool[i];break;}}
         chosen.count=Math.max(0,(Number(chosen.count)||0)-1);
         inv.offerPool=pool.filter(x=>(Number(x.count)||0)>0);
-        return {type:"item",catalogId:chosen.catalogId,name:chosen.name,label:chosen.name};
+        const catalogId=String(chosen.catalogId||chosen.key||"");
+        const definition=window.GameItemCatalog?.get?.(catalogId);
+        if(definition&&["weapon","staff","armor","armor-set"].includes(String(definition.kind))){
+          const item=window.GameItemCatalog.createInstance(catalogId);
+          const condition=rollEquipmentLootCondition(item);
+          if(condition.broken)return {type:"destroyed_equipment",catalogId,name:chosen.name||definition.name,label:String(chosen.name||definition.name)+" was broken and destroyed."};
+          if(playerDungeonTacticalRaid(s,s.combat)){
+            const carrier=tacticalLootCarrier(s.combat,s.combat?.partyState?.primaryPartyId);
+            setTacticalPlayerDungeonProvenance(item,carrier);
+          }
+          return {type:"item",catalogId,name:chosen.name||definition.name,label:chosen.name||definition.name,item};
+        }
+        return {type:"item",catalogId,name:chosen.name,label:chosen.name};
       }
     }
     return {type:"junk",name:"Dungeon Junk",label:"Dungeon Junk"};
@@ -11117,6 +11341,7 @@ function blockRatingFor(unit,category="melee") {
       }
       if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)).map(e=>e.id));
       syncPersistentRaidOutcome(s,b);
+      settleTacticalPlayerDungeonEquipment(s,b);
       settleGuildDungeonEarnings(s,b);
       finalizeTemporaryCaptives(s,b);
       recordCombatKnowledgeDiscoveries(s,b);
