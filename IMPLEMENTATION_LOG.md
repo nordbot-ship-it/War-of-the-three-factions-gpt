@@ -1,3 +1,43 @@
+## 2026-12-31 — Known Party details, Demon Lord HP progression, Summon atlas, and hybrid parent validation
+
+**Status:** Implemented on a fresh branch from current `main`. Draft PR #83 is open for review/testing and is not merged.
+**Baseline:** `main` at `d5027bf219302731c7d6e8397b7808b2d5276a0e`.
+**Branch:** `fix/party-details-hp-atlas-hybrid-breeding`.
+**Final tested head:** `02443795909e52dbe305a027fc9692e8c014233a`.
+**Scope:** Four non-banner fixes from the current user request. Banner artwork and existing banner border-box dimensions were left untouched.
+
+### Implemented changes
+
+- `engine.js`: Demon Lord pre-injury base maximum HP now uses `round(raceBaseHP × effectiveBodyRankMultiplier + 2 × (level − 1) + 10 × VeterancyStars)`. Body scales only the race base; level and stars add flat HP. Level-up, Body investment, race selection, Veterancy star gain, and save hydration refresh derived health. Ordinary in-game maximum-HP increases preserve absolute missing HP. Save hydration preserves the saved HP percentage to retain established legacy-save behavior.
+- `engine.js`: member-specific intelligence dossier facts now include unlocked active/ultimate and passive skill summaries when available.
+- `dev.html`: Known Adventurer detail view now includes stat ranks, equipment, and unlocked active/ultimate/passive skills. The Summon tile-selection map uses the selected dungeon atlas through the existing loader and `tileArtStyle` renderer. Hybrid parent dropdowns start unselected and explain that two distinct parents are required.
+- `diplomacy-ui.js` / `diplomacy.css`: Known Party member portraits become clickable when the dossier includes an individual member identity. The opened detail panel displays only member-specific facts already present in the intelligence dossier. Summary-only entries without an individual identity remain non-interactive.
+- `breeding-system.js`: parent identity is canonicalized before self-pair validation, blocking the same Demon Lord from being selected through `player` and `demon_lord` aliases.
+- `index.html`: browser cache tokens updated for the changed iframe and Diplomacy assets. No banner sizing rules were changed.
+- Documentation: updated `IMPLEMENTATION_SPEC.md` before gameplay edits, and updated `DESIGN_DECISIONS.md` and `SYSTEMS.md` with the confirmed HP and compatibility rules. Save schema/version remains unchanged; no migration added.
+
+### Regression coverage
+
+- `tests/demon-lord-races.test.cjs`: additive +2-per-level and +10-per-star HP, Body multiplier, in-game absolute missing-HP preservation, and save hydration percentage preservation.
+- `tests/creature-base-data.test.cjs`: level-3 Oni race HP includes its +4 flat level HP.
+- `tests/breeding-lifecycle.test.cjs`: same player rejected when submitted through alternate `player` / `demon_lord` references.
+- `tests/diplomacy-party-roster.test.cjs`: dossier-backed character detail selection, skills, and summary-only non-interactivity.
+- `tests/dungeon-tiles.test.cjs`: Summon screen loads the selected atlas and uses the shared tile-art helper.
+- Updated three iframe cache-token assertions to match the new `dev.html` cache token. The configured workflow list was otherwise preserved.
+
+### Final validation
+
+GitHub Actions run [#2517](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53048765516) on final tested head `02443795909e52dbe305a027fc9692e8c014233a` completed successfully:
+
+- JavaScript syntax checks: passed.
+- Embedded `dev.html` script syntax check: passed.
+- Full configured Node integration suite: **799 passed / 799 total, 0 failures, 0 skipped**.
+- Save schema/version: unchanged.
+
+PR [#83](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/83) remains a draft and is not merged. Await user review/testing before merge.
+
+---
+
 ## 2026-12-31 — Demon Lord racial skills and shared Basic Attack (current-main port)
 
 **Status:** Current-main implementation and approved corrections are complete. GitHub Actions run #52925368711 passed the full configured suite (793 passed, 0 failed); merge to `main` is pending.
