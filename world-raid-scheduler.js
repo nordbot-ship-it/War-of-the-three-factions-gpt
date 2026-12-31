@@ -3187,15 +3187,17 @@
   function equipmentLootItem(item){
     if(!item||typeof item!=="object")return false;
     const id=String(item.catalogId||item.key||item.id||"");
-    const definition=id?root?.GameItemCatalog?.get?.(id):null;
+    const catalog=root?.GameItemCatalog||root?.window?.GameItemCatalog;
+    const definition=id?catalog?.get?.(id):null;
     const kind=String(item.kind||definition?.kind||"").toLowerCase();
     return ["weapon","staff","armor","armor-set"].includes(kind);
   }
   function equipmentInstance(item){
     let copy=clone(item);
     const id=String(item?.catalogId||item?.key||item?.id||"");
-    if(!item?.instanceId&&id&&root?.GameItemCatalog?.createInstance){
-      const created=root.GameItemCatalog.createInstance(id);
+    const catalog=root?.GameItemCatalog||root?.window?.GameItemCatalog;
+    if(!item?.instanceId&&id&&catalog?.createInstance){
+      const created=catalog.createInstance(id);
       copy={...created,...copy};
     }
     if(!copy.instanceId)copy.instanceId="world-loot-"+hash(JSON.stringify(copy)).toString(36)+"-"+Math.floor(Math.random()*1e8).toString(36);
@@ -3302,7 +3304,7 @@
         if(entry.instanceId){
           transfer(entry,"owner-stock|"+entry.instanceId);
           for(let n=1;n<count;n++){
-            const extra=root?.GameItemCatalog?.createInstance?.(entry.catalogId||entry.key||entry.id)||clone(entry);
+            const extra=(root?.GameItemCatalog||root?.window?.GameItemCatalog)?.createInstance?.(entry.catalogId||entry.key||entry.id)||clone(entry);
             extra.instanceId="world-loot-"+hash(operation.id+"|"+entry.instanceId+"|"+n).toString(36);
             transfer(extra,"owner-stock|"+entry.instanceId+"|"+n,true);
           }
