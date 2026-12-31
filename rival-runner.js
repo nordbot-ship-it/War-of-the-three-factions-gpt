@@ -526,6 +526,8 @@ function syncRivalDemonLordRecordFromState(lord,sim,live=false){
  lord.intelligence=copy((sim.world?.intelligence?.demonLord||lord.intelligence||{knownTargets:[],reports:[]}));
  lord.resources={
   ...(lord.resources||{}),
+  // Equipment is authoritative only in owner.equipment, army/Vassal equipment,
+  // and inventoryItems. The old weapons/armor arrays were empty placeholders.
   gold:Math.max(0,Number(sim.inventory?.gold)||0),
   silver:Math.max(0,Number(sim.inventory?.silver)||0),
   copper:Math.max(0,Number(sim.inventory?.copper)||0),
@@ -534,6 +536,8 @@ function syncRivalDemonLordRecordFromState(lord,sim,live=false){
   inventoryItems:copy((sim.inventory?.items||[])),
   offerPool:copy((sim.inventory?.offerPool||[]))
  };
+ delete lord.resources.weapons;
+ delete lord.resources.armor;
  lord.armies={stacks:copy((sim.units||[]))};
  lord.vassals=copy((sim.vassals||[]));
  lord.prisoners=copy((sim.prisoners||[]));
