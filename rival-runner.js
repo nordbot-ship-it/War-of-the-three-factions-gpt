@@ -87,6 +87,11 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  actor.cohortId = actor.cohortId||existing.cohortId||null;
  actor.subCohortId = actor.subCohortId||existing.subCohortId||null;
  actor.lastDivineWarDeclarationTurn=Math.max(Number(actor.lastDivineWarDeclarationTurn)||0,Number(existing.lastDivineWarDeclarationTurn)||0);
+ actor.lastWorldBattleDay=Math.max(Number(actor.lastWorldBattleDay)||0,Number(existing.lastWorldBattleDay)||0);
+ actor.deployedWorldDays=[...new Set([
+  ...(Array.isArray(actor.deployedWorldDays)?actor.deployedWorldDays:[]),
+  ...(Array.isArray(existing.deployedWorldDays)?existing.deployedWorldDays:[])
+ ].map(value=>Math.max(0,Math.floor(Number(value)||0))).filter(value=>value>0))].sort((a,b)=>a-b).slice(-45);
  if (Array.isArray(actor.knownDungeonIds))
   actor.knownDungeonIds = [...new Set(actor.knownDungeonIds.map(String))];
  else if (Array.isArray(existing.knownDungeonIds))
@@ -392,7 +397,7 @@ function applyRivalDemonLordRaidRosterToSimulation(sim, members, engine) {
   .map(member => [String(member.vassalId), member]));
  const combatConditionFields = [
   "hp","maxHp","count","unitMaxHp","kills","injuries","wounds","injuryCount","statusEffects",
-  "equipment","records","availableForAdventure"
+  "equipment","records","availableForAdventure","lastWorldBattleDay","deployedWorldDays"
  ];
  const applyFields = (target, source) => {
   if (!target || !source) return;
@@ -480,6 +485,8 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   vassals:JSON.parse(JSON.stringify(lord.vassals||[])),
   armies:{stacks:JSON.parse(JSON.stringify(lord.armies?.stacks||[]))},
   hp:Math.max(0,Number(lord.hp)||0),maxHp:Math.max(1,Number(lord.maxHp)||Number(lord.hp)||1),
+  lastWorldBattleDay:Math.max(0,Math.floor(Number(lord.lastWorldBattleDay)||0)),
+  deployedWorldDays:Array.isArray(lord.deployedWorldDays)?[...new Set(lord.deployedWorldDays.map(value=>Math.max(0,Math.floor(Number(value)||0))).filter(value=>value>0))].sort((a,b)=>a-b).slice(-45):[],
   status: surrendered ? "vassalized" : isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(1,Math.floor(Number(worldRaidState.nextDecisionDay??lord.worldRaidNextDecisionDay)||
    (safeDay + 1 + worldRaidDecisionOffset(id)))),
@@ -507,6 +514,8 @@ function syncRivalDemonLordRecordFromState(lord,sim,live=false){
  lord.xp=Math.max(0,Number(p.xp)||0);lord.totalXP=Math.max(lord.xp,Number(p.totalXP)||0);
  lord.rank=String(p.rank||lord.rank||"E");lord.stats={...(p.stats||lord.stats||{})};
  lord.hp=Math.max(0,Number(p.hp)||0);lord.maxHp=Math.max(1,Number(p.maxHp)||1);
+ if(Number.isFinite(Number(p.lastWorldBattleDay)))lord.lastWorldBattleDay=Number(p.lastWorldBattleDay);
+ if(Array.isArray(p.deployedWorldDays))lord.deployedWorldDays=copy(p.deployedWorldDays);
  lord.stamina=Math.max(0,Number(p.stamina)||0);lord.maxStamina=Math.max(1,Number(p.maxStamina)||1);
  lord.mana=Math.max(0,Number(p.mana)||0);lord.maxMana=Math.max(1,Number(p.maxMana)||1);
  lord.sp=Math.max(0,Number(p.sp)||0);
@@ -919,6 +928,8 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
  sim.units=cloneRivalData(lord.armies?.stacks||sim.units||[]);
  sim.vassals=cloneRivalData(lord.vassals||sim.vassals||[]);
  sim.player.vassalIds=sim.vassals.map(vassal=>String(vassal.id));
+ if(Number.isFinite(Number(lord.lastWorldBattleDay)))sim.player.lastWorldBattleDay=Number(lord.lastWorldBattleDay);
+ if(Array.isArray(lord.deployedWorldDays))sim.player.deployedWorldDays=cloneRivalData(lord.deployedWorldDays);
  for(const unit of sim.units||[])if(!unit.vassal)unit.deferRaidProfile=true;
  if(typeof engine?.prepareRivalDemonLordSimulationState==="function")
   engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
@@ -947,6 +958,8 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
       if(worldOwned.armies&&typeof worldOwned.armies==="object")lord.armies=cloneRivalData(worldOwned.armies);
       if(Number.isFinite(Number(worldOwned.hp)))lord.hp=Math.max(0,Number(worldOwned.hp));
       if(Number.isFinite(Number(worldOwned.maxHp)))lord.maxHp=Math.max(1,Number(worldOwned.maxHp));
+      if(Number.isFinite(Number(worldOwned.lastWorldBattleDay)))lord.lastWorldBattleDay=Number(worldOwned.lastWorldBattleDay);
+      if(Array.isArray(worldOwned.deployedWorldDays))lord.deployedWorldDays=cloneRivalData(worldOwned.deployedWorldDays);
      }
     }
     return lord;
@@ -972,6 +985,45 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      const savedActors=(records||[]).filter(Boolean).map(lord=>buildRivalDemonLordWorldRaidActor(lord,Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)));
      if(savedActors.length)onRecordsSaved(savedActors);
     }
+   },
+
+   // processDueCohorts invokes this once for the single Lord currently being
+   // processed. It never deducts AP from any other Lord in the shared batch.
+   processVassalRecruitment:(lord,cycle)=>{
+    const lordStatus=String(lord.status||"active").toLowerCase();
+    if(lordStatus!=="active")return {eligible:false,recruitedCount:0,reason:"lord_inactive"};
+    const cycleEndTurn=Math.max(1,Math.floor(Number(cycle.cycleEndTurn)||Number(cycle.globalTurn)||1)+
+      (cycle.cycleEndTurn===undefined?8:0));
+    lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
+    const lastCheck=Math.max(0,Math.floor(Number(lord.scheduler.lastVassalRecruitmentGlobalTurn)||0));
+    const period=Math.max(1,Math.floor(Number(engine.RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS)||54));
+    if(cycleEndTurn-lastCheck<period)return {eligible:false,due:false,recruitedCount:0,reason:"not_due"};
+    let sim=runtimeStates.get(lord.id);
+    if(!sim){
+     sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{
+      country:"Chaos",countryId:"chaos",lat:0,lng:0
+     });
+     engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
+     runtimeStates.set(lord.id,sim);
+    }
+    attachRivalDemonLordDiplomacyContext(sim,lord,diplomacyContext);
+    sim.meta=sim.meta||{};
+    sim.meta.turn=Math.max(Number(sim.meta.turn)||1,cycleEndTurn);
+    sim.meta.day=Math.max(Number(sim.meta.day)||1,Math.ceil(cycleEndTurn/3));
+    const result=engine.recruitRivalDemonLordVassals(sim,{
+     globalTurn:cycleEndTurn,seed:sim.meta.seed||lord.worldSeed||1,lordStatus
+    });
+    // Stamp every scheduled check for an active Lord, even if level/race eligibility
+    // is not met yet. This keeps the 18-day cadence bounded for low-level rivals.
+    // Failed slot rolls are retried at the next check without per-candidate state.
+    lord.scheduler.lastVassalRecruitmentGlobalTurn=cycleEndTurn;
+    if(result?.eligible!==true)return {...(result||{}),due:true,checked:true,globalTurn:cycleEndTurn};
+    if(Number(result.recruitedCount)>0){
+     sim.player.ap=0;
+     syncRivalDemonLordRecordFromState(lord,sim,true);
+    }
+    return {...result,due:true,checked:true,globalTurn:cycleEndTurn};
    },
    processBreedingCycle:(lord,cycle)=>{
     let sim=runtimeStates.get(lord.id);

@@ -73,6 +73,9 @@ test("Dungeon TEST menu renders and wires all five development controls", () => 
   ]) {
     assert.match(devSource, new RegExp('id="' + id + '"'));
   }
+  assert.match(devSource, /id="debugNamedVeterancy"/);
+  assert.match(devSource, /on\('debugNamedVeterancy',[\s\S]*?debugSetAllNamedCharactersMaxVeterancy\(state\)/);
+  assert.match(devSource, /Ultimate Skills \(/);
   assert.match(devSource, /on\('debugLevel10',[\s\S]*?debugSetPlayerLevel\(state,10\)/);
   assert.match(devSource, /on\('debugLevel1',[\s\S]*?debugSetPlayerLevel\(state,1\)/);
   assert.match(devSource, /on\('debugRevealIntel',[\s\S]*?dungeon-debug-reveal-world-intel-request/);
@@ -232,4 +235,27 @@ test("Wipe Player Intel removes acquired player records but preserves ORDER inte
   assert.ok(state.world.intelligence.hiddenSignals[0].discoveredByOwners["country:debug-country-one"]);
   assert.equal(state.world.intelligence.market.deliveryLedger["player|old-copy"], undefined);
   assert.equal(state.world.intelligence.market.deliveryLedger["country:debug-country-one|copy"], "2");
+});
+
+
+test("Units screen exposes player-only unit training and wires start/stop actions", () => {
+  assert.match(devSource, /function unitTrainingPanel\(/);
+  assert.match(devSource, /data-unit-training-start/);
+  assert.match(devSource, /data-unit-training-stop/);
+  assert.match(devSource, /E\.assignUnitTraining\(state/);
+  assert.match(devSource, /E\.stopUnitTraining\(state/);
+  assert.match(devSource, /getPlayerUnitTrainingPairs\(state\)/);
+  assert.match(devSource, /getPlayerUnitTrainingMemberIds\(state\)/);
+  assert.match(devSource, /2 XP per member\/day/);
+  assert.match(devSource, /5% max HP strain per member\/day/);
+  assert.match(devSource, /15 AP per pair\/day/);
+  assert.match(worldSource, /getPlayerUnitTrainingMemberIds\?\.\(source\)/);
+  assert.match(worldSource, /deployedMemberIds:\[\.\.\.new Set\(getPlayerDeployedExpeditions\(\)/);
+});
+
+
+test("player expedition dispatch and recall immediately refresh training availability in the embedded Units screen", () => {
+  assert.match(worldSource, /function dispatchSelectedExpedition\(\)[\s\S]*?syncWorldRaidStateToDungeon\(\)/);
+  assert.match(worldSource, /function recallPlayerExpedition\(\)[\s\S]*?syncWorldRaidStateToDungeon\(\)/);
+  assert.match(worldSource, /payload\.playerDeployedMemberIds=\[\.\.\.new Set\(getPlayerDeployedExpeditions\(\)/);
 });

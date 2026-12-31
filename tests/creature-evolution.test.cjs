@@ -490,7 +490,13 @@ test("shared tactical skill resolver returns a creature's unlocked active and ul
 
 test("creature active skill executes in combat and applies damage", () => {
   const { state, unit } = summon("rat", "rat");
-  const skill = unit.skillPools.active.find(entry => entry.actionType === "physical");
+  const skill = unit.skillPools.active.filter(entry => entry.actionType === "physical")
+    .sort((left, right) => Number(right.damageMultiplier || 1) - Number(left.damageMultiplier || 1))[0];
+  assert.ok(skill);
+  skill.damageMultiplier = Math.max(5, Number(skill.damageMultiplier) || 1);
+  skill.bpCost = 1;
+  skill.costs = { hp: 0, stamina: 0, mana: 0 };
+  skill.range = 5;
   unit.unlockedActiveSkillIds = [skill.id];
   unit.playstyle.action_preferences.use_skill = 100;
   unit.playstyle.skill_preferences.physical = 100;

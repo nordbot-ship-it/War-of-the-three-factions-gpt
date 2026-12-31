@@ -1,3 +1,403 @@
+## Corrective validation pass (2026-12-31)
+
+**Status:** User approved the targeted PR #80 correction pass before code edits. Preserve the existing current-main base, PR #78 autonomous Vassal recruitment, PR #79 Known Parties presentation, and save schema/version 1.
+
+### Corrective acceptance criteria
+
+- `combatAttack` must not shadow the shared tile-distance helper with a local lexical binding; Basic Attack and ordinary skill validation must both execute without a temporal-dead-zone error.
+- Demon Lord player combat accepts only a currently unlocked skill from the derived racial catalogue. A missing racial match must not fall through to `GameSkillCatalogue` and accidentally enable an Adventurer class skill.
+- The AI keeps Basic Attack in the candidate set when other skills are unavailable or unaffordable. Shared skill preference scoring must use `actionType` as a category fallback when an authored skill has no matching category tag, so Basic Attack's explicit `physical` tag does not receive an unfair preference bonus. Regression fixtures that assert skill execution must make the skill a materially better legal action; tests must not treat every Basic Attack selection as an AI defect.
+- World-autoresolve XP fixtures must use the current derived Demon Lord racial roster and a clearly authored base-damage value, not an arbitrary Adventurer skill injected into a Demon Lord record.
+- Cache-version assertions must match the current `index.html` iframe URL. No runtime cache URL is to be reverted merely to satisfy stale assertions.
+- Run the complete Node test command from `.github/workflows/tactical-skill-ai.yml`, including rival Vassal recruitment/AP-isolation and Known Parties regression coverage. Record the exact final result in `IMPLEMENTATION_LOG.md`.
+
+## Current task — Demon Lord race-specific skills, progression, and shared basic attacks (2026-12-30)
+
+**Status:** Current-main implementation is ported and committed on `feat/demon-lord-race-skills-rebased-main`. Focused regressions and static syntax checks are added; the full GitHub Actions suite is pending PR validation. PR #78 (rival Vassal recruitment/AP isolation) and PR #79 (Known Parties UI) are preserved.
+**Baseline:** Latest inspected main commit 3d9a8156d7cb229e32976acb5661257128c469c2.
+**Working branch:** feat/demon-lord-race-skills-rebased-main.
+**Authorization:** The user explicitly approved implementation and a PR, including removal of selectable Aura Knight starting skills. Subsequent user corrections in this task are authoritative and supersede earlier draft wording.
+**Agent handoff:** Read DEMON_LORD_RACE_SKILLS_IMPLEMENTATION_GUIDE.md before touching code. It contains the complete confirmed requirements, unlock arithmetic, architecture map, non-goals, save constraints, and acceptance tests so an agent does not need the chat history.
+
+### Confirmed requirements
+
+1. **Catalogue and race identity**
+   - Create exactly 20 race-specific active skills for each of the 11 Demon Lord races represented by the existing race profiles: Human, Oni, Demonic, Elf, Dwarf, Slime, Beast, Fairy, Vampiric, Dragon, and Fallen Angel.
+   - Every race's skill designs must be tailored to that Demon Lord race; these are exceptionally powerful techniques comparable to SSR–S-class Adventurer skills, not ordinary E/D-rank Adventurer skills.
+   - Each race may choose its own physical/magical split. The default is 10 physical and 10 magical; a race may use another split such as 8/12 or 6/14, but neither category may have fewer than five skills.
+   - Magical skills can be offensive spells, healing, buffs, debuffs, or control. Use existing supported combat effects and resources; do not invent new mechanics or resource types.
+   - The un-specialized/base Demon Lord is mechanically represented separately, but is the same race as Human in the lore. Its skill pool must be exactly the Human Demon Lord pool: same definitions and IDs, not a similar duplicate catalogue. Before race specialization at level 3, use this base/Human pool. Other races use their own tailored catalogue after specialization.
+
+2. **Rank-based unlocking**
+   - Physical skills unlock from the Demon Lord's **Body** stat rank. Magical skills unlock from **Magic**. Do not use Power for the Demon Lord physical unlock progression.
+   - E rank unlocks zero race-specific skills. D, C, B, A, and S are the five unlock tiers.
+   - Distribute a category of N skills using q = floor(N / 5) at every tier, then distribute N mod 5 remainder skills one at a time starting at S and moving backward through A, B, C, D. This makes 5 skills unlock 1 per tier, 10 unlock 2 per tier, and 15 unlock 3 per tier. For 14 skills the exact tier gains are D=2, C=3, B=3, A=3, S=3. All skills are unlocked by S.
+   - Skills may increase in damage, magnitude, duration, or supported effect strength with later Body/Magic unlock ranks. Do not confuse the stat-rank unlock schedule with Demon Lord character level.
+
+3. **Skill costs and early usability**
+   - Costs may use HP, stamina, mana, or any combination of those three existing resources. Physical skills are not restricted to stamina-only costs and magical skills are not restricted to mana-only costs.
+   - Powerful skills should have correspondingly substantial costs, but costs must be calibrated against actual level-1 Demon Lord starting pools and rank progression. D-rank skills must remain usable by a level-1 Demon Lord who has reached the required D stat rank; do not make the first unlocked tier practically unusable.
+   - Reuse the existing skill-cost resolver and validation rules wherever possible, including current HP affordability/survival handling.
+
+4. **Universal basic attacks and tactical resources**
+   - Adventurers and Demon Lords always have a Basic Attack, independent of rank, level, race-specific unlocks, class skills, cooldowns, or whether they can afford another skill.
+   - Every tactical basic attack costs exactly **1 BP and 3 stamina**. It is not free. Apply the cost to both player-triggered and AI-selected basic attacks so repeated free attacks cannot bypass the turn/action economy.
+   - Physical Basic Attacks use the actor's base damage plus applicable flat physical weapon damage, then the existing ordinary damage calculation. They do not receive any skill damage multiplier or skill-specific effect.
+   - Staff users do not gain flat physical weapon damage from a staff. Their Basic Attack uses the actor's base damage through the existing magical attack/stat path, with no physical weapon bonus. Verify existing staff-multiplier semantics and preserve only the already-supported magical staff behavior.
+   - Basic Attack must not apply skill-specific status effects, healing, buffs, debuffs, control, ultimate effects, or skill-specific multipliers.
+   - AI must evaluate Basic Attack as a real action alongside unlocked skills and may choose it when its expected result is preferable to spending HP, stamina, mana, or BP on a skill. It must remain selectable when other skills are unaffordable or on cooldown.
+   - Adventurers and Demon Lords must share the underlying basic-attack resolution rather than diverging implementations.
+
+5. **Autobattler power floor (correction to earlier draft)**
+   - Preserve the existing universal unit-power model. Every combatant continues to contribute through base damage, skills, applicable gear/weapon values, defense/armor, HP/health state, stat profile, level, overall rank, injuries, skill pool contribution, and Veterancy.
+   - Do **not** replace the autobattler formula with a Demon Lord-specific formula or reduce other units to a basic-attack-only estimate.
+   - Add a basic-attack/base-damage floor to the attack contribution so a unit's unskilled/basic attack remains represented even when it has no unlocked offensive skill. The effective attack used by the existing composite power formula must be at least the correctly calculated Basic Attack baseline, while stronger skill-derived output can still raise it.
+   - Apply the floor consistently to all combatants. Physical weapon flat damage applies only to valid physical weapons; staff users use the existing magical/base-damage path and never get flat physical staff damage. Keep the existing armor, level, overall-rank, stat, gear, HP/injury, skill, and Veterancy multipliers and return the existing breakdown fields (adding diagnostics for the floor if useful).
+
+6. **Character creation and starting skill source**
+   - Remove the Aura Knight S+-rank starting-skill choice from the new-game character-creation screen. Character creation asks for the character's name and Male/Female selection only.
+   - New Demon Lords source race skills from the starting/base Demon Lord (Human-equivalent) skill list and the normal Body/Magic unlock rules. E-rank new Lords have no unlocked racial skills yet, but always have Basic Attack.
+   - Remove the temporary Aura Knight class-skill lookup, radio controls, validation, and starting-skill choice from the new-game path. Do not offer an alternative manual skill chooser during character creation.
+   - Preserve the existing name/gender flow and keep the Stats screen informative by showing the Demon Lord's current race-skill unlock state/basic attack instead of an Aura Knight "Starting skill" selection.
+
+7. **Persistence and compatibility**
+   - Derive unlocked race skills from the canonical race catalogue and current Body/Magic rank where possible; do not add a per-turn tracker or duplicate saved skill unlock roster.
+   - Do not change save schema/version, add a migration, delete unrelated saved fields, or destructively rewrite old saves. Legacy Aura Knight starting-skill fields may remain in old payloads for compatibility, but they must not be treated as the new Demon Lord's authoritative race-skill catalogue/selection.
+   - The new skill system must be deterministic and safe to recompute after load. Keep current player, rival Demon Lord, Adventurer, and world simulation persistence paths intact.
+
+### Implementation and acceptance checkpoints
+
+- This specification and the handoff guide are committed before gameplay/source edits.
+- Implement and test the canonical race catalogue and rank distribution, including exact identity-sharing between base Demon Lord and Human.
+- Test every race has exactly 20 active skills, tailored IDs/names/definitions, and at least five skills in both categories; verify the expected category split.
+- Test D/C/B/A/S unlock counts for categories of 5, 10, 11, 14, 15, and the actual race catalogues; E remains zero and S unlocks all.
+- Test D-rank skills are affordable for level-1 Demon Lords with the required D Body/Magic stat, including HP/stamina/mana mixed-cost cases.
+- Test shared player/AI basic attack resolution, exact 1 BP/3 stamina cost, no skill-only effects/multipliers, physical weapon flat damage, staff exclusion, and availability when skills are unaffordable/on cooldown.
+- Test AI scoring can prefer Basic Attack over skills and does not always consume costly skills when a basic action is more appropriate.
+- Test world-autoresolve power breakdown: base attack floor remains present with no offensive skills; stronger skill-derived attack still wins; the existing armor, gear, rank, level, stat, HP/injury, skill and Veterancy modifiers still affect the final total for ordinary Adventurers, creatures, and Demon Lords.
+- Test the new character-creation flow requires only valid name and gender, no longer requests/validates an Aura Knight skill, initializes the base Demon Lord race pool, and does not alter the save schema.
+- Run all directly affected Node tests, syntax checks, and the full repository test suite. Record pre-existing unrelated failures distinctly.
+- Update SYSTEMS.md and this spec/log from the final implemented behavior; update cache-busting versions on every changed browser/Worker load boundary. Do not merge the PR without a user request.
+
+### Expected change areas (verify against current source before editing)
+
+- New canonical Demon Lord race skill catalogue/helper module under data/ or the existing skill-data layer.
+- engine.js: player/rival skill resolution, rank-unlock access, shared basic attack action/cost/effects, and universal autobattler attack floor.
+- skill-system.js only where the shared tactical selection/cost API needs an additive extension; preserve existing class-skill generation.
+- index.html: remove Aura Knight choice from the character-creation flow while retaining name/gender.
+- dev.html: display the resolved Demon Lord skill state and Basic Attack; expose/select Basic Attack in tactical UI.
+- rival-worker.js and the relevant rival simulation dependency loader: load the new race-skill module on the Worker path as well as the browser path.
+- Focused tests for catalogue/unlocks, player creation, tactical AI/basic attack, and world autoresolve power.
+- SYSTEMS.md, IMPLEMENTATION_LOG.md, and DESIGN_DECISIONS.md as applicable.
+
+---
+
+
+## Current task — Correct Known Parties banner sizing and selected-party side-by-side banner (2026-12-30)
+
+**Status:** Implemented and merged to `main` through PR #79 on 2026-12-31. Merge commit: `dae52e3d211b7e5fff111be8301fa1150b04ad97`. Final PR head: `1ece438e8d00212621bce5003cbb020561648a41`.
+**Baseline:** latest `main` at `3d9a8156d7cb229e32976acb5661257128c469c2`.
+**Authorization:** The user explicitly approved the exact corrective scope and asked to implement it to `main`.
+
+### Confirmed requirements
+
+1. Known Parties list cards keep the party name and compact dossier intelligence metadata above each party banner.
+2. List banners remain full card width and clickable, but use a short horizontal strip rather than a tall image: approximately 88px high on desktop and 68px on mobile. The image fills the horizontal width without increasing card height; preserve the image's proportions via a cover crop rather than stretching it vertically.
+3. In the selected-party detail section, keep the “Selected Adventurer Party” eyebrow, party name, Intel Level / Confidence, and Leader line together as one left-side information block.
+4. Place the party banner to the right of that complete information block, occupying approximately 38–40% of the available party-section width and about 96px high on desktop. The banner aligns with the information block and reaches the section's right inner border with no visible right-side gutter.
+5. Keep party statistics and Known Party Members below the combined information/banner row at full section width.
+6. On narrow mobile layouts, retain the same side-by-side composition where practical, with a proportionally narrower banner and shorter fixed height; prevent the party information from being covered or the page from gaining a giant banner.
+7. Do not change party banner assignment, party records, dossier visibility, party search, roster construction, or click behavior.
+
+### Acceptance criteria
+
+- Rendered Known Parties cards show each party's name and intelligence summary above a horizontal banner no taller than the intended responsive strip height; multiple party cards can fit in a normal screen.
+- The list banner remains the full-width click target and opens the correct party registry.
+- In the opened registry, the entire selected-party identity/intelligence/leader block is to the left of the banner; the banner is right-aligned and flush with the party section's right border.
+- The stats grid and member roster remain below the summary/banner row.
+- CSS regression tests assert fixed responsive banner heights and the correct side-by-side DOM/CSS layout; existing intelligence privacy, party data, and banner persistence tests remain intact.
+- JavaScript syntax, embedded `dev.html` syntax, focused party-roster tests, and the configured full Node suite pass.
+- Refresh the Diplomacy CSS and JS cache keys so clients load the corrected presentation.
+- No gameplay, persistence, save format/schema/version, migration, or party-banner asset changes.
+
+### Planned files
+
+- `diplomacy.css`: constrain list-banner heights; switch to a consistent horizontal cover crop; implement the selected-party flex row with a right-edge banner; add mobile sizing.
+- `diplomacy-ui.js`: wrap selected-party information and banner in a shared row while keeping stats after the row.
+- `tests/diplomacy-party-roster.test.cjs`: assert the list banner sizing, selected-party information/banner sibling layout, flush right-edge treatment, mobile sizing, and stats ordering.
+- `index.html`: bump the Diplomacy CSS and JS cache keys.
+- `IMPLEMENTATION_SPEC.md` / `IMPLEMENTATION_LOG.md`: record approved scope and observed implementation / CI / merge results.
+- `DESIGN_DECISIONS.md`: clarify the lasting presentation rule so it describes a short horizontal list banner and a right-aligned summary-row banner in the detail view.
+
+### Compatibility boundary
+
+Presentation-only. No gameplay engine, intelligence, party identity, banner assignment, persistent record, save format/schema/version, or migration changes.
+
+---
+
+
+## Current task — Correct Known Parties banner sizing and selected-party side-by-side banner (2026-12-30)
+
+**Status:** Implemented and merged to `main` through PR #79 on 2026-12-31. Merge commit: `dae52e3d211b7e5fff111be8301fa1150b04ad97`. Final PR head: `1ece438e8d00212621bce5003cbb020561648a41`.
+**Baseline:** latest `main` at `30056959905e71470a2436f4abbbe902b427d290`.
+**Authorization:** The user explicitly approved the exact corrective scope and asked to implement it to `main`.
+
+### Confirmed requirements
+
+1. Known Parties list cards keep the party name and compact dossier intelligence metadata above each party banner.
+2. List banners remain full card width and clickable, but use a short horizontal strip rather than a tall image: approximately 88px high on desktop and 68px on mobile. The image fills the horizontal width without increasing card height; preserve the image's proportions via a cover crop rather than stretching it vertically.
+3. In the selected-party detail section, keep the “Selected Adventurer Party” eyebrow, party name, Intel Level / Confidence, and Leader line together as one left-side information block.
+4. Place the party banner to the right of that complete information block, occupying approximately 38–40% of the available party-section width and about 96px high on desktop. The banner aligns with the information block and reaches the section's right inner border with no visible right-side gutter.
+5. Keep party statistics and Known Party Members below the combined information/banner row at full section width.
+6. On narrow mobile layouts, retain the same side-by-side composition where practical, with a proportionally narrower banner and shorter fixed height; prevent the party information from being covered or the page from gaining a giant banner.
+7. Do not change party banner assignment, party records, dossier visibility, party search, roster construction, or click behavior.
+
+### Acceptance criteria
+
+- Rendered Known Parties cards show each party's name and intelligence summary above a horizontal banner no taller than the intended responsive strip height; multiple party cards can fit in a normal screen.
+- The list banner remains the full-width click target and opens the correct party registry.
+- In the opened registry, the entire selected-party identity/intelligence/leader block is to the left of the banner; the banner is right-aligned and flush with the party section's right border.
+- The stats grid and member roster remain below the summary/banner row.
+- CSS regression tests assert fixed responsive banner heights and the correct side-by-side DOM/CSS layout; existing intelligence privacy, party data, and banner persistence tests remain intact.
+- JavaScript syntax, embedded `dev.html` syntax, focused party-roster tests, and the configured full Node suite pass.
+- Refresh the Diplomacy CSS and JS cache keys so clients load the corrected presentation.
+- No gameplay, persistence, save format/schema/version, migration, or party-banner asset changes.
+
+### Planned files
+
+- `diplomacy.css`: constrain list-banner heights; switch to a consistent horizontal cover crop; implement the selected-party flex row with a right-edge banner; add mobile sizing.
+- `diplomacy-ui.js`: wrap selected-party information and banner in a shared row while keeping stats after the row.
+- `tests/diplomacy-party-roster.test.cjs`: assert the list banner sizing, selected-party information/banner sibling layout, flush right-edge treatment, mobile sizing, and stats ordering.
+- `index.html`: bump the Diplomacy CSS and JS cache keys.
+- `IMPLEMENTATION_SPEC.md` / `IMPLEMENTATION_LOG.md`: record approved scope and observed implementation / CI / merge results.
+- `DESIGN_DECISIONS.md`: clarify the lasting presentation rule so it describes a short horizontal list banner and a right-aligned summary-row banner in the detail view.
+
+### Compatibility boundary
+
+Presentation-only. No gameplay engine, intelligence, party identity, banner assignment, persistent record, save format/schema/version, or migration changes.
+
+---
+
+## Current task — Long Haochen post-level-50 portrait (2026-12-30)
+
+**Status:** Implemented and merged to `main` through PR #77 on 2026-12-31. Merge commit: `b981378248083c5e136cc2e0c884e8e72a562085`. The portrait-specific regression and both syntax checks passed; the one pre-existing Aura Knight full-suite failure is recorded in `IMPLEMENTATION_LOG.md`.
+**Baseline:** `main` at `9cdeba2ca6bf3382eccee0efd565636583ae42ad`.
+**Authorization:** The user explicitly requested that outstanding implementation work be consolidated and merged to `main` in the current conversation. The scope remains limited to portrait selection, cache keys, documentation, and tests.
+
+### User requirements
+
+- Add the supplied Long Haochen post-level-50 portrait to the game's existing level-dependent portrait selection.
+- Use the existing stable `storyCharacterKey: "long_haochen"` identity and the existing level-50 switch. Levels below 50 must continue using `long_haochan_pre50.png`; level 50 and above must use `long_haochan_post50.png`.
+- Preserve the central portrait resolver so combat and Adventuring Parties continue to use the same image selection.
+- Bump portrait asset cache versions where the resolver is loaded so clients do not keep a stale image/script.
+
+### Acceptance criteria
+
+- Long Haochen at levels 1 and 49 resolves to `long_haochan_pre50.png`.
+- Long Haochen at levels 50, 51 and 100 resolves to `long_haochan_post50.png`.
+- Both referenced image files exist in `assets/creatures/named_characters/`.
+- Tang San's existing level-50 behavior and all other named portraits remain unchanged.
+- Regression tests verify portrait resolution and updated script cache references.
+- No changes to character progression, combat, save data, save formats, or migrations.
+
+### Planned files
+
+- `named-character-portraits.js`
+- `dev.html`
+- `index.html`
+- `tests/named-character-portraits.test.cjs`
+- This specification and `IMPLEMENTATION_LOG.md`.
+
+### Compatibility boundary
+
+This is a presentation-only asset-selection correction. Both portrait assets already exist on the baseline branch. No persisted fields, save schema/version, serialization, migration, IndexedDB, or cloud-save changes are permitted.
+
+---
+
+## Current task — Remove redundant class-name prefixes from Adventurer skills (2026-12-31)
+
+**Status:** Implemented, validated, and merged to `main` through PR #76 on 2026-12-31. Merge commit: `2934c22c020678337b2cdbe78561ffc0160b055d`.
+**Baseline:** `main` at `4b750932cf5719d5d61d92dc726d37f6552c7d75`.  
+**Merged branch:** `fix/remove-redundant-skill-name-prefixes-main-refresh-20261231`.
+
+### User requirements
+
+1. Audit every runtime Active, Passive, and Ultimate skill name across the full canonical Adventurer class catalogue and the story-only profile.
+2. Remove redundant class-name prefixes from skill names. A class name belongs in the class identity/skill ownership metadata, not repeated at the front of every skill title. For example, `High Medic Battle Focus`, `High Medic Renewal Pulse`, and `High Medic Emergency Dressing` should display as `Battle Focus`, `Renewal Pulse`, and `Emergency Dressing`.
+3. Preserve meaningful, individually authored skill titles and class-specific terms. Where an explicitly authored title redundantly begins with the full class name (including possessive forms), rename it to a concise, thematic title rather than leaving a bare or awkward fragment.
+4. Apply the same rule to generated fallback Active, Passive, and Ultimate names. Keep their underlying effect, costs, target rules, descriptions, ordering, skill IDs, unlock progression, replacement records, and AI preference data unchanged.
+5. Add regression coverage across the complete runtime catalogue: no Active, Passive, or Ultimate title may begin with its own class name (including possessive variants); skill names remain non-empty and distinct within each class/kind; all runtime classes and skill counts remain intact.
+6. Do not add new class identities or change class rank availability. In particular, do not convert the generated F-rank fallback into a catalogue class in this task.
+
+### Planned files
+
+- `skill-system.js`: stop prepending class/theme names to generic generated Active, Passive, and Ultimate names while preserving the selected semantic move names.
+- `class-skill-profiles.js`: clean any explicitly authored names that redundantly begin with the exact class name; keep their class-specific meaning.
+- `tests/class-skill-design.test.cjs`: validate all 272 runtime profiles, all 10 Active / 10 Passive / 5 Ultimate names, no redundant class-name prefixes, and no within-kind duplicates.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: maintain this contract and the final implementation/validation record.
+- `DESIGN_DECISIONS.md`: record the lasting class-skill naming convention if the source audit confirms that the convention applies across the catalogue.
+
+### Acceptance criteria
+
+- The full 272-profile runtime catalogue builds without missing classes or skills.
+- No skill title redundantly starts with its owning class name or a possessive form of that name.
+- The High Medic examples resolve to the unprefixed titles: Battle Focus, Renewal Pulse, and Emergency Dressing.
+- Explicitly authored thematic names are retained or carefully renamed, not blindly truncated.
+- Names, descriptions, effects, costs, ranges, skill IDs, skill order, AI preferences, unlocks, Veterancy replacements, and save formats remain behaviorally unchanged.
+- Focused class-design tests, syntax checks, and the configured CI suite pass.
+
+### Compatibility boundary
+
+This is a skill-title/content presentation correction only. Do not change combat mechanics, class progression, skill unlock or replacement records, IDs, save payloads, schemas, versions, or migrations.
+
+### F-rank catalogue audit
+
+The current compressed canonical catalogue contains no F-rank class rows (its lowest catalogue rank is E). Ordinary F-rank Adventurer spawns therefore use the existing generated `fallback-f-fighter` / `F-Rank Fighter` placeholder; this is not a canonical catalogue class. The Weakest Hunter is a story-only F-rank profile and is not the general F-rank class fallback. Preserve this behavior in this task.
+
+---
+
+## Current task — Rebalance all class starting stat ranks (2026-12-30)
+
+**Status:** Implemented, validated, and merged to `main` through PR #73 on 2026-12-31. Merge commit: `4b750932cf5719d5d61d92dc726d37f6552c7d75`. GitHub Actions run [#52885624747](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52885624747) passed 762/762 tests.
+**Baseline:** latest `main` at `cbea0e8d4ae7d0e27a8614754a829b644ebb2909` (2026-12-31 refresh).
+**Authorization:** The user approved correcting the complete class catalogue after the audit. This scope is limited to authored class starting stat ranks, documentation of the class-stat rules, and regression tests.
+
+### User-specified requirements
+
+1. Rebalance all 271 canonical class profiles, including all 31 added S-rank classes and all S+, SS, and SSR identities. Also preserve the explicitly story-only F-rank The Weakest Hunter as F/F/F/F/F.
+2. For E-, D-, C-, B-, and A-rank classes, use this approximate distribution across all 174 classes: **80% have exactly two stats at the class's overall rank** (the other three are lower); **10% have one identity stat one rank above and a second exactly at class rank** (the other three are lower); and **10% have exactly three stats at class rank** (the other two are lower). The practical target is 140 / 17 / 17 profiles respectively (80.5% / 9.8% / 9.8%). A small adjustment by class rank or identity is acceptable where it makes a specific class more coherent.
+3. Preserve the declared class rank. Runtime overall rank is the second-highest individual stat, so the specialist pattern is one stat at +1 and a second at the class rank; a second stat below class rank would lower the class's calculated overall rank and is not the intended pattern. No stat may be more than one rank above the class's overall rank.
+4. The identity stats must follow each class's individually authored investment priority and actual combat identity (for example, a Tank emphasizes Body; a physical fighter emphasizes Power; a Rogue may emphasize Body and Knowledge; a caster or Healer emphasizes the appropriate Magic/Mana/Knowledge combination). Choose the one-above or three-at-rank pattern for genuinely distinctive or hybrid identities, not randomly and not by a single category-wide template.
+5. Keep non-identity stats meaningfully lower. Avoid flat profiles such as C/C/C/C/C or S/S/S/S/S for classes below SSR; most stats not tied to the class identity should be low or very low.
+6. Upper-tier exact S-stat counts are mandatory: S = exactly 2 S stats; S+ = exactly 3; SS = exactly 4; SSR = exactly 5. These are exact counts, not minimums or maximums.
+7. Keep the existing five stat names (Magic, Mana, Body, Power, Knowledge), valid F–S individual stat ranks, class identities, skill pools, investment priorities, weapon preferences, playstyles, rank progression, and existing save behavior.
+
+### Planned files
+
+- `class-skill-profiles.js`: rebalance the 240 base profile stat assignments and the 31 additive S-rank class stat declarations. Preserve each class's individual investment priority and identity metadata.
+- `skill-system.js`: make the individually authored class profile authoritative for `statRanks` and `statInvestmentPriority` when an older duplicate is merged from a nested catalogue `skill_profile`. Continue merging all other nested skill metadata.
+- `tests/class-skill-design.test.cjs`: enforce the 140 / 17 / 17 E–A distribution (two-at-rank / one-above-plus-one-at-rank / three-at-rank), preserve the second-highest-stat class-rank rule and +1 ceiling, verify exact S-count rules for S/S+/SS/SSR, and retain The Weakest Hunter's story-only F baseline.
+- `CLASS_SKILL_DESIGN.md`: update the published starting-stat table for all 31 added S-rank classes.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: record the confirmed class-stat balance rules.
+- `IMPLEMENTATION_LOG.md`: record files, validation, CI, and PR status after implementation.
+
+### Acceptance criteria
+
+- Every one of the 271 canonical classes has five valid F–S starting stat ranks and a complete five-stat investment priority.
+- E–A profiles follow the approved 140 / 17 / 17 distribution: 140 have two stats at class rank, 17 have one stat +1 and a second at class rank, and 17 have three stats at class rank. All remaining stats are below class rank; no stat exceeds +1.
+- Exactly 2/3/4/5 S stats appear on S/S+/SS/SSR classes respectively.
+- Every added S-rank profile's documented table values exactly match its runtime profile.
+- Runtime catalogue hydration cannot let stale nested `skill_profile.statRanks` or `statInvestmentPriority` override the canonical authored profile values.
+- Existing class skill/ultimate pools, stat priorities, class IDs/ranks, specializations, named story progression and save/load behavior remain unchanged.
+- Focused class-design tests and the configured current-main test suite pass on the final branch head.
+- No save schema/version, serialization, migration, IndexedDB, cloud-save, XP, stat-investment, or progression changes.
+
+### Implementation boundary
+
+Only authored starting stat values, the narrow loader precedence required to keep those canonical values authoritative over stale nested duplicates, and directly related documentation/regression tests may change. Do not alter class ranks, stat-investment priorities, class skills, skill costs/effects, AI mechanics, promotions, character progression, world combat, or any save/persistence field.
+ 
+
+---
+
+## Current task — Correct Veterancy skill visibility and expand Known Parties banners (2026-12-30)
+
+**Status:** Implemented, validated, and merged to `main` through PR #74 on 2026-12-31. Merge commit: `846217cec402cdbe5a1e445cee296e5ede0715cc`.  
+**Baseline:** `main` at `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`.  
+**Branch:** `fix/inspect-veterancy-skills-wide-party-banners-20261230`.  
+**Authorization:** The user approved the combined Inspect skill-display and Known Parties banner/modal layout correction and explicitly authorized merging the completed change to `main`.
+
+### Confirmed requirements
+
+1. Inspect → Skills must show only currently usable class skills. Resolve Active and Ultimate skills from `GameSkillSystem.getUnlockedSkills(inspectEnemy, catalogue)`, separated by skill kind, and resolve Passives through `GameSkillSystem.getUnlockedPassives(inspectEnemy, catalogue)`. Do not render directly from raw historical unlock arrays.
+2. Keep Veterancy-replaced skill IDs in `classProgression.unlockedSkills` / `unlockedPassives`, `replacedSkillIds`, and replacement history for career visibility. Do not delete or rewrite history. The existing canonical skill resolver and active tactical combat paths already exclude replaced IDs; this task fixes the Inspect UI so the displayed skill list agrees with that eligibility.
+3. Known Parties list cards must show party name and small intelligence metadata above a large horizontal banner. The banner is the full width of the party card, reaches its left and right inner borders, and is the full-width clickable target that opens the selected party.
+4. The selected-party Adventurer Registry must use the full available viewport/content width rather than the narrow 900px-capped popup. Inside the selected-party section, keep party name, intelligence level/confidence, and leader summary above the banner; render the banner as a large full-width horizontal image aligned to the party detail content, not as a small right-side thumbnail.
+5. Preserve intelligence limits, dossier-derived party/member facts, party/banner identity, click-to-open behavior, and responsive usability. Do not add live-registry detail to the known-party list or alter the information revealed by a dossier.
+6. Bump the affected page/resource cache keys so desktop and phone clients load the corrected embedded Inspect UI, Diplomacy script, and Diplomacy stylesheet.
+
+### Acceptance criteria
+
+- After a character reaches the Veterancy replacement milestones, Inspect lists only Active, Passive, and Ultimate skills returned by the canonical usable-skill resolvers; replaced historical IDs remain stored and career history remains intact.
+- Inspect continues to display existing usable skills and class/level information, without changing combat-owned resources or combat behavior.
+- Known Parties shows name and metadata first, followed by a large, edge-to-edge card banner; the banner remains clickable across its full width.
+- Opening a party displays the party identity/intel/leader details above a full-width banner, with no small right-side thumbnail.
+- The registry dialog expands to the available viewport width on desktop and mobile while retaining a usable scroll area and close/backdrop behavior.
+- Regression tests cover retained-but-replaced skill IDs, resolver filtering, Inspect source integration, party banner markup/order, and the responsive/full-width CSS contract.
+- JavaScript syntax, embedded `dev.html` syntax, and the configured GitHub Actions test suite pass.
+- No gameplay/progression formula changes, no save payload/schema/version changes, and no migrations.
+
+### Planned files
+
+- `dev.html`: render Inspect Active/Passive/Ultimate sections from the canonical skill resolvers.
+- `diplomacy-ui.js`: move list banner to the full-width row below party name/metadata; move selected-party banner below the party title and intelligence/leader metadata.
+- `diplomacy.css`: make list cards vertical with a full-width clickable banner; remove compact right-column thumbnail sizing; expand the registry overlay/modal to the available viewport width; size the selected-party banner full width.
+- `index.html`: bump the `dev.html` iframe, `diplomacy.css`, and `diplomacy-ui.js` cache keys.
+- `tests/class-skill-retention.test.cjs`: cover historical replacement IDs remaining stored while canonical Active/Passive skill resolvers exclude them; verify Inspect reads the resolvers rather than raw unlock arrays.
+- `tests/diplomacy-party-roster.test.cjs`: cover banner markup order/click target, full-width layout selectors, and expanded registry sizing.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: maintain the approved scope, implementation, validation, and merge record.
+- `DESIGN_DECISIONS.md`: record the confirmed full-width, banner-first Known Parties presentation as a lasting UI decision.
+
+- Existing page-integration tests that pin the previous `dev.html` iframe cache key are updated to the new key in `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/player-character-creation.test.cjs`.
+
+### Compatibility boundary
+
+Presentation and display-resolution only. Do not alter Veterancy replacement milestones, skill unlock records, tactical combat eligibility, party dossiers, banner persistence, save serialization, save schema/version, migrations, or gameplay state.
+
+### Completion record
+
+- PR: [#74 — Fix Veterancy Inspect skills and full-width party banners](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/74).
+- Final PR head: `8064228621e6a02809d9113e3afd15b9646a2388`; merged into `main` with commit `846217cec402cdbe5a1e445cee296e5ede0715cc`.
+- GitHub Actions run [#52884713842](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52884713842): JavaScript syntax passed; embedded `dev.html` syntax passed; **762/762 tests passed, 0 failures, 0 skipped**.
+- Three pre-existing integration tests pinned the old `dev.html` cache key; their expected value was updated for the required cache bust. The separate named-story roster cache key was preserved.
+- No gameplay, combat eligibility, save serialization, save schema/version, or migration changes were made.
+ 
+---
+
+## Current task — Ultimate Skills, Max Veterancy TEST preset, and persistent party banners / compact Known Parties registry (2026-12-30)
+
+**Status:** Implemented and regression-validated on the feature branch; draft PR #71 open for review/testing (not merged).
+**Baseline:** `main` at `75b67b26ffcb3db50fcb6dbf73ef068228ceb877`.
+**Authorization:** User approved the exact scope proposed in this conversation. Keep this work on `feature/ultimate-skills-veterancy-party-registry-20261230`; do not merge without a separate instruction.
+
+### User-specified requirements
+
+1. In Inspect → Skills, add an **Ultimate Skills** section after Active Skills and Passive Skills. Resolve and display only the Ultimate skills already unlocked by the inspected character's `classProgression.unlockedUltimates`, using the existing skill catalogue/system.
+2. Add a TEST control that sets all registered named characters in the same named-character collection used by the Level 1/50/100 presets to **10 Veterancy Stars**. For each character, use the existing Veterancy record, award the normal five Veterancy SP per newly reached star without double-awarding, auto-invest through the existing character/class stat-investment policy, apply the existing Veterancy skill replacements, and synchronize the matching already-loaded active-combat snapshots by exact character ID. Do not change ordinary character level, ordinary XP, class specialization, combat-owned HP/Mana/Stamina/status/equipment or unrelated progression. Non-specialized characters remain on their existing class pool; do not invent a specialization.
+3. Replace Known Parties cards with a compact presentation: bold party name; one metadata line exactly in the form `X members · Country · Intel Level X · Confidence X%`; and the party's banner image. Remove the party-leader line and all member-preview/member-card content from the list cards.
+4. Clicking the banner opens a compact overlay/modal for the selected known party. Use the requested Adventurer Registry / country-and-party detail layout: country origin and registry summary (population, field roster, reserves, party count), country head of government, selected party's leader and party statistics (rank, members/capacity, renown, fame, infamy, guild, raids completed/failed, Demon Lords/Vassals defeated, member losses), its assigned banner art, and member tiles with Veterancy stars, name, class-rank/level and class. Do not include the left-side Country Parties selector box.
+5. Display only facts present in the viewer's existing authoritative intelligence dossiers at their corresponding confidence/level. Unobserved details must remain unknown or omitted; do not read hidden live registry values to fill an intelligence view. The banner itself may be read from the party record because it is presentation metadata, not secret intelligence.
+6. Assign one of the 40 existing party banner assets randomly when a new party is created. Persist the selected `bannerId` on the party record so it remains consistent across saves. For legacy parties without a banner, derive a stable fallback from the party ID and persist it; never re-roll an existing party's banner on load.
+7. Preserve existing save compatibility. Only additive party `bannerId` persistence is in scope; no save schema/version, migration, IndexedDB/cloud-save protocol or destructive conversion changes.
+
+### Planned files
+
+- `dev.html`: Inspect Ultimate Skills section and new named-character Max Veterancy TEST control/handler; refresh its relevant cache key.
+- `engine.js`: shared max-Veterancy debug/test operation using existing Veterancy record, SP award, investment and replacement functions; persistent/stable banner assignment during party creation and initialization; expose only the required API.
+- `named-story-character-roster.js`: exact-ID synchronization of Veterancy progression data to already-loaded active combat snapshots, preserving combat-owned state; bump its cache key where loaded.
+- `diplomacy-ui.js`: simplified Known Parties cards, banner click selection, compact intelligence-backed registry overlay and close behavior.
+- `diplomacy.css`: responsive card/banner/modal presentation.
+- `index.html`: bump relevant diplomacy, stylesheet and Dungeon iframe cache keys.
+- `tests/veterancy.test.cjs`, `tests/dungeon-test-menu.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/diplomacy-party-roster.test.cjs`: cover max-star progression/SP/investment/replacement, no ordinary level/resource changes, TEST wiring, exact-ID active combat sync, intel-bounded party modal, compact cards, and persistent/random-plus-legacy-stable banner assignment.
+- Update existing cache-key assertions in `tests/player-character-creation.test.cjs` and `tests/named-character-portraits.test.cjs` as needed.
+- `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and `DESIGN_DECISIONS.md`: maintain this approved contract, implementation record, and the enduring party-banner persistence decision.
+
+### Acceptance criteria
+
+- Inspect → Skills renders Active, Passive, then Ultimate sections; only unlocked ultimates appear.
+- The TEST preset moves every registered named character to 10 stars, grants only the missing 5-SP-per-star awards, runs the current auto-investment and class-specific Veterancy replacement logic, and does not change ordinary level/XP or combat resources.
+- Active combat Inspect reflects the updated Veterancy/star/skill state immediately for exact-ID matches; same-name/different-ID combatants remain untouched.
+- Known Parties cards contain only the approved party name, metadata line and banner; no leader or member preview rows remain.
+- Clicking a banner opens the compact selected-party overlay and does not expose dossier facts above their existing intelligence level/confidence.
+- New parties receive a random one-of-40 banner; their ID is retained in saves. Existing parties retain an already-saved banner, and legacy party IDs always resolve to the same fallback banner across reloads.
+- Existing saves load without schema migration/version change. Existing intelligence, Veterancy, party generation and combat behavior remains intact.
+- Relevant Node tests and the configured CI suite pass; report any checks not executable in this environment honestly.
+
+### Save impact and non-goals
+
+The only new serialized field is an additive party `bannerId`. No save-version bump, format migration, IndexedDB/cloud protocol change or unrelated save conversion is authorized. Do not merge this branch or open a PR until implementation and tests are ready; merging remains a separate user decision.
+
+---
+
 ## Current task — Synchronize named Adventurer level and Skills inspection with active combat (2026-12-30)
 
 **Status:** Implemented and merged to `main` through PR #69 on 2026-12-31. Merge commit: `a4cae5f206907087b2091170fc6291e4e57d23c2`. Final PR head: `5b2e6c69ec7443fb7740f558883d543fa455bbbf`. PR #70 was closed as an unmerged duplicate.
@@ -8779,3 +9179,101 @@ Implemented on branch `fix/story-character-raid-unresponsive-20261230`, head `08
 
 ### Implementation boundary
 This is a presentation/input-layout correction only. Do not modify `engine.js`, `dev.html`, map data, game state, persistence, or save compatibility.
+
+## Current task — Rival Demon Lord autonomous Vassal recruitment (2026-12-30)
+
+**Status:** Approved for implementation in this conversation; implementation is on branch `feature/rival-vassal-recruitment-20261230` and must remain a pull request until separately approved for merge.
+**Baseline:** `main` at `30056959905e71470a2436f4abbbe902b427d290`.
+**Scope:** Add a low-cost, deterministic, AI-only passive Vassal recruitment pass to the existing rival Demon Lord cohort simulation. Do not simulate player recruitment actions or alter player-facing racial rituals.
+
+### Confirmed behavior
+
+1. Recruitment checks occur once every **54 global turns**, equivalent to 18 in-game days / six nine-turn cohort cycles for an individual Lord. The last check is stored as one integer, `scheduler.lastVassalRecruitmentGlobalTurn`, on the existing rival record. Do not create another roster, recruitment database, per-candidate history, or save version.
+2. A Lord is eligible only at level 3+ after its assigned race has activated. Use existing Vassal capacity. Only living/active Lords may recruit; dead, absorbed, vassalized, surrendered, or otherwise inactive Lords cannot.
+3. At each due check, attempt to fill **each open Vassal slot independently**. Use a base **50% chance per slot**, with small, explicit race-specific percentage-point modifiers and deterministic rolls derived from the world seed, Lord ID, check turn, and slot. Current modifiers and final chances: Human −5 (45%), Oni +10 (60%), Demonic +8 (58%), Elf −10 (40%), Dwarf 0 (50%), Slime +8 (58%), Beast +5 (55%), Fairy +5 (55%), Vampiric −10 (40%), Dragon +10 (60%), Fallen Angel −15 (35%). A failed slot remains empty and is retried on the next 18-day check. A successful slot recruits one Vassal. There is no roll to skip the whole recruitment phase.
+4. If one or more Vassals are recruited, **only that recruiting Demon Lord** spends/discards all AP allocated to their own nine-global-turn simulation cycle. This is a per-Lord cost, not a cohort-wide or batch-wide cost: other Demon Lords processed in the same cohort, sub-cohort, or database batch keep their AP and continue their own turns normally. The recruiting Lord does not also raid, breed, run intelligence or diplomacy actions, command groups, or spend that same Lord's cycle AP on another strategic task. A failed/empty recruitment check does not consume that Lord's AP. A pending construction skip remains pending if recruitment consumes that Lord's cycle.
+5. Candidates are limited to that Lord's own active summoned army stacks and eligible prisoners. Never search the world or another Lord's records. Recruit the strongest available candidates using overall rank first, then level and Veterancy, with a bounded playstyle suitability adjustment:
+   - Mage: mages/healers/support plus strong frontline protection.
+   - Fighter: powerful melee fighters and tanks.
+   - Head-on: durable frontline and high-damage units.
+   - Zerger: mages, ranged units, healers/support, and backline damage behind the meat wall.
+   - Ambusher: fast/mobile/stealth-capable units.
+   - Trickster, Intel Broker, Mastermind: humanoids/infiltrators and suitable human prisoners.
+   - Crafter: support and strong defenders.
+   - General: best overall candidate.
+   A preference can break near-ties but must not outweigh a materially stronger overall-rank candidate.
+6. Until the Lord has at least one **living humanoid Vassal that can use weapons**, prioritize such a candidate for the first open slot. If one or more eligible humanoid candidates exist at the start of a check, keep attempting those candidates first; if all their slot rolls fail, do not let a non-humanoid become the first Vassal in that cycle. If no eligible humanoid candidate exists at all, non-humanoids may fill all but one open slot. Once a qualifying humanoid Vassal is acquired, all remaining open slots may be attempted normally. Preserve the candidate's `isHumanoid` and `canUseWeapons` properties so existing human-disguise infiltration checks work.
+7. Prisoner recruitment is a separate NPC-only shortcut. Intel Broker, Trickster, and Mastermind may consider human/humanoid prisoners; other styles may consider them only when Deceitfulness or Pragmatism is at least 60. The NPC path does not break or check Will and does not run any player racial minigame. Remove recruited prisoners from custody and record `vassalized` in the existing prisoner history.
+8. Preserve the source creature's identity, race, overall rank, level, XP/progression, stats/stat investment/progress, skills, equipment, Veterancy, and combat profile. Splitting an army stack removes exactly one creature and adjusts the remaining stack's count and HP proportionally. Store the Vassal in existing `vassals[]` and existing proxy-unit roster, with `method: "rival_recruitment"` and a racial flavour identifier. The normal world-raid projection must include it.
+9. Preserve the player recruitment path unchanged: no player ritual requirements, costs, racial modifiers, minigames, or Will checks are relaxed.
+
+### Initial balance constants
+
+- Base slot success: 50%.
+- Race modifiers (percentage points): Human -5; Oni +10; Demonic +8; Elf -10; Dwarf 0; Slime +8; Beast +5; Fairy +5; Vampiric -10; Dragon +10; Fallen Angel -15. With the 50% base chance, final slot chances are Human 45%; Oni 60%; Demonic 58%; Elf 40%; Dwarf 50%; Slime 58%; Beast 55%; Fairy 55%; Vampiric 40%; Dragon 60%; Fallen Angel 35%.
+- Candidate preference is deterministic and bounded; rank remains the dominant strength signal.
+- Prisoner personality threshold: Deceitfulness >= 60 or Pragmatism >= 60 for non-specialist styles.
+
+These are intentionally small, explicit first-pass NPC balance values and can be tuned after in-game testing without changing the underlying architecture.
+
+### Planned files
+
+- `demon-lord-simulation.js`: initialize the one cadence field and add a pre-action recruitment hook; successful recruitment consumes the full cycle before construction-skip, breeding, or ordinary actions.
+- `rival-runner.js`: load/hydrate the existing simulation state for the check, invoke the engine recruitment helper, and sync the same existing Vassal/army/prisoner state.
+- `engine.js`: add deterministic NPC candidate evaluation/recruitment and a guarded `rivalRecruitment` path through canonical Vassal creation, while preserving player-only validation.
+- `tests/rival-vassal-recruitment.test.cjs`: cover cadence, independent deterministic slot rolls, race modifiers, candidate priority/playstyles (including Zerger), humanoid slot reservation, prisoner personality/Will shortcut, stack splitting, state preservation, and ineligible Lords.
+- `tests/rival-world-raid-integration.test.cjs`: verify recruited Vassals survive save/load and appear in the existing rival world-raid roster.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_LOG.md`: document the implemented rules, lasting decision, files, tests, and observed validation.
+
+### Acceptance criteria
+
+- The first check occurs after six cohort cycles / 54 global turns for each Lord, and subsequent checks are exactly 54 global turns apart.
+- Each available slot has a stable independent roll; repeating the same check with identical inputs cannot duplicate or reroll recruitment; failed slots can be retried at the next due check.
+- No recruitment below level 3 or before assigned-race activation; no recruitment for dead/inactive/surrendered Lords; capacity is never exceeded.
+- Any successful recruitment makes only the recruiting Lord's own nine-global-turn cycle use zero AP for other work, including hybrid-breeding AP reservation and pending construction skips. Other Lords in the same cohort/batch still process normally with their own AP.
+- All playstyles select sensibly, including Zerger backline mage/ranged preferences, and strength/rank remains dominant.
+- A weapon-capable humanoid Vassal is prioritized and one slot stays reserved until acquired.
+- NPC prisoner recruitment bypasses Will only for rival AI, removes the prisoner and updates existing prisoner history; player Force Vassal retains its Will requirement.
+- Creature stack splitting, Vassal progression/equipment/skills/Veterancy/identity, existing save/load, and world-raid roster behavior are correct.
+- Existing player vassal recruitment regressions and relevant rival simulation/raid integrations pass.
+- No new database, continuous/worldwide candidate scan, save schema/version migration, IndexedDB/cloud change, or player ritual change.
+
+## 2026-12-30 — Player unit training and faction-wide idle recovery
+
+**Current-chat approved requirements**
+
+- Unit Training is a player-only system for the player's own summoned creature stacks and Vassals. It does not train the player Demon Lord, rival Demon Lords, human Adventurers, or NPC units.
+- The player assigns two distinct, living, available owned units to a persistent training pair. A unit may belong to only one pair. Either member may be a summoned stack or a Vassal.
+- Training costs **15 AP per pair per in-game day**. Each member receives **2 XP per day** through the existing character progression/level-up path and takes **5% of its own maximum HP** as direct training damage per day.
+- Training damage is nonlethal: every living individual remains at at least 1 HP; it does not create wounds, body-part damage, injuries, permanent injury flags, or death. For a stack, preserve its living member count and individual HP representation.
+- Training assignments persist through save/load. The player may stop a pair at any time. A training member cannot be dispatched on a player world expedition or assigned to another training pair.
+- A pair only advances on a day when both members remain eligible and the player can pay the full pair cost. Insufficient AP pauses the pair for that day without XP or training damage. An active tactical combat, a member deployed away from home, or a member committed to a raid/mission pauses the whole pair for that day.
+- The game advances through three global 8-hour turns per in-game day. Training charges and rewards resolve exactly once at the daily boundary, after the normal player AP refresh, so the 15 AP charge remains deducted from the new day's AP pool.
+- Replace the existing summoned-stack passive HP recovery of 3% per global turn with **10% of maximum HP once per in-game day** for every living, tracked player-owned unit/Vassal that is idle at home. Include the player's Demon Lord in this recovery rule.
+- Extend the same **10% maximum-HP daily recovery** to all other tracked Demon Lords and their tracked summoned units/Vassals, and to tracked human Adventurers/government heads. This recovery is not limited to the player.
+- A character/member that is physically deployed on a raid/expedition, travelling to or from a raid, or otherwise committed to an active world operation does not recover HP that day. A character/member that participates in a battle (including the world scheduler's one-day autoresolve) does not recover HP for that day. Any active tactical battle in the player's Combat screen suppresses HP recovery for the player's entire owned roster for that daily recovery tick.
+- Human and rival Demon Lord health updates must use their existing persistent HP/maxHP records and normal roster/database write-back paths. Do not create a parallel health database. Do not recover missing/untracked HP fields by inventing new max-HP baselines.
+- Keep stamina/mana regeneration, wound healing, rest behavior, combat HP handling, world battle calculations, and unrelated gameplay unchanged except where needed to block same-day passive recovery after a battle.
+- Save serialization/schema version remains unchanged. Add only optional, safely defaulted fields to the existing state/character records; no migration, destructive conversion, IndexedDB version change, or cloud-save protocol change.
+
+**Planned implementation scope**
+
+- `engine.js`: persistent player training-pair state and APIs; pair validation/start/stop; once-per-day AP/XP/nonlethal HP processing; player and rival-simulation daily passive recovery; player tactical-combat and deployed-member suppression; Vassal progression-proxy synchronization.
+- `dev.html`: Unit Training panel, eligible-member selectors, active-pair status/progress, stop controls, and action wiring in the existing Units screen.
+- `index.html`: pass the player's deployed member IDs into the embedded world-turn handler; include rival members' deployed IDs and battle-day markers in the existing rival world-owned state context; preserve the current daily scheduler ordering.
+- `world-raid-scheduler.js`: mark every participant in a resolved world autoresolve with the current battle day; apply daily 10% recovery to idle tracked human Adventurers/government heads after that day's operations/battles are resolved; exclude deployed/committed parties and same-day battle participants.
+- `rival-runner.js`: transfer rival deployed-member and last-battle-day metadata into the existing simulation and preserve the battle-day marker through roster write-back.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md`: document the accepted rules, actual implementation, test results, and compatibility outcome.
+- Add focused tests for player training, save/load, deployment exclusions, active combat, nonlethal HP changes, AP charging, XP progression, global player recovery, human recovery, rival Demon Lord recovery, and battle/deployment exclusions.
+
+**Acceptance criteria**
+
+1. A player can start and stop training between two eligible owned members; duplicate assignment, self-pairing, unavailable/deployed members, and active-combat assignments are rejected.
+2. Every eligible pair pays 15 AP once per in-game day, awards 2 XP to each member using normal progression, and deals 5% max-HP training damage to each member.
+3. Insufficient AP, active tactical combat, or either member's deployment/commitment pauses the entire pair for the day; no partial charge, XP, or damage occurs.
+4. Training damage cannot kill a stack member or Vassal and never creates or worsens injuries/wounds. Stack count and individual HP records remain valid.
+5. Training assignments persist through the existing save/load path. Training members cannot be selected for player world expeditions.
+6. Idle living tracked player units, Vassals, and the player Demon Lord recover 10% max HP exactly once per in-game day. Deployed members, battle participants, and the player's entire roster during an active tactical battle do not recover.
+7. Idle living tracked human Adventurers/government heads and idle members of every simulated rival Demon Lord recover 10% max HP per in-game day. Raid/mission participants and same-day battle participants do not recover.
+8. Human and rival recovery writes back to the existing canonical records and survives reload/cohort processing. Missing HP/maxHP remains missing rather than being synthesized.
+9. Existing stamina/mana regeneration, wound/rest rules, world autoresolve power calculations, player-only training scope, and save schema/version remain unchanged.

@@ -1,3 +1,144 @@
+## 2026-12-31 — Demon Lord racial skills and shared Basic Attack (current-main port)
+
+**Status:** Current-main implementation and approved corrections are complete. GitHub Actions run #52925368711 passed the full configured suite (793 passed, 0 failed); merge to `main` is pending.
+**Baseline:** current `main` at `3d9a8156d7cb229e32976acb5661257128c469c2`.
+**Merged work explicitly preserved:** PR #78 autonomous rival Demon Lord Vassal recruitment (including per-Lord AP isolation and its integration tests) and PR #79 Known Parties banner/layout fixes.
+**Previous work:** A first implementation attempt was created on a branch based on an earlier main. It is not being merged directly because it was 57 commits behind current main. The approved changes are being reapplied selectively onto this fresh branch.
+
+
+### Approved corrective pass after first full-suite result
+
+- Updated `IMPLEMENTATION_SPEC.md` before gameplay edits with the approved corrective scope and acceptance criteria.
+- `engine.js`: renamed the player skill-range local to `skillDistance` so the shared `distance()` helper remains callable, and restricted player Demon Lord skill resolution to the currently unlocked derived racial pool. Adventurer class-catalogue IDs can no longer fall through when the racial lookup is empty.
+- AI regressions now make a legal class/creature skill clearly more valuable and affordable when asserting skill execution; this preserves Basic Attack as a valid lower-cost candidate rather than forcing the AI to ignore it.
+- Updated three stale iframe cache-version assertions to match the current `index.html` token. The runtime URL was not changed.
+- Updated the world XP fixture to use the Human-equivalent derived racial roster and explicit `baseDamage`, rather than injecting an Adventurer-style skill into a Demon Lord.
+- First corrective workflow run #52924799397: both JavaScript syntax gates passed; the Node suite had one fixture-only failure because the test Demon Lord began at level 3 and did not level from its share. The fixture was corrected to an unspecialized level-one base/Human-equivalent Demon Lord.
+- Second corrective workflow run #52925023892: the level-one XP fixture passed; the only remaining failure was the creature skill execution assertion. The cause was preference scoring: Basic Attack supplied an explicit `physical` tag while the authored creature skill relied on `actionType: physical` and lacked that generic tag.
+- `skill-system.js`: `preferenceScore` now adds the matching `actionType` category preference when the authored tags omit that category. `tests/tactical-skill-ai.test.cjs` now directly verifies the fallback; the creature execution regression retains a higher-value affordable physical skill.
+- GitHub Actions run [#52925368711](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52925368711) on code commit `1e000acdb1ab77ebd4b4111750ed984e598f9ed0`: JavaScript syntax checks passed; embedded `dev.html` script syntax passed; full configured Node integration suite **793 passed / 793 total, 0 failures, 0 skipped** (53.84 seconds). This run includes `tests/rival-vassal-recruitment.test.cjs` and `tests/diplomacy-party-roster.test.cjs`. The only commit after the tested code head is this implementation-log update.
+- Corrective commits: `d24b53855bfbb88ef96744033b2f7b78c6edd2f0` (combat and test corrections); `b100f4245039f226f9959556f32e8805568a0bd0` (level-one XP fixture correction). Save schema/version remains 1; no migration or unlock roster was added.
+
+### Current-main implementation port (after documentation checkpoint)
+
+- Added `data/demon_lord_race_skills.js`: 220 tailored skills over 11 races; exact base/Human pool identity; race-specific physical/magical splits; Body/Magic effective-rank unlock helper and D/C/B/A/S distribution.
+- Updated current-main `engine.js` (not copied from the stale prior branch): removed Aura Knight starter-skill validation, added derived Demon Lord racial skills, and added shared Basic Attack resolution for players, allied units, and invading units. The Basic Attack charges 1 BP + 3 stamina and bypasses skill-specific multipliers/effects.
+- Added explicit Basic Attack candidates to allied/invading AI action scoring; skill-use preferences do not suppress the Basic Attack option. BP is charged by the action caller once.
+- Preserved the current-main autobattler composite power calculation and added a universal Basic Attack floor to the attack input; derived racial skills feed into the existing skill attack and skill-count components. Staff is excluded from physical flat weapon damage and the floor does not use staff rating.
+- Updated `index.html` to remove the Aura Knight starting-skill choice while retaining name/gender and the intervening PR #79 Known Parties/menu changes. Updated `dev.html` Stats/Attack UI and loaded the race catalogue in browser and Worker paths.
+- Updated the current-main workflow, adding the race catalogue syntax check and race skill test while retaining the existing rival Vassal-recruitment integration test and complete current-main test list.
+- Updated/added regression coverage for race catalogue/unlock distribution, name/gender-only creation, Basic Attack resource costs/skill-effect exclusion, AI action scoring, world Basic Attack floor, skill attack above floor, and staff rating exclusion.
+- Save schema/version remains 1. Unlocks are derived from current race and effective Body/Magic ranks; no migration or saved unlock roster was added.
+- Confirmed current-main baseline `3d9a8156d7cb229e32976acb5661257128c469c2`; diff is ahead 7 / behind 0 at this checkpoint. PR #78 and PR #79 changes remain in the branch.
+- Static syntax checks passed for engine, race catalogue, Worker, index/dev inline scripts, and changed tests. Catalogue checks confirmed 11 pools / 220 skills, base/Human identity, and 14-skill D/C/B/A/S distribution. The full repository Node test workflow has not yet completed; CI is the merge gate.
+
+### Requirements and handoff docs committed before gameplay changes
+
+- Prepended the complete Demon Lord skill / Basic Attack requirements and acceptance criteria to `IMPLEMENTATION_SPEC.md`, preserving the newer main spec sections below.
+- Added the full task rules to `DESIGN_DECISIONS.md`, preserving PR #78 and #79 decisions.
+- Updated `SYSTEMS.md` to replace the temporary Aura Knight starter skill and skill-only Demon Lord attack rules with the confirmed target behavior.
+- Added `DEMON_LORD_RACE_SKILLS_IMPLEMENTATION_GUIDE.md` as a standalone handoff for an agent who has not read the conversation.
+- No gameplay, Worker, UI, save, or test source files changed in this checkpoint.
+
+### Reconciliation requirements
+
+- Reapply changes against current-main `engine.js`; retain PR #78 rival recruitment code and its AP-isolation behavior.
+- Retain PR #79's newer main-menu/Diplomacy/iframe/cache changes when removing the Aura Knight character-creation skill chooser.
+- Preserve current main workflow test list, especially `tests/rival-vassal-recruitment.test.cjs`; only add Demon Lord skill/basic-attack checks.
+- Keep save schema/version at 1; derive unlocked skills from current race and effective Body/Magic ranks.
+
+### Next verification
+
+- Port the race catalogue, player/AI Basic Attack, world-autoresolve floor, character-creation/UI/Worker changes, and focused regressions on this branch.
+- Run the full configured GitHub Actions suite and record the exact result before merge.
+- Do not merge unrelated or still-failing changes.
+
+---
+
+## 2026-12-30 — Add Long Haochen post-level-50 named-character portrait
+
+**Status:** Implemented, refreshed onto current `main`, and merged through PR #77 on 2026-12-31. Merge commit: `b981378248083c5e136cc2e0c884e8e72a562085`.
+**Baseline:** `main` at `9cdeba2ca6bf3382eccee0efd565636583ae42ad`.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Long Haochen post-level-50 portrait”.
+**Authorization:** User approved the exact portrait-only change in this conversation.
+
+### Implemented
+
+- Confirmed both portrait files were already present on the baseline branch in `assets/creatures/named_characters/`.
+- Updated `named-character-portraits.js` so `long_haochen` uses `long_haochan_pre50.png` below level 50 and `long_haochan_post50.png` at level 50 and above.
+- Bumped the central portrait cache key and both loader references in `dev.html` and `index.html`.
+- Expanded `tests/named-character-portraits.test.cjs` to cover levels 1, 49, 50, 51, and 100, and to assert both assets exist.
+- Updated `DESIGN_DECISIONS.md` to reflect the now-supplied post-50 asset and confirmed level threshold.
+
+### Compatibility boundary
+
+Presentation-only. No changes to character progression, combat, save fields, save schema/version, serialization, migration, IndexedDB, or cloud-save behavior. Tang San's existing portrait selection is unchanged.
+
+### Validation
+
+- Original PR #72 GitHub Actions run [#52881997855](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52881997855) passed 761/761 tests.
+- Refreshed PR #77 run [#52894391719](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52894391719): both JavaScript syntax checks and the Long Haochen level-threshold/asset-existence regression passed. After retries, 762/763 broad tests passed; the only remaining failure was the previously observed, pre-change-main Aura Knight finisher assertion. The Slime AI assertion from the first attempt passed on retry. This portrait-only change does not touch combat or skill logic.
+
+---
+
+## 2026-12-31 — Remove redundant class-name prefixes from Adventurer skill titles
+
+**Status:** Implemented, refreshed onto current `main`, validated, and merged through PR #76 on 2026-12-31. Merge commit: `2934c22c020678337b2cdbe78561ffc0160b055d`.
+**Baseline:** latest `main` at `4b750932cf5719d5d61d92dc726d37f6552c7d75`.
+**Final refreshed source/test head:** `6d13b75e4dde384d7cff1b700aa0afacc29ed786`.
+
+### Implemented
+
+- `skill-system.js`: removed automatic class/theme-name prepending from generated Active, Passive, and Ultimate skill titles. The existing move/status/ultimate name now stands alone; `skillTheme` remains in class identity metadata.
+- Renamed class-name overlaps inside shared archetype name lists, including Guard Transfer, Sentinel's Warning/Ring, Guardian Resolve/Answer, Poisoner's Patience, Spellblade Harmony, and Archmage's First Principle. These titles now use distinct semantic names such as Threat Redirection, Watchline Warning, Ring of Vigilance, Protective Resolve, Protector's Answer, Toxin Patience, Arcane Blade Harmony, and First Principle of Arcana.
+- `class-skill-profiles.js`: cleaned manually authored class-prefixed titles across Black Swordsman, Barren Fang, Heaven's Bastion, Sword God, Menace, Tang Sect, Dragon Bastion, Mirror Fortress, Eclipse Reaver, Starcaller, Dreamweaver, Hex Marshal, Thread Sovereign, Psychic Prodigy, White Mage, and Jade Physician. Each was renamed thematically rather than mechanically truncated.
+- `tests/class-skill-design.test.cjs`: added a full-catalogue regression that checks all 272 runtime class profiles and their 10 Active / 10 Passive / 5 Ultimate skill lists. It rejects redundant owning-class prefixes (including possessives), empty titles, and duplicate names within each skill kind; it also asserts the High Medic examples are exactly Battle Focus, Renewal Pulse, and Emergency Dressing.
+- `DESIGN_DECISIONS.md`: recorded the lasting rule that skill titles name the technique/effect and must not mechanically repeat the owning class name.
+
+### F-rank catalogue finding
+
+- The canonical Adventurer catalogue has no F-rank class row; its lowest general catalogue rank is E. Ordinary F-rank population spawns therefore use the existing generated `fallback-f-fighter` / `F-Rank Fighter` placeholder, not a catalogue class.
+- The Weakest Hunter remains a separate story-only F-rank profile. No class, fallback, or rank availability was changed by this task.
+
+### Compatibility boundary
+
+- Skill IDs, descriptions' effect content, effects, costs, targets, ranges, ordering, unlock progression, Veterancy replacement records, class identities, AI preferences, and save data remain unchanged. Generated descriptions still reflect the current skill name.
+- No combat formulas, class ranks, progression logic, save schema/version, serialization, migrations, IndexedDB or cloud-save changes.
+
+### Validation
+
+- Original naming implementation run [#52887972076](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52887972076) passed 763/763 tests; after refreshing on top of PR #73, integrated run [#52893756920](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52893756920) also passed **763/763 tests, 0 failures**.
+- JavaScript syntax and embedded Dungeon UI syntax checks passed. The new all-runtime-class naming regression passed as subtest **26**.
+
+## 2026-12-30 — Rebalance class starting stat ranks (clarified distribution)
+
+**Status:** Implemented, refreshed to latest `main`, and validated; PR [#73](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/73) remains open and unmerged.
+**Baseline:** `main` at `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`; the branch is 0 commits behind.
+**Source commit:** `204fea054464407e8d7672b18e53853bcc156901`.
+**Regression-test commit:** `2ab0dc91dfaf6cac76d1c5ea9fa24093fc257342`.
+**User clarification:** The first pass incorrectly gave every E–A class one stat +1 and one at class rank. That distribution is superseded. The clarified target is approximately 80% with two stats at class rank, 10% with one identity stat at +1 and a second at class rank, and 10% with three stats at class rank. Runtime overall rank is the second-highest stat, so the specialist pattern must keep its second identity stat at class rank.
+
+### Implemented
+
+- Updated all 174 E–A starting-stat profiles to an exact 140 / 17 / 17 distribution: 140 two-at-rank profiles (80.5%), 17 specialist one-above/one-at profiles (9.8%), and 17 three-at-rank profiles (9.8%).
+- Chose the 17 specialist and 17 three-stat profiles from distinctive class themes and the existing individualized stat-investment priority order. Every remaining stat is below the declared class rank, and no stat exceeds +1.
+- Preserved all 271 canonical class identities and ranks, the class-specific investment priorities, and the story-only Weakest Hunter F/F/F/F/F baseline. Upper tiers retain exactly S=2, S+=3, SS=4, SSR=5 S-ranked stats.
+- Retained the narrow `skill-system.js` loader-precedence fix so stale nested catalogue metadata cannot overwrite the authored profile's starting stats or investment priorities.
+- Updated `tests/class-skill-design.test.cjs` to check every runtime class profile, the 140 / 17 / 17 E–A split, exact identity-stat placement, upper-tier S counts, and the story-only exception.
+- Updated `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` with the clarified distribution and the second-highest-stat constraint.
+
+### Compatibility and implementation boundary
+
+- No class IDs/ranks, Active/Passive/Ultimate pools, investment priorities, weapons, playstyles, XP, Veterancy, earned stat progression, specialization rules, or combat formulas changed.
+- No save schema/version, serialization, IndexedDB, cloud-save protocol, or migration changes.
+
+### Validation
+
+- Static audit: all 174 E–A profiles match their assigned bucket, with exactly 140 / 17 / 17 profiles. The 240 base-profile assignment rows and 31 additive S-rank classes together remain covered by the 272-profile runtime regression test.
+- Original corrected-source GitHub Actions run [#52884694221](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52884694221) passed **761/761 tests, 0 failures** before the latest-main refresh. After refreshing to latest `main`, final GitHub Actions run [#52885624747](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52885624747) passed **762/762 tests, 0 failures**. Both JavaScript syntax checks passed; the full 272-profile regression passed as subtest 25. The first attempt on the refreshed branch had the known Aura Knight finisher failure, but the complete failed-job rerun passed. Both JavaScript syntax checks passed, including the embedded Dungeon UI syntax check. The updated class-profile regression passed as subtest 25.
+- Earlier attempts encountered unrelated non-deterministic combat-AI failures. The Aura Knight finisher assertion also fails on pre-change `main` in runs [#52867100400](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52867100400) and [#52871311470](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52871311470); the original corrected-source run completed cleanly.
+
+
 ## 2026-12-30 — Synchronize active combat Inspect level and skills (implementation and CI validation complete)
 
 **Status:** Implemented and merged to `main` through PR #69 on 2026-12-31. Merge commit: `a4cae5f206907087b2091170fc6291e4e57d23c2`. Final PR head: `5b2e6c69ec7443fb7740f558883d543fa455bbbf`. PR #70 was closed as an unmerged duplicate.
@@ -2994,3 +3135,140 @@ PR #66 is not merged. The class stat-rank fix remains a separate follow-up PR.
 ### Compatibility and merge
 - Presentation/input-layout only. No world data, gameplay state, save schema/version, migration, persistence, or save protocol changes.
 - PR #67 successfully merged to `main` using a merge commit, SHA `13723d01d639da3a54d7d8454fa2a02ddc63f756`.
+
+
+## 2026-12-30 — Ultimate Skills, Max Veterancy test preset, and party banner registry
+
+**Status:** Implemented, regression-validated, and committed on the feature branch. Draft PR #71 is open; not merged.
+**Baseline:** latest `main` at `4b09d3f3553b1cee9d38a0c5226d2efa484cdef8` (branch refreshed before validation).
+**Branch:** `feature/ultimate-skills-veterancy-party-registry-20261230`.
+**Authorization:** User approved the exact implementation scope recorded in `IMPLEMENTATION_SPEC.md`.
+
+### Changes drafted
+- `dev.html`: Inspect Skills now includes an Ultimate Skills section after Active and Passive; the TEST menu adds the all-named-character 10-star Veterancy preset.
+- `engine.js`: add max-Veterancy testing through the existing SP award, class-priority investment, and skill-replacement pipeline; assign new party banners randomly and deterministically normalize legacy parties; enrich country/party dossier facts at their existing intelligence tiers.
+- `named-story-character-roster.js`: synchronize the Veterancy record, visible Veterancy state, and stat investment data into exact-ID active-combat snapshots without copying combat-owned resources.
+- `diplomacy-ui.js` / `diplomacy.css`: compact banner-only Known Parties cards and a responsive Adventurer Registry modal whose detail fields come from the player's country/party dossiers.
+- `index.html`: refresh affected UI cache keys.
+- Updated the Veterancy, dungeon TEST menu, active-combat roster, and Diplomacy party-roster regression tests, including legacy banner stability and hidden-fact privacy coverage.
+- `DESIGN_DECISIONS.md`: record the lasting random-on-create / deterministic-on-legacy banner persistence rule.
+
+### Validation and merge
+- GitHub Actions run [52878723176](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52878723176) on commit `593c38a25a75bc76013d206f437cbc33dd6c2125`: **success**.
+- JavaScript syntax check: passed; embedded Dungeon UI script syntax check: passed.
+- Tactical / integration Node test suite: **761 passed, 0 failed, 0 skipped** (69.2 seconds).
+- The first run found five issues in the new presentation tests and stale test expectations; those were corrected and the complete suite passed on the current head.
+- No save schema/version or migration change is included. Only the additive party `bannerId` is stored.
+- No merge is authorized or performed.
+
+
+## 2026-12-30 — Correct Veterancy skill visibility and expand Known Parties banners
+
+**Status:** Merged to `main` through PR #74 on 2026-12-31. Merge commit: `846217cec402cdbe5a1e445cee296e5ede0715cc`.  
+**Baseline:** `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`.  
+**Feature branch:** `fix/inspect-veterancy-skills-wide-party-banners-20261230`.  
+**Final PR head:** `8064228621e6a02809d9113e3afd15b9646a2388`.  
+**Authorization:** User approved the combined Inspect skill-display and Known Parties layout correction and explicitly authorized the merge.
+
+### Implemented
+
+- `dev.html`: Inspect → Skills now uses `GameSkillSystem.getUnlockedSkills()` for usable Active and Ultimate skills and `getUnlockedPassives()` for usable Passives. It no longer presents Veterancy-replaced historical IDs as currently usable.
+- The historical skill IDs, `replacedSkillIds`, and replacement history remain intact. The canonical combat skill resolver and current engine combat paths already exclude replaced IDs; no gameplay eligibility logic was changed.
+- `diplomacy-ui.js`: selected-party identity, intelligence summary, and leader appear above the party banner.
+- `diplomacy.css`: Known Parties list cards use a full-width banner below party name/metadata; the banner is the full-width click target. The selected-party registry expands to the available viewport width and displays its banner full-width below party details, with responsive mobile sizing.
+- `index.html`: refreshed the embedded `dev.html`, Diplomacy stylesheet, and Diplomacy script cache keys.
+- Updated existing integration-test expectations for the new `dev.html` cache key in `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/player-character-creation.test.cjs`. The distinct named-story roster script cache key remains unchanged.
+- Added regression coverage in `tests/class-skill-retention.test.cjs` and `tests/diplomacy-party-roster.test.cjs`.
+- Recorded the durable banner-first layout rule in `DESIGN_DECISIONS.md` and documented scope/acceptance in `IMPLEMENTATION_SPEC.md`.
+
+### Validation
+
+GitHub Actions run [#52884713842](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52884713842) on final PR head `8064228621e6a02809d9113e3afd15b9646a2388` completed successfully:
+- JavaScript syntax check: passed.
+- Embedded `dev.html` script syntax check: passed.
+- Configured Node test suite: **762 passed / 762 total, 0 failures, 0 skipped**.
+- Both newly added regression tests passed, and the three existing cache-key integration expectations passed after refresh.
+
+### Compatibility and merge
+
+- UI presentation and skill-list display only. No Veterancy milestones, combat behavior, class data, intelligence facts, or persistent party/banner records changed.
+- No save payload/schema/version changes, migrations, or save compatibility changes.
+- PR #74 merged successfully into `main` using a merge commit: `846217cec402cdbe5a1e445cee296e5ede0715cc`.
+
+
+## 2026-12-30 — Correct Known Parties banner sizing and selected-party layout
+
+**Status:** Implemented and merged to `main` through PR #79 on 2026-12-31. Merge commit: `dae52e3d211b7e5fff111be8301fa1150b04ad97`.  
+**Baseline:** latest `main` at `30056959905e71470a2436f4abbbe902b427d290`.  
+**Feature branch:** `fix/known-party-banner-sizing-layout-20261230`.  
+**Final PR head:** `1ece438e8d00212621bce5003cbb020561648a41`.  
+**Authorization:** User approved the exact corrective scope and asked for implementation to `main`.
+
+### Implemented
+
+- `diplomacy.css`: Known Parties list banners now use fixed horizontal strips, 88px high on desktop and 68px on mobile, with `object-fit: cover` so the image does not expand the card vertically.
+- `diplomacy-ui.js`: the Selected Adventurer Party label, party name, Intel Level / Confidence, and Leader details now share a row with the banner positioned to their right.
+- The detail banner occupies 40% of the section at 96px high on desktop and 34% at 78px on mobile. It reaches the party section's right edge. Party statistics and member details remain below the combined row.
+- `index.html`: refreshed the Diplomacy CSS and JS cache keys to `known-party-banner-fit-20261230-2`.
+- `tests/diplomacy-party-roster.test.cjs`: added checks for desktop/mobile banner heights, right-side banner placement, section-edge alignment, stats ordering, and updated cache keys.
+- `IMPLEMENTATION_SPEC.md` and `DESIGN_DECISIONS.md` record the approved requirements and lasting presentation rule.
+
+### Validation
+
+GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52915835214) on PR head `1ece438e8d00212621bce5003cbb020561648a41` completed successfully:
+- JavaScript syntax checks: passed.
+- Embedded `index.html` and `dev.html` script syntax checks: passed.
+- Configured Node integration suite: **763 passed / 763 total, 0 failures, 0 skipped** (45.26 seconds).
+
+### Compatibility and merge
+
+- Presentation-only change. No party banner assignment, dossier content/visibility, intelligence behavior, gameplay systems, or persistent party records changed.
+- No save payload/schema/version changes or migrations.
+- PR #79 merged successfully into `main` using a merge commit: `dae52e3d211b7e5fff111be8301fa1150b04ad97`.
+
+## 2026-12-30 — Rival Demon Lord autonomous Vassal recruitment
+
+**Status:** Follow-up requested: recruitment base chance raised to 50% and per-Lord AP isolation explicitly tested; latest CI validation pending. PR #78 remains open and unmerged.  
+**Baseline:** main at 30056959905e71470a2436f4abbbe902b427d290.  
+**Branch:** feature/rival-vassal-recruitment-20261230.  
+**PR:** https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/78
+
+### Implemented
+
+- IMPLEMENTATION_SPEC.md was updated before gameplay edits with the conversation's approved rules and acceptance criteria.
+- demon-lord-simulation.js: one cadence field is initialized from the Lord's creation day/global turn. A recruitment pre-action callback runs on its 54-global-turn cadence. If any Vassal is recruited, only that Lord's strategic cycle returns before construction skip, breeding, ordinary actions or troop commands, with that Lord's own available nine-turn AP budget discarded. Other Lords in the same cohort/sub-cohort/batch continue processing with their own AP; pending construction skips remain pending for the recruiting Lord.
+- rival-runner.js: the existing runner loads/hydrates the Lord's simulation only when recruitment is due, checks active status and the cadence field, calls the engine helper, records every eligible check (including failed/empty checks), and syncs successful Vassal/prisoner/army state to the existing record.
+- engine.js: added deterministic per-slot chance rolls, race chance modifiers/flavours, rank-first candidate selection and playstyle suitability (including Zerger backline preferences), weapon-capable humanoid-first priority/slot reservation, and personality-gated prisoner candidates. If an eligible humanoid is available but fails its roll, a non-humanoid cannot become the first Vassal that cycle. NPC prisoner recruitment bypasses Will only behind an isRivalDemonLord guard and uses the rival_recruitment method. Player ritual and Will guards remain intact.
+- Canonical Vassal creation now preserves recruited source progression (including XP curve through save/load and future Vassal XP awards), profile, equipment, skills, Veterancy, stack count and proportional HP. Humanoid/weapon flags flow through Vassal and unit proxy records to existing infiltration and raid paths.
+- tests/rival-vassal-recruitment.test.cjs: added regression coverage for deterministic per-slot rolls, retry cadence, all eleven racial modifiers and resulting chances from the 50% base, NPC shortcuts, rank/playstyle selection, humanoid reservation, prisoner personality and Will bypass, stack splitting/progression save-load, world-raid roster projection, 54-turn scheduling, and an actual two-Lord cohort-batch test proving only the recruiting Lord loses AP.
+- .github/workflows/tactical-skill-ai.yml: added syntax checking and execution of the new regression suite.
+- SYSTEMS.md and DESIGN_DECISIONS.md: documented runtime behavior and lasting design rules.
+
+### Compatibility
+
+- Reuses the existing scheduler, vassals[], army units/proxies and prisoner-history records.
+- No new database, save version, schema migration, IndexedDB/cloud protocol or player-facing recruitment behavior was added.
+- Existing player recruitment rituals and prisoner Will-breaking remain unchanged.
+
+### Validation
+
+- GitHub Actions run **#52907835309**: [Tactical skill AI checks](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52907835309) — **success** on branch head `989cd84beb53153fa6fbf0ad7ae814b2be4bbcc3`.
+- JavaScript syntax check: **passed**. Dungeon UI script syntax check: **passed**.
+- Prior validated head: 989cd84beb53153fa6fbf0ad7ae814b2be4bbcc3 passed the full tactical skill AI suite (**779 passed, 0 failed, 0 skipped**). The 50% chance and two-Lord AP-isolation follow-up requires a fresh CI run before this log is considered current.
+- No known recruitment-related test failures remain.
+
+
+## 2026-12-30 — Rebalance rival Demon Lord Vassal recruitment by race
+
+**Status:** Implemented on `feature/rival-vassal-recruitment-20261230`; PR #78 remains open and unmerged.
+
+- Kept the base chance at 50% per vacant Vassal slot and changed only racial percentage-point modifiers: Human −5; Oni +10; Demonic +8; Elf −10; Dwarf 0; Slime +8; Beast +5; Fairy +5; Vampiric −10; Dragon +10; Fallen Angel −15.
+- Resulting slot chances: Human 45%; Oni 60%; Demonic 58%; Elf 40%; Dwarf 50%; Slime 58%; Beast 55%; Fairy 55%; Vampiric 40%; Dragon 60%; Fallen Angel 35%.
+- Updated the deterministic chance regression to assert both the exact modifier and the exact final chance for all eleven races.
+- Updated `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` so implementation and documented balance values agree.
+- No cadence, candidate selection, per-Lord AP commitment/isolation, recruitment flow, player ritual, save field, schema/version, or migration behavior changed.
+
+### Validation
+
+- GitHub Actions run [#52929994671](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52929994671) on gameplay/test head `8bf531cb23724c760215eb23b5b14a3165dc5280`: **success**; JavaScript syntax and dungeon UI syntax passed; full suite **798 passed / 798 total, 0 failed, 0 skipped** (67.63 seconds).
+- The subsequent Implementation Log update is documentation-only; no gameplay or test files changed after the validated head.

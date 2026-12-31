@@ -197,7 +197,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   const engineSource = fs.readFileSync(require.resolve("../engine.js"), "utf8");
   const indexSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
 
-  assert.match(devSource, /named-story-character-roster\.js\?v=combat-inspect-sync-20261230-1/);
+  assert.match(devSource, /named-story-character-roster\.js\?v=ultimate-party-registry-20261230-1/);
   assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,null\)/);
   assert.doesNotMatch(devSource, /debugNamedCharacterLevel/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
@@ -210,7 +210,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
   assert.match(engineSource, /const configuredPartyLimit=hasTwelveInvaderLimit\?12:100/);
   assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
-  assert.match(indexSource, /dev\.html\?v=combat-inspect-sync-20261230-1/);
+  assert.match(indexSource, /dev\.html\?v=demon-lord-race-skills-20261231-1/);
 });
 
 
@@ -394,4 +394,53 @@ test("an explicitly supplied empty story roster fails instead of silently creati
   const state = createState();
   assert.throws(() => E.startCombat(state, "Empty Story Raid", { adventurers: [], partySize: 8 }), /roster is empty/i);
   assert.equal(state.combat?.active, undefined);
+});
+
+
+test("Veterancy preset progression syncs by exact ID into active combat without overwriting combat resources", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const source = registry.adventurers[registry.storyCharacters.vlad_soara];
+  source.veterancyRecord = {
+    version: 3, stars: 10, xp: 0, veterancySP: 0, veterancySPAwardedTotal: 50,
+    spAwardVersion: 2, career: {}, history: []
+  };
+  source.veterancyStars = 10;
+  source.veterancyLevel = 10;
+  source.veterancyRank = "10 Stars";
+  source.veterancyBadge = "★★★★★★★★★★";
+  source.veterancySP = 0;
+  source.statRanks = { Magic: "B", Mana: "C", Body: "A", Power: "S", Knowledge: "B" };
+  source.statInvestment = { Magic: 1, Mana: 2, Body: 3, Power: 4, Knowledge: 5 };
+  source.statProgress = { Magic: 0, Mana: 0, Body: 0, Power: 0, Knowledge: 0 };
+  source.classProgression = {
+    ...(source.classProgression || {}),
+    unlockedUltimates: ["test-ultimate"],
+    unlockedSkills: ["test-active"],
+    unlockedPassives: ["test-passive"]
+  };
+
+  const combatant = {
+    id: source.id, name: source.name, hp: 27, mana: 11, stamina: 13,
+    classProgression: {}, statRanks: { Body: "F" }, veterancyStars: 0
+  };
+  const sameNameDifferentId = {
+    id: "not-" + source.id, name: source.name, hp: 44, mana: 22, stamina: 18,
+    veterancyStars: 2, classProgression: { currentClassId: "preserve-this" }
+  };
+  const combat = { active: true, enemies: [combatant, sameNameDifferentId] };
+
+  const result = rosterResolver.syncActiveCombatProgression(registry, combat);
+  assert.equal(result.updated, 1);
+  assert.equal(combatant.veterancyStars, 10);
+  assert.equal(combatant.veterancyBadge, "★★★★★★★★★★");
+  assert.deepEqual(combatant.veterancyRecord, source.veterancyRecord);
+  assert.deepEqual(combatant.statRanks, source.statRanks);
+  assert.deepEqual(combatant.statInvestment, source.statInvestment);
+  assert.deepEqual(combatant.classProgression, source.classProgression);
+  assert.equal(combatant.hp, 27);
+  assert.equal(combatant.mana, 11);
+  assert.equal(combatant.stamina, 13);
+  assert.equal(sameNameDifferentId.veterancyStars, 2);
+  assert.equal(sameNameDifferentId.classProgression.currentClassId, "preserve-this");
 });

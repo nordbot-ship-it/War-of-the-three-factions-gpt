@@ -320,7 +320,7 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Portrait assignment is keyed exclusively by the existing stable `storyCharacterKey`; never infer identity from a visible name, class, race, country, or generated character attributes. Ordinary generated Adventurers with a matching display name do not receive named-story artwork.
 - The client-side `named-character-portraits.js` registry is the sole source of portrait filenames and level-based selection. It does not add persisted character fields or modify the authoritative roster.
 - Tang San uses the pre-50 portrait below level 50 and the post-50 portrait from level 50 onward.
-- Long Haochen uses his pre-50 portrait at all levels until a post-50 portrait is provided. His `post50` filename remains a separate registry setting so the later asset can be switched in without changing rendering logic.
+- Long Haochen uses `long_haochan_pre50.png` below level 50 and `long_haochan_post50.png` from level 50 onward, using the same level-50 threshold as Tang San. Selection uses the existing stable `long_haochen` story-character identity and does not alter progression or persistence.
 - Characters without supplied portraits continue to use the existing UI glyphs/placeholders. Portrait selection has no effect on combat, progression, save data, or party membership.
 
 ## Demon Lord surrender — permanent rules
@@ -482,3 +482,67 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Vertical touch gestures that begin on the map scroll the world screen; predominantly horizontal touch gestures pan the map. Taps continue to select territories.
 - Apply this compact fit-and-scroll layout only to touch-first, short landscape viewports. Keep portrait mobile and desktop layout behavior unchanged.
 - This is a presentation/input-layout decision only. It does not change map data, gameplay rules, world state, save formats, persistence, or migrations.
+
+
+## Persistent Adventurer party banner assignment (2026-12-30)
+
+- Every newly created persistent Adventurer party receives one randomly selected banner asset from the 40-file `assets/party banners/` set. The selected filename is stored as the party record's additive `bannerId` field.
+- A party's saved `bannerId` is authoritative and is never rerolled during loading or later initialization.
+- Existing party records without `bannerId` receive a deterministic fallback selected from their stable party ID. The fallback is then persisted on the party record so that legacy saves display the same banner on every subsequent load.
+- Banner assignment is presentation metadata only. It does not affect party generation, intelligence, gameplay, rank, or combat, and does not require a save schema/version bump or migration.
+
+
+## Known Parties compact banner layout (2026-12-30)
+
+- Known Parties cards show the party name and compact intelligence metadata above a short horizontal banner spanning the card width. Keep the image strip about 88px tall on desktop and 68px on mobile; use a cover crop so wide cards do not make each party occupy excessive vertical space. The banner remains the full-width click target for opening that party's registry.
+- In the selected-party Adventurer Registry, the “Selected Adventurer Party” label, party name, intelligence level/confidence, and leader details form one left-side information block. A compact banner sits beside it on the right, occupying about 40% of the section width, around 96px tall on desktop, flush with the section's right edge. On narrow mobile layouts, use a narrower 34% banner around 78px tall.
+- Party statistics and member details remain below the combined information/banner row.
+- This is a presentation rule only: it does not broaden intelligence visibility, change dossier facts, or modify persistent party/banner data.
+
+
+## Adventurer class starting-stat rank balance (2026-12-30)
+
+- Class rank and individual starting stat ranks remain distinct, but starting profiles must support the class's declared overall rank. Across the 174 E–A classes, target roughly 80% with exactly two stats at class rank, 10% with one identity stat one rank above and another at class rank, and 10% with exactly three stats at class rank; all remaining stats are below class rank. The catalogue target is 140 / 17 / 17 (80.5% / 9.8% / 9.8%), with small identity-driven adjustments allowed. Because runtime overall rank is the second-highest stat, the specialist pattern must retain one stat at class rank as its second-highest value; one above plus one below would change the declared overall rank. No stat may exceed +1, and identity priorities remain individually authored.
+- The one or two higher stats are selected from each class's individually authored identity/investment order. Tanks, physical fighters, Rogues, casters, Healers, and Support classes must not be flattened into one category template; the two leading stats remain class-specific.
+- S-rank classes have exactly two S stats; S+ classes exactly three; SS classes exactly four; SSR classes exactly five. The counts are exact, not lower bounds.
+- Non-identity stats should remain meaningfully lower. S-rank profiles place their three non-S stats at C/D/F, S+ profiles place their two non-S stats at C/D, and SS profiles place their one non-S stat at D. SSR is the explicit five-S exception. Do not fill a profile with the class rank or S rank merely because that rank is permitted elsewhere in the ladder.
+- The story-only F-rank The Weakest Hunter is an explicit exception to the E–A one/two-stat distribution and retains its intentionally weak F/F/F/F/F baseline.
+- Runtime hydration treats `class-skill-profiles.js` as the authoritative source for starting `statRanks` and `statInvestmentPriority`; older nested `skill_profile` duplicates may contribute skill metadata but cannot override those two authored fields.
+- This rule governs authored class starting baselines only. It does not lower earned character stats, alter stat-investment priorities or promotion preservation, or change XP, save formats, persistence, or migration behavior.
+
+## Adventurer skill-title naming
+
+- Active, Passive, and Ultimate skill titles are concise names for the actual technique, trait, or signature effect. Do not mechanically prepend the owning class name or class theme to generic skill names; class ownership is already represented by the skill's class metadata.
+- Preserve individually authored, thematically meaningful titles. When an authored title redundantly starts with the full class name or its possessive form, rename it to a distinct thematic title rather than blindly truncating it.
+- This naming convention changes display/content strings only. It does not change skill IDs, mechanics, costs, descriptions, targets, unlocks, Veterancy replacements, AI preferences, or save records.
+
+## Rival Demon Lord autonomous Vassal recruitment (2026-12-30)
+
+- Rival Demon Lords pursue Vassal-capacity growth as a scheduled part of their existing simulation. They check every 18 in-game days, and each currently open slot receives its own deterministic success roll. A failed slot stays vacant for a later check; recruitment is not a one-Vassal guarantee and does not use a single roll for the whole roster.
+- The first recruited Vassal should be a living, weapon-capable humanoid whenever one is available. If its roll fails, other Vassal types must not jump ahead and become the first Vassal during that same check. When no eligible humanoid candidate exists, one open slot stays reserved for that infiltrator capability until the Lord acquires one.
+- Vassal candidates come only from the Lord's own active summoned forces and qualifying prisoners. Rank is the leading strength signal, followed by level and Veterancy; playstyle preferences influence role selection without overriding a materially higher rank. Zerger Lords prefer mages and ranged/backline support behind their frontline.
+- Eligible rival personalities can recruit suitable human/humanoid prisoners through a distinct NPC-only path without Will-breaking. The player-facing Will system and racial recruitment rituals remain unchanged.
+- Any successful recruitment commits only the recruiting Lord's own nine-global-turn AP budget and suppresses that Lord's other strategic actions for the cycle, including breeding AP reservation and construction skips. Other Lords processed in the same cohort/sub-cohort/batch keep their independent AP and continue normally.
+- The system reuses the existing Vassal roster, unit proxies, prisoner history and world-raid projection. It does not add a Vassal database, continuous world search, save migration or save-version change.
+- The base chance is 50% per vacant slot. Percentage-point race modifiers are Human −5, Oni +10, Demonic +8, Elf −10, Dwarf 0, Slime +8, Beast +5, Fairy +5, Vampiric −10, Dragon +10, and Fallen Angel −15. The resulting chances are 45%, 60%, 58%, 40%, 50%, 58%, 55%, 55%, 40%, 60%, and 35%, respectively. These are tunable balance constants; the per-slot deterministic decision model remains unchanged.
+
+## Demon Lord race skill progression and universal Basic Attack
+
+- Each of the 11 Demon Lord races owns exactly 20 tailored active race skills. The mechanically separate, un-specialized base Demon Lord uses the exact Human Demon Lord skill pool/definitions/IDs. Race specialization at level 3 selects the chosen race's tailored pool.
+- Physical race skills unlock from Body; magical race skills unlock from Magic. E unlocks none; D/C/B/A/S distribute each category using floor(total/5) per tier plus remainders assigned from S backward (14 skills: D2/C3/B3/A3/S3). Each category must contain at least five skills.
+- Demon Lord race skills should be comparable to SSR–S-rank Adventurer skills. Each skill may cost HP, stamina, mana, or a combination; early D-rank skills must remain usable by level-1 Demon Lords after reaching the required D stat rank.
+- Adventurers and Demon Lords always have a shared Basic Attack. Tactical use costs 1 BP and 3 stamina. The action has no skill damage multiplier or skill-specific effects. Physical weapon flat damage applies only to valid physical weapons; staff never contributes flat physical damage.
+- Autobattler keeps the universal composite power calculation (base damage, skills, gear, defense, stats, health/injuries, character level, overall rank, and Veterancy) for all combatants. A Basic Attack/base-damage floor ensures members with no unlocked offensive skill still contribute their baseline attack; it does not replace stronger skill output or existing power multipliers.
+- New-game character creation collects name and gender only; no S+ Aura Knight skill choice. New Demon Lords draw unlocked skills from the base/Human Demon Lord race pool according to Body/Magic rank.
+- Unlocked race skill lists are derived from canonical race data and current ranks. Preserve existing save serialization/version and do not introduce a migration or destructive rewrite.
+
+## Player unit training and faction-wide idle recovery (2026-12-30)
+
+- Unit Training is a player-only action for the player's summoned creature stacks and Vassals. The player assigns exactly two different eligible members to a persistent pair; a member may belong to only one pair. The Demon Lord, Adventurer parties, rival Demon Lords and NPC units do not use this training feature.
+- Each pair costs 15 AP total per in-game day. Each partner receives 2 XP per day through normal progression and takes 5% maximum-HP direct training damage. Training damage cannot kill; it does not create wounds, body-part damage, permanent injuries or death. The player may stop a pair at any time.
+- A pair advances only once at the daily boundary after the existing AP refresh, and only when both members are available and the complete pair cost is affordable. Insufficient AP, an active tactical battle, world deployment, field/intelligence mission, or breeding commitment pauses the entire pair for that day without partial cost, XP or damage.
+- Training assignments persist in the existing save state. Training members cannot be dispatched on a player world expedition, redeployed as a Vassal, or assigned to Vassal intelligence missions until training is stopped.
+- Replace old 3%-per-global-turn summoned-stack HP recovery with 10% max HP once per in-game day for all living tracked player Demon Lords, summoned units and Vassals that are idle. Include the player's Demon Lord. Existing stamina and mana regeneration remain unchanged.
+- Extend the same 10% max-HP daily idle recovery to all tracked human Adventurers/government heads and every rival Demon Lord and their tracked summoned units/Vassals. Use only existing finite HP/max-HP records; do not fabricate health values or add a parallel health store.
+- A character/member does not recover for a day if they are deployed on a world raid/expedition or participated in a world autoresolve. Any active tactical battle in the player's Combat screen suppresses recovery for the player's entire owned roster at that daily boundary, including when the battle was started and completed within that day.
+- Recovery and training use the canonical three-global-turn daily clock, existing human registry, rival simulation/cohort save pipeline, and existing character XP progression path. Additive optional record fields only; save serialization/schema version, IndexedDB version, cloud protocol and migration behavior remain unchanged.

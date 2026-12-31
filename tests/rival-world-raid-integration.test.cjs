@@ -1109,3 +1109,14 @@ test("rival cohort loading hydrates world-owned territory groups, Vassals and tr
   assert.equal(observed.hp,280);
   assert.equal(observed.maxHp,480);
 });
+
+
+test("rival world-raid actor snapshots preserve daily battle and deployment markers across refresh", () => {
+  const lord = makeLord({
+    lastWorldBattleDay: 41,
+    deployedWorldDays: [38, 39, 40, 41]
+  });
+  const actor = buildRivalDemonLordWorldRaidActor(lord, 42);
+  assert.equal(actor.lastWorldBattleDay, 41);
+  assert.deepEqual(actor.deployedWorldDays, [38, 39, 40, 41]);
+});
