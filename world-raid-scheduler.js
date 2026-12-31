@@ -3186,11 +3186,18 @@
   }
   function equipmentLootItem(item){
     if(!item||typeof item!=="object")return false;
-    const kind=String(item.kind||"").toLowerCase();
+    const id=String(item.catalogId||item.key||item.id||"");
+    const definition=id?root?.GameItemCatalog?.get?.(id):null;
+    const kind=String(item.kind||definition?.kind||"").toLowerCase();
     return ["weapon","staff","armor","armor-set"].includes(kind);
   }
   function equipmentInstance(item){
-    const copy=clone(item);
+    let copy=clone(item);
+    const id=String(item?.catalogId||item?.key||item?.id||"");
+    if(!item?.instanceId&&id&&root?.GameItemCatalog?.createInstance){
+      const created=root.GameItemCatalog.createInstance(id);
+      copy={...created,...copy};
+    }
     if(!copy.instanceId)copy.instanceId="world-loot-"+hash(JSON.stringify(copy)).toString(36)+"-"+Math.floor(Math.random()*1e8).toString(36);
     copy.count=1;
     return copy;
