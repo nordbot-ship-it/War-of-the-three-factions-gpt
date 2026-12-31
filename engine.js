@@ -5786,6 +5786,7 @@ function blockRatingFor(unit,category="melee") {
   function deployVassal(s,id,options={}){
     if(s.combat?.active)throw new Error("Vassals cannot be redeployed during combat.");
     const v=s.vassals.find(x=>x.id===id);if(!v)throw new Error("Vassal not found.");
+    if(isPlayerUnitTraining(s,id))throw new Error("A Vassal cannot be redeployed while assigned to unit training.");
     if(v.intelMissionId)throw new Error("This vassal is away on an intelligence expedition and cannot be redeployed.");if(v.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,v.id))throw new Error("A gestating Vassal cannot be deployed on a field mission.");
     const floorId=options.floorId||"floor-1";let position=null,mode="tile",stack=null;
     if(options.unitId){stack=s.units.find(u=>!u.vassal&&u.id===options.unitId&&u.status==="active"&&u.floorId===floorId);if(!stack)throw new Error("Choose an active monster stack on this floor.");position={...stack.position};mode="stack";}
@@ -7737,6 +7738,7 @@ function blockRatingFor(unit,category="melee") {
   function startDemonLordIntelOperation(s,options={}){
     const root=ensureIntelligenceSystems(s),durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),v=(s.vassals||[]).find(item=>item.id===String(options.vassalId||""));
     if(!v||v.status!=="loyal")throw new Error("Choose one of your loyal vassals for the expedition.");
+    if(isPlayerUnitTraining(s,v.id))throw new Error("A Vassal cannot be sent on an intelligence expedition while training.");
     if(v.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,v.id))throw new Error("A gestating Vassal cannot be sent on an intelligence expedition.");
     if(v.intelMissionId)throw new Error("That vassal is already away on an intelligence expedition.");
     if(knowledgeRankIndex(s.player)<2&&Math.max(1,Math.floor(Number(s.player.level)||1))<3)throw new Error("D-rank Knowledge or Demon Lord level 3 is required to learn how to send a Vassal on a field-intelligence expedition.");
@@ -8628,6 +8630,7 @@ function blockRatingFor(unit,category="melee") {
   function startDemonLordCounterIntelligenceMission(s,options={}){
     const root=ensureIntelligenceSystems(s),durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),v=(s.vassals||[]).find(item=>item.id===String(options.vassalId||""));
     if(!v||v.status!=="loyal"||v.intelMissionId)throw new Error("Choose an available loyal Vassal for counter-intelligence.");
+    if(isPlayerUnitTraining(s,v.id))throw new Error("A Vassal cannot be assigned to counter-intelligence while training.");
     if(v.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,v.id))throw new Error("A gestating Vassal cannot undertake counter-intelligence.");
     if(Math.floor(Number(v.level)||1)<10)throw new Error("This Vassal must be level 10 or higher for an external counter-intelligence assignment.");
     const missionType=String(options.missionType||"identify_spies").toLowerCase();
