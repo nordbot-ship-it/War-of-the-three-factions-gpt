@@ -258,41 +258,41 @@ SSR classes are the only classes authorized to use the following bespoke mechani
 
 ## Approved 31 S-rank Adventurer classes — 2026-12-29
 
-All 31 entries below are class rank **S**. Starting ranks are in the order **Magic / Mana / Body / Power / Knowledge**. Investment order is written first-to-last. Weapon preferences use existing catalogue weapon types only.
+All 31 entries below are class rank **S**. Each has exactly two S-ranked starting stats; the other three are below S and retain their individual identity emphasis. Starting ranks are in the order **Magic / Mana / Body / Power / Knowledge**. Investment order is written first-to-last. Weapon preferences use existing catalogue weapon types only.
 
 | Category | Class | Starting ranks | SP priority | Preferred weapons | Temperament / combat identity |
 |---|---|---|---|---|---|
-| Tank | Titan Bastion | C / B / S / S / A | Body → Power → Knowledge → Mana → Magic | War Hammer, Sword and Shield, Great Axe | Stoic, protective, immovable; absorbs pressure and counters |
-| Tank | Beskar Duelguard | D / C / A / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Long Sword, Spear | Disciplined, watchful, loyal; parries and intercepts |
-| Tank | Dragon Guard | B / B / S / S / A | Body → Power → Magic → Knowledge → Mana | Spear, Sword and Shield, Long Sword | Proud, courageous, protective; spear reach and guardian counters |
-| Tank | Spartan Centurion | D / D / A / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Spear, War Hammer | Disciplined, dutiful, analytical; formation captain |
-| Tank | Oni Ironwall | D / C / S / S / B | Body → Power → Knowledge → Mana → Magic | War Hammer, Great Axe, Mace | Stubborn, intimidating, honourable; heavy guard breaks and retaliation |
-| Physical Fighter | Demon-Breath Swordsman | C / B / A / S / S | Power → Knowledge → Body → Mana → Magic | Katana, Long Sword | Focused, compassionate, courageous; fast sword forms and burning/rending cuts |
-| Physical Fighter | Dragon Fist Adept | D / D / S / S / A | Power → Body → Knowledge → Magic → Mana | Martial Gauntlet | Competitive, honourable, energetic; unarmed combinations and pressure points |
-| Physical Fighter | Moonlit Ronin | D / C / B / S / S | Knowledge → Power → Body → Mana → Magic | Katana, Long Sword | Quiet, honourable, observant; precise parries and single-target counters |
-| Physical Fighter | Titan Breaker | D / D / S / S / A | Power → Body → Knowledge → Mana → Magic | Great Axe, War Hammer, Great Sword | Fearless, stubborn, analytical; weakpoint and armor-breaking specialist |
-| Physical Fighter | Phantom Thief | B / C / B / S / S | Knowledge → Power → Body → Magic → Mana | Dagger, Katana, Martial Gauntlet | Clever, theatrical, daring; stealth, feints and exposed-target attacks |
-| Ranged Fighter | Deadeye Gunslinger | D / D / B / S / S | Knowledge → Power → Body → Mana → Magic | Pistol, Rifle | Quiet, confident, patient; precision marksman |
-| Ranged Fighter | Spirit Bow Sniper | B / C / A / S / S | Knowledge → Power → Body → Mana → Magic | Great Bow, Recurve Bow | Serene, observant, disciplined; long-range quarry tracking |
-| Ranged Fighter | Quickdraw Outlaw | D / D / B / S / A | Power → Knowledge → Body → Mana → Magic | Pistol, Rifle | Daring, irreverent, adaptable; mobile quickdraw and interruption |
-| Ranged Fighter | Explosive Marksman | C / B / B / S / S | Knowledge → Power → Body → Mana → Magic | Rifle, Pistol | Bold, inventive, calculating; existing ordnance and blast placement |
-| Ranged Fighter | Pirate Sharpshooter | C / C / B / S / S | Power → Knowledge → Body → Mana → Magic | Pistol, Recurve Bow, Rifle | Cheerful, daring, loyal; adaptable shipboard sharpshooting |
-| Mage | Alchemy Savant | S / A / C / D / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Curious, exacting, analytical; earth/fire formula-themed spells |
-| Mage | Psychic Prodigy | S / S / C / D / S | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Intense, empathetic, introspective; magical pressure and control |
-| Mage | Cursed Sorcerer | S / S / D / D / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Sardonic, calculating, severe; curses, hexes and suppression |
-| Mage | Solar Magus | S / S / C / D / A | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Hopeful, bold, passionate; radiant fire magic and blinding |
-| Mage | Blood Rune Witch | S / S / C / D / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Solemn, cunning, meticulous; Mana-costed blood-themed spells |
-| Healer | Chakra Physician | S / A / S / D / S | Body → Magic → Knowledge → Mana → Power | Staff, Wand | Calm, decisive, compassionate; precise treatment and downed recovery |
-| Healer | White Mage | S / S / C / D / A | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Gentle, hopeful, steadfast; healing, cleansing and one-turn wards |
-| Healer | Jade Physician | A / S / A / D / S | Knowledge → Mana → Magic → Body → Power | Staff, Wand | Patient, wise, nurturing; herbal recovery and poison cleansing |
-| Healer | Shrine Purifier | S / A / C / D / S | Knowledge → Magic → Mana → Body → Power | Staff, Wand, Sword and Shield | Serene, vigilant, principled; curse and condition purification |
-| Healer | Combat Chirurgeon | A / B / S / D / S | Body → Knowledge → Mana → Magic → Power | Staff, Wand, Sword and Shield | Practical, calm, dutiful; field triage and injury repair |
-| Support | Geass Strategist | S / S / C / D / S | Knowledge → Magic → Mana → Body → Power | Staff, Wand, Sword and Shield | Brilliant, theatrical, calculating; marks, suppression and command |
-| Support | Puppetmaster Tactician | A / S / B / D / S | Knowledge → Magic → Mana → Body → Power | Dagger, Staff, Wand | Cunning, patient, theatrical; illusion and misdirection |
-| Support | Conqueror Marshal | B / A / A / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Long Sword, War Hammer | Charismatic, fearless, loyal; rally, intimidation and morale pressure |
-| Support | Hex General | S / S / D / D / S | Knowledge → Magic → Mana → Body → Power | Staff, Wand | Severe, calculating, methodical; linked curses and suppression |
-| Support | Battlefield Oracle | A / S / C / D / S | Knowledge → Mana → Magic → Body → Power | Staff, Wand, Recurve Bow | Wise, observant, measured; battlefield analysis and coordination |
-| Support | Shadow Broker | B / A / B / S / S | Knowledge → Power → Magic → Body → Mana | Dagger, Recurve Bow, Wand | Reserved, suspicious, resourceful; covert information and exposure |
+| Tank | Titan Bastion | F / D / S / S / C | Body → Power → Knowledge → Mana → Magic | War Hammer, Sword and Shield, Great Axe | Stoic, protective, immovable; absorbs pressure and counters |
+| Tank | Beskar Duelguard | F / D / C / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Long Sword, Spear | Disciplined, watchful, loyal; parries and intercepts |
+| Tank | Dragon Guard | C / F / S / S / D | Body → Power → Magic → Knowledge → Mana | Spear, Sword and Shield, Long Sword | Proud, courageous, protective; spear reach and guardian counters |
+| Tank | Spartan Centurion | F / D / C / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Spear, War Hammer | Disciplined, dutiful, analytical; formation captain |
+| Tank | Oni Ironwall | F / D / S / S / C | Body → Power → Knowledge → Mana → Magic | War Hammer, Great Axe, Mace | Stubborn, intimidating, honourable; heavy guard breaks and retaliation |
+| Physical Fighter | Demon-Breath Swordsman | F / D / C / S / S | Power → Knowledge → Body → Mana → Magic | Katana, Long Sword | Focused, compassionate, courageous; fast sword forms and burning/rending cuts |
+| Physical Fighter | Dragon Fist Adept | D / F / S / S / C | Power → Body → Knowledge → Magic → Mana | Martial Gauntlet | Competitive, honourable, energetic; unarmed combinations and pressure points |
+| Physical Fighter | Moonlit Ronin | F / D / C / S / S | Knowledge → Power → Body → Mana → Magic | Katana, Long Sword | Quiet, honourable, observant; precise parries and single-target counters |
+| Physical Fighter | Titan Breaker | F / D / S / S / C | Power → Body → Knowledge → Mana → Magic | Great Axe, War Hammer, Great Sword | Fearless, stubborn, analytical; weakpoint and armor-breaking specialist |
+| Physical Fighter | Phantom Thief | D / F / C / S / S | Knowledge → Power → Body → Magic → Mana | Dagger, Katana, Martial Gauntlet | Clever, theatrical, daring; stealth, feints and exposed-target attacks |
+| Ranged Fighter | Deadeye Gunslinger | F / D / C / S / S | Knowledge → Power → Body → Mana → Magic | Pistol, Rifle | Quiet, confident, patient; precision marksman |
+| Ranged Fighter | Spirit Bow Sniper | F / D / C / S / S | Knowledge → Power → Body → Mana → Magic | Great Bow, Recurve Bow | Serene, observant, disciplined; long-range quarry tracking |
+| Ranged Fighter | Quickdraw Outlaw | F / D / C / S / S | Power → Knowledge → Body → Mana → Magic | Pistol, Rifle | Daring, irreverent, adaptable; mobile quickdraw and interruption |
+| Ranged Fighter | Explosive Marksman | F / D / C / S / S | Knowledge → Power → Body → Mana → Magic | Rifle, Pistol | Bold, inventive, calculating; existing ordnance and blast placement |
+| Ranged Fighter | Pirate Sharpshooter | F / D / C / S / S | Power → Knowledge → Body → Mana → Magic | Pistol, Recurve Bow, Rifle | Cheerful, daring, loyal; adaptable shipboard sharpshooting |
+| Mage | Alchemy Savant | S / C / D / F / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Curious, exacting, analytical; earth/fire formula-themed spells |
+| Mage | Psychic Prodigy | S / S / D / F / C | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Intense, empathetic, introspective; magical pressure and control |
+| Mage | Cursed Sorcerer | S / C / D / F / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Sardonic, calculating, severe; curses, hexes and suppression |
+| Mage | Solar Magus | S / S / D / F / C | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Hopeful, bold, passionate; radiant fire magic and blinding |
+| Mage | Blood Rune Witch | S / C / D / F / S | Magic → Knowledge → Mana → Body → Power | Staff, Wand | Solemn, cunning, meticulous; Mana-costed blood-themed spells |
+| Healer | Chakra Physician | S / D / S / F / C | Body → Magic → Knowledge → Mana → Power | Staff, Wand | Calm, decisive, compassionate; precise treatment and downed recovery |
+| Healer | White Mage | S / S / D / F / C | Magic → Mana → Knowledge → Body → Power | Staff, Wand | Gentle, hopeful, steadfast; healing, cleansing and one-turn wards |
+| Healer | Jade Physician | C / S / D / F / S | Knowledge → Mana → Magic → Body → Power | Staff, Wand | Patient, wise, nurturing; herbal recovery and poison cleansing |
+| Healer | Shrine Purifier | S / C / D / F / S | Knowledge → Magic → Mana → Body → Power | Staff, Wand, Sword and Shield | Serene, vigilant, principled; curse and condition purification |
+| Healer | Combat Chirurgeon | D / C / S / F / S | Body → Knowledge → Mana → Magic → Power | Staff, Wand, Sword and Shield | Practical, calm, dutiful; field triage and injury repair |
+| Support | Geass Strategist | S / C / D / F / S | Knowledge → Magic → Mana → Body → Power | Staff, Wand, Sword and Shield | Brilliant, theatrical, calculating; marks, suppression and command |
+| Support | Puppetmaster Tactician | S / C / D / F / S | Knowledge → Magic → Mana → Body → Power | Dagger, Staff, Wand | Cunning, patient, theatrical; illusion and misdirection |
+| Support | Conqueror Marshal | F / D / C / S / S | Knowledge → Power → Body → Mana → Magic | Sword and Shield, Long Sword, War Hammer | Charismatic, fearless, loyal; rally, intimidation and morale pressure |
+| Support | Hex General | S / C / D / F / S | Knowledge → Magic → Mana → Body → Power | Staff, Wand | Severe, calculating, methodical; linked curses and suppression |
+| Support | Battlefield Oracle | C / S / D / F / S | Knowledge → Mana → Magic → Body → Power | Staff, Wand, Recurve Bow | Wise, observant, measured; battlefield analysis and coordination |
+| Support | Shadow Broker | C / F / D / S / S | Knowledge → Power → Magic → Body → Mana | Dagger, Recurve Bow, Wand | Reserved, suspicious, resourceful; covert information and exposure |
 
 ### Skill and balance boundaries for the 31 new classes
 
