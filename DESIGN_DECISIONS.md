@@ -47,6 +47,12 @@
 - Pricing bases and multipliers stay centralized in `INTELLIGENCE_MARKET_PRICING`. Price rises with supplier Knowledge, dossier level, average confidence/fact count, party renown/absolute infamy, and the absolute distance of a country's ruler morality from 50.
 - Shared/purchased reports carry canonical original-report IDs, immediate-source IDs, source-owner provenance, acquisition owner/day, and contract/transaction references. A recipient gets at most one copy of a canonical report; a copy is not reissued to its original source. Dossier facts are deduplicated and merges never reduce the recipient's recorded level, confidence, or update turn. Original report owners remain authoritative.
 
+## Adventurer skill-title naming
+
+- Active, Passive, and Ultimate skill titles are concise names for the actual technique, trait, or signature effect. Do not mechanically prepend the owning class name or class theme to generic skill names; class ownership is already represented by the skill's class metadata.
+- Preserve individually authored, thematically meaningful titles. When an authored title redundantly starts with the full class name or its possessive form, rename it to a distinct thematic title rather than blindly truncating it.
+- This naming convention changes display/content strings only. It does not change skill IDs, mechanics, costs, descriptions, targets, unlocks, Veterancy replacements, AI preferences, or save records.
+
 ## Character class skill progression opening milestones
 
 - Every human class progression grants its first active skill at class level 1 and its first passive skill at class level 10. This applies to S-rank classes as well as ordinary classes.
