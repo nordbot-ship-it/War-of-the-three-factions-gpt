@@ -486,6 +486,9 @@ test("rival ordinary strategic actions exclude dungeon construction while summon
   assert.equal(beforeSummonAP-state.player.ap,summoned.apCost);
   assert.ok(state.units.some(unit=>unit.unitKey===summonAction.unitKey&&unit.status==="active"));
 
+  // Give the crafting assertion its own AP budget; the summon above may consume
+  // the entire previous budget and should not make equipment crafting free.
+  state.player.ap=state.player.apMax;
   const gearAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_equipment");
   assert.ok(gearAction,"an eligible recipient or the equipment stock should offer a real Alchemy-funded crafting action");
   const beforeGearAP=state.player.ap;
