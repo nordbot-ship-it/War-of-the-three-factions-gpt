@@ -3137,3 +3137,32 @@ GitHub Actions run [#52884713842](https://github.com/nordbot-ship-it/War-of-the-
 - UI presentation and skill-list display only. No Veterancy milestones, combat behavior, class data, intelligence facts, or persistent party/banner records changed.
 - No save payload/schema/version changes, migrations, or save compatibility changes.
 - PR #74 merged successfully into `main` using a merge commit: `846217cec402cdbe5a1e445cee296e5ede0715cc`.
+
+
+## 2026-12-30 — Rival Demon Lord autonomous Vassal recruitment
+
+**Status:** Implemented on the feature branch; draft PR #78 is open. CI validation is pending.  
+**Baseline:** main at 30056959905e71470a2436f4abbbe902b427d290.  
+**Branch:** feature/rival-vassal-recruitment-20261230.  
+**PR:** https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/78
+
+### Implemented
+
+- IMPLEMENTATION_SPEC.md was updated before gameplay edits with the conversation's approved rules and acceptance criteria.
+- demon-lord-simulation.js: one cadence field is initialized from the Lord's creation day/global turn. A recruitment pre-action callback runs on its 54-global-turn cadence. If any Vassal is recruited, the current cohort returns before construction skip, breeding, ordinary actions or troop commands, with the entire available cohort AP budget discarded; pending construction skips remain pending.
+- rival-runner.js: the existing runner loads/hydrates the Lord's simulation only when recruitment is due, checks active status and the cadence field, calls the engine helper, records every eligible check (including failed/empty checks), and syncs successful Vassal/prisoner/army state to the existing record.
+- engine.js: added deterministic per-slot chance rolls, race chance modifiers/flavours, rank-first candidate selection and playstyle suitability (including Zerger backline preferences), weapon-capable humanoid priority/slot reservation, and personality-gated prisoner candidates. NPC prisoner recruitment bypasses Will only behind an isRivalDemonLord guard and uses the rival_recruitment method. Player ritual and Will guards remain intact.
+- Canonical Vassal creation now preserves recruited source progression, profile, equipment, skills, Veterancy, stack count and proportional HP. Humanoid/weapon flags flow through Vassal and unit proxy records to existing infiltration and raid paths.
+- tests/rival-vassal-recruitment.test.cjs: added regression coverage for deterministic per-slot rolls, retry cadence, all eleven race modifiers/flavours and NPC shortcuts, rank/playstyle selection, humanoid reservation, prisoner personality and Will bypass, stack splitting/progression save-load, world-raid roster projection, 54-turn scheduling and full-cycle AP consumption.
+- .github/workflows/tactical-skill-ai.yml: added syntax checking and execution of the new regression suite.
+- SYSTEMS.md and DESIGN_DECISIONS.md: documented runtime behavior and lasting design rules.
+
+### Compatibility
+
+- Reuses the existing scheduler, vassals[], army units/proxies and prisoner-history records.
+- No new database, save version, schema migration, IndexedDB/cloud protocol or player-facing recruitment behavior was added.
+- Existing player recruitment rituals and prisoner Will-breaking remain unchanged.
+
+### Validation
+
+- GitHub Actions is expected to run the configured tactical-skill suite on the PR. Do not treat the implementation as fully validated until the workflow has completed successfully; update this section with the actual run URL and totals.
