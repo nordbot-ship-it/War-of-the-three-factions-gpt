@@ -1701,12 +1701,12 @@
       "Armour-Breaking World",
       "Berserker's Last Stand",
       "Dragonfall Cleave",
-      "Black Swordsman's Judgement"
+      "Black Blade Judgement"
     ]
   },
   "barren_fang": {
     "a": [
-      "Barren Fang Draw",
+      "Twin Fang Draw",
       "Silencing Crosscut",
       "Spellbreaker Lunge",
       "Fang's Double Strike",
@@ -1715,7 +1715,7 @@
       "Stunning Reversal",
       "Twin Fang Flurry",
       "Skillbreaker Slash",
-      "Barren Execution"
+      "Twin Fang Execution"
     ],
     "p": [
       "Twin-Sword Rhythm",
@@ -1727,7 +1727,7 @@
       "Stamina Discipline",
       "Evasive Footwork",
       "Target Interrupt Sense",
-      "Barren Resolve"
+      "Twin Fang Resolve"
     ],
     "u": [
       "Twin Fang Tempest",
@@ -1829,7 +1829,7 @@
       "Bastion Discipline"
     ],
     "u": [
-      "Heaven's Bastion",
+      "Celestial Refuge",
       "Sanctuary of Ten Thousand",
       "Aegis of the Heavens",
       "Celestial Shelter",
@@ -1949,7 +1949,7 @@
       "Cleave"
     ],
     "p": [
-      "Sword God Rhythm",
+      "Blade Rhythm",
       "Consecutive Edge",
       "Target Focus",
       "Dual Longsword Mastery",
@@ -1964,8 +1964,8 @@
       "Sword Rain: Heavenfall",
       "Blade Cyclone: Godstorm",
       "World of the Burning Edge",
-      "Sword God's Judgment",
-      "Cleave of the Sword God"
+      "Judgment of the Blade",
+      "Heaven-Cleaving Finish"
     ]
   },
   "menace": {
@@ -1995,7 +1995,7 @@
     ],
     "u": [
       "Final Revolver",
-      "Menace's Barrage",
+      "Overwhelming Barrage",
       "Deadly Crossfire",
       "Hatchet Execution",
       "World of the Last Shot"
@@ -2090,14 +2090,14 @@
       "Vulnerability Reading",
       "Venom Efficiency",
       "Free Revival",
-      "Tang Sect Discipline"
+      "Inner Path Discipline"
     ],
     "u": [
       "Frozen Time",
       "Blue Grass Domain",
       "Poisoned Thousand Webs",
       "Heaven-Shaking Hammer",
-      "World of Tang Sect"
+      "World of the Inner Sect"
     ]
   },
   "arbiter_of_the_covenant": {
