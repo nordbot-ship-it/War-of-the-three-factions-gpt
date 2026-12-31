@@ -1,6 +1,6 @@
 ## Current task — Remove redundant class-name prefixes from Adventurer skills (2026-12-31)
 
-**Status:** Approved by the user's direct request; requirements recorded before source changes.  
+**Status:** Implemented and validated; PR #75 is open against `main` and remains unmerged. Latest full GitHub Actions run #52887972076 passed 763/763 tests.  
 **Baseline:** latest `main` at `cbea0e8d4ae7d0e27a8614754a829b644ebb2909`.  
 **Branch:** `fix/remove-redundant-skill-name-prefixes-20261231`.
 
