@@ -5125,10 +5125,11 @@ function blockRatingFor(unit,category="melee") {
     if(!s||s.combat?.active)return false;
     const tileId=String(options.tileId||s.player?.territoryId||s.player?.currentTerritoryId||s.player?.position?.tileId||"");
     if(!tileId)return false;
-    const owner=String(s.world?.owners?.[tileId]||s.world?.territories?.[tileId]?.ownerFaction||s.player?.factionAlignment||"");
-    const own=owner==="player"||owner==="chaos"||owner==="order"||owner==="neutral"||
-      String(s.player?.territoryIds||[]).includes(tileId);
-    const site=(s.world?.dungeonSites||[]).find(item=>String(item.tileId||item.id)===tileId);
+    const owner=String(s.world?.owners?.[tileId]||s.world?.territories?.[tileId]?.ownerFaction||"");
+    const alignment=String(s.player?.factionAlignment||"player");
+    const own=owner===alignment||owner==="player"||list(s.player?.territoryIds).map(String).includes(tileId);
+    const sites=[...(s.world?.dungeonSites||[]),...(s.world?.expeditions?.scheduler?.dungeonSites||[])];
+    const site=sites.find(item=>String(item.tileId||item.id)===tileId);
     const city=s.world?.tiles?.[tileId]?.type==="city"||s.world?.territories?.[tileId]?.type==="city";
     return own&&(!!site||city||options.allowOwnedTerritory===true);
   }
