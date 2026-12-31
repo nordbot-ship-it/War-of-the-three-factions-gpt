@@ -1,6 +1,6 @@
 ## 2026-12-30 — Synchronize active combat Inspect level and skills (implementation and CI validation complete)
 
-**Status:** Reapplied on top of latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` in `fix/combat-inspect-level-skills-sync-20261230`; PR #69 remains open and unmerged. The earlier pre-rebase source/test commit `52c50618c0741ce42b9d66ef68036aa8f55c9bfc` passed 752/752 tests in workflow [#52868551739](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52868551739); post-rebase validation is being rerun on the reopened PR head.
+**Status:** Implemented on top of latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` in `fix/combat-inspect-level-skills-sync-20261230`; PR #69 remains open and unmerged. Final current-head validation is recorded below.
 **Baseline:** latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` (includes the merged mobile landscape map fit/scroll work).
 **Authorization:** User approved the exact active-combat snapshot synchronization, Inspect display fallback, regression coverage, and cache-key changes in this conversation.
 
@@ -22,10 +22,9 @@
 
 ### Validation
 
-- Pre-rebase validation: GitHub Actions workflow [#52868551739](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52868551739) passed on retry for source/test commit `52c50618c0741ce42b9d66ef68036aa8f55c9bfc`: **752 passed / 752 total, 0 failures**.
-- The first attempt in the same workflow had one failure in the unrelated existing `Uncaring Slimes prefer Devour and do not spend turns on support skills` regression. Re-running the failed job passed the full suite. No Slime or creature-AI files were changed in this PR.
-- JavaScript syntax checks passed, including the embedded `dev.html` UI script.
-- The active-combat Inspect regression passed as subtest **325**, covering exact-ID sync, active/passive skill unlocks, combat-resource isolation, and persistence across a global world-turn tick. This is the pre-rebase result; the current-main rerun remains pending.
+- Final GitHub Actions run [#52870761950](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52870761950) passed on final PR head `f3b042499b3dd47e0149af9fa2eae0e7d522e0e3`: JavaScript syntax check passed; embedded Dungeon UI script syntax check passed; **757 passed / 757 total, 0 failures**.
+- The active-combat Inspect regression passed as subtest **325**, covering exact-ID synchronization, active/passive skill unlocks, combat-resource isolation, and retention across a global world-turn tick.
+- A preceding validation run [#52870669972](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52870669972) passed the same 757-test source/test tree before the final documentation-only status commit.
 
 ### Pull request
 
