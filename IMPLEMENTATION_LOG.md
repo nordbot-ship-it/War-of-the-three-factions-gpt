@@ -1,3 +1,60 @@
+## 2026-12-31 — Demon Lord racial skills and shared Basic Attack (current-main port)
+
+**Status:** Current-main implementation and approved corrections are complete. GitHub Actions run #52925368711 passed the full configured suite (793 passed, 0 failed); merge to `main` is pending.
+**Baseline:** current `main` at `3d9a8156d7cb229e32976acb5661257128c469c2`.
+**Merged work explicitly preserved:** PR #78 autonomous rival Demon Lord Vassal recruitment (including per-Lord AP isolation and its integration tests) and PR #79 Known Parties banner/layout fixes.
+**Previous work:** A first implementation attempt was created on a branch based on an earlier main. It is not being merged directly because it was 57 commits behind current main. The approved changes are being reapplied selectively onto this fresh branch.
+
+
+### Approved corrective pass after first full-suite result
+
+- Updated `IMPLEMENTATION_SPEC.md` before gameplay edits with the approved corrective scope and acceptance criteria.
+- `engine.js`: renamed the player skill-range local to `skillDistance` so the shared `distance()` helper remains callable, and restricted player Demon Lord skill resolution to the currently unlocked derived racial pool. Adventurer class-catalogue IDs can no longer fall through when the racial lookup is empty.
+- AI regressions now make a legal class/creature skill clearly more valuable and affordable when asserting skill execution; this preserves Basic Attack as a valid lower-cost candidate rather than forcing the AI to ignore it.
+- Updated three stale iframe cache-version assertions to match the current `index.html` token. The runtime URL was not changed.
+- Updated the world XP fixture to use the Human-equivalent derived racial roster and explicit `baseDamage`, rather than injecting an Adventurer-style skill into a Demon Lord.
+- First corrective workflow run #52924799397: both JavaScript syntax gates passed; the Node suite had one fixture-only failure because the test Demon Lord began at level 3 and did not level from its share. The fixture was corrected to an unspecialized level-one base/Human-equivalent Demon Lord.
+- Second corrective workflow run #52925023892: the level-one XP fixture passed; the only remaining failure was the creature skill execution assertion. The cause was preference scoring: Basic Attack supplied an explicit `physical` tag while the authored creature skill relied on `actionType: physical` and lacked that generic tag.
+- `skill-system.js`: `preferenceScore` now adds the matching `actionType` category preference when the authored tags omit that category. `tests/tactical-skill-ai.test.cjs` now directly verifies the fallback; the creature execution regression retains a higher-value affordable physical skill.
+- GitHub Actions run [#52925368711](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52925368711) on code commit `1e000acdb1ab77ebd4b4111750ed984e598f9ed0`: JavaScript syntax checks passed; embedded `dev.html` script syntax passed; full configured Node integration suite **793 passed / 793 total, 0 failures, 0 skipped** (53.84 seconds). This run includes `tests/rival-vassal-recruitment.test.cjs` and `tests/diplomacy-party-roster.test.cjs`. The only commit after the tested code head is this implementation-log update.
+- Corrective commits: `d24b53855bfbb88ef96744033b2f7b78c6edd2f0` (combat and test corrections); `b100f4245039f226f9959556f32e8805568a0bd0` (level-one XP fixture correction). Save schema/version remains 1; no migration or unlock roster was added.
+
+### Current-main implementation port (after documentation checkpoint)
+
+- Added `data/demon_lord_race_skills.js`: 220 tailored skills over 11 races; exact base/Human pool identity; race-specific physical/magical splits; Body/Magic effective-rank unlock helper and D/C/B/A/S distribution.
+- Updated current-main `engine.js` (not copied from the stale prior branch): removed Aura Knight starter-skill validation, added derived Demon Lord racial skills, and added shared Basic Attack resolution for players, allied units, and invading units. The Basic Attack charges 1 BP + 3 stamina and bypasses skill-specific multipliers/effects.
+- Added explicit Basic Attack candidates to allied/invading AI action scoring; skill-use preferences do not suppress the Basic Attack option. BP is charged by the action caller once.
+- Preserved the current-main autobattler composite power calculation and added a universal Basic Attack floor to the attack input; derived racial skills feed into the existing skill attack and skill-count components. Staff is excluded from physical flat weapon damage and the floor does not use staff rating.
+- Updated `index.html` to remove the Aura Knight starting-skill choice while retaining name/gender and the intervening PR #79 Known Parties/menu changes. Updated `dev.html` Stats/Attack UI and loaded the race catalogue in browser and Worker paths.
+- Updated the current-main workflow, adding the race catalogue syntax check and race skill test while retaining the existing rival Vassal-recruitment integration test and complete current-main test list.
+- Updated/added regression coverage for race catalogue/unlock distribution, name/gender-only creation, Basic Attack resource costs/skill-effect exclusion, AI action scoring, world Basic Attack floor, skill attack above floor, and staff rating exclusion.
+- Save schema/version remains 1. Unlocks are derived from current race and effective Body/Magic ranks; no migration or saved unlock roster was added.
+- Confirmed current-main baseline `3d9a8156d7cb229e32976acb5661257128c469c2`; diff is ahead 7 / behind 0 at this checkpoint. PR #78 and PR #79 changes remain in the branch.
+- Static syntax checks passed for engine, race catalogue, Worker, index/dev inline scripts, and changed tests. Catalogue checks confirmed 11 pools / 220 skills, base/Human identity, and 14-skill D/C/B/A/S distribution. The full repository Node test workflow has not yet completed; CI is the merge gate.
+
+### Requirements and handoff docs committed before gameplay changes
+
+- Prepended the complete Demon Lord skill / Basic Attack requirements and acceptance criteria to `IMPLEMENTATION_SPEC.md`, preserving the newer main spec sections below.
+- Added the full task rules to `DESIGN_DECISIONS.md`, preserving PR #78 and #79 decisions.
+- Updated `SYSTEMS.md` to replace the temporary Aura Knight starter skill and skill-only Demon Lord attack rules with the confirmed target behavior.
+- Added `DEMON_LORD_RACE_SKILLS_IMPLEMENTATION_GUIDE.md` as a standalone handoff for an agent who has not read the conversation.
+- No gameplay, Worker, UI, save, or test source files changed in this checkpoint.
+
+### Reconciliation requirements
+
+- Reapply changes against current-main `engine.js`; retain PR #78 rival recruitment code and its AP-isolation behavior.
+- Retain PR #79's newer main-menu/Diplomacy/iframe/cache changes when removing the Aura Knight character-creation skill chooser.
+- Preserve current main workflow test list, especially `tests/rival-vassal-recruitment.test.cjs`; only add Demon Lord skill/basic-attack checks.
+- Keep save schema/version at 1; derive unlocked skills from current race and effective Body/Magic ranks.
+
+### Next verification
+
+- Port the race catalogue, player/AI Basic Attack, world-autoresolve floor, character-creation/UI/Worker changes, and focused regressions on this branch.
+- Run the full configured GitHub Actions suite and record the exact result before merge.
+- Do not merge unrelated or still-failing changes.
+
+---
+
 ## 2026-12-30 — Add Long Haochen post-level-50 named-character portrait
 
 **Status:** Implemented, refreshed onto current `main`, and merged through PR #77 on 2026-12-31. Merge commit: `b981378248083c5e136cc2e0c884e8e72a562085`.

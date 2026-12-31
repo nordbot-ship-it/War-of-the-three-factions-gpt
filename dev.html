@@ -149,10 +149,11 @@
 <script src="class-catalogue.js?v=story-roster-catalogue-20261229-1"></script>
 <script src="data/monster_catalogue.js?v=counter-intel-20261230-1"></script>
 <script src="data/race_monster_catalogue.js?v=counter-intel-20261230-1"></script>
+<script src="data/demon_lord_race_skills.js?v=demon-lord-race-skills-20261231-1"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="war-management.js?v=war-completion-20261227-2"></script>
 <script src="breeding-system.js?v=breeding-runtime-20261230-3"></script>
-<script src="engine.js?v=breeding-runtime-20261230-3"></script>
+<script src="engine.js?v=demon-lord-race-skills-20261231-1"></script>
 <script src="named-character-portraits.js?v=named-character-portraits-20261230-3"></script>
 <script src="named-story-character-roster.js?v=ultimate-party-registry-20261230-1"></script>
 <script>
@@ -487,7 +488,7 @@ function raceSelectionCard(p){
 }
 function stats(){
  const p=state.player,check=E.checkLevelRequirements(state),knowledge=E.demonLordKnowledgeCodex(state),knowledgeRank=knowledge.rankIndex;
- const startingSkill=p.startingSkill||(p.activeSkills||[]).find(skill=>skill?.id===p.startingSkillId)||null;
+ const raceSkills=window.GameDemonLordRaceSkills?.getUnlockSummary?.(p)||{raceKey:"human",physicalUnlocked:0,physicalTotal:10,magicalUnlocked:0,magicalTotal:10};
  const statRows=Object.entries(p.stats).map(([key])=>{
   const progress=E.demonLordStatInvestment(state,key);
   const icon=key==="Creation"?uiIcon("tab_units","Creation","small"):key==="Alchemy"?uiIcon("tab_alchemy","Alchemy","small"):statIcon(key);
@@ -499,7 +500,8 @@ function stats(){
   <div class="card"><h3>Character</h3><div class="grid2">
    <div class="stat"><span class="label">Character name</span><b>${esc(p.name||"Demon Lord")}</b></div>
    <div class="stat"><span class="label">Gender</span><b>${esc(p.gender||p.sex||"Not set")}</b></div>
-   <div class="stat"><span class="label">Starting skill</span><b>${esc(startingSkill?.name||"Not chosen")}</b>${startingSkill?.description?`<span class="label">${esc(startingSkill.description)}</span>`:""}</div>
+   <div class="stat"><span class="label">Basic Attack</span><b>1 BP · 3 Stamina</b><span class="label">Always available · no skill-only effects</span></div>
+   <div class="stat"><span class="label">Race Skills</span><b>${esc(String(raceSkills.raceKey||"human").replace(/_/g," "))}</b><span class="label">Physical (Body): ${raceSkills.physicalUnlocked}/${raceSkills.physicalTotal} · Magical (Magic): ${raceSkills.magicalUnlocked}/${raceSkills.magicalTotal}</span></div>
   </div></div>
   <div class="stats-summary-row stats-summary-primary">
    <div class="stat"><span class="label">Demon Lord Level</span><b>${p.level}</b></div>
@@ -634,7 +636,10 @@ function renderPlayerCombatSkillTiles(attacks,b){
 }
 
 function playerCombatSkills(){
- const skills=[...(state?.player?.activeSkills||[]),...(state?.player?.startingSkill?[state.player.startingSkill]:[])];
+ const player=state?.player||{};
+ const basic=E.basicAttackSkillFor(player);
+ const racial=E.demonLordRaceSkillsFor(player)||[];
+ const skills=[basic,...racial];
  const unique=new Map();
  for(const skill of skills){if(skill&&skill.id&&skill.kind!=="passive")unique.set(String(skill.id),skill);}
  return [...unique.values()].filter(skill=>["physical","ranged","spell","control","debuff","support"].includes(String(skill.actionType||"physical").toLowerCase()));
@@ -1029,7 +1034,7 @@ const supportTargets=[{...state.player,position:b.playerPosition},...state.units
 const targets=selectedSkill?.actionType==="support"
  ?supportTargets.filter(target=>Math.max(Math.abs((target.position?.x??0)-b.playerPosition.x),Math.abs((target.position?.y??0)-b.playerPosition.y))<=range)
  :b.enemies.filter(enemy=>["active","downed"].includes(enemy.status)&&isRivalDungeonEnemyVisible(enemy,b)&&!E.stealthTargetHidden(state.player,enemy)&&Math.max(Math.abs(enemy.position.x-b.playerPosition.x),Math.abs(enemy.position.y-b.playerPosition.y))<=range);
-const targetRows=targets.map(e=>`<div class="listitem"><div class="row between"><b><span class="human-list-icon">${humanIcon(e)}</span> ${esc(e.name)} ${e.id===b.partyState?.leaderId?'<span class="pill">LEADER</span>':''}</b><span class="pill hp-pill">${hpIcon(e.hp,e.maxHp,e.status)} ${e.status==='active'?(e.retreating?'Retreating · ':'')+e.hp+'/'+e.maxHp+' HP':e.status==='downed'?'Downed · awaiting rescue':'Defeated'}</span></div><div class="row between"><div class="label">${esc(e.rank||'F')} · ${esc((e.elementalAffinity||'').replace(/^./,c=>c.toUpperCase()))} ${esc(({tank:'Tank',melee:'Melee',ranged:'Ranged',mage:'Mage',healer:'Healer',support:'Support'}[e.role]||e.role))} · Size ${e.size||1}</div><button type="button" class="info-toggle" data-human-info="${e.id}" aria-label="More information" aria-expanded="false">⋯</button></div><div class="human-info hidden" id="human-info-${e.id}"><div class="label">Race: ${esc(e.race||'Human')}</div><div class="label">Behaviors: ${(e.behaviors||[]).map(v=>esc(E.catalogs.humanBehaviors?.[v]||v)).join(' + ')}</div><div class="label">Personality: ${esc(e.personality||'brave')}</div><div class="label">Sex: ${esc(e.sex||'Unknown')}</div><div class="label">Age: ${esc(e.age??'Unknown')}</div></div><div class="actions">${e.status==='active'?'<button data-attack="'+e.id+'" '+(b.bp<1?'disabled':'')+'>Use skill</button>':''}${e.status==='downed'?'<button data-execute="'+e.id+'" '+(b.bp<3?'disabled':'')+'>Execute · 3 BP</button><button data-capture="'+e.id+'" '+(b.bp<8?'disabled':'')+'>Capture · 8 BP</button>':''}</div></div>`).join('');
+const targetRows=targets.map(e=>`<div class="listitem"><div class="row between"><b><span class="human-list-icon">${humanIcon(e)}</span> ${esc(e.name)} ${e.id===b.partyState?.leaderId?'<span class="pill">LEADER</span>':''}</b><span class="pill hp-pill">${hpIcon(e.hp,e.maxHp,e.status)} ${e.status==='active'?(e.retreating?'Retreating · ':'')+e.hp+'/'+e.maxHp+' HP':e.status==='downed'?'Downed · awaiting rescue':'Defeated'}</span></div><div class="row between"><div class="label">${esc(e.rank||'F')} · ${esc((e.elementalAffinity||'').replace(/^./,c=>c.toUpperCase()))} ${esc(({tank:'Tank',melee:'Melee',ranged:'Ranged',mage:'Mage',healer:'Healer',support:'Support'}[e.role]||e.role))} · Size ${e.size||1}</div><button type="button" class="info-toggle" data-human-info="${e.id}" aria-label="More information" aria-expanded="false">⋯</button></div><div class="human-info hidden" id="human-info-${e.id}"><div class="label">Race: ${esc(e.race||'Human')}</div><div class="label">Behaviors: ${(e.behaviors||[]).map(v=>esc(E.catalogs.humanBehaviors?.[v]||v)).join(' + ')}</div><div class="label">Personality: ${esc(e.personality||'brave')}</div><div class="label">Sex: ${esc(e.sex||'Unknown')}</div><div class="label">Age: ${esc(e.age??'Unknown')}</div></div><div class="actions">${e.status==='active'?'<button data-attack="'+e.id+'" '+(b.bp<1?'disabled':'')+'>'+(selectedSkill?.isBasicAttack?'Basic Attack':'Use skill')+'</button>':''}${e.status==='downed'?'<button data-execute="'+e.id+'" '+(b.bp<3?'disabled':'')+'>Execute · 3 BP</button><button data-capture="'+e.id+'" '+(b.bp<8?'disabled':'')+'>Capture · 8 BP</button>':''}</div></div>`).join('');
 const itemRows=state.inventory.items.length?state.inventory.items.map(i=>`<div class="listitem row between"><div><b>${esc(i.name)}</b><div class="label">${esc(i.category||i.kind||'item')} · Owned × ${i.count}</div></div><button type="button" data-use-item="${i.id}" title="Use item" aria-label="Use ${esc(i.name)}" ${b.bp<1||i.kind!=='consumable'?'disabled':''}>➤</button></div>`).join(''):'<div class="empty">You do not currently own any items.</div>';
 const floorUnits=state.units.filter(u=>u.status==='active'&&u.floorId===b.floorId&&u.count>0);
 const partyRows=floorUnits.map(u=>`<div class="listitem"><div class="row between"><b>${esc(u.name)} × ${u.count}</b><span class="pill hp-pill">${hpIcon(u.hp,u.maxHp,u.status)} ${u.hp}/${u.maxHp} HP</span></div><div class="row between"><span class="label">Tile ${(u.position?.x??0)+1}, ${(u.position?.y??0)+1} · ${esc(u.role||'unit')} · Speed ${Math.round(E.combatAttributes(u).speed)} (${E.speedCategory(E.combatAttributes(u).speed).name}) · BP ${u.turnBP??E.movementProfile(u).bp} · STA ${Math.round(u.stamina??E.maxStaminaFor(u))}</span>${(u.wounds||[]).length&&state.units.some(h=>h.role==="healer"&&h.status==="active")?'<button data-healer-target="'+state.units.find(h=>h.role==="healer"&&h.status==="active").id+'" data-wound-target="'+u.id+'">Heal wound</button>':''}${u.role==='healer'?'<button data-healer-mana="'+u.id+'">Stamina Heal · '+E.manaCostForSpell(u,{strength:10})+' Mana</button>'+((state.player.wounds||[]).length?'<button data-healer-wound="'+u.id+'">Heal Wound</button>':''):''}<select data-order="${u.id}" aria-label="Attack strategy for ${esc(u.name)}">${['wait','guard','chase','ambush','recon'].map(o=>'<option value="'+o+'" '+(u.orders===o?'selected':'')+'>'+({wait:'Wait',guard:'Guard',chase:'Chase',ambush:'Ambush',recon:'Recon'}[o])+'</option>').join('')}</select></div><div class="row between"><span class="label">Formation</span><select data-formation="${u.id}" aria-label="Formation for ${esc(u.name)}">${['frontline','midline','backline','flanker','backstab'].map(o=>'<option value="'+o+'" '+((u.formation||(u.role==='ranged'||u.role==='mage'||u.role==='healer'?'backline':u.role==='tank'||u.role==='melee'?'frontline':'midline'))===o?'selected':'')+'>'+({frontline:'Frontline',midline:'Midline',backline:'Backline',flanker:'Flanker',backstab:'Backstab'}[o])+'</option>').join('')}</select></div>${(u.isNamedAdventurer===true||u.isAdventurer===true)&&!u.creatureSkillPools&&!u.vassal?'<div class="row between"><span class="label">Energy temperament</span><select data-resource-personality="'+u.id+'" aria-label="Energy temperament for '+esc(u.name)+'">'+[["balanced","Balanced"],["explosive","Explosive · spends aggressively"],["reservist","Reservist · conserves energy"]].map(([v,l])=>'<option value="'+v+'" '+((u.resourcePersonality||"balanced")===v?"selected":"")+'>'+l+'</option>').join("")+'</select></div>':''}</div>`).join('')||'<div class="empty">No active units are currently deployed on this dungeon floor.</div>';
