@@ -2300,6 +2300,16 @@
         appendHistory(state,{day,type:"dungeon_assault_completed",operationId:operation.id,targetSiteId:String(site?.id||operation.targetSiteId||""),
           durationDays:operation.assaultDurationDays,battleOutcomeReused:true});
       }
+      // Every world autoresolve participant is unavailable for recovery for this entire in-game day.
+      const battleRosters=[
+        ...list(attacker?.members),...list(defenderMembers),
+        ...list(outcome.attackerRoster),...list(outcome.defenderRoster)
+      ];
+      markBattleRosterDay(engineState,state,battleRosters,day);
+      if(targetKind==="player_dungeon"){
+        for(const member of [engineState?.player,...list(engineState?.units),...list(engineState?.vassals)])
+          if(member)member.lastWorldBattleDay=day;
+      }
       if(outcome.battleReport)operation.battleReport=clone(outcome.battleReport);
       if(outcome.attackerRoster&&operation.operationType==="rival_raid"){
         const attackerRival=state.rivalDemonLords.find(item=>String(item.id)===String(operation.rivalId));
