@@ -2671,3 +2671,44 @@ test("successful Dungeon Clear transfers actual owner gear, casualty salvage, on
   });
   assert.equal(game.party.equipmentInventory.length,count,"repeat settlement cannot duplicate equipment");
 });
+
+
+test("rival-versus-rival dungeon victories send casualty salvage, owner gear, and currency to the attacking Lord",()=>{
+  const game=fixture({partyNextDecisionDay:999});
+  const site={id:"rival-equipment-dungeon",tileId:"C",ownerDemonLordId:"defender-lord",rank:"B",threat:120};
+  game.world.dungeonSites.push(site);
+  const state=Scheduler.ensure(game.world,1);
+  state.dungeonSites.push(site);
+  const attacker={
+    id:"attacker-lord",playstyle:{id:"zerger"},
+    resources:{gold:0,silver:0,copper:0,inventoryItems:[],offerPool:[]},
+    equipment:{}
+  };
+  const ownerWeapon={instanceId:"rival-owner-weapon",kind:"weapon",catalogId:"f-bronze-long-sword",rank:"F",apCost:12,durability:700,maxDurability:1000};
+  const casualtyWeapon={instanceId:"rival-casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:650,maxDurability:1000};
+  const defender={
+    id:"defender-lord",playstyle:{id:"fighter"},equipment:{weapon:ownerWeapon},
+    resources:{gold:20,silver:100,copper:50000,inventoryItems:[],offerPool:[]}
+  };
+  state.rivalDemonLords.push(attacker,defender);
+  const operation={
+    id:"rival-equipment-operation",status:"active",operationType:"rival_raid",rivalId:attacker.id,
+    partyId:"rival-attack-party",targetSiteId:site.id,targetDemonLordId:defender.id
+  };
+  state.pendingOperations[operation.id]=operation;
+  const result=Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:4,dungeonWiped:true,
+    battleReport:{attackerOutcome:"Domination",defenderOutcome:"Wipe",dungeonWiped:true},
+    attackerRoster:[{id:"attacker-stack",status:"active",hp:100}],
+    defenderRoster:[{id:"dead-defender",status:"dead",hp:0,equipment:{weapon:casualtyWeapon}}]
+  });
+  assert.equal(result.status,"resolved");
+  assert.equal(defender.equipment.weapon,null);
+  assert.equal(defender.resources.inventoryItems.length,0);
+  const lootIds=attacker.resources.inventoryItems.map(item=>item.instanceId);
+  assert.ok(lootIds.includes("rival-owner-weapon"));
+  assert.ok(lootIds.includes("rival-casualty-weapon"));
+  assert.equal(result.equipmentSettlement.objectiveBonus,0,"a rival raid is not a human-party Dungeon Clear objective");
+  assert.ok(attacker.resources.gold>0||attacker.resources.silver>0||attacker.resources.copper>0);
+  assert.ok(defender.resources.gold>=0&&defender.resources.silver>=0&&defender.resources.copper>=0);
+});
