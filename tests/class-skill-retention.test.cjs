@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 
 global.window = {};
 require("../skill-system.js");
@@ -131,4 +133,43 @@ test("legacy characters keep their already-unlocked first skills without duplica
   S.advance(unit, 10, catalogue);
   assert.equal(unit.classProgression.unlockedSkills.length, 1);
   assert.equal(unit.classProgression.unlockedPassives.length, 1);
+});
+
+
+test("Veterancy-replaced class skills remain historical but are excluded from usable lists and Inspect", () => {
+  const oldActive = catalogue.classes.fighter.active[0];
+  const currentActive = catalogue.classes.mage.active[0];
+  const oldPassive = catalogue.classes.fighter.passive[0];
+  const unit = character("veterancy-replaced-skill-ids", "mage");
+  unit.isAdventurer = true;
+  unit.classProgression.unlockedSkills = [oldActive.id, currentActive.id];
+  unit.classProgression.unlockedPassives = [oldPassive.id];
+  unit.classProgression.unlockedUltimates = [];
+  unit.classProgression.replacedSkillIds = [oldActive.id, oldPassive.id];
+
+  const usableActivesAndUltimates = S.getUnlockedSkills(unit, catalogue);
+  const usablePassives = S.getUnlockedPassives(unit, catalogue);
+  assert.ok(unit.classProgression.unlockedSkills.includes(oldActive.id),
+    "the old active skill ID remains in career history");
+  assert.ok(unit.classProgression.unlockedPassives.includes(oldPassive.id),
+    "the old passive skill ID remains in career history");
+  assert.ok(unit.classProgression.replacedSkillIds.includes(oldActive.id));
+  assert.ok(unit.classProgression.replacedSkillIds.includes(oldPassive.id));
+  assert.equal(usableActivesAndUltimates.some(skill => skill.id === oldActive.id), false,
+    "a replaced active skill must not be considered usable");
+  assert.equal(usablePassives.some(skill => skill.id === oldPassive.id), false,
+    "a replaced passive skill must not be considered usable");
+  assert.ok(usableActivesAndUltimates.some(skill => skill.id === currentActive.id),
+    "the current class skill remains usable");
+
+  const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
+  const inspectSkills = devHtml.slice(devHtml.indexOf("inspectDetailTab==='skills'"));
+  assert.match(inspectSkills, /getUnlockedSkills\(inspectEnemy,catalogue\)/,
+    "Inspect Active and Ultimate lists must use the canonical usable-skill resolver");
+  assert.match(inspectSkills, /getUnlockedPassives\(inspectEnemy,catalogue\)/,
+    "Inspect Passive list must use the canonical usable-passive resolver");
+  assert.doesNotMatch(inspectSkills, /active=\(progression\.unlockedSkills\|\|\[\]\)\.map\(find\)/,
+    "Inspect must not render the raw historical active-skill array");
+  assert.doesNotMatch(inspectSkills, /passive=\(progression\.unlockedPassives\|\|\[\]\)\.map\(find\)/,
+    "Inspect must not render the raw historical passive-skill array");
 });
