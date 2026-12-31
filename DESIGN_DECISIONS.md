@@ -482,3 +482,11 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Vertical touch gestures that begin on the map scroll the world screen; predominantly horizontal touch gestures pan the map. Taps continue to select territories.
 - Apply this compact fit-and-scroll layout only to touch-first, short landscape viewports. Keep portrait mobile and desktop layout behavior unchanged.
 - This is a presentation/input-layout decision only. It does not change map data, gameplay rules, world state, save formats, persistence, or migrations.
+
+
+## Persistent Adventurer party banner assignment (2026-12-30)
+
+- Every newly created persistent Adventurer party receives one randomly selected banner asset from the 40-file `assets/party banners/` set. The selected filename is stored as the party record's additive `bannerId` field.
+- A party's saved `bannerId` is authoritative and is never rerolled during loading or later initialization.
+- Existing party records without `bannerId` receive a deterministic fallback selected from their stable party ID. The fallback is then persisted on the party record so that legacy saves display the same banner on every subsequent load.
+- Banner assignment is presentation metadata only. It does not affect party generation, intelligence, gameplay, rank, or combat, and does not require a save schema/version bump or migration.

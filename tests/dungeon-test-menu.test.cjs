@@ -73,6 +73,9 @@ test("Dungeon TEST menu renders and wires all five development controls", () => 
   ]) {
     assert.match(devSource, new RegExp('id="' + id + '"'));
   }
+  assert.match(devSource, /id="debugNamedVeterancy"/);
+  assert.match(devSource, /on\('debugNamedVeterancy',[\s\S]*?debugSetAllNamedCharactersMaxVeterancy\(state\)/);
+  assert.match(devSource, /Ultimate Skills \(/);
   assert.match(devSource, /on\('debugLevel10',[\s\S]*?debugSetPlayerLevel\(state,10\)/);
   assert.match(devSource, /on\('debugLevel1',[\s\S]*?debugSetPlayerLevel\(state,1\)/);
   assert.match(devSource, /on\('debugRevealIntel',[\s\S]*?dungeon-debug-reveal-world-intel-request/);

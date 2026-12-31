@@ -786,6 +786,8 @@
     add("rank",character.overallRank||character.rank||"Unknown");
     add("class",character.className||"Unknown");
     if(character.classRank)add("class_rank",character.classRank);
+    const veterancyStars=character.veterancyRecord?.stars??character.veterancyStars??character.veterancyLevel;
+    if(veterancyStars!==undefined&&veterancyStars!==null)add("veterancy_stars",Math.max(0,Math.min(10,Math.floor(Number(veterancyStars)||0))));
     if(character.stats)add("stats",JSON.stringify(character.stats));
     else if(character.statRanks)add("stats",JSON.stringify(character.statRanks));
     if(character.equipment)add("equipment",JSON.stringify(character.equipment));
@@ -827,13 +829,25 @@
       if(!party?.id)continue;
       const leader=registry.adventurers?.[party.leaderId]||registry.governmentHeads?.[party.leaderId]||null;
       const members=(party.memberIds||[]).map(id=>registry.adventurers?.[id]||registry.governmentHeads?.[id]).filter(Boolean);
+      const country=registry.countries?.[String(party.countryId||"")]||null,records=party.records||{};
       const facts=[
         {key:"party_identity",value:party.name||party.id},
         {key:"party_country",value:party.countryId||"Unknown"},
+        {key:"party_country_name",value:country?.name||party.country||"Unknown"},
+        {key:"party_country_origin",value:country?.origin||party.origin||"Unknown"},
         {key:"party_size",value:(party.memberIds||[]).length},
+        {key:"party_capacity",value:20},
+        {key:"party_rank",value:partyOverallRank(s,party.id)},
         {key:"party_renown",value:party.renown??0},
+        {key:"party_renown_title",value:adventurerRenownTitle(party.renown,party)},
+        {key:"party_fame",value:party.fame??0},
         {key:"party_infamy",value:party.infamy??0},
         {key:"party_guild",value:party.guildName||"Independent"},
+        {key:"party_raids_completed",value:records.raidsCompleted??0},
+        {key:"party_raids_failed",value:records.raidsFailed??0},
+        {key:"party_demon_lords_defeated",value:records.demonLordsDefeated??0},
+        {key:"party_vassals_defeated",value:records.vassalsDefeated??0},
+        {key:"party_member_losses",value:records.memberLosses??0},
         {key:"party_status",value:party.status||"Unknown"}
       ];
       if(leader){facts.push({key:"party_leader",value:leader.name||leader.id});facts.push(...debugCharacterIntelFacts(leader,"leader"));}
@@ -5593,12 +5607,30 @@ function blockRatingFor(unit,category="melee") {
       window.GameSkillSystem.advance(character,1,window.GameSkillCatalogue);
     return character;
   }
+  const PARTY_BANNER_ASSETS=Object.freeze(["banner_01_lantern.png","banner_02_compass.png","banner_03_wolf.png","banner_04_phoenix.png","banner_05_moonbow.png","banner_06_stag.png","banner_07_blades.png","banner_08_raven.png","banner_09_forge.png","banner_10_frost.png","banner_11_twinaxe.png","banner_12_tide.png","banner_13_reaper.png","banner_14_sunguard.png","banner_15_ironhorn.png","banner_16_wingcrown.png","banner_17_stormhammer.png","banner_18_thornrose.png","banner_19_corsair.png","banner_20_moonmoth.png","banner_21_compass_tide.png","banner_22_compass_ember.png","banner_23_compass_gold.png","banner_24_compass_dusk.png","banner_25_compass_frost.png","banner_26_plaguedoctor.png","banner_27_kraken.png","banner_28_weaver.png","banner_29_bastion.png","banner_30_keywarden.png","banner_31_mosaic_star.png","banner_32_arrow_star.png","banner_33_wingstar.png","banner_34_galestar.png","banner_35_moonstar.png","banner_36_peakstar.png","banner_37_bladestar.png","banner_38_sunstar.png","banner_39_wyrmstar.png","banner_40_ringwyrm.png"]);
+  function partyBannerHash(value){
+    const text=String(value||"");let hash=2166136261;
+    for(let index=0;index<text.length;index++){hash^=text.charCodeAt(index);hash=Math.imul(hash,16777619);}
+    return hash>>>0;
+  }
+  function ensurePartyBanner(party){
+    if(!party||typeof party!=="object")return null;
+    if(PARTY_BANNER_ASSETS.includes(String(party.bannerId||"")))return party.bannerId;
+    const key=String(party.id||party.name||"legacy-party");
+    party.bannerId=PARTY_BANNER_ASSETS[partyBannerHash(key)%PARTY_BANNER_ASSETS.length];
+    return party.bannerId;
+  }
+  function randomPartyBanner(){
+    const index=Math.min(PARTY_BANNER_ASSETS.length-1,Math.floor(Math.random()*PARTY_BANNER_ASSETS.length));
+    return PARTY_BANNER_ASSETS[Math.max(0,index)];
+  }
+
   function createPersistentParty(s,registry,country,members,index=0){
     if(!Array.isArray(members)||members.length<2||members.length>20)throw new Error("A persistent adventurer party must contain 2–20 members.");
     const id=uid("adventurer-party"),leader=members[0],suffix=leader.lastName||leader.name||("Company "+(index+1));
     const partyNames=["Company","Vanguard","Expedition","Covenant","Pioneers","Wayfarers","Sentinels","Freeblades"];
     const party={id,name:suffix+" "+partyNames[index%partyNames.length],countryId:country.id,country:country.name,origin:country.origin||null,
-      leaderId:leader.id,memberIds:members.map(m=>m.id),renown:0,fame:0,infamy:0,guildId:null,guildName:null,status:"active",
+      leaderId:leader.id,memberIds:members.map(m=>m.id),bannerId:randomPartyBanner(),renown:0,fame:0,infamy:0,guildId:null,guildName:null,status:"active",
       createdTurn:s.meta?.turn||1,achievements:{sRankDemonLordClear:false},
       records:{raidsCompleted:0,raidsFailed:0,demonLordsDefeated:0,vassalsDefeated:0,priorRaidCaptivesRescued:0,memberLosses:0}};
     registry.parties[id]=party;country.partyIds.push(id);
@@ -6752,7 +6784,7 @@ function blockRatingFor(unit,category="melee") {
     o.threat.history=Array.isArray(o.threat.history)?o.threat.history:[];
     o.countries=o.countries||{};
     o.namedAdventurers=o.namedAdventurers||{version:1,initialized:false,activePopulationFraction:ADVENTURER_ACTIVE_POPULATION_FRACTION,classRankWeights:{...ADVENTURER_CLASS_RANK_WEIGHTS},countries:{},adventurers:{},governmentHeads:{},parties:{},storyCharacters:{},totalPopulation:0,totalActive:0,totalReserves:0,totalDeaths:0,nextNameIndex:1};
-    o.namedAdventurers.countries=o.namedAdventurers.countries||{};o.namedAdventurers.adventurers=o.namedAdventurers.adventurers||{};o.namedAdventurers.governmentHeads=o.namedAdventurers.governmentHeads||{};o.namedAdventurers.parties=o.namedAdventurers.parties||{};o.namedAdventurers.storyCharacters=o.namedAdventurers.storyCharacters||{};
+    o.namedAdventurers.countries=o.namedAdventurers.countries||{};o.namedAdventurers.adventurers=o.namedAdventurers.adventurers||{};o.namedAdventurers.governmentHeads=o.namedAdventurers.governmentHeads||{};o.namedAdventurers.parties=o.namedAdventurers.parties||{};o.namedAdventurers.storyCharacters=o.namedAdventurers.storyCharacters||{};for(const party of Object.values(o.namedAdventurers.parties))ensurePartyBanner(party);
     for(const name of ORDER_COUNTRIES){
       if(!o.countries[name])o.countries[name]={name,relationship:"neutral",permitsForeignAdventurers:false,intelligence:0,intelligenceMomentum:0,intelligenceUpdatedTurn:s.meta?.turn||1,adventurers:{total:0,byRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},localTotal:0,localByRank:{F:0,E:0,D:0,C:0,B:0,A:0,S:0},permanentlyInjured:0,captured:0,missing:0},relationships:{},territoryIds:[]};
     }
@@ -7321,19 +7353,36 @@ function blockRatingFor(unit,category="melee") {
       if(country){
         add("country_identity",country.name||country.id);
         add("country_origin",country.origin||"Unknown");
-        if(level>=2){add("adventurer_population",Math.max(0,Number(country.currentPopulation)||0).toLocaleString()+" adventurers in the national pool");add("active_roster",Math.max(0,Number(country.activeAdventurerCount)||0)+" named field adventurers and "+(country.partyIds||[]).length+" field parties");}
-        if(level>=3){const head=registry.governmentHeads?.[country.governmentHeadId];if(head)add("government_head",head.name+" · "+(head.classRank||head.rank||"unknown")+" class rank");}
+        if(level>=2){add("adventurer_population",Math.max(0,Number(country.currentPopulation)||0).toLocaleString()+" adventurers in the national pool");add("country_population",country.currentPopulation??country.startingPopulation??0);add("country_active_adventurers",country.activeAdventurerCount??country.activePopulation??0);add("country_reserve_adventurers",country.reservePopulation??0);add("country_parties",(country.partyIds||[]).length);add("active_roster",Math.max(0,Number(country.activeAdventurerCount)||0)+" named field adventurers and "+(country.partyIds||[]).length+" field parties");}
+        if(level>=3){const head=registry.governmentHeads?.[country.governmentHeadId]||registry.adventurers?.[country.governmentHeadId];if(head){add("government_head",head.name+" · "+(head.classRank||head.rank||"unknown")+" class rank");for(const fact of debugCharacterIntelFacts(head,"ruler"))add(fact.key,fact.value);}}
         if(level>=4){const parties=(country.partyIds||[]).map(id=>registry.parties[id]).filter(Boolean).slice(0,5);add("notable_parties",parties.map(p=>p.name+" ("+partyOverallRank(s,p.id)+")").join("; ")||"No field parties identified");}
         if(level>=5){const parties=(country.partyIds||[]).map(id=>registry.parties[id]).filter(Boolean),members=parties.flatMap(p=>(p.memberIds||[]).map(id=>registry.adventurers[id]).filter(Boolean)).slice(0,15);add("member_observations",members.map(member=>member.name+" · "+(member.className||"unknown class")+" · "+(member.classRank||"F")+":"+Math.max(1,Number(member.level)||1)).join("; ")||"No individual adventurers identified");}
       }else add("country_unconfirmed","The vassal reached the reported country, but could not positively identify its registry or government.");
     }else if(operation.targetType==="party"){
       const party=registry.parties[operation.targetId]||Object.values(registry.parties).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
       if(party){
+        const country=registry.countries?.[String(party.countryId||"")]||null,records=party.records||{};
         add("party_identity",party.name);add("party_size",(party.memberIds||[]).length+" members");
-        if(level>=2){const leader=registry.adventurers[party.leaderId];if(leader)add("party_leader",leader.name+" · "+(leader.className||"unknown class"));}
-        if(level>=3)add("party_strength","Observed overall rank "+partyOverallRank(s,party.id)+"; guild "+(party.guildName||"independent")+"; renown "+adventurerRenownTitle(party.renown,party));
-        if(level>=4){const members=(party.memberIds||[]).map(id=>registry.adventurers[id]).filter(Boolean).slice(0,12);add("party_members",members.map(member=>member.name+" · "+(member.className||"unknown class")+" · "+(member.classRank||"F")+":"+Math.max(1,Number(member.level)||1)).join("; "));}
-        if(level>=5){const guild=party.guildName||"independent";add("party_affiliation","Affiliation confirmed: "+guild);}
+        if(level>=2){
+          add("party_country",party.countryId||"Unknown");add("party_capacity",20);
+          if(country){add("party_country_name",country.name||country.id);add("party_country_origin",country.origin||"Unknown");}
+          const leader=registry.adventurers[party.leaderId]||registry.governmentHeads?.[party.leaderId];
+          if(leader){add("party_leader",leader.name+" · "+(leader.className||"unknown class"));for(const fact of debugCharacterIntelFacts(leader,"leader"))add(fact.key,fact.value);}
+        }
+        if(level>=3){
+          add("party_rank",partyOverallRank(s,party.id));add("party_strength","Observed overall rank "+partyOverallRank(s,party.id)+"; guild "+(party.guildName||"independent")+"; renown "+adventurerRenownTitle(party.renown,party));
+          add("party_renown",party.renown??0);add("party_renown_title",adventurerRenownTitle(party.renown,party));
+          add("party_fame",party.fame??0);add("party_infamy",party.infamy??0);add("party_guild",party.guildName||"Independent");
+          add("party_raids_completed",records.raidsCompleted??0);add("party_raids_failed",records.raidsFailed??0);
+          add("party_demon_lords_defeated",records.demonLordsDefeated??0);add("party_vassals_defeated",records.vassalsDefeated??0);
+          add("party_member_losses",records.memberLosses??0);
+        }
+        if(level>=4){
+          const members=(party.memberIds||[]).map(id=>registry.adventurers[id]||registry.governmentHeads?.[id]).filter(Boolean).slice(0,12);
+          add("party_members",members.map(member=>member.name+" · "+(member.className||"unknown class")+" · "+(member.classRank||"F")+":"+Math.max(1,Number(member.level)||1)).join("; "));
+          for(const member of members)for(const fact of debugCharacterIntelFacts(member,"member_"+String(member.id||"unknown")))add(fact.key,fact.value);
+        }
+        if(level>=5)add("party_affiliation","Affiliation confirmed: "+(party.guildName||"independent"));
       }else add("party_unconfirmed","The reported party could not be positively identified.");
     }else if(operation.targetType==="guild"){
       const guild=root.order.guilds[operation.targetId]||Object.values(root.order.guilds).find(item=>String(item.name||"").toLowerCase()===targetName||String(item.name||"").toLowerCase()===target);
@@ -7682,12 +7731,33 @@ function blockRatingFor(unit,category="melee") {
       else add("missing_adventurer_status","The party could not confirm the adventurer's fate.");
     }else if(operation.targetType==="country"){
       const country=registry.countries[operation.targetId]||Object.values(registry.countries).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
-      if(country){add("country_identity",country.name||country.id);add("country_origin",country.origin||"Unknown");if(level>=2)add("adventurer_population",Math.max(0,Number(country.currentPopulation)||0).toLocaleString()+" adventurers in the national pool");if(level>=3)add("field_roster",(country.partyIds||[]).length+" active parties identified");if(level>=4){const head=registry.governmentHeads?.[country.governmentHeadId];if(head)add("government_head",head.name+" · "+(head.overallRank||head.rank||"unknown")+" overall rank");}}
+      if(country){add("country_identity",country.name||country.id);add("country_origin",country.origin||"Unknown");if(level>=2){add("adventurer_population",Math.max(0,Number(country.currentPopulation)||0).toLocaleString()+" adventurers in the national pool");add("country_population",country.currentPopulation??country.startingPopulation??0);add("country_active_adventurers",country.activeAdventurerCount??country.activePopulation??0);add("country_reserve_adventurers",country.reservePopulation??0);add("country_parties",(country.partyIds||[]).length);}if(level>=3)add("field_roster",(country.partyIds||[]).length+" active parties identified");if(level>=4){const head=registry.governmentHeads?.[country.governmentHeadId]||registry.adventurers?.[country.governmentHeadId];if(head){add("government_head",head.name+" · "+(head.overallRank||head.rank||"unknown")+" overall rank");for(const fact of debugCharacterIntelFacts(head,"ruler"))add(fact.key,fact.value);}}}
       else add("country_unconfirmed","The party reached the reported region but could not identify a matching country record.");
     }else if(operation.targetType==="party"){
       const party=registry.parties[operation.targetId]||Object.values(registry.parties).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
-      if(party){add("party_identity",party.name);if(level>=2)add("party_size",(party.memberIds||[]).length+" members");if(level>=3){const leader=registry.adventurers[party.leaderId];if(leader)add("party_leader",leader.name+" · "+(leader.className||"unknown class"));add("party_estimate","Observed rank "+partyOverallRank(s,party.id)+" · guild "+(party.guildName||"independent"));}if(level>=4){const members=(party.memberIds||[]).map(id=>registry.adventurers[id]).filter(Boolean).slice(0,10);add("party_members",members.map(member=>member.name+" · "+(member.className||"unknown class")+" · "+(member.classRank||"F")+":"+Math.max(1,Number(member.level)||1)).join("; "));}}
-      else add("party_unconfirmed","The party identity could not be confirmed.");
+      if(party){
+        const country=registry.countries?.[String(party.countryId||"")]||null,records=party.records||{};
+        add("party_identity",party.name);
+        if(level>=2){
+          add("party_size",(party.memberIds||[]).length+" members");add("party_capacity",20);add("party_country",party.countryId||"Unknown");
+          if(country){add("party_country_name",country.name||country.id);add("party_country_origin",country.origin||"Unknown");}
+        }
+        if(level>=3){
+          const leader=registry.adventurers[party.leaderId]||registry.governmentHeads?.[party.leaderId];
+          if(leader){add("party_leader",leader.name+" · "+(leader.className||"unknown class"));for(const fact of debugCharacterIntelFacts(leader,"leader"))add(fact.key,fact.value);}
+          add("party_rank",partyOverallRank(s,party.id));add("party_estimate","Observed rank "+partyOverallRank(s,party.id)+" · guild "+(party.guildName||"independent"));
+          add("party_renown",party.renown??0);add("party_renown_title",adventurerRenownTitle(party.renown,party));
+          add("party_fame",party.fame??0);add("party_infamy",party.infamy??0);add("party_guild",party.guildName||"Independent");
+          add("party_raids_completed",records.raidsCompleted??0);add("party_raids_failed",records.raidsFailed??0);
+          add("party_demon_lords_defeated",records.demonLordsDefeated??0);add("party_vassals_defeated",records.vassalsDefeated??0);
+          add("party_member_losses",records.memberLosses??0);
+        }
+        if(level>=4){
+          const members=(party.memberIds||[]).map(id=>registry.adventurers[id]||registry.governmentHeads?.[id]).filter(Boolean).slice(0,10);
+          add("party_members",members.map(member=>member.name+" · "+(member.className||"unknown class")+" · "+(member.classRank||"F")+":"+Math.max(1,Number(member.level)||1)).join("; "));
+          for(const member of members)for(const fact of debugCharacterIntelFacts(member,"member_"+String(member.id||"unknown")))add(fact.key,fact.value);
+        }
+      }else add("party_unconfirmed","The party could not confirm a guild matching the reported identity.");
     }else if(operation.targetType==="guild"){
       const guild=root.order.guilds[operation.targetId]||Object.values(root.order.guilds).find(item=>String(item.name||"").toLowerCase()===target||String(item.name||"").toLowerCase()===targetName);
       if(guild){const parties=Object.values(registry.parties).filter(p=>p.guildId===guild.id);add("guild_identity",guild.name);if(level>=2)add("guild_presence",parties.length+" affiliated adventurer parties identified");if(level>=3)add("guild_party_list",parties.slice(0,8).map(p=>p.name+" ("+partyOverallRank(s,p.id)+")").join("; ")||"No affiliated parties observed");}
@@ -9107,6 +9177,45 @@ function blockRatingFor(unit,category="melee") {
       independentTracks:next.independentTracks===true,resetAllTracksOnStar:next.resetAllTracksOnStar===true,lastStarSource:record.lastStarSource||null,
       veterancySP:record.veterancySP,statPointsPerStar:VETERANCY_SP_PER_STAR,veterancySPAwardedTotal:record.veterancySPAwardedTotal||0,career:clone(record.career),
       behaviorTotals:record.behaviorTotals?clone(record.behaviorTotals):null,pendingBehaviorScores:record.pendingBehaviorScores?clone(record.pendingBehaviorScores):null,skillTiers:veterancyTierStatus(character),nextRank:next.nextRank,criteria:[],history:clone(record.history)};
+  }
+
+  function debugSetAllNamedCharactersMaxVeterancy(s){
+    if(!s?.player)throw new Error("No active player Demon Lord exists.");
+    const registry=ensureOrderSystems(s).namedAdventurers,characters=new Map();
+    for(const records of [registry.adventurers,registry.governmentHeads]){
+      for(const character of Object.values(records||{})){
+        if(!character||typeof character!=="object"||!character.id||
+           !(character.isNamedAdventurer===true||!!character.storyCharacterKey))continue;
+        characters.set(String(character.id),character);
+      }
+    }
+    if(!characters.size)throw new Error("No named Adventurers are registered in this world yet.");
+    let spAwarded=0,spInvested=0;
+    for(const character of characters.values()){
+      const record=ensureVeterancyRecord(character);
+      const previouslyAwarded=Math.max(0,Math.floor(Number(record.veterancySPAwardedTotal)||0));
+      const missingAward=Math.max(0,10*VETERANCY_SP_PER_STAR-previouslyAwarded);
+      const previousStars=Math.max(0,Math.min(10,Math.floor(Number(record.stars)||0)));
+      record.stars=10;
+      record.veterancySP+=missingAward;
+      record.veterancySPAwardedTotal=Math.max(previouslyAwarded,10*VETERANCY_SP_PER_STAR);
+      record.spAwardVersion=2;
+      if(previousStars<10||missingAward>0){
+        record.lastStarSource="debug_test_preset";
+        record.history.push({type:"debug_max_veterancy",turn:Math.max(1,Math.floor(Number(s.meta?.turn)||1)),
+          label:"TEST preset · maximum Veterancy",starsGained:10-previousStars,spAwarded:missingAward});
+        if(record.history.length>VETERANCY_HISTORY_LIMIT)record.history.splice(0,record.history.length-VETERANCY_HISTORY_LIMIT);
+      }
+      character.veterancySP=record.veterancySP;
+      const beforeInvest=record.veterancySP;
+      autoInvestVeterancySP(character);
+      spInvested+=Math.max(0,beforeInvest-record.veterancySP);
+      character.veterancySP=record.veterancySP;
+      applyVeterancyState(character);
+      spAwarded+=missingAward;
+    }
+    return {updated:characters.size,stars:10,spAwarded,spInvested,
+      spRemaining:[...characters.values()].reduce((sum,character)=>sum+Math.max(0,Number(character.veterancySP)||0),0)};
   }
 
   function refreshRivalDemonLordUnitVeterancy(s,globalTurn=0){
@@ -14788,7 +14897,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     return classIdOfUnit(unit)==="shadow_monarch"?Math.max(1,Math.round(base*2)):base;
   }
   window.GameEngine = Object.freeze({
-XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,consumeFoodItems,purchaseCatalogItem,purchaseFoodItems,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,consumeFoodItems,purchaseCatalogItem,purchaseFoodItems,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,debugSetAllNamedCharactersMaxVeterancy,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     combatSkillCostsFor,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,pruneDefaultDiplomacyFear,getDiplomacyRelation,adjustDiplomacyFear,recordWorldBattleIntelForPerspective,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,CURRENCY_VALUE_COPPER,convertCountryCurrency,convertGuildCurrency,convertWalletCurrency,processCountryEconomy,ensureCountryGuilds,assignPartyToCountryGuild,desiredCountryGuildCount,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,settleGuildDungeonEarnings,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,rightHandItem,leftHandItem,isDualWielding,effectiveHandRating,skillWeaponForHand,skillWeaponAvailable,arbiterAttackAllowed,applyArbiterSkillTerms,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,processPrisonCellRescue,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,

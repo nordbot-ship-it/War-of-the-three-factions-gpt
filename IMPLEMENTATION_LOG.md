@@ -2994,3 +2994,25 @@ PR #66 is not merged. The class stat-rank fix remains a separate follow-up PR.
 ### Compatibility and merge
 - Presentation/input-layout only. No world data, gameplay state, save schema/version, migration, persistence, or save protocol changes.
 - PR #67 successfully merged to `main` using a merge commit, SHA `13723d01d639da3a54d7d8454fa2a02ddc63f756`.
+
+
+## 2026-12-30 — Ultimate Skills, Max Veterancy test preset, and party banner registry
+
+**Status:** Implementation committed to the feature branch; regression validation pending. Not merged.
+**Baseline:** `main` at `75b67b26ffcb3db50fcb6dbf73ef068228ceb877`.
+**Branch:** `feature/ultimate-skills-veterancy-party-registry-20261230`.
+**Authorization:** User approved the exact implementation scope recorded in `IMPLEMENTATION_SPEC.md`.
+
+### Changes drafted
+- `dev.html`: Inspect Skills now includes an Ultimate Skills section after Active and Passive; the TEST menu adds the all-named-character 10-star Veterancy preset.
+- `engine.js`: add max-Veterancy testing through the existing SP award, class-priority investment, and skill-replacement pipeline; assign new party banners randomly and deterministically normalize legacy parties; enrich country/party dossier facts at their existing intelligence tiers.
+- `named-story-character-roster.js`: synchronize the Veterancy record, visible Veterancy state, and stat investment data into exact-ID active-combat snapshots without copying combat-owned resources.
+- `diplomacy-ui.js` / `diplomacy.css`: compact banner-only Known Parties cards and a responsive Adventurer Registry modal whose detail fields come from the player's country/party dossiers.
+- `index.html`: refresh affected UI cache keys.
+- Updated the Veterancy, dungeon TEST menu, active-combat roster, and Diplomacy party-roster regression tests, including legacy banner stability and hidden-fact privacy coverage.
+- `DESIGN_DECISIONS.md`: record the lasting random-on-create / deterministic-on-legacy banner persistence rule.
+
+### Validation and merge
+- Pending syntax checks and GitHub Actions results. Do not interpret this entry as confirmation that tests have passed.
+- No save schema/version or migration change is included. Only the additive party `bannerId` is stored.
+- No merge is authorized or performed.

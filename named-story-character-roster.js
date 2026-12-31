@@ -37,7 +37,9 @@
     "level", "characterLevel", "rank", "overallRank", "classRank",
     "classId", "className", "classCategory", "classProgression",
     "skills", "unlockedSkills", "unlockedSkillIds", "activeSkills", "passiveSkills",
-    "startingSkill", "unlockedActiveSkillIds", "unlockedPassiveSkillIds", "unlockedUltimateSkillIds"
+    "startingSkill", "unlockedActiveSkillIds", "unlockedPassiveSkillIds", "unlockedUltimateSkillIds",
+    "veterancyRecord", "veterancyRank", "veterancyLevel", "veterancyStars", "veterancyTitle", "veterancyBadge",
+    "veterancyXP", "veterancySP", "statRanks", "statInvestment", "statProgress"
   ]);
 
   function syncActiveCombatProgression(registry, combat) {
