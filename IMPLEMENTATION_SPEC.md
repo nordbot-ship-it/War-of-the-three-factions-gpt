@@ -1,3 +1,61 @@
+## Current task — Known Adventurer details, Demon Lord HP growth, Summon atlas, and hybrid parent validation (2026-12-31)
+
+**Status:** User authorized implementation of the four non-banner fixes from the current conversation. Party banner artwork and its existing UI borders are explicitly out of scope because the user is preparing four image variants separately.
+**Baseline:** Latest inspected `main` commit `d5027bf219302731c7d6e8397b7808b2d5276a0e`.
+**Working branch:** `fix/party-details-hp-atlas-hybrid-breeding`.
+**Save rule:** Keep save schema/version and existing state shape compatible. Do not introduce a save migration or version bump. Derived HP is recalculated from existing player level, Body rank, and existing Veterancy state. Intelligence remains in the existing party dossier records.
+
+### Confirmed requirements and acceptance criteria
+
+1. **Known Parties — clickable individual members**
+   - In Diplomacy → Known Parties → open a party banner → Known Party Members, clicking a member portrait/card opens that character's individual detail view.
+   - Show available confirmed profile information: name, race, overall/class rank, level, class, stat ranks, equipment, Veterancy stars, and unlocked active/ultimate and passive skills (including descriptions when available).
+   - The detail view must use the member-specific facts already recorded in that party's intelligence dossier. Do not read the live world character object to reveal information that has not been discovered.
+   - If a dossier does not include a field, display it as unknown/not yet discovered; do not invent or expose an unreported value. Summary-only members without a member identity ID remain non-interactive until a report identifies them.
+   - Provide a close/back action to return to the party roster without closing the party registry.
+
+2. **Demon Lord maximum HP**
+   - Preserve the existing race/profile base HP and existing effective Body-rank multiplier.
+   - Add flat level HP: +2 HP for each level above level 1. Level 1 receives no level bonus; level 100 receives +198 HP.
+   - Add flat Veterancy HP: +10 maximum HP per Veterancy star, using the existing 0–10 star progression. Ten stars add +100 HP.
+   - Exact pre-injury formula:
+     `baseMaxHp = round(raceBaseHp * existingBodyRankMultiplier + 2 * max(0, level - 1) + 10 * clamp(veterancyStars, 0, 10))`.
+   - Existing wound and localized injury reductions continue to apply after the derived base maximum is calculated. Body-part maximum HP must be recalculated from the new base maximum.
+   - Recalculate immediately when the Demon Lord levels up, invests in Body, gains Veterancy stars, changes race, or loads a save. Keep debug level presets in sync.
+   - When maximum HP increases, preserve the existing absolute missing-HP amount rather than fully healing the Demon Lord. When a recalculation lowers maximum HP, clamp current HP safely.
+   - Do not apply this Demon Lord formula to human Adventurers, Vassals, or ordinary summoned creatures.
+
+3. **Dungeon page — Summon screen tileset atlas**
+   - The Summon screen's tile-selection grid must render the same selected dungeon atlas art as the main Dungeon floor grid.
+   - Reuse the existing atlas selection, loader/cache state, tile type mapping, and `tileArtStyle` helper. Preserve current tile coordinates, selected-tile behavior, room/entrance/core variants, and summon placement logic.
+   - Respect the dungeon's manual tileset override or Automatic (terrain) choice, and use the existing atlas loading/fallback behavior. Do not add a separate Summon-only theme selector or alter saved dungeon tileset data.
+
+4. **Hybrid breeding — distinct parent identity**
+   - The same underlying character cannot be selected as both hybrid parents, even when the same player Demon Lord is supplied through different aliases such as `player` and `demon_lord`.
+   - Resolve parent identity to a canonical character identity before comparing parent slots; do not rely only on the submitted reference type.
+   - Keep the existing opposite-gender, custody, availability, gestation-cap, food, AP, and save behavior unchanged.
+   - The Hybrid Gestation UI should start with explicit unselected parent placeholders instead of silently selecting the player in both dropdowns. The engine validation remains authoritative even if UI selection is manipulated.
+
+### Files and regression coverage
+
+- `engine.js`: Demon Lord HP derivation and refresh on level/veterancy changes; member skill facts in the existing intelligence dossier.
+- `diplomacy-ui.js`, `diplomacy.css`: clickable Known Party member detail view using dossier facts only.
+- `dev.html`: render the Summon tile grid with the existing dungeon atlas artwork; require deliberate hybrid parent selection.
+- `breeding-system.js`: canonical hybrid-parent identity validation.
+- Existing tests: extend Known Party roster, Demon Lord race/resource, Dungeon atlas, and hybrid lifecycle regression coverage; keep the complete configured GitHub Actions Node test list intact.
+- Bump only the relevant browser asset cache tokens. Do not edit banner artwork, banner border/layout dimensions, or save schema/version.
+
+### Acceptance tests
+
+- A known party member with an identity dossier fact can be clicked and displays their confirmed class and skill details; undiscovered facts remain hidden/unknown; a summary-only member cannot expose live-registry details.
+- Level 1 → level 2 adds exactly 2 base maximum HP at unchanged Body and Veterancy. Level 100 adds 198. Each gained Veterancy star adds 10. Body investment applies the existing Body multiplier to race base HP without multiplying the flat level/star bonuses.
+- Current HP retains the same absolute missing amount after a maximum-HP increase; body-part maximum HP follows the new base HP; save/load recalculates all three HP components without a migration.
+- Summon grid markup applies atlas tile styling and triggers the same atlas loader for the active dungeon theme.
+- Parent references `player:player` and `demon_lord:player` are rejected as the same parent; different valid parents with opposite genders continue to create a gestation.
+- Existing banner CSS and artwork references remain unchanged in this task.
+
+---
+
 ## Corrective validation pass (2026-12-31)
 
 **Status:** User approved the targeted PR #80 correction pass before code edits. Preserve the existing current-main base, PR #78 autonomous Vassal recruitment, PR #79 Known Parties presentation, and save schema/version 1.
