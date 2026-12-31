@@ -1,3 +1,16 @@
+## Corrective validation pass (2026-12-31)
+
+**Status:** User approved the targeted PR #80 correction pass before code edits. Preserve the existing current-main base, PR #78 autonomous Vassal recruitment, PR #79 Known Parties presentation, and save schema/version 1.
+
+### Corrective acceptance criteria
+
+- `combatAttack` must not shadow the shared tile-distance helper with a local lexical binding; Basic Attack and ordinary skill validation must both execute without a temporal-dead-zone error.
+- Demon Lord player combat accepts only a currently unlocked skill from the derived racial catalogue. A missing racial match must not fall through to `GameSkillCatalogue` and accidentally enable an Adventurer class skill.
+- The AI keeps Basic Attack in the candidate set when other skills are unavailable or unaffordable. Regression fixtures that assert skill execution must make the skill a materially better legal action; tests must not treat every Basic Attack selection as an AI defect.
+- World-autoresolve XP fixtures must use the current derived Demon Lord racial roster and a clearly authored base-damage value, not an arbitrary Adventurer skill injected into a Demon Lord record.
+- Cache-version assertions must match the current `index.html` iframe URL. No runtime cache URL is to be reverted merely to satisfy stale assertions.
+- Run the complete Node test command from `.github/workflows/tactical-skill-ai.yml`, including rival Vassal recruitment/AP-isolation and Known Parties regression coverage. Record the exact final result in `IMPLEMENTATION_LOG.md`.
+
 ## Current task — Demon Lord race-specific skills, progression, and shared basic attacks (2026-12-30)
 
 **Status:** Current-main implementation is ported and committed on `feat/demon-lord-race-skills-rebased-main`. Focused regressions and static syntax checks are added; the full GitHub Actions suite is pending PR validation. PR #78 (rival Vassal recruitment/AP isolation) and PR #79 (Known Parties UI) are preserved.
