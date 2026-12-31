@@ -253,7 +253,7 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
   assert.match(dev, /ensureDungeonAtlasLoaded/);
   assert.match(dev, /atlas could not be loaded/);
   const summonStart=dev.indexOf("function units(){");
-  const summonEnd=dev.indexOf("\\nfunction unitTrainingPanel",summonStart);
+  const summonEnd=dev.indexOf("function unitTrainingPanel",summonStart);
   assert.ok(summonStart>=0&&summonEnd>summonStart,"the Summon screen renderer is present");
   const summonSource=dev.slice(summonStart,summonEnd);
   assert.match(summonSource,/ensureDungeonAtlasLoaded\\(tileSet\\)/,
