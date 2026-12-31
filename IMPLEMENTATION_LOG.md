@@ -1,3 +1,38 @@
+## 2026-12-30 — Demon Lord race skill system implementation checkpoint
+
+**Status:** Implementation committed on `feat/demon-lord-race-specific-skills`; final review and GitHub Actions validation pending. Not merged.
+**Baseline:** `main` at `30056959905e71470a2436f4abbbe902b427d290`.
+**Handoff:** `DEMON_LORD_RACE_SKILLS_IMPLEMENTATION_GUIDE.md` records the implementation and remaining verification steps.
+
+### Implemented on the branch
+
+- Added `data/demon_lord_race_skills.js`: 220 active skills across 11 tailored racial pools, custom physical/magical splits, exact shared Human/base catalogue, Body/Magic unlock distribution, and later-rank scaling.
+- Added player/rival Demon Lord skill access using derived race + effective stat-rank resolution; no duplicate saved unlock roster.
+- Added shared Adventurer/Demon Lord Basic Attack resolution. Standard attack costs 1 BP and 3 stamina, does not call skill-only effect resolution, excludes flat staff physical damage, and routes Mage/staff baseline damage through Magic without a staff multiplier.
+- Added Basic Attack as a player combat action and an AI-scored action for allied and invading units; AI can still select it when skill use is disabled, and callers charge the BP cost once.
+- Updated autobattler attack contribution to retain the full composite model and apply a universal basic-attack floor; skill-derived attack can exceed the floor. Added `basicAttackFloor` to the breakdown.
+- Removed new-game Aura Knight starting-skill selection and engine validation; new character creation collects name/gender only.
+- Updated dungeon Stats/combat UI and browser/Worker dependency versions; loaded the race skill catalogue in both paths.
+- Updated `SYSTEMS.md` and added race catalogue, unlock, player creation, tactical AI, and autobattler regression coverage.
+- No save schema/version/migration change was introduced.
+
+### Validation recorded so far
+
+- JavaScript syntax checks performed in the GitHub tool runtime for engine, catalogue, Worker, page inline scripts, and changed/new tests passed at the relevant checkpoints. Re-run final static checks against current branch HEAD.
+- Direct skill-system scoring check returned a selectable `basic_attack`, and correctly rejected it when stamina was below 3 or BP below 1.
+- Catalogue checks confirmed 11 race pools / 220 definitions, all configured splits, base/Human identity, and the 5/10/11/14/15 unlock distributions.
+- The repository Node test suite has **not** been run locally in this environment. GitHub Actions must provide the authoritative CI result; do not report tests as passing until the PR workflow completes.
+- Final review must confirm no outdated 2-BP Basic Attack statements remain, no Aura Knight chooser remains in active new-game code, and no stale `startingSkill` reference remains in the new-game path.
+
+### Remaining before PR
+
+1. Re-run syntax/module/AI scoring checks after the last changes.
+2. Check the complete diff and any remaining contradictions in `SYSTEMS.md`.
+3. Inspect GitHub Actions workflow results after opening the PR and fix any failures.
+4. Update this log with PR number, exact CI result, final commit, and any unresolved caveat. Do not merge without an explicit user request.
+
+---
+
 ## 2026-12-30 — Demon Lord race skills and shared Basic Attack (documentation-first checkpoint)
 
 **Status:** Requirements and agent handoff guide committed on the feature branch before gameplay/source edits. Implementation and tests are pending.

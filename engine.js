@@ -11122,7 +11122,7 @@ function blockRatingFor(unit,category="melee") {
     const profile=basicAttackProfile(member,1);
     return {id:"basic_attack",kind:"active",isBasicAttack:true,name:"Basic Attack",
       description:"A standard attack using base damage and applicable flat physical weapon damage only.",
-      actionType:profile.actionType,range:profile.range,accuracy:0,damageMultiplier:1,
+      actionType:profile.actionType,range:profile.range,accuracy:100,damageMultiplier:1,
       baseDamage:profile.magical?Math.max(0,Number(member?.baseSpellDamage??member?.baseDamage??member?.damage??1)):0,
       bpCost:BASIC_ATTACK_BP_COST,costs:{hp:0,stamina:BASIC_ATTACK_STAMINA_COST,mana:0},
       tags:["basic_attack",profile.magical?"spell":profile.ranged?"ranged":"physical"]};

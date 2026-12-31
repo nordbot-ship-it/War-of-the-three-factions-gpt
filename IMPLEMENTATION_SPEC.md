@@ -1,6 +1,6 @@
 ## Current task — Demon Lord race-specific skills, progression, and shared basic attacks (2026-12-30)
 
-**Status:** Requirements captured and handoff documentation committed before gameplay changes. Implementation has not started at this documentation checkpoint.
+**Status:** Core race catalogue, player creation/combat, tactical AI, autobattler floor, Worker loading, UI, and focused regression tests are implemented on the feature branch. Final static audit and GitHub Actions validation are pending before PR handoff.
 **Baseline:** Latest inspected main commit 30056959905e71470a2436f4abbbe902b427d290.
 **Working branch:** feat/demon-lord-race-specific-skills.
 **Authorization:** The user explicitly approved implementation and a PR, including removal of selectable Aura Knight starting skills. Subsequent user corrections in this task are authoritative and supersede earlier draft wording.

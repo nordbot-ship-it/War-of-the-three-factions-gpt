@@ -644,7 +644,7 @@ function playerCombatSkills(){
  const ranged=!staff&&(String(player.role||"").toLowerCase()==="ranged"||["bow","crossbow","longbow"].includes(weaponType));
  const basic={id:"basic_attack",kind:"active",isBasicAttack:true,name:"Basic Attack",description:"Use base damage and applicable flat physical weapon damage. Costs 1 BP and 3 Stamina.",
   actionType:staff?"spell":ranged?"ranged":"physical",range:staff?Math.max(1,Number(player.range)||3):ranged?Math.max(2,Number(player.range)||3):Math.max(1,Number(player.range)||1),
-  accuracy:100,bpCost:1,costs:{hp:0,stamina:3,mana:0},baseDamage:0,damageMultiplier:1,color:"#8b8b8b"};
+  accuracy:100,bpCost:1,costs:{hp:0,stamina:3,mana:0},baseDamage:staff?Number(player.baseSpellDamage??player.baseDamage??player.damage??1):Number(player.baseDamage??player.damage??1),damageMultiplier:1,color:"#8b8b8b"};
  const racial=window.GameDemonLordRaceSkills?.getUnlockedSkills?.(player)||[];
  const skills=[basic,...(player.activeSkills||[]).filter(skill=>skill&&skill.kind!=="passive"),...racial];
  const unique=new Map();

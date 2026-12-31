@@ -2,7 +2,7 @@
 
 **Baseline:** main at 30056959905e71470a2436f4abbbe902b427d290 (verified before source changes).
 **Branch:** feat/demon-lord-race-specific-skills.
-**Status at docs-first checkpoint:** Requirements and architecture map documented; gameplay implementation pending.
+**Status:** Implementation on the feature branch includes the canonical catalogue, derived Body/Magic unlocks, shared Basic Attack, AI selection, autobattler attack floor, name/gender-only creation, UI/Worker loading, and regression tests. Final review and CI remain pending.
 **Primary specification:** The first section of IMPLEMENTATION_SPEC.md titled “Demon Lord race-specific skills, progression, and shared basic attacks”. This guide is the compact source of truth for an agent starting without the conversation.
 
 ## Goal
@@ -48,24 +48,23 @@ Replace the temporary Aura Knight starting-skill selection with a Demon Lord-nat
 - Legacy Aura Knight startingSkill data may remain in old save payloads, but do not treat it as the new authoritative Demon Lord race skill system. Do not delete unrelated fields, add a save version/migration, or change save serialization.
 - Unlocked skills should be deterministically recomputed from race + Body/Magic rank, not maintained as a duplicate per-turn saved tracker.
 
-## Current-source architecture map (main baseline)
+## Current implementation architecture map
 
-| File / entry | Existing behavior | Implementation use |
+| File / entry | Implemented behavior | Continuation / verification |
 |---|---|---|
-| data/monster_catalogue.js | Defines demon_lord base template and 11 demon_lord_<race> templates; each has E base rank, 100 HP/stamina/mana base anchors, and race stat bonuses. | Resolve base race to Human skill pool; look up assigned demonLordRace after level-3 specialization. |
-| engine.js createInitialState (~line 250) | Validates a supplied profile's startingSkillId against S+ Aura Knight and stores startingSkill / activeSkills. | Remove Aura Knight validation; preserve name/gender; initialize Demon Lord skill resolver state without saving a duplicate unlocked roster. |
-| index.html (~line 3228) | loadAuraKnightStartingSkillPool, radio rendering, and selection validation in the new-game flow. | Remove the class-catalogue fetch and skill-choice controls; continue using name/gender. |
-| dev.html stats() (~line 486–510) | Stats card displays saved startingSkill as the selected skill. | Display Basic Attack and current Body/Magic unlock counts/skills instead of Aura Knight selection. |
-| engine.js combatAttack (~line 11123) | Only accepts a skill in activeSkills/legacy startingSkill; currently throws that basic attacks are unavailable. Skill path handles range, cost, damage, effects. | Add an explicit Basic Attack branch that uses the common hit/damage path, has 1 BP + 3 STA cost, and cannot invoke skill-only effects. |
-| engine.js tactical unit AI (~line 11620 onward) | Allied units already have a normal-hit path hitEnemy; physical attack currently spends a different stamina amount. Skill selection is attempted separately. | Unify the default hit with Basic Attack rules/cost, and make the basic action an explicit candidate alongside skill actions. Ensure action budget is charged once. |
-| engine.js unitPower (~line 14053) | Full composite power formula; current special Demon Lord branch sets attack contribution to zero without unlocked offensive skills, while ordinary units keep a basic damage estimate. | Make the attack contribution at least the universal base/basic-attack floor; keep all existing formula multipliers and output breakdowns. |
-| skill-system.js | Existing active skill catalogue, tactical skill scoring, BP/HP/stamina/mana cost resolution, and affordability API. | Reuse; add a Basic Attack action scorer/helper only if needed, without changing generated Adventurer class pools. |
-| rival-worker.js loadDependencies() | Worker imports race/monster catalogues, class skill profiles, skill system, engine, and rival simulation. | Import the new Demon Lord race skill module before engine.js in the Worker too. |
-| SYSTEMS.md | Still documents Aura Knight as a temporary character-creation skill choice. | Replace with name/gender-only creation, race-skill unlock, skill costs, Basic Attack, and autobattler floor rules after implementation. |
-| tests/player-character-creation.test.cjs | Asserts Aura Knight skill choices/validation and saves. | Replace with name/gender-only profile and absence of Aura Knight selection tests. |
-| tests/demon-lord-races.test.cjs | Covers base/racial Demon Lord profiles, race eligibility/activation, stats. | Add race-skill assignment, Body/Magic unlock, level-3 race switch, generic/Human alias tests. |
-| tests/tactical-skill-ai.test.cjs, combat tests | Cover skill affordability/scoring; current suite is very small. | Test explicit Basic Attack scoring, affordability/cooldown fallback, 1 BP/3 STA, and skill-vs-basic preference. |
-| tests/world-autoresolve.test.cjs | Contains helper worldPowerFor(member) and breakdown assertions. | Test basic-attack floor across unit types and retention of armor/gear/level/rank/skill/veterancy multipliers. |
+| `data/demon_lord_race_skills.js` | Canonical 220-skill catalogue for 11 races; physical unlock uses effective Body, magical unlock uses effective Magic; generic/base aliases share Human definitions exactly. | Keep it as the source of truth; do not create a second saved unlock roster. |
+| `engine.js` `createInitialState` | New player stores name/gender and hydrates the base Demon Lord profile; Aura Knight selector validation removed. | Confirm no stale `startingSkill` reference exists in the new-game branch. |
+| `index.html` | New-game path asks for name/gender only; no Aura Knight selector, selection state, or selection listener. | Keep name/gender-only flow; do not add a manual skill picker. |
+| `dev.html` | Stats screen shows Basic Attack and Body/Magic unlock counts; combat skill list includes Basic Attack and unlocked Demon Lord racial skills. | Verify cost display and labels keep Basic Attack distinct from skill attacks. |
+| `engine.js` `combatAttack` / `resolveBasicAttack` | Player Basic Attack resolves through shared hit/formation/damage path; consumes 3 stamina, and player action caller charges 1 BP. | Keep it free of skill-only multipliers/effects. |
+| `engine.js` allied/hostile tactical AI | Basic Attack is scored alongside unlocked skills; chosen action uses the same resolver, and each caller charges 1 BP exactly once. | Verify resource affordability, cooldown fallback, and the `use_skill=0` path. |
+| `engine.js` `unitPower` | Existing composite power model remains; attack contribution is floored at the correctly calculated Basic Attack baseline for all combatants. `basicAttackFloor` is included in the breakdown. | Preserve all existing rank/stat/equipment/defense/HP/injury/skill/Veterancy factors. |
+| `rival-worker.js` | Worker imports the new Demon Lord skill catalogue before `engine.js`. | Keep Worker catalogue loading and cache versions aligned with browser loading. |
+| `SYSTEMS.md` | Updated creation, tactical combat, and autobattler rules. | Basic Attack must be documented as 1 BP + 3 stamina for all tactical combatants. |
+| `tests/demon-lord-race-skills.test.cjs` | Covers 220 definitions, race splits, base/Human identity, unlock distribution, Body/Magic progression, specialization, D-rank affordability, and scaling. | Keep tests aligned with catalogue changes; include effective-rank/SS-rank coverage. |
+| `tests/player-character-creation.test.cjs` | Covers name/gender-only creation, save/load, absence of Aura Knight chooser, Stats display, and a paid Basic Attack. | Run after engine changes; preserve legacy save compatibility checks. |
+| `tests/tactical-skill-ai.test.cjs` | Covers Basic Attack scoring and resource affordability. | Add full-engine AI integration coverage if the existing tactical test harness supports it. |
+| `tests/world-autoresolve.test.cjs` | Covers the universal attack floor and retained composite multipliers for Demon Lord world power. | Verify the floor is universal and stronger skill output exceeds it. |
 
 ## Suggested implementation sequence
 
