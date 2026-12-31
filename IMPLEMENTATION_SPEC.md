@@ -6,7 +6,7 @@
 
 - `combatAttack` must not shadow the shared tile-distance helper with a local lexical binding; Basic Attack and ordinary skill validation must both execute without a temporal-dead-zone error.
 - Demon Lord player combat accepts only a currently unlocked skill from the derived racial catalogue. A missing racial match must not fall through to `GameSkillCatalogue` and accidentally enable an Adventurer class skill.
-- The AI keeps Basic Attack in the candidate set when other skills are unavailable or unaffordable. Regression fixtures that assert skill execution must make the skill a materially better legal action; tests must not treat every Basic Attack selection as an AI defect.
+- The AI keeps Basic Attack in the candidate set when other skills are unavailable or unaffordable. Shared skill preference scoring must use `actionType` as a category fallback when an authored skill has no matching category tag, so Basic Attack's explicit `physical` tag does not receive an unfair preference bonus. Regression fixtures that assert skill execution must make the skill a materially better legal action; tests must not treat every Basic Attack selection as an AI defect.
 - World-autoresolve XP fixtures must use the current derived Demon Lord racial roster and a clearly authored base-damage value, not an arbitrary Adventurer skill injected into a Demon Lord record.
 - Cache-version assertions must match the current `index.html` iframe URL. No runtime cache URL is to be reverted merely to satisfy stale assertions.
 - Run the complete Node test command from `.github/workflows/tactical-skill-ai.yml`, including rival Vassal recruitment/AP-isolation and Known Parties regression coverage. Record the exact final result in `IMPLEMENTATION_LOG.md`.
