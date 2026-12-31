@@ -3272,3 +3272,25 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 
 - Fresh GitHub Actions validation for this modifier update is pending.
 - The preceding run [#52911177307](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52911177307) reached the full suite but failed one unrelated test: `Aura Knight's Revenge World` asserted boss damage after the remote class-catalogue request returned HTTP 503 and the bundled catalogue fallback was selected. The new same-batch AP-isolation regression itself passed in that run.
+
+## 2026-12-30 — Player unit training and faction-wide idle HP recovery
+
+**Status:** Implemented on `feat/player-unit-training-global-recovery-20261231`; PR #81 is open and not merged.
+
+- `engine.js`: added persistent player-only training pairs for two summoned creature stacks and/or Vassals. Each pair charges 15 AP total once per in-game day, grants 2 XP to each partner through normal progression, and applies 5% max-HP direct strain to each partner. Training strain is nonlethal and does not call the wound/body-part injury pipeline.
+- Training pauses for insufficient AP, active tactical combat, deployment/raid commitments, intelligence missions and breeding commitments. Training members cannot be selected for player expeditions; Vassal redeployment and intelligence assignment reject members in a training pair. Training assignments persist through the existing save serializer.
+- Replaced the old 3%-per-global-turn summoned-stack HP heal with 10% max-HP daily recovery for idle living player Demon Lord, summoned units and Vassals. Existing stamina/mana regeneration and rest/wound behavior remain unchanged.
+- Extended daily idle recovery to the persistent human Adventurer/government-head registry and rival Demon Lord simulation records. Raid/expedition deployment-day and world-autoresolve battle-day markers prevent recovery for any involved members; an active or same-day player tactical battle blocks recovery for the entire player roster.
+- `world-raid-scheduler.js`, `rival-runner.js` and `index.html`: deployment/battle markers flow through existing world scheduler, rival simulation, and canonical record save/cache paths. Rival markers survive actor refresh and cache eviction. Missing HP/max-HP records are left untouched; no parallel health database was created.
+- `dev.html`: added Unit Training controls to the existing Units screen. `index.html` now immediately syncs deployed player-member IDs into the embedded engine after dispatch/recall and again at turn boundaries, so deployed members are unavailable for training.
+- Tests: `tests/unit-training.test.cjs` covers save/load, AP, XP, injury-free nonlethal strain, proxy sync, deployment/combat pauses, player daily recovery and rival simulation recovery. `tests/world-raid-scheduler.test.cjs` covers human/government-head recovery and deployed/battle exclusions. `tests/rival-world-raid-integration.test.cjs` covers persistence of rival battle/deployment markers. `tests/dungeon-test-menu.test.cjs` covers the UI and immediate dispatch/recall sync.
+
+### Compatibility
+
+- Training state and deployment/battle markers are additive fields in existing saved state and actor records.
+- Save schema/version remains unchanged. No migration, IndexedDB version, cloud-save protocol or new health database was introduced.
+
+### Validation
+
+- GitHub Actions run [#52929480125](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52929480125) on head `e2e3a11efb8b68f007d6f9a487282e5921f01ba0`: **success**; JavaScript syntax and dungeon UI syntax passed; full suite **797 passed / 797 total, 0 failed, 0 skipped** (53.06 seconds).
+- Follow-up commit `8e163d89751f2a6ed5c4f0e8eed97fe3c33ce1b2` adds immediate dispatch/recall deployment-state sync; CI for the latest PR head is pending.
