@@ -512,6 +512,58 @@ test("any successful recruitment consumes the entire cohort AP budget before con
   assert.equal(groupActionCalls, 0);
 });
 
+test("low-level rival Lords still check only once per 54-turn cadence until race activation", async () => {
+  const lord = {
+    id: "rival-demon-lord:low-level-cadence",
+    name: "Low Level Lord",
+    status: "active",
+    level: 2,
+    rank: "E",
+    race: "oni",
+    assignedRace: "oni",
+    activeRace: "demon_lord",
+    worldSeed: 12345,
+    homeTerritoryId: "LOW-HOME",
+    territoryIds: ["LOW-HOME"],
+    territoryCount: 1,
+    territoryGroups: [{ id: "main", territoryIds: ["LOW-HOME"], vassalIds: [] }],
+    armies: { stacks: [] },
+    vassals: [],
+    prisoners: [],
+    prisonerHistory: [],
+    ap: { maxPerTurn: 300 },
+    scheduler: { lastSimulatedGlobalTurn: 0, lastVassalRecruitmentGlobalTurn: 0 },
+    dungeon: { constructionSkipsPending: 0 }
+  };
+  const checks = [];
+  const simulation = {
+    async processDueCohorts(_index, _target, _io, strategy) {
+      for (const cycleEndTurn of [54, 99, 108]) {
+        checks.push(await strategy.processVassalRecruitment(lord, {
+          cycleStartTurn: cycleEndTurn - 8,
+          cycleEndTurn,
+          globalTurn: cycleEndTurn - 8,
+          day: Math.ceil(cycleEndTurn / 3),
+          maximumAP: 300,
+          availableTurns: 9
+        }));
+      }
+      return { processed: true };
+    }
+  };
+  await runRivalTurns({
+    engine: E,
+    simulation,
+    index: { databaseId: "rival-vassal-low-level-cadence" },
+    targetGlobalTurn: 108,
+    seed: 12,
+    io: { loadRecords: async () => [lord], saveRecords: async () => {} }
+  });
+  assert.deepEqual(checks.map(result => result.due), [true, false, true]);
+  assert.deepEqual(checks.map(result => result.eligible), [false, undefined, false]);
+  assert.equal(lord.scheduler.lastVassalRecruitmentGlobalTurn, 108);
+});
+
 test("inactive, dead, low-level and unactivated rival Demon Lords cannot recruit", () => {
   const inactive = makeState({ id: "rival-demon-lord:inactive" });
   addSlimeStack(inactive, "inactive-stack");
@@ -530,4 +582,11 @@ test("inactive, dead, low-level and unactivated rival Demon Lords cannot recruit
   dead.player.hp = 0;
   addSlimeStack(dead, "dead-stack");
   assert.equal(recruit(dead, 12, 54, "dead").eligible, false);
+
+  const deadState = makeState({ id: "rival-demon-lord:dead-state" });
+  deadState.player.hp = 0;
+  deadState.player.status = "dead";
+  addSlimeStack(deadState, "dead-state-stack");
+  assert.equal(recruit(deadState, 12, 54, "active").eligible, false,
+    "the engine rejects a defeated simulation state even if its record status is stale");
 });
