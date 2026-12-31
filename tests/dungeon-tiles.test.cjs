@@ -79,6 +79,8 @@ test("the six requested room types each cost exactly one AP and one DP", () => {
     assert.equal(room.dp, 1, key + " DP cost");
   }
   assert.equal(E.catalogs.rooms.prison_cell.prisonerCapacity, 8);
+  assert.equal(E.catalogs.rooms.monster_den.hostile, false, "Monster Den is housing, not a hostile kill room");
+  assert.equal(E.catalogs.rooms.monster_den.housingCapacity, 20, "Monster Den provides 20 size-capacity");
 });
 
 test("every playable terrain selects only its approved atlas choices from the world seed", () => {

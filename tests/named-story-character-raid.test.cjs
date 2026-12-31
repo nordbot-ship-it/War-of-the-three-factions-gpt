@@ -210,7 +210,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
   assert.match(engineSource, /const configuredPartyLimit=hasTwelveInvaderLimit\?12:100/);
   assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
-  assert.match(indexSource, /dev\.html\?v=world-intel-portraits-20261230-1/);
+  assert.match(indexSource, /dev\.html\?v=creature-breeding-20261230-1/);
 });
 
 

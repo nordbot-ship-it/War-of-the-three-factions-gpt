@@ -1,3 +1,124 @@
+## Current task — Creature breeding, hybrid Vassals, and forced-breeding rescue operations (2026-12-30)
+
+**Status:** Implementation complete; PR #63 has been reviewed against the latest `main` and is ready to merge.
+**Baseline:** latest verified `main` commit `ff6a166b2817a01b775714fc708d1f929ccdc757`.
+**Requirements source:** The user's explicit design decisions in the 2026-12-30 conversation. This section is the standalone implementation contract; do not require a future agent to consult that conversation.
+**Scope:** Implement gameplay and tests, not documentation-only. Preserve existing save compatibility and reuse current food, prisoner rescue, Vassal, intelligence, adventurer mission, AP, dungeon tile, creature catalogue, and AI systems wherever possible.
+
+### 1. Normal creature breeding
+
+1. Existing Breeding Chamber tiles become the breeding facility. Existing Monster Den tiles cease being kill rooms and become population housing. Do not add replacement tile types.
+2. Creatures/creature stacks assigned to a Breeding Chamber are eligible for ordinary breeding. Ordinary breeding does not require sex/gender; the existing stack-oriented unit model is intentional.
+3. Ordinary offspring are newly created level-1 units of the same creature/race as the breeding stack. Do not clone the parent unit's level, XP, equipment, or individual identity.
+4. Normal breeding is driven by a per-creature breeding interval derived from creature size, with optional race modifiers and per-creature output ranges. The interval is deterministic for that creature/configuration; the number of offspring is rolled when the interval completes. Example: Slimes may roll 1–4 offspring per completed turn; do not roll a new interval each turn.
+5. Use size as the principal driver: smaller creatures have short intervals and can produce multiple offspring; large creatures take weeks/months. Dragons are at the largest end of the size spectrum and must be slow, not the only race with a size-based delay. Do not hardcode one universal interval for every race.
+6. Normal breeding consumes existing food items using the game's existing food-consumption/availability check. Reuse that check rather than creating a second food system. Food must be consumed on every player turn that breeding is due/processed. If the Demon Lord has no available food, no offspring are produced and the affected breeding timer/progress is reset; do not bank missed production and release a batch when food returns.
+7. Normal breeding food costs must be modest and size-scaled so ordinary breeding remains an economically viable alternative to summoning. Do not make ordinary breeding as expensive as hybrid gestation.
+8. Offspring require housing. Monster Dens provide exactly 20 total creature-size capacity per tile. Creature size is capped at 10; therefore a full-size creature uses 10 capacity and only two fit in one den. Housing usage is additive by creature size. Breeding pauses if there is insufficient housing; do not overfill or create homeless units.
+9. Food cost for ordinary breeding scales with offspring size/quantity, but should remain deliberately low. Establish constants centrally and test small vs large offspring costs.
+
+### 2. Hybrid breeding and parent eligibility
+
+1. Hybrid breeding is separate from normal stack breeding. It requires two individual parents, one male and one female.
+2. There are no race compatibility restrictions. Any creature race can be crossed with any other race, including two nonhuman races, and any creature can be crossed with a Vassal.
+3. Valid arrangements include Demon Lord × Vassal, Vassal × Vassal, captured prisoner × Demon Lord, captured prisoner × Vassal, and captured creature × Vassal. Do not restrict hybrids to prisoners.
+4. Hybrid offspring inherit the mother's base race and physical/racial baseline characteristics, including size and movement speed. Both parents contribute racial identity, stats, and skill potential.
+5. In UI and creature race-category display, hybrids must always render as `Mother • Father`, e.g. `Human • Vampire`. The second parent's displayed race may include its character title/identity where the UI already displays it (e.g. "Human • Vampire Demon Lord"); do not replace the canonical race identity in data with a display string.
+6. All hybrids automatically become Vassals of the Demon Lord responsible for the breeding operation. This is the sole exception to the ordinary Vassal capacity limit: create/register the hybrid Vassal even if the roster is already at or above its normal cap. Use the existing Vassal system and identity/ownership paths; do not create a parallel hybrid roster.
+7. Hybrid offspring start at level 1. At conception/birth, each stat rank is the higher rank possessed by either parent for that stat. The child's available skill pool is randomly selected as half of the mother's available skill pool plus half of the father's available skill pool (rounding must be deterministic/documented; deduplicate identical skill IDs). The child rolls/learns from that inherited pool; it does not automatically know all inherited skills. Parent training after conception must not retroactively alter an existing pregnancy/child.
+8. Mother's race determines base physical characteristics; retain both parent race identities as hybrid metadata. Persist all hybrid inheritance fields using additive data compatible with existing saves; no save schema/version or destructive migration change.
+
+### 3. Hybrid gestation and race modifiers
+
+1. Every hybrid has a long gestation. The baseline for size-1 human × human is 270 turns (90 in-game days at the established 3 turns/day clock).
+2. Gestation duration scales upward with parental/offspring size. Use the maximum of the two parental sizes as the size basis; the formula must yield a size-1 baseline of 270 turns before racial modifiers.
+3. Add both parents' broad race-group modifiers to the size-based baseline. Racial modifiers apply to all race groups, not only Dragons. Use these initial balancing values unless the live catalogue requires a documented mapping adjustment:
+   - Human: +0 turns.
+   - Slime: −30 turns.
+   - Fairy: −15 turns.
+   - Elf: +15 turns.
+   - Dwarf: +15 turns.
+   - Beast: +45 turns.
+   - Vampiric: +45 turns.
+   - Oni: +30 turns.
+   - Demonic: +30 turns.
+   - Fallen Angel: +80 turns.
+   - Dragon: +120 turns per Dragon parent.
+4. A suitable initial size formula is `270 + 20 × (max(parentSize, 1) − 1) + motherRaceModifier + fatherRaceModifier`, with a floor that prevents zero/negative duration. Confirm actual game turn conversion and centralize constants. This yields size-10 Dragon × Human = 570 turns and size-10 Dragon × Dragon = 690 turns, within the intended several-hundred-turn range. If the actual creature size representation differs, adapt the formula while preserving these anchors.
+5. Gestation output is exactly one hybrid offspring per completed gestation. Do not randomize hybrid litter size.
+6. Hybrid gestation consumes food continuously every turn and is intentionally expensive. Scale food requirements by parental/offspring size and make hybrid food substantially more expensive than normal breeding. If food cannot be paid, do not complete gestation; follow the existing food starvation rule and do not silently create an offspring. Define/test whether lack of food pauses or cancels gestation; do not reset a nearly completed hybrid pregnancy without an explicit existing-system precedent. The normal-breeding timer-reset rule is mandatory; hybrid progress should be preserved when food is unavailable unless the existing food-consumption contract explicitly requires reset.
+7. Hybrid parents cannot be voluntarily released by the Demon Lord during gestation. They can be rescued through the existing prisoner-rescue mechanic. A successful rescue immediately cancels that gestation and produces no offspring. The captor receives the severe threat/reputation consequences when the original owner discovers the forced-breeding incident.
+
+### 4. AP commitment and concurrency
+
+1. AP cost is charged to the responsible Demon Lord's strategic AP pool for each active gestation, not separately to both parents.
+2. If the Demon Lord is one of the parents, that gestation consumes 20% of the Demon Lord's maximum AP per turn. If both parents are Vassals and the Demon Lord is not a parent, it consumes 10% of maximum AP per turn.
+3. Costs are additive across active gestations. Example: five operations involving the Demon Lord consume 100% of the maximum AP budget each turn; five Vassal × Vassal operations consume 50%; mixed operations sum their respective 20%/10% charges.
+4. Maximum five concurrent gestations per Demon Lord, regardless of parent arrangement. Reject additional starts while five are active.
+5. The AP charge is based on maximum AP, not current AP. Do not charge 20% separately for each parent. Apply the commitment consistently to player and AI Demon Lords.
+6. A Vassal currently gestating cannot be assigned to raids, expeditions, scouting, espionage, counter-intelligence, or any other field mission until birth or cancellation/rescue. Existing Vassal/party mission systems must enforce this centrally, not only hide UI buttons.
+7. If the Demon Lord is a parent, their AP commitment reduces the available AP pool for other actions. Vassal × Vassal gestations still consume 10% of their owner's AP budget each, even though the Demon Lord is not a parent.
+
+### 5. AI economy and dungeon generation
+
+1. Zerger personalities strongly prioritize many Breeding Chambers, Monster Dens, food stockpiles/purchases, and normal population growth when generating dungeon layouts and selecting strategic actions.
+2. Elite-unit/Vassal-focused Demon Lords prioritize capturing high-tier creatures, important humans, and valuable Vassals; they seek hybrid breeding partners rather than maximizing ordinary mass breeding. Balanced personalities may combine strategies. Existing personality/playstyle archetypes must be reused; do not invent a parallel AI personality system.
+3. AI Demon Lords can breed themselves with their Vassals and arrange Vassal × Vassal gestations. AI must use the exact same gender, duration, AP, food, parent commitment, housing, rescue, and Vassal-creation rules as the player.
+4. On each AI decision/cohort turn, forecast food required for the AI's intended ordinary breeding and active hybrid gestations until its next relevant turn. Purchase enough food on that decision turn so normal food checks do not interrupt breeding at the next cohort processing. Do not buy unlimited food or bypass treasury/resource constraints. Use existing market/item purchasing paths.
+5. Player food is consumed every turn by the existing food system. Do not add AI pre-purchasing behavior to player turns.
+6. During dungeon generation, Zerger layouts should have many Breeding Chambers and Monster Dens. Monster Den is housing only, not a kill room. Preserve other room-generation rules outside the approved tile-purpose and personality weighting changes.
+
+### 6. Forced breeding, intelligence, and urgent human rescue mission
+
+1. Track forced-breeding incidents involving a captured human or Vassal, the responsible Demon Lord, the captive's original owner (country or Demon Lord), and the active gestation. Do not create a second intelligence-owner/report database.
+2. The original host country or Lord does not automatically know. Discovery occurs through existing intelligence/report mechanisms. When discovered, record the incident in the original owner's existing authoritative intelligence dossier/report history.
+3. Discovery by the original owner causes a massive threat increase toward the responsible Demon Lord and a severe negative relationship/reputation change. Apply to both human countries and rival Demon Lords when their human/Vassal/creature is captured. Do not apply discovery consequences before discovery.
+4. A special urgent mission is created only when a human country discovers that one of its human captives is being forcibly bred. Do not create this human rescue quest for Vassal-on-Vassal breeding, nonhuman captives, or incidents not discovered by the country.
+5. Implement the urgent mission by extending/reusing the existing Adventurer captive-rescue mission/quest flow. It targets the specific captive(s), has urgent/high-priority status, offers a very large reward funded by the existing country/guild treasury rules, and prioritizes high-ranking/high-level parties.
+6. If a suitable high-ranking party does not accept promptly under the existing mission assignment/acceptance cycle, auto-assign an appropriately high-level available party. Do not assign a gestating/captured/unavailable party. Keep mission execution on the existing raid/rescue/expedition completion and prisoner-rescue path.
+7. If rescue succeeds, the existing prisoner rescue operation removes the captive and immediately cancels the associated gestation. The hybrid is never created. The captor's threat/reputation penalty is applied through the discovery/incident path and must not be duplicated by repeated report processing.
+8. Do not create a separate adventurer mission database or a second prisoner-rescue implementation.
+
+### 7. Existing systems, compatibility, and non-goals
+
+1. Before implementing, inspect the latest `main` versions of the engine, creature catalogues, dungeon room generation/placement, food item/consumption checks, prisoner capture/rescue, Vassal creation/capacity, adventurer missions/quests, intelligence reports/dossiers, AI cohort decision/purchase, raid and intelligence dispatch, and relevant tests.
+2. Use the existing food-consumption check. If food is unavailable, normal breeding timers reset and no normal offspring are produced. Do not implement an independent food inventory.
+3. Replace the current Monster Den kill-room purpose with housing. Do not leave the old kill-room AI role active.
+4. Do not add race compatibility rules. Do not require gender for normal stack breeding. Do require one male and one female for hybrid breeding.
+5. No new currency or AP resource. No change to the global turn clock. No save schema/version, IndexedDB version, cloud-save protocol, or destructive save migration.
+6. Preserve current dungeon combat, ordinary summoning, race evolution, existing prisoner rescue, existing country intelligence ownership, and unrelated AI strategies.
+7. Add regression tests for formulas, starvation, housing, normal output, hybrid parent combinations, inheritance, AP drain, concurrency, rescue cancellation, Vassal cap exception, mission blocking, AI purchasing/layout, intelligence discovery, and urgent rescue mission selection/assignment.
+8. Update `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md` with implemented behavior and observed validation. Keep this spec as the authoritative requirements-first record.
+
+### Acceptance criteria
+
+- Monster Den has 20 housing capacity and no longer acts as a kill room; a size-10 creature consumes 10 capacity and exactly two fit.
+- Normal stack breeding ignores gender, produces level-1 units, uses deterministic size/race intervals and randomized configured litter sizes, consumes modest food, and resets its timer when food is unavailable.
+- Food availability uses the existing food check and player consumption occurs each turn.
+- Hybrid breeding accepts all race combinations and valid Demon Lord/Vassal/prisoner parent arrangements, requires male/female parents, and produces one level-1 hybrid Vassal.
+- Hybrid base physical characteristics (including size and movement speed) come from mother; displayed race is Mother • Father; stat ranks take the higher rank per stat; skill pools inherit half from each parent.
+- Human × human size-1 baseline is 270 turns; racial modifiers apply to both parents, including Fallen Angel +80, Oni/Demonic +30, Dragon +120 each, Human 0; large Dragon hybrids land in the intended 500–750-turn range.
+- Hybrid food is materially more expensive than normal breeding. Hybrid AP charges are 20% per gestation with Demon Lord parent, 10% for Vassal × Vassal; mixed operations add; maximum five active operations.
+- Gestating Vassals cannot be dispatched on raids or intelligence missions. Parent commitment, AP drain, and food rules work identically for player and AI.
+- Rescuing a captive cancels the active gestation without producing an offspring.
+- Hybrid Vassals can exceed the normal Vassal cap and remain registered in the normal Vassal system.
+- AI Zergers build breeding/housing rooms and forecast/purchase food; elite-focused AI pursues high-tier breeding stock.
+- Human-country discovery of forced breeding generates major threat/relationship consequences and an urgent high-reward captive-rescue mission, prioritized for high-ranking parties and auto-assigned if necessary.
+- Tests cover all above. No unrelated behavior or save-format migration is introduced.
+
+### Proposed implementation order
+
+1. Implement the authoritative core state/data helpers and unit tests first.
+2. Integrate room housing, food consumption, normal breeding, and player UI.
+3. Integrate hybrid breeding, parent/AP commitment, inheritance, and Vassal creation.
+4. Integrate prisoner rescue cancellation and mission/dispatch blocking.
+5. Integrate forced-breeding intelligence discovery and urgent human rescue missions.
+6. Integrate rival AI food forecasting, personality choices, and dungeon generation.
+7. Run targeted tests, full configured suite, JavaScript syntax checks, and embedded page-script checks; update log with actual results only.
+
+---
+
+
 ## Current task — Correct Adventurer spawn ranks, refreshed Known Parties intelligence, and named portraits (2026-12-30)
 
 **Status:** Implemented and CI-validated on `fix/world-intel-spawn-portraits-20261230`; PR #68 is open for review and has not been merged.

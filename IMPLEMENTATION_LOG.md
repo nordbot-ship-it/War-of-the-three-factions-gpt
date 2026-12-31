@@ -1,3 +1,52 @@
+## 2026-12-30 — Creature breeding, hybrid Vassals, and forced-breeding rescue (implementation complete; pre-merge review passed)
+
+**Status:** Implementation complete on `feature/creature-breeding-hybrid-vassals`. The user requested merge of PR #63 after review; the current feature-head workflow passed and the PR is ready for merge.
+**Latest-main baseline:** ff6a166b2817a01b775714fc708d1f929ccdc757. The feature branch's changed files have been reapplied to this latest main snapshot; the branch must retain this commit as an ancestor before PR review.
+**Requirements-first source:** The complete standalone contract at the top of IMPLEMENTATION_SPEC.md, preserved above the latest-main spec content.
+**Save compatibility:** No save schema/version bump, migration, IndexedDB version, cloud-save protocol, or parallel storage system was introduced. Breeding records are additive fields under the existing state.world, with parent/unit/Vassal metadata on existing records.
+
+### Runtime implementation now present
+
+- breeding-system.js now contains both shared formulas and the turn lifecycle:
+  - Normal, genderless breeding for stacks assigned to existing Breeding Chambers.
+  - Size-led fixed intervals, species interval modifiers, randomized litter sizes, level-1 offspring, and modest size/litter Food costs.
+  - Existing Food-category inventory is the source of truth. Normal breeding resets its due timer if food is unavailable; hybrid gestation preserves progress while food-starved.
+  - Monster Dens are housing-only and provide 20 size-capacity per tile. Offspring require available capacity and a free floor tile before they are created.
+  - Hybrid parents may be the Demon Lord, Vassals, prisoners, or individually captured creatures. Parent gender must be one Male and one Female; there are no race compatibility restrictions.
+  - Maternal race/physical baseline, better parental stat ranks, deterministic half-pool skill potential from each parent, Mother • Father identity, level-1 birth, and Vassal registration are snapshotted through conception.
+  - The hybrid-only Vassal capacity override is explicit; ordinary Vassal recruitment continues to enforce its normal cap.
+  - Five concurrent gestations maximum; 20% maximum AP per turn when the Demon Lord is a parent and 10% for Vassal × Vassal; both parents are locked against reuse while gestating.
+  - Forced-breeding incidents remain hidden until discovery. Existing ORDER country reports and Demon Lord prisoner dossiers are used for discovery, threat/relationship/fear consequences, and one-time incident tracking.
+  - Human-country discovery of a human captive creates a single urgent country rescue quest. The existing Adventurer intelligence, party roster, rescue_captive raid, Prison Cell rescue processor, country treasury, and Guild treasury are reused. Eligible high-rank parties are selected and rescue dispatch is retried through the same raid entry point.
+- engine.js connects the lifecycle to the normal world turn, shared Food availability/consumption, hybrid Vassal creation, Vassal deployment/release/intelligence locks, the existing rescue processor and reward path, country/Demon Lord intelligence, and rival AI actions.
+- index.html bumps the embedded dev.html iframe URL and the versioned rival simulation/Worker URLs; the existing iframe-version assertions were updated accordingly. rival-worker.js loads breeding-system.js before engine.js and uses cache-busted engine, Demon Lord simulation, and rival-runner dependencies. tests/rival-worker-runtime.test.cjs verifies the Worker engine exposes the loaded breeding rules. dev.html loads the rules module before the engine; the Units screen has stack/chamber/housing controls and hybrid parent/gestation controls. Intelligence screens expose prisoner targets and urgent rescue operations.
+- demon-lord-simulation.js reserves hybrid AP from the rival Lord's nine-global-turn cohort budget, including construction-skip cycles. Zerger strategic preferences now include food procurement, housing, and breeding.
+- rival-runner.js hydrates/persists Food items through the existing inventory record, assigns Zerger stacks across available Breeding Chambers, and advances each rival simulation through the same engine endTurn lifecycle for all nine global turns, so Food, gestation, AP, and rescue combat progress are processed together.
+- Zerger dungeon generation is weighted toward multiple Breeding Chambers and Monster Dens.
+
+### Regression coverage added to CI
+
+- tests/breeding-system.test.cjs: formula, racial modifiers, size scaling, food costs, AP commitments, and housing.
+- tests/breeding-lifecycle.test.cjs: genderless normal breeding, starvation reset, parent gender validation, Vassal dispatch locks, AP charges through endTurn, five-gestation limit, over-cap hybrid birth, maternal physical/stat/skill inheritance, Food purchasing, and save/load persistence.
+- tests/breeding-rescue-integration.test.cjs: ORDER discovery through the existing Adventurer intelligence operation, one-time penalties/quest creation, high-rank party assignment, existing rescue raid dispatch, prison-cell rescue completion, gestation cancellation, treasury reward payment, Demon Lord prisoner-dossier discovery, and no human rescue quest for nonhuman captives.
+- tests/demon-lord-simulation.test.cjs: rival AP reservation in ordinary and construction-skip cohort cycles.
+- tests/dungeon-tiles.test.cjs: Monster Den is non-hostile and has 20 capacity.
+- .github/workflows/tactical-skill-ai.yml includes all three breeding suites while preserving the latest-main test command, including current character/portrait coverage.
+
+### Validation result — current implementation green
+
+- Current `main` baseline: `ff6a166b2817a01b775714fc708d1f929ccdc757`.
+- Validated source head: `9ea58da55820114d8d30680aa373f6c5b59f838c`.
+- GitHub Actions run [#52865016664](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52865016664) completed successfully on validated source head `9ea58da55820114d8d30680aa373f6c5b59f838c`: **751 tests passed, 0 failed**. The JavaScript syntax check and embedded dungeon UI script syntax check also passed.
+- The preceding retry reported one non-repeatable existing Uncaring Slime Devour-selection failure; the successful current-head run #52865016664 subsequently passed the complete configured suite. The latest-main baseline's own separate Aura Knight finisher failure is unrelated to this feature's passing run.
+- Review against `main` at `ff6a166b2817a01b775714fc708d1f929ccdc757` confirmed that this source head was 86 commits ahead and 0 behind, with the merge base equal to current `main`; GitHub also reported the PR as mergeable. No source-level conflict resolution was required.
+- No save schema/version migration, IndexedDB version, cloud-save protocol, or destructive migration was introduced.
+
+---
+
+
+---
+
 ## Current task — Adventurer spawn ranks, refreshed Known Parties intel, and named portraits (2026-12-30)
 
 **Status:** Implemented on `fix/world-intel-spawn-portraits-20261230`; GitHub Actions passed 726 / 726 tests on code commit `0d5992366e3af635628be054f619d1ebf0e04409`. PR #68 remains open and unmerged.
