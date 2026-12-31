@@ -259,27 +259,40 @@ test("a failed slot can be attempted again at the next 18-day recruitment check"
   assert.equal(state.units.some(unit => unit.id === "retry-stack"), false);
 });
 
-test("all eleven Demon Lord races have explicit NPC recruitment flavour and modest chance modifiers", () => {
+test("all eleven Demon Lord races use the approved NPC recruitment modifiers and slot chances", () => {
   assert.equal(Object.keys(E.RIVAL_VASSAL_RECRUITMENT_RACE_RULES).length, 11);
   assert.equal(E.RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE, 50);
-  const expectedSlotChances = {
-    human: 50,
-    oni: 55,
-    demonic: 50,
-    elf: 50,
-    dwarf: 50,
-    slime: 55,
-    beast: 50,
-    fairy: 45,
-    vampiric: 50,
-    dragon: 45,
-    fallen_angel: 45
+  const expectedModifiers = {
+    human: -5,
+    oni: 10,
+    demonic: 8,
+    elf: -10,
+    dwarf: 0,
+    slime: 8,
+    beast: 5,
+    fairy: 5,
+    vampiric: -10,
+    dragon: 10,
+    fallen_angel: -15
   };
-  for (const [race, chance] of Object.entries(expectedSlotChances)) {
-    assert.equal(E.rivalVassalRecruitmentChance(race), chance, race);
+  const expectedSlotChances = {
+    human: 45,
+    oni: 60,
+    demonic: 58,
+    elf: 40,
+    dwarf: 50,
+    slime: 58,
+    beast: 55,
+    fairy: 55,
+    vampiric: 40,
+    dragon: 60,
+    fallen_angel: 35
+  };
+  for (const [race, modifier] of Object.entries(expectedModifiers)) {
+    assert.equal(E.RIVAL_VASSAL_RECRUITMENT_RACE_RULES[race].chanceModifier, modifier, race);
+    assert.equal(E.rivalVassalRecruitmentChance(race), expectedSlotChances[race], race);
   }
   for (const [race, rule] of Object.entries(E.RIVAL_VASSAL_RECRUITMENT_RACE_RULES)) {
-    assert.ok(Number.isFinite(rule.chanceModifier), race);
     assert.ok(rule.flavor.length > 0, race);
     assert.ok(E.rivalVassalRecruitmentChance(race) >= 5, race);
     assert.ok(E.rivalVassalRecruitmentChance(race) <= 95, race);
