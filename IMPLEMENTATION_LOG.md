@@ -1,8 +1,8 @@
 ## 2026-12-31 — Remove redundant class-name prefixes from Adventurer skill titles
 
-**Status:** Refreshed onto current `main` after PR #73 merged; full validation will run on the integrated branch.
+**Status:** Implemented, refreshed onto current `main`, validated, and merged through PR #76 on 2026-12-31. Merge commit: `2934c22c020678337b2cdbe78561ffc0160b055d`.
 **Baseline:** latest `main` at `4b750932cf5719d5d61d92dc726d37f6552c7d75`.
-**Final validated source/test head:** `5e85ee6da09cd796737646f189030ee6a9d447a2`.
+**Final refreshed source/test head:** `6d13b75e4dde384d7cff1b700aa0afacc29ed786`.
 
 ### Implemented
 
@@ -24,7 +24,7 @@
 
 ### Validation
 
-- Final GitHub Actions run [#52887972076](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52887972076) passed **763/763 tests, 0 failures** after retrying the inherited Aura Knight finisher assertion. The initial run had the same Aura Knight test failure already observed on pre-change `main`; the retry completed green.
+- Original naming implementation run [#52887972076](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52887972076) passed 763/763 tests; after refreshing on top of PR #73, integrated run [#52893756920](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52893756920) also passed **763/763 tests, 0 failures**.
 - JavaScript syntax and embedded Dungeon UI syntax checks passed. The new all-runtime-class naming regression passed as subtest **26**.
 
 ## 2026-12-30 — Rebalance class starting stat ranks (clarified distribution)
