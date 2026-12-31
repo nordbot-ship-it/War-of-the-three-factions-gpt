@@ -179,6 +179,13 @@ test("player Basic Attack costs exactly 1 BP and 3 stamina without skill-only ef
   mage.equipment.staff.rating = 1000;
   assert.equal(E.basicAttackSkillFor(mage).baseDamage, staffBaseDamage,
     "staff rating must not multiply Basic Attack damage for Mage/staff users");
+
+  const retainedPassive = window.GameSkillCatalogue.classes.assassin.passive[2];
+  state.player.classProgression = { currentClassId: "assassin", unlockedPassives: [retainedPassive.id] };
+  const fixedCosts = E.combatSkillCostsFor(state.player, E.basicAttackSkillFor(state.player), 5);
+  assert.equal(fixedCosts.costs.bp, 1);
+  assert.equal(fixedCosts.costs.stamina, 3,
+    "Basic Attack remains exactly three stamina even if an old saved class passive reduces skill costs");
 });
 
 test("legacy full skill definitions refresh from the stable class catalogue ID without losing player data", () => {

@@ -11347,6 +11347,10 @@ function blockRatingFor(unit,category="melee") {
     updateBattleClearState(b);
   }
   function combatSkillCostsFor(unit,skill,bpAvailable=Infinity){
+    if(skill?.isBasicAttack){
+      const costs={hp:0,stamina:BASIC_ATTACK_STAMINA_COST,mana:0,bp:BASIC_ATTACK_BP_COST};
+      return {costs,affordable:Number(unit?.hp??Infinity)>=1&&Number(unit?.stamina??effectiveMaxStamina(unit))>=BASIC_ATTACK_STAMINA_COST&&Number(bpAvailable??Infinity)>=BASIC_ATTACK_BP_COST};
+    }
     const passive=creaturePassiveModifiers(unit);
     const maxHp=Math.max(1,Number(unit?.maxHp)||Number(unit?.baseMaxHp)||Number(unit?.hp)||1);
     const situation={
