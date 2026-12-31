@@ -9375,10 +9375,12 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 - `engine.js`: add Leon to the story spawn registry, require/use the Old English origin, persist/reassert Flanker behavior, morality and his pre/post-50 weapon preferences; add his Body/Power SP policy.
 - `skill-system.js`: add Leon's exact Sharpshooter-to-Menace story promotion rule using the live Sharpshooter catalogue rank.
 - `named-character-portraits.js`: add the Leon portrait mapping and bump the helper cache version.
-- `index.html` and `dev.html`: refresh portrait helper cache references only; preserve existing UI behavior.
+- `index.html`: add Old English to the guaranteed origin set in `assignCountryNames()` so every generated world can place Leon in an Old English country, and refresh the parent/dungeon portrait helper cache references. `dev.html`: refresh its portrait helper cache reference only; preserve existing UI behavior.
 - `tests/story-character-roster.test.cjs`: cover the ninth story identity, Old English placement, class identity/rank, Flanker behavior, weapon preference and pre/post-50 SP policies.
 - `tests/named-character-portraits.test.cjs`: cover the exact Leon asset mapping and refreshed helper cache references.
 - `tests/world-autoresolve.test.cjs`: include Leon among all canonical story characters that receive first-year protection and supply an Old English test country.
+- `tests/named-story-character-raid.test.cjs`: include the ninth story identity in its canonical roster, raid snapshot, and save/load expectations.
+- Update the existing country-origin guarantee regressions in `tests/story-character-roster.test.cjs` to expect the fifth required origin.
 - `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md`: document confirmed lasting rules, actual changes, tests and CI status.
 
 ### Save impact
