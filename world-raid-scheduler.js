@@ -3305,6 +3305,54 @@
     operation.equipmentSettlement={settled:true,day,transferred:transferred.length,destroyed:destroyed.length,objectiveBonus};
     return operation.equipmentSettlement;
   }
+  function settleDungeonCurrencyReward(world,state,engineState,operation,outcome,party,day){
+    if(!party||operation.currencyRewardSettlement?.settled)return operation.currencyRewardSettlement||{settled:false};
+    const site=state.dungeonSites.find(item=>String(item.id)===String(operation.targetSiteId))||operation.targetSiteSnapshot||null;
+    const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
+    const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
+    const resources=ownerId==="player"?engineState?.inventory:(owner?.resources||(owner.resources={}));
+    if(!site||!owner||!resources)return {settled:false};
+    const report=object(outcome.battleReport||operation.battleReport||{});
+    const label=String(report.attackerOutcome||outcome.attackerOutcome||report.outcome||outcome.outcome||"").toLowerCase().replace(/[_-]+/g," ").trim();
+    const appeases=[owner.playstyle?.id,owner.playstyle?.name,owner.personality?.id,owner.personality?.name,owner.aiPersonality]
+      .some(value=>["trickster","mastermind"].includes(String(value||"").toLowerCase().replace(/[^a-z]/g,"")));
+    let low=0,high=0;
+    if(label==="domination"){low=.30;high=.40;}
+    else if(label==="decisive"||label==="decisive victory"){low=.20;high=.30;}
+    else if(label==="pyrrhic victory"){low=.10;high=.20;}
+    else if(label==="draw"&&appeases){low=0;high=.05;}
+    else if(["defeat","crushing defeat"].includes(label)&&appeases&&
+      (outcome.peacefulWithdrawal===true||report.peacefulWithdrawal===true||outcome.withdrawalDisposition==="peaceful")&&
+      list(outcome.attackerRoster).some(member=>!["dead","defeated","captured"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)>0)){
+      low=0;high=.05;
+    }else{
+      operation.currencyRewardSettlement={settled:true,day,amounts:{gold:0,silver:0,copper:0},reason:label||"no_reward"};
+      return operation.currencyRewardSettlement;
+    }
+    const fraction=low+(high-low)*roll(world,"dungeon-currency-reward|"+operation.id,day);
+    const amounts={gold:0,silver:0,copper:0};
+    for(const currency of ["gold","silver","copper"]){
+      const available=Math.max(0,Math.floor(number(resources[currency])));
+      const amount=Math.min(available,Math.floor(available*fraction));
+      resources[currency]=available-amount;amounts[currency]=amount;
+    }
+    party.rewardBalanceZenny=Math.max(0,number(party.rewardBalanceZenny))+amounts.gold;
+    party.rewardBalanceSilver=Math.max(0,number(party.rewardBalanceSilver))+amounts.silver;
+    party.rewardBalanceCopper=Math.max(0,number(party.rewardBalanceCopper))+amounts.copper;
+    if(appeases&&fraction>0){
+      party.dungeonIntel=object(party.dungeonIntel);
+      const key=String(site.id||operation.targetSiteId);
+      const intel=party.dungeonIntel[key]=object(party.dungeonIntel[key]);
+      const rank=String(intel.perceivedRank||intel.rank||site.rank||"F").toUpperCase();
+      const rankIndex=RANKS.indexOf(rank);
+      if(rankIndex>0)intel.perceivedRank=RANKS[rankIndex-1];
+      const threat=Math.max(0,number(intel.perceivedThreat,number(site.threat)));
+      intel.perceivedThreat=threat*.8;
+      intel.deceptionAppliedDay=day;
+    }
+    operation.currencyRewardSettlement={settled:true,day,fraction,amounts,appeasement:appeases};
+    return operation.currencyRewardSettlement;
+  }
   function resolveOperation(world,engineState,operationIdOrExpeditionId,outcome={}){
     const day=Math.max(1,Math.floor(number(outcome.day,engineState?.meta?.day||1))),state=ensure(world,day),registry=registryOf(engineState);
     const operation=Object.values(state.pendingOperations).find(item=>item.id===String(operationIdOrExpeditionId)||item.expeditionId===String(operationIdOrExpeditionId));
@@ -3703,6 +3751,7 @@
     }
     if(party){
       settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day);
+      settleDungeonCurrencyReward(world,state,engineState,operation,outcome,party,day);
       party.records=object(party.records);
       if(outcome.combatRecordsApplied!==true){
         const field=success?"raidsCompleted":"raidsFailed";
