@@ -3218,11 +3218,19 @@
   function settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day){
     if(!party||operation.equipmentSettlement?.settled)return operation.equipmentSettlement||{settled:false};
     const report=object(outcome.battleReport||operation.battleReport||{});
+    const attackerOutcome=String(report.attackerOutcome||outcome.attackerOutcome||"").toLowerCase();
+    const defenderOutcome=String(report.defenderOutcome||outcome.defenderOutcome||"").toLowerCase();
+    if(attackerOutcome==="draw"||defenderOutcome==="draw"||String(outcome.outcome||"").toLowerCase()==="draw")
+      return operation.equipmentSettlement={settled:true,day,draw:true,transferred:0,destroyed:0,objectiveBonus:0};
     const winningRoster=outcome.success?list(outcome.attackerRoster):list(outcome.defenderRoster);
     const losingRoster=outcome.success?list(outcome.defenderRoster):list(outcome.attackerRoster);
-    const losingSideWon=outcome.success===false;
-    const winningIds=new Set(winningRoster.map(member=>String(member?.id||"")));
     const ids=new Set(),transferred=[],destroyed=[];
+    const site=state.dungeonSites.find(item=>String(item.id)===String(operation.targetSiteId))||operation.targetSiteSnapshot||null;
+    const defenderPartyId=String(operation.targetPartyId||operation.defenderPartyId||site?.ownerPartyId||"");
+    const defenderParty=defenderPartyId?registryOf(engineState)?.parties?.[defenderPartyId]:null;
+    const defenderOwnerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
+    const defenderOwner=defenderOwnerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===defenderOwnerId);
+    const recipient=outcome.success?party:(defenderParty||null);
     const transfer=(item,key)=>{
       if(!equipmentLootItem(item))return false;
       const copy=equipmentInstance(item),id=String(copy.instanceId);
@@ -3230,7 +3238,14 @@
       const condition=conditionWorldLoot(copy,world,String(operation.id)+"|"+key,day);
       if(!condition){ids.add(id);destroyed.push(id);return false;}
       ids.add(id);
-      if(appendEquipmentOnce(party,copy)){transferred.push(id);return true;}
+      if(recipient&&appendEquipmentOnce(recipient,copy)){transferred.push(id);return true;}
+      if(!outcome.success&&defenderOwner){
+        defenderOwner.resources=object(defenderOwner.resources);
+        defenderOwner.resources.inventoryItems=list(defenderOwner.resources.inventoryItems);
+        if(!defenderOwner.resources.inventoryItems.some(existing=>String(existing?.instanceId||"")===id)){
+          defenderOwner.resources.inventoryItems.push(copy);transferred.push(id);return true;
+        }
+      }
       return false;
     };
     // Only actual losing-side deaths yield casualty salvage. A draw has no winner
@@ -3241,7 +3256,7 @@
         if(equipmentLootItem(item))transfer(item,"casualty|"+String(member.id)+"|"+String(item.instanceId||item.id||item.name));
       }
     }
-    const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||operation.targetSiteSnapshot?.ownerDemonLordId||"");
+    const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
     const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
     const lordDeath=outcome.demonLordKilled===true||report.defenderLordKilled===true||
       report.attackerLordKilled===true||losingRoster.some(member=>(member?.isDemonLord===true||String(member?.id||"")===ownerId)&&
@@ -3260,7 +3275,7 @@
         if(bonus.conditionBand!=="broken"&&number(bonus.durability,1)>0&&appendEquipmentOnce(party,bonus))objectiveBonus=1;
       }
     }
-    if(owner&&(lordDeath||dungeonWiped)){
+    if(outcome.success===true&&owner&&(lordDeath||dungeonWiped)){
       for(const item of Object.values(object(owner.equipment))){
         if(equipmentLootItem(item))transfer(item,"owner-equipped|"+String(item.instanceId||item.id||item.name));
       }
@@ -3687,13 +3702,13 @@
       }
     }
     if(party){
+      settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day);
       party.records=object(party.records);
       if(outcome.combatRecordsApplied!==true){
         const field=success?"raidsCompleted":"raidsFailed";
         party.records[field]=Math.max(0,Math.floor(number(party.records[field])))+1;
       }
       if(success){
-        settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day);
         const fame=number(outcome.fame,1.5),renown=number(outcome.renown,1);
         party.fame=clamp(number(party.fame)+fame,0,100);party.renown=clamp(number(party.renown)+renown,0,100);
         adjustReputation(party,"reputation",number(outcome.reputationGain,2));
