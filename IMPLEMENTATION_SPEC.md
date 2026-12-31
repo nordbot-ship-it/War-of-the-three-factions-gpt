@@ -1,6 +1,6 @@
 ## Current task — Rebalance all class starting stat ranks (2026-12-30)
 
-**Status:** Implemented and validated on `fix/class-stat-rank-balance-20261230`; PR #73 remains open against `main` and has not been merged.
+**Status:** Implemented, refreshed to latest `main`, and validated on `fix/class-stat-rank-balance-20261230`; PR #73 remains open and unmerged. Latest-main CI passed 762/762 tests in run #52885624747.
 **Baseline:** latest `main` at `cbea0e8d4ae7d0e27a8614754a829b644ebb2909` (2026-12-31 refresh).
 **Authorization:** The user approved correcting the complete class catalogue after the audit. This scope is limited to authored class starting stat ranks, documentation of the class-stat rules, and regression tests.
 
