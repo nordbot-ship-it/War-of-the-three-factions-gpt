@@ -1,6 +1,6 @@
 ## Current task — Demon Lord race-specific skills, progression, and shared basic attacks (2026-12-30)
 
-**Status:** Requirements and acceptance criteria recorded before gameplay port. Implementation is being reapplied on a fresh branch from current `main` so the merged rival Vassal-recruitment and Known Parties changes are preserved. No gameplay files have been changed on this branch at this documentation checkpoint.
+**Status:** Current-main implementation is ported and committed on `feat/demon-lord-race-skills-rebased-main`. Focused regressions and static syntax checks are added; the full GitHub Actions suite is pending PR validation. PR #78 (rival Vassal recruitment/AP isolation) and PR #79 (Known Parties UI) are preserved.
 **Baseline:** Latest inspected main commit 3d9a8156d7cb229e32976acb5661257128c469c2.
 **Working branch:** feat/demon-lord-race-skills-rebased-main.
 **Authorization:** The user explicitly approved implementation and a PR, including removal of selectable Aura Knight starting skills. Subsequent user corrections in this task are authoritative and supersede earlier draft wording.

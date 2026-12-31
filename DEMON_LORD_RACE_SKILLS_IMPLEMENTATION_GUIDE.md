@@ -1,8 +1,8 @@
 # Demon Lord Race Skills and Basic Attack — Implementation Handoff
 
-**Baseline:** main at 3d9a8156d7cb229e32976acb5661257128c469c2 (verified before source changes).
+**Baseline:** main at 3d9a8156d7cb229e32976acb5661257128c469c2 (preserves PR #78 and PR #79).
 **Branch:** feat/demon-lord-race-skills-rebased-main.
-**Status:** Requirements and architecture map committed before gameplay changes. The gameplay port is pending on this current-main branch; the earlier feature branch is being treated as a source reference, not merged wholesale.
+**Status:** Current-main gameplay port is committed. It includes the canonical 220-skill catalogue, Body/Magic unlocks, shared paid Basic Attack, AI selection, autobattler floor, name/gender-only creation, UI/Worker integration, and focused regressions. Static checks passed; complete GitHub Actions validation is pending.
 **Primary specification:** The first section of IMPLEMENTATION_SPEC.md titled “Demon Lord race-specific skills, progression, and shared basic attacks”. This guide is the compact source of truth for an agent starting without the conversation.
 
 ## Goal
@@ -77,6 +77,15 @@ Replace the temporary Aura Knight starting-skill selection with a Demon Lord-nat
 7. Add focused tests, run syntax checks and the complete repository test command as actually defined by current package files. Record test command and outcome; don't guess CI status.
 8. Update SYSTEMS.md, IMPLEMENTATION_SPEC.md status/acceptance, and append implementation details to IMPLEMENTATION_LOG.md; update DESIGN_DECISIONS.md only if confirmed lasting behavior is actually implemented.
 9. Refresh the branch against the latest main, inspect the complete diff for unrelated changes, verify CI on PR head, and open the PR. Do not merge without an explicit merge request.
+
+
+## Current-main port notes
+
+- The working branch was created directly from the current main SHA above; do not merge the earlier stale branch into this branch.
+- Current `engine.js` retains PR #78 rival Vassal recruitment, AP-isolation logic, and worker-safe scheduling. Verify those symbols still exist after every later engine edit.
+- Current `index.html` retains PR #79 Known Parties changes. Only the new-game Aura Knight skill choice and its loader/listeners/validation were removed.
+- Basic Attack candidate scoring is separate from skill-use preference gating: `use_skill=0` must still allow Basic Attack.
+- The full GitHub Actions suite is the merge gate. The test list in `.github/workflows/tactical-skill-ai.yml` must continue to contain `tests/rival-vassal-recruitment.test.cjs`.
 
 ## Non-goals / guardrails
 - No new resource types, novel skill-effect systems, or unrelated combat redesign.

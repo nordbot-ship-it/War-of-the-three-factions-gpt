@@ -1,9 +1,23 @@
 ## 2026-12-31 — Demon Lord racial skills and shared Basic Attack (current-main port)
 
-**Status:** Documentation checkpoint committed first on `feat/demon-lord-race-skills-rebased-main`. Gameplay port pending at this commit.
+**Status:** Implementation ported on `feat/demon-lord-race-skills-rebased-main`; focused regressions and static checks added. GitHub Actions/full suite pending. Not yet merged.
 **Baseline:** current `main` at `3d9a8156d7cb229e32976acb5661257128c469c2`.
 **Merged work explicitly preserved:** PR #78 autonomous rival Demon Lord Vassal recruitment (including per-Lord AP isolation and its integration tests) and PR #79 Known Parties banner/layout fixes.
 **Previous work:** A first implementation attempt was created on a branch based on an earlier main. It is not being merged directly because it was 57 commits behind current main. The approved changes are being reapplied selectively onto this fresh branch.
+
+
+### Current-main implementation port (after documentation checkpoint)
+
+- Added `data/demon_lord_race_skills.js`: 220 tailored skills over 11 races; exact base/Human pool identity; race-specific physical/magical splits; Body/Magic effective-rank unlock helper and D/C/B/A/S distribution.
+- Updated current-main `engine.js` (not copied from the stale prior branch): removed Aura Knight starter-skill validation, added derived Demon Lord racial skills, and added shared Basic Attack resolution for players, allied units, and invading units. The Basic Attack charges 1 BP + 3 stamina and bypasses skill-specific multipliers/effects.
+- Added explicit Basic Attack candidates to allied/invading AI action scoring; skill-use preferences do not suppress the Basic Attack option. BP is charged by the action caller once.
+- Preserved the current-main autobattler composite power calculation and added a universal Basic Attack floor to the attack input; derived racial skills feed into the existing skill attack and skill-count components. Staff is excluded from physical flat weapon damage and the floor does not use staff rating.
+- Updated `index.html` to remove the Aura Knight starting-skill choice while retaining name/gender and the intervening PR #79 Known Parties/menu changes. Updated `dev.html` Stats/Attack UI and loaded the race catalogue in browser and Worker paths.
+- Updated the current-main workflow, adding the race catalogue syntax check and race skill test while retaining the existing rival Vassal-recruitment integration test and complete current-main test list.
+- Updated/added regression coverage for race catalogue/unlock distribution, name/gender-only creation, Basic Attack resource costs/skill-effect exclusion, AI action scoring, world Basic Attack floor, skill attack above floor, and staff rating exclusion.
+- Save schema/version remains 1. Unlocks are derived from current race and effective Body/Magic ranks; no migration or saved unlock roster was added.
+- Confirmed current-main baseline `3d9a8156d7cb229e32976acb5661257128c469c2`; diff is ahead 7 / behind 0 at this checkpoint. PR #78 and PR #79 changes remain in the branch.
+- Static syntax checks passed for engine, race catalogue, Worker, index/dev inline scripts, and changed tests. Catalogue checks confirmed 11 pools / 220 skills, base/Human identity, and 14-skill D/C/B/A/S distribution. The full repository Node test workflow has not yet completed; CI is the merge gate.
 
 ### Requirements and handoff docs committed before gameplay changes
 
