@@ -519,7 +519,7 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 ## Rival Demon Lord autonomous Vassal recruitment (2026-12-30)
 
 - Rival Demon Lords pursue Vassal-capacity growth as a scheduled part of their existing simulation. They check every 18 in-game days, and each currently open slot receives its own deterministic success roll. A failed slot stays vacant for a later check; recruitment is not a one-Vassal guarantee and does not use a single roll for the whole roster.
-- The first recruited Vassal should be a living, weapon-capable humanoid whenever one is available. One open slot is reserved for that infiltrator capability until the Lord has one.
+- The first recruited Vassal should be a living, weapon-capable humanoid whenever one is available. If its roll fails, other Vassal types must not jump ahead and become the first Vassal during that same check. When no eligible humanoid candidate exists, one open slot stays reserved for that infiltrator capability until the Lord acquires one.
 - Vassal candidates come only from the Lord's own active summoned forces and qualifying prisoners. Rank is the leading strength signal, followed by level and Veterancy; playstyle preferences influence role selection without overriding a materially higher rank. Zerger Lords prefer mages and ranged/backline support behind their frontline.
 - Eligible rival personalities can recruit suitable human/humanoid prisoners through a distinct NPC-only path without Will-breaking. The player-facing Will system and racial recruitment rituals remain unchanged.
 - Any successful recruitment commits the whole current cohort AP budget and suppresses the Lord's other strategic actions for that cycle, including breeding AP reservation and construction skips.
