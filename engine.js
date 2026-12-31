@@ -4811,17 +4811,17 @@ function blockRatingFor(unit,category="melee") {
   const RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE=50;
   const RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS=54;
   const RIVAL_VASSAL_RECRUITMENT_RACE_RULES=Object.freeze({
-    human:Object.freeze({chanceModifier:0,flavor:"allegiance"}),
-    oni:Object.freeze({chanceModifier:5,flavor:"submission"}),
-    demonic:Object.freeze({chanceModifier:0,flavor:"sacrifice"}),
-    elf:Object.freeze({chanceModifier:0,flavor:"covenant"}),
+    human:Object.freeze({chanceModifier:-5,flavor:"allegiance"}),
+    oni:Object.freeze({chanceModifier:10,flavor:"submission"}),
+    demonic:Object.freeze({chanceModifier:8,flavor:"sacrifice"}),
+    elf:Object.freeze({chanceModifier:-10,flavor:"covenant"}),
     dwarf:Object.freeze({chanceModifier:0,flavor:"ceremony"}),
-    slime:Object.freeze({chanceModifier:5,flavor:"absorption"}),
-    beast:Object.freeze({chanceModifier:0,flavor:"sympathy"}),
-    fairy:Object.freeze({chanceModifier:-5,flavor:"trust"}),
-    vampiric:Object.freeze({chanceModifier:0,flavor:"blood_oath"}),
-    dragon:Object.freeze({chanceModifier:-5,flavor:"domination"}),
-    fallen_angel:Object.freeze({chanceModifier:-5,flavor:"conversion"})
+    slime:Object.freeze({chanceModifier:8,flavor:"absorption"}),
+    beast:Object.freeze({chanceModifier:5,flavor:"sympathy"}),
+    fairy:Object.freeze({chanceModifier:5,flavor:"trust"}),
+    vampiric:Object.freeze({chanceModifier:-10,flavor:"blood_oath"}),
+    dragon:Object.freeze({chanceModifier:10,flavor:"domination"}),
+    fallen_angel:Object.freeze({chanceModifier:-15,flavor:"conversion"})
   });
   function normalizeRivalRecruitmentRace(value){
     const race=String(value||"").trim().toLowerCase().replace(/[ -]/g,"_");
