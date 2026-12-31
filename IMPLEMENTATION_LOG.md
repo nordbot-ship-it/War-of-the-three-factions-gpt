@@ -1,3 +1,33 @@
+## 2026-12-31 — Demon Lord racial skills and shared Basic Attack (current-main port)
+
+**Status:** Documentation checkpoint committed first on `feat/demon-lord-race-skills-rebased-main`. Gameplay port pending at this commit.
+**Baseline:** current `main` at `3d9a8156d7cb229e32976acb5661257128c469c2`.
+**Merged work explicitly preserved:** PR #78 autonomous rival Demon Lord Vassal recruitment (including per-Lord AP isolation and its integration tests) and PR #79 Known Parties banner/layout fixes.
+**Previous work:** A first implementation attempt was created on a branch based on an earlier main. It is not being merged directly because it was 57 commits behind current main. The approved changes are being reapplied selectively onto this fresh branch.
+
+### Requirements and handoff docs committed before gameplay changes
+
+- Prepended the complete Demon Lord skill / Basic Attack requirements and acceptance criteria to `IMPLEMENTATION_SPEC.md`, preserving the newer main spec sections below.
+- Added the full task rules to `DESIGN_DECISIONS.md`, preserving PR #78 and #79 decisions.
+- Updated `SYSTEMS.md` to replace the temporary Aura Knight starter skill and skill-only Demon Lord attack rules with the confirmed target behavior.
+- Added `DEMON_LORD_RACE_SKILLS_IMPLEMENTATION_GUIDE.md` as a standalone handoff for an agent who has not read the conversation.
+- No gameplay, Worker, UI, save, or test source files changed in this checkpoint.
+
+### Reconciliation requirements
+
+- Reapply changes against current-main `engine.js`; retain PR #78 rival recruitment code and its AP-isolation behavior.
+- Retain PR #79's newer main-menu/Diplomacy/iframe/cache changes when removing the Aura Knight character-creation skill chooser.
+- Preserve current main workflow test list, especially `tests/rival-vassal-recruitment.test.cjs`; only add Demon Lord skill/basic-attack checks.
+- Keep save schema/version at 1; derive unlocked skills from current race and effective Body/Magic ranks.
+
+### Next verification
+
+- Port the race catalogue, player/AI Basic Attack, world-autoresolve floor, character-creation/UI/Worker changes, and focused regressions on this branch.
+- Run the full configured GitHub Actions suite and record the exact result before merge.
+- Do not merge unrelated or still-failing changes.
+
+---
+
 ## 2026-12-30 — Add Long Haochen post-level-50 named-character portrait
 
 **Status:** Implemented, refreshed onto current `main`, and merged through PR #77 on 2026-12-31. Merge commit: `b981378248083c5e136cc2e0c884e8e72a562085`.
