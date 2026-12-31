@@ -2146,7 +2146,7 @@
       "Tail-Sweep Counter",
       "Wyrmplate Advance",
       "Ancient Guard",
-      "Dragon Bastion"
+      "Scale Bastion"
     ],
     "p": [
       "Dragonhide Conditioning",
@@ -2245,7 +2245,7 @@
       "Glass Bastion",
       "Reflective Challenge",
       "Shattered Counter",
-      "Mirror Fortress"
+      "Reflective Bastion"
     ],
     "p": [
       "Reflective Guard",
@@ -2425,7 +2425,7 @@
       "Eclipse Resolve"
     ],
     "u": [
-      "Eclipse Reaver's End",
+      "Dusk-Ending Reave",
       "Duskfall Tempest",
       "Night-Sundered Edge",
       "The Vanishing Cut",
@@ -2641,7 +2641,7 @@
       "Nova Pulse",
       "Falling Constellation",
       "Astral Detonation",
-      "Starcaller Nova"
+      "Astral Nova"
     ],
     "p": [
       "Celestial Calculation",
@@ -2653,7 +2653,7 @@
       "Arcane Efficiency",
       "Starlight Attunement",
       "Casting Rhythm",
-      "Starcaller Resolve"
+      "Stellar Resolve"
     ],
     "u": [
       "Meteor Sovereignty",
@@ -3016,7 +3016,7 @@
       "Concealment Sense",
       "Mental Discipline",
       "Control Efficiency",
-      "Dreamweaver's Composure"
+      "Dreambound Composure"
     ],
     "u": [
       "Nightmare Procession",
@@ -3049,7 +3049,7 @@
       "Mark Discipline",
       "Status Duration",
       "Command Presence",
-      "Hex Marshal's Resolve"
+      "Hexbound Resolve"
     ],
     "u": [
       "Hex of the Forsaken",
@@ -3445,7 +3445,7 @@
       "Debuff Efficiency",
       "Battlefield Reading",
       "Control Focus",
-      "Thread Sovereign Resolve"
+      "Threadbound Resolve"
     ],
     "u": [
       "Threads of Eternity",
@@ -5143,7 +5143,7 @@
       archetype:"arcane",types:["spell","spell","control","spell","control","spell","control","spell","control","spell"],
       active:["Psychic Lance","Telekinetic Hammer","Thought-Pressure Wave","Neural Disruption","Focused Repulsion","Mind's Edge","Silent Compression","Kinetic Burst","Concentration Break","Limitless Focus"],
       passive:["Psychic Output Control","Mental Fortitude","Thought-Pattern Reading","Focus Recovery","Kinetic Precision","Emotional Restraint","Concentration Under Fire","Target-Mind Awareness","Mana Discipline","Prodigy's Clarity"],
-      ultimateNames:["Overwhelming Psychic Field","Mindstorm Cataclysm","The Unspoken Pressure","Silent Neural Collapse","Psychic Prodigy's Zenith"],
+      ultimateNames:["Overwhelming Psychic Field","Mindstorm Cataclysm","The Unspoken Pressure","Silent Neural Collapse","Mind's Zenith"],
       scopes:"HHHHA",effects:["weakened","stunned","disoriented","rended","rooted","weakened","suppressed","stunned","blinded","stunned"],
       personalityType:"calm",ai:["rear",72,82,100,54,10,12,90,44,46,94,94],
       prefs:{spell:100,control:100,support:8,physical:0,ranged:0},affinity:"air"
@@ -5217,7 +5217,7 @@
       stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"A"},priority:["Magic","Mana","Knowledge","Body","Power"],
       archetype:"divine_heal",types:["support","support","support","support","support","support","support","support","support","support"],
       active:["Cure","Cura","Renewal Blessing","Esuna","Protect","Greater Restoration","Shell","Downed Ally Recovery","Holy Ward","Benediction"],
-      passive:["White-Magic Affinity","Restoration Potency","Cleanse Discipline","Protective Instinct","Mana Conservation","Sanctuary Awareness","Healing Precision","Blessing Duration","Gentle Resolve","White Mage's Oath"],
+      passive:["White-Magic Affinity","Restoration Potency","Cleanse Discipline","Protective Instinct","Mana Conservation","Sanctuary Awareness","Healing Precision","Blessing Duration","Gentle Resolve","Sanctuary Oath"],
       ultimateNames:["Sanctuary of the White Star","Grand Curaga","Pure Light Benediction","Absolute Esuna","One Turn of Sanctuary"],
       scopes:"AAAAA",effects:["regenerating","regenerating","regenerating","cleansed","fortified","fortified","regenerating","inspired","fortified","cleansed"],
       personalityType:"kind",ai:["rear",42,100,92,100,0,0,44,100,8,100,98],
@@ -5232,7 +5232,7 @@
       stats:{Magic:"A",Mana:"S",Body:"A",Power:"D",Knowledge:"S"},priority:["Knowledge","Mana","Magic","Body","Power"],
       archetype:"nature_heal",types:["support","support","support","support","support","support","support","support","support","support"],
       active:["Jade Dew Recovery","Lotus-Petal Cleanse","Green Meridian Flow","Herbal Renewal","Bamboo-Reed Ward","Jade-Blood Circulation","Poison-Root Purge","Living Branch Repair","Spring Qi Blessing","Lotus Heart Restoration"],
-      passive:["Herbal Diagnosis","Jade Meridian Knowledge","Poison Recognition","Living-Root Practice","Restorative Patience","Gentle Mana Flow","Body-Part Expertise","Nature's Balance","Patient's Pulse","Jade Physician's Wisdom"],
+      passive:["Herbal Diagnosis","Jade Meridian Knowledge","Poison Recognition","Living-Root Practice","Restorative Patience","Gentle Mana Flow","Body-Part Expertise","Nature's Balance","Patient's Pulse","Jade Healing Lore"],
       ultimateNames:["Jade Lotus Sanctuary","Ten-Thousand Leaves Renewal","Green Spring Benediction","Purity of the Jade Heart","Worldtree's Gentle Hand"],
       scopes:"AAAAA",effects:["regenerating","cleansed","regenerating","regenerating","fortified","regenerating","cleansed","regenerating","inspired","regenerating"],
       personalityType:"calm",ai:["rear",38,100,96,100,0,0,34,100,6,100,100],
