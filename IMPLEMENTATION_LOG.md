@@ -3287,3 +3287,12 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 
 **Implementation gate:** Gameplay edits remain blocked until the exact file-level implementation plan, tunable durability bands/wear rates, repair pricing, objective reward weights, retreat extraction cap, and AI reward/perception weights are presented and explicitly approved by the user.
 
+## 2026-12-31 — Scope correction: player-dungeon loot recovery and three coin denominations
+
+- Narrowed source-owner loot recovery to one context only: an invading party raiding the **player's own dungeon in the tactical Combat screen**. Carrier death, total party wipe, and retreat/abandonment can return surviving player-sourced items to the player's inventory at that localized battle settlement. The return/provenance mechanic is not required for world autoresolve, AI-vs-AI, rival Demon Lord dungeons, travel, or unrelated battles.
+- Kept general world-autoresolve winner-only salvage and AI dungeon-autobattle chest/salvage rules separate; neither uses original-owner recovery.
+- Corrected the currency model: Gold, Silver, and Copper are the three existing coin denominations. Lords can craft each denomination for AP through the established currency-crafting system. Autobattle payouts debit actual held balances; coin crafting is a separate AP-paid operation, not a free reward-settlement mint.
+- Clarified that Bronze remains the lowest-grade F-rank **weapon material**. Copper is a coin denomination, not a new weapon material, equipment item, or starter material.
+- Updated the tactical-only recovery acceptance criteria and implementation file responsibilities. No gameplay files or tests changed.
+
+
