@@ -566,9 +566,8 @@
     return [String(description||"").trim(),range].filter(Boolean).join(" ");
   }
 
-  function themedSkillNames(theme,values){
-    const prefix=String(theme||"").trim();
-    return values.map(value=>prefix?prefix+" "+value:value);
+  function unprefixedSkillNames(values){
+    return uniqueSkillNames(Array.isArray(values)?values:[]);
   }
   function classTheme(profile,name){return String(profile?.skillTheme||profile?.theme||name).trim();}
   function buildAuthoredRoster(c,profile){
@@ -583,10 +582,10 @@
     const theme=classTheme(profile,name);
     const activeNames=Array.isArray(profile.activeSkillNames)&&profile.activeSkillNames.length===10
       ?profile.activeSkillNames.slice()
-      :id==="aura_knight"?activeSkillNamesFor(plan,category):themedSkillNames(theme,activeSkillNamesFor(plan,category));
+      :activeSkillNamesFor(plan,category);
     const passiveNames=Array.isArray(profile.passiveSkillNames)&&profile.passiveSkillNames.length===10
       ?profile.passiveSkillNames.slice()
-      :id==="aura_knight"?passiveSkillNamesFor(plan,category):themedSkillNames(theme,passiveSkillNamesFor(plan,category));
+      :passiveSkillNamesFor(plan,category);
     const active=types.map((actionType,i)=>{
       const costs=profile.allStaminaOnly
         ?{hp:0,stamina:12+i*3,mana:0}
@@ -685,7 +684,7 @@
       const rawUltimateKinds=plan.ults||ULTIMATE_SUFFIXES[category]||ULTIMATE_SUFFIXES["Physical Fighter"];
       const ultimateKinds=Array.isArray(profile.ultimateSkillNames)&&profile.ultimateSkillNames.length===5
         ?profile.ultimateSkillNames.slice()
-        :themedSkillNames(theme,rawUltimateKinds);
+        :unprefixedSkillNames(rawUltimateKinds);
       ultimates=Array.from({length:5},(_,i)=>{
         const suffix=ultimateKinds[i],scope=scopeCode[i]==="A"?"all_allies":scopeCode[i]==="S"?"self":scopeCode[i]==="1"?"one_target":"all_hostiles";
         const actionType=scope==="all_allies"||scope==="self"?"support":
