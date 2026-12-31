@@ -8999,3 +8999,62 @@ Implemented on branch `fix/story-character-raid-unresponsive-20261230`, head `08
 
 ### Implementation boundary
 This is a presentation/input-layout correction only. Do not modify `engine.js`, `dev.html`, map data, game state, persistence, or save compatibility.
+
+
+## Current task — Rival Demon Lord autonomous Vassal recruitment (2026-12-30)
+
+**Status:** Approved for implementation in this conversation; implementation is on branch `feature/rival-vassal-recruitment-20261230` and must remain a pull request until separately approved for merge.
+**Baseline:** `main` at `30056959905e71470a2436f4abbbe902b427d290`.
+**Scope:** Add a low-cost, deterministic, AI-only passive Vassal recruitment pass to the existing rival Demon Lord cohort simulation. Do not simulate player recruitment actions or alter player-facing racial rituals.
+
+### Confirmed behavior
+
+1. Recruitment checks occur once every **54 global turns**, equivalent to 18 in-game days / six nine-turn cohort cycles for an individual Lord. The last check is stored as one integer, `scheduler.lastVassalRecruitmentGlobalTurn`, on the existing rival record. Do not create another roster, recruitment database, per-candidate history, or save version.
+2. A Lord is eligible only at level 3+ after its assigned race has activated. Use existing Vassal capacity. Only living/active Lords may recruit; dead, absorbed, vassalized, surrendered, or otherwise inactive Lords cannot.
+3. At each due check, attempt to fill **each open Vassal slot independently**. Use a base 20% chance per slot, with small, explicit race-specific percentage-point modifiers and deterministic rolls derived from the world seed, Lord ID, check turn, and slot. A failed slot remains empty and is retried on the next 18-day check. A successful slot recruits one Vassal. There is no roll to skip the whole recruitment phase.
+4. If one or more Vassals are recruited, the Lord spends/discards **all AP for that cohort simulation cycle**. It does not also raid, breed, run intelligence or diplomacy actions, command groups, or spend the same cycle's AP on another strategic task. A failed/empty recruitment check does not consume the cycle's AP. A pending construction skip remains pending if recruitment consumes the cycle.
+5. Candidates are limited to that Lord's own active summoned army stacks and eligible prisoners. Never search the world or another Lord's records. Recruit the strongest available candidates using overall rank first, then level and Veterancy, with a bounded playstyle suitability adjustment:
+   - Mage: mages/healers/support plus strong frontline protection.
+   - Fighter: powerful melee fighters and tanks.
+   - Head-on: durable frontline and high-damage units.
+   - Zerger: mages, ranged units, healers/support, and backline damage behind the meat wall.
+   - Ambusher: fast/mobile/stealth-capable units.
+   - Trickster, Intel Broker, Mastermind: humanoids/infiltrators and suitable human prisoners.
+   - Crafter: support and strong defenders.
+   - General: best overall candidate.
+   A preference can break near-ties but must not outweigh a materially stronger overall-rank candidate.
+6. Until the Lord has at least one **living humanoid Vassal that can use weapons**, prioritize such a candidate for the first open slot. Keep one slot reserved for this requirement: if no eligible humanoid candidate exists, non-humanoids may fill all but one open slot. If the only open slot is reserved, do not fill it with a non-humanoid. Once a qualifying humanoid Vassal is acquired, all remaining open slots may be attempted normally. Preserve the candidate's `isHumanoid` and `canUseWeapons` properties so existing human-disguise infiltration checks work.
+7. Prisoner recruitment is a separate NPC-only shortcut. Intel Broker, Trickster, and Mastermind may consider human/humanoid prisoners; other styles may consider them only when Deceitfulness or Pragmatism is at least 60. The NPC path does not break or check Will and does not run any player racial minigame. Remove recruited prisoners from custody and record `vassalized` in the existing prisoner history.
+8. Preserve the source creature's identity, race, overall rank, level, XP/progression, stats/stat investment/progress, skills, equipment, Veterancy, and combat profile. Splitting an army stack removes exactly one creature and adjusts the remaining stack's count and HP proportionally. Store the Vassal in existing `vassals[]` and existing proxy-unit roster, with `method: "rival_recruitment"` and a racial flavour identifier. The normal world-raid projection must include it.
+9. Preserve the player recruitment path unchanged: no player ritual requirements, costs, racial modifiers, minigames, or Will checks are relaxed.
+
+### Initial balance constants
+
+- Base slot success: 20%.
+- Race modifiers (percentage points): Human 0; Oni +5; Demonic 0; Elf 0; Dwarf 0; Slime +5; Beast 0; Fairy -5; Vampiric 0; Dragon -5; Fallen Angel -5.
+- Candidate preference is deterministic and bounded; rank remains the dominant strength signal.
+- Prisoner personality threshold: Deceitfulness >= 60 or Pragmatism >= 60 for non-specialist styles.
+
+These are intentionally small, explicit first-pass NPC balance values and can be tuned after in-game testing without changing the underlying architecture.
+
+### Planned files
+
+- `demon-lord-simulation.js`: initialize the one cadence field and add a pre-action recruitment hook; successful recruitment consumes the full cycle before construction-skip, breeding, or ordinary actions.
+- `rival-runner.js`: load/hydrate the existing simulation state for the check, invoke the engine recruitment helper, and sync the same existing Vassal/army/prisoner state.
+- `engine.js`: add deterministic NPC candidate evaluation/recruitment and a guarded `rivalRecruitment` path through canonical Vassal creation, while preserving player-only validation.
+- `tests/rival-vassal-recruitment.test.cjs`: cover cadence, independent deterministic slot rolls, race modifiers, candidate priority/playstyles (including Zerger), humanoid slot reservation, prisoner personality/Will shortcut, stack splitting, state preservation, and ineligible Lords.
+- `tests/rival-world-raid-integration.test.cjs`: verify recruited Vassals survive save/load and appear in the existing rival world-raid roster.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, `IMPLEMENTATION_LOG.md`: document the implemented rules, lasting decision, files, tests, and observed validation.
+
+### Acceptance criteria
+
+- The first check occurs after six cohort cycles / 54 global turns for each Lord, and subsequent checks are exactly 54 global turns apart.
+- Each available slot has a stable independent roll; repeating the same check with identical inputs cannot duplicate or reroll recruitment; failed slots can be retried at the next due check.
+- No recruitment below level 3 or before assigned-race activation; no recruitment for dead/inactive/surrendered Lords; capacity is never exceeded.
+- Any successful recruitment makes the current cohort cycle use zero AP for all other work, including hybrid-breeding AP reservation and pending construction skips.
+- All playstyles select sensibly, including Zerger backline mage/ranged preferences, and strength/rank remains dominant.
+- A weapon-capable humanoid Vassal is prioritized and one slot stays reserved until acquired.
+- NPC prisoner recruitment bypasses Will only for rival AI, removes the prisoner and updates existing prisoner history; player Force Vassal retains its Will requirement.
+- Creature stack splitting, Vassal progression/equipment/skills/Veterancy/identity, existing save/load, and world-raid roster behavior are correct.
+- Existing player vassal recruitment regressions and relevant rival simulation/raid integrations pass.
+- No new database, continuous/worldwide candidate scan, save schema/version migration, IndexedDB/cloud change, or player ritual change.
