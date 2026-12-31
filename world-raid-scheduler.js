@@ -3310,7 +3310,7 @@
     const site=state.dungeonSites.find(item=>String(item.id)===String(operation.targetSiteId))||operation.targetSiteSnapshot||null;
     const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
     const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
-    const resources=ownerId==="player"?engineState?.inventory:(owner?.resources||(owner.resources={}));
+    const resources=ownerId==="player"?engineState?.inventory:(owner?(owner.resources||(owner.resources={})):null);
     if(!site||!owner||!resources)return {settled:false};
     const report=object(outcome.battleReport||operation.battleReport||{});
     const label=String(report.attackerOutcome||outcome.attackerOutcome||report.outcome||outcome.outcome||"").toLowerCase().replace(/[_-]+/g," ").trim();
