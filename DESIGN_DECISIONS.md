@@ -492,10 +492,11 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Banner assignment is presentation metadata only. It does not affect party generation, intelligence, gameplay, rank, or combat, and does not require a save schema/version bump or migration.
 
 
-## Known Parties banner-first layout (2026-12-30)
+## Known Parties compact banner layout (2026-12-30)
 
-- Known Parties cards present the party name and compact intelligence metadata above a prominent horizontal banner spanning the full card width. The banner is the full-width click target for opening that party's registry.
-- The selected-party Adventurer Registry uses the available viewport width. Its party identity, intelligence confidence/level, and leader summary appear above a full-width banner rather than beside a thumbnail.
+- Known Parties cards show the party name and compact intelligence metadata above a short horizontal banner spanning the card width. Keep the image strip about 88px tall on desktop and 68px on mobile; use a cover crop so wide cards do not make each party occupy excessive vertical space. The banner remains the full-width click target for opening that party's registry.
+- In the selected-party Adventurer Registry, the “Selected Adventurer Party” label, party name, intelligence level/confidence, and leader details form one left-side information block. A compact banner sits beside it on the right, occupying about 40% of the section width, around 96px tall on desktop, flush with the section's right edge. On narrow mobile layouts, use a narrower 34% banner around 78px tall.
+- Party statistics and member details remain below the combined information/banner row.
 - This is a presentation rule only: it does not broaden intelligence visibility, change dossier facts, or modify persistent party/banner data.
 
 
