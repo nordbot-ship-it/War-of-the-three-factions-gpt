@@ -1,6 +1,6 @@
 ## Current task — Correct Known Parties banner sizing and selected-party side-by-side banner (2026-12-30)
 
-**Status:** Approved for implementation on `fix/known-party-banner-sizing-layout-20261230`; not yet implemented or merged.
+**Status:** Implemented and merged to `main` through PR #79 on 2026-12-31. Merge commit: `dae52e3d211b7e5fff111be8301fa1150b04ad97`. Final PR head: `1ece438e8d00212621bce5003cbb020561648a41`.
 **Baseline:** latest `main` at `30056959905e71470a2436f4abbbe902b427d290`.
 **Authorization:** The user explicitly approved the exact corrective scope and asked to implement it to `main`.
 
