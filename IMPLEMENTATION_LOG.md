@@ -1,3 +1,32 @@
+## 2026-12-31 — Remove redundant class-name prefixes from Adventurer skill titles
+
+**Status:** Implemented and validated on `fix/remove-redundant-skill-name-prefixes-20261231`; PR [#75](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/75) is open against `main` and unmerged.
+**Baseline:** latest `main` at `cbea0e8d4ae7d0e27a8614754a829b644ebb2909`.
+**Final validated source/test head:** `5e85ee6da09cd796737646f189030ee6a9d447a2`.
+
+### Implemented
+
+- `skill-system.js`: removed automatic class/theme-name prepending from generated Active, Passive, and Ultimate skill titles. The existing move/status/ultimate name now stands alone; `skillTheme` remains in class identity metadata.
+- Renamed class-name overlaps inside shared archetype name lists, including Guard Transfer, Sentinel's Warning/Ring, Guardian Resolve/Answer, Poisoner's Patience, Spellblade Harmony, and Archmage's First Principle. These titles now use distinct semantic names such as Threat Redirection, Watchline Warning, Ring of Vigilance, Protective Resolve, Protector's Answer, Toxin Patience, Arcane Blade Harmony, and First Principle of Arcana.
+- `class-skill-profiles.js`: cleaned manually authored class-prefixed titles across Black Swordsman, Barren Fang, Heaven's Bastion, Sword God, Menace, Tang Sect, Dragon Bastion, Mirror Fortress, Eclipse Reaver, Starcaller, Dreamweaver, Hex Marshal, Thread Sovereign, Psychic Prodigy, White Mage, and Jade Physician. Each was renamed thematically rather than mechanically truncated.
+- `tests/class-skill-design.test.cjs`: added a full-catalogue regression that checks all 272 runtime class profiles and their 10 Active / 10 Passive / 5 Ultimate skill lists. It rejects redundant owning-class prefixes (including possessives), empty titles, and duplicate names within each skill kind; it also asserts the High Medic examples are exactly Battle Focus, Renewal Pulse, and Emergency Dressing.
+- `DESIGN_DECISIONS.md`: recorded the lasting rule that skill titles name the technique/effect and must not mechanically repeat the owning class name.
+
+### F-rank catalogue finding
+
+- The canonical Adventurer catalogue has no F-rank class row; its lowest general catalogue rank is E. Ordinary F-rank population spawns therefore use the existing generated `fallback-f-fighter` / `F-Rank Fighter` placeholder, not a catalogue class.
+- The Weakest Hunter remains a separate story-only F-rank profile. No class, fallback, or rank availability was changed by this task.
+
+### Compatibility boundary
+
+- Skill IDs, descriptions' effect content, effects, costs, targets, ranges, ordering, unlock progression, Veterancy replacement records, class identities, AI preferences, and save data remain unchanged. Generated descriptions still reflect the current skill name.
+- No combat formulas, class ranks, progression logic, save schema/version, serialization, migrations, IndexedDB or cloud-save changes.
+
+### Validation
+
+- Final GitHub Actions run [#52887972076](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52887972076) passed **763/763 tests, 0 failures** after retrying the inherited Aura Knight finisher assertion. The initial run had the same Aura Knight test failure already observed on pre-change `main`; the retry completed green.
+- JavaScript syntax and embedded Dungeon UI syntax checks passed. The new all-runtime-class naming regression passed as subtest **26**.
+
 ## 2026-12-30 — Synchronize active combat Inspect level and skills (implementation and CI validation complete)
 
 **Status:** Implemented and merged to `main` through PR #69 on 2026-12-31. Merge commit: `a4cae5f206907087b2091170fc6291e4e57d23c2`. Final PR head: `5b2e6c69ec7443fb7740f558883d543fa455bbbf`. PR #70 was closed as an unmerged duplicate.
