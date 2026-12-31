@@ -4807,7 +4807,8 @@ function blockRatingFor(unit,category="melee") {
   const VASSAL_CHALLENGE_METHODS=Object.freeze({oni:"oni_submission",slime:"slime_absorption",beast:"beast_sympathy",dragon:"dragon_domination",fallen_angel:"fallen_angel_convert"});
   function vassalCapacityForLevel(level){return 5+Math.floor(Math.max(0,(Number(level)||3)-3)/2)*5;}
 
-  const RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE=20;
+  // Race modifiers below are percentage-point adjustments to each vacant slot's 50% base roll.
+  const RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE=50;
   const RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS=54;
   const RIVAL_VASSAL_RECRUITMENT_RACE_RULES=Object.freeze({
     human:Object.freeze({chanceModifier:0,flavor:"allegiance"}),
