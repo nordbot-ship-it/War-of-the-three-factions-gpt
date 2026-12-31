@@ -1,7 +1,7 @@
 ## Current task — Creature breeding, hybrid Vassals, and forced-breeding rescue operations (2026-12-30)
 
-**Status:** Implementation complete; PR #63 has been reviewed against the latest `main` and is ready to merge.
-**Baseline:** latest verified `main` commit `ff6a166b2817a01b775714fc708d1f929ccdc757`.
+**Status:** Implemented and merged to `main` through PR #63 on 2026-12-30 (merge commit `fe4a2e094d8ff960b620c19cce295afef33bb2b4`).
+**Pre-merge baseline:** `main` commit `ff6a166b2817a01b775714fc708d1f929ccdc757`; this is PR #63's merge base and is retained in the merged history.
 **Requirements source:** The user's explicit design decisions in the 2026-12-30 conversation. This section is the standalone implementation contract; do not require a future agent to consult that conversation.
 **Scope:** Implement gameplay and tests, not documentation-only. Preserve existing save compatibility and reuse current food, prisoner rescue, Vassal, intelligence, adventurer mission, AP, dungeon tile, creature catalogue, and AI systems wherever possible.
 
