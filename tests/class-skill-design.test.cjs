@@ -67,6 +67,7 @@ test("all runtime Active, Passive, and Ultimate skill names omit redundant ownin
     return name === prefix || name.startsWith(prefix + " ") ||
       name.startsWith(prefix + "'s ") || name.startsWith(prefix + "’s ");
   };
+  const violations = [];
   for (const [id, roster] of Object.entries(catalogue.classes)) {
     const className = profiles[id]?.className || roster.className || id;
     const kinds = [
@@ -81,14 +82,15 @@ test("all runtime Active, Passive, and Ultimate skill names omit redundant ownin
       for (const skill of skills) {
         const name = String(skill?.name || "").trim();
         assert.ok(name, id + " " + kind + " skill titles must be non-empty");
-        assert.equal(hasClassNamePrefix(name, className), false,
-          id + " " + kind + " title must not repeat its owning class name: " + name);
+        if (hasClassNamePrefix(name, className)) violations.push(id + " " + kind + ": " + name);
         const normalized = name.toLocaleLowerCase();
         assert.equal(seen.has(normalized), false, id + " " + kind + " titles must be distinct: " + name);
         seen.add(normalized);
       }
     }
   }
+
+  assert.deepEqual(violations, [], "no skill title may redundantly start with its owning class name");
 
   const highMedic = catalogue.classes.high_medic;
   const highMedicActiveNames = new Set(highMedic.active.map(skill => skill.name));
