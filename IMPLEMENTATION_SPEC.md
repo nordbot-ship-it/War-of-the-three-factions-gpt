@@ -22,7 +22,8 @@
      `baseMaxHp = round(raceBaseHp * existingBodyRankMultiplier + 2 * max(0, level - 1) + 10 * clamp(veterancyStars, 0, 10))`.
    - Existing wound and localized injury reductions continue to apply after the derived base maximum is calculated. Body-part maximum HP must be recalculated from the new base maximum.
    - Recalculate immediately when the Demon Lord levels up, invests in Body, gains Veterancy stars, changes race, or loads a save. Keep debug level presets in sync.
-   - When maximum HP increases, preserve the existing absolute missing-HP amount rather than fully healing the Demon Lord. When a recalculation lowers maximum HP, clamp current HP safely.
+   - During ordinary in-game recalculations, when maximum HP increases, preserve the existing absolute missing-HP amount rather than fully healing the Demon Lord. When a recalculation lowers maximum HP, clamp current HP safely.
+   - Save hydration is the compatibility exception: recalculate the derived maximum but preserve the saved HP percentage, matching existing legacy-save behavior.
    - Do not apply this Demon Lord formula to human Adventurers, Vassals, or ordinary summoned creatures.
 
 3. **Dungeon page — Summon screen tileset atlas**
