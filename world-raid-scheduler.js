@@ -4732,6 +4732,7 @@
     const dispatches=[];
     for(let current=state.lastProcessedDay+1;current<=target;current++){
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
+      markWorldDeploymentForDay(world,engineState,state,current);
       processArrivals(world,engineState,state,current);
       processAutoBattles(world,engineState,state,current,runtimeOptions);
       processRivalDivineWarDeclarations(world,engineState,state,current,runtimeOptions.rivalDemonLordIds,tiles);
@@ -4751,6 +4752,9 @@
         state.nextPartyReorganizationDay=current+PARTY_REORGANIZATION_INTERVAL_DAYS;
       }
       processRivalDemonLords(world,tiles,engineState,state,current,runtimeOptions);
+      // Dispatches and completed autoresolves are both reflected before idle recovery.
+      markWorldDeploymentForDay(world,engineState,state,current);
+      processHumanDailyHPRecovery(world,engineState,state,current);
       for(const request of state.requests){
         if(OPEN_REQUEST_STATUSES.has(request.status)&&current>request.expiresDay)request.status="expired";
       }
