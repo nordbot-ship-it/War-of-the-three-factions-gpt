@@ -311,8 +311,8 @@
     const raceKey=raceFor(member),catalogue=catalogues[raceKey]||catalogues.human;
     const bodyRank=statRank(member,"physical"),magicRank=statRank(member,"magical");
     const bodyIndex=rankIndex[bodyRank]||0,magicIndex=rankIndex[magicRank]||0;
-    const physicalCount=distributeUnlocks(catalogue.physical.length).cumulative[Math.max(0,bodyIndex-1)]||0;
-    const magicalCount=distributeUnlocks(catalogue.magical.length).cumulative[Math.max(0,magicIndex-1)]||0;
+    const physicalCount=bodyIndex>0?(distributeUnlocks(catalogue.physical.length).cumulative[bodyIndex-1]||0):0;
+    const magicalCount=magicIndex>0?(distributeUnlocks(catalogue.magical.length).cumulative[magicIndex-1]||0):0;
     return {raceKey,bodyRank,magicRank,physicalUnlocked:physicalCount,physicalTotal:catalogue.physical.length,magicalUnlocked:magicalCount,magicalTotal:catalogue.magical.length,totalUnlocked:physicalCount+magicalCount,totalSkills:catalogue.all.length};
   }
   const api=Object.freeze({

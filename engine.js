@@ -14166,7 +14166,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const baseDamage=Math.max(0,Number(member.baseDamage??member.damage??member.attack)||0);
       const equipment=member.equipment||member.equippedItems||member.gear||{};
       const weapon=equipment.weapon&&equipment.weapon.kind==="weapon"?equipment.weapon:null;
-      const staff=equipment.staff||(String(weapon?.weaponType||"").toLowerCase()==="wand"?weapon:null);
+      const staff=equipment.staff||(weapon?.kind==="staff"||["wand","staff"].includes(String(weapon?.weaponType||"").toLowerCase())?weapon:null);
       const weaponDamage=weapon&&!["wand","staff"].includes(String(weapon.weaponType||"").toLowerCase())&&member.canUseWeapons!==false
         ?Math.max(0,Number(weapon.rating)||0)/100:0;
       const staffMultiplier=staff&&member.canUseWeapons!==false?1+Math.max(0,Number(staff.rating??staff.staffEffectRating)||0)/10000:1;
