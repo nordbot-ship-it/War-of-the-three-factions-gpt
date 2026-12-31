@@ -2606,7 +2606,7 @@ test("idle tracked humans recover 10% max HP daily while deployed Adventurer par
   assert.equal(game.members.m2.hp, before2, "a deployed party member must not recover");
   assert.ok(game.members.m1.deployedWorldDays.includes(2));
   assert.ok(game.members.m2.deployedWorldDays.includes(2));
-  assert.equal(idle.hp, 60, "an idle tracked human recovers 10% of maximum HP");
+  assert.equal(idle.hp, 70, "an idle tracked human recovers 10% of maximum HP on both processed days");
 });
 
 test("idle tracked human Adventurers and government heads recover but stale/non-finite HP data is not fabricated", () => {
@@ -2622,8 +2622,8 @@ test("idle tracked human Adventurers and government heads recover but stale/non-
   Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(1));
   game.setDay(2);
   Scheduler.processDay(game.world, game.engineState, game.tiles, 2, game.schedulerOptions(1));
-  assert.equal(game.members.m1.hp, 50);
-  assert.equal(game.members.m2.hp, 70);
-  assert.equal(game.registry.governmentHeads["head-c1"].hp, 40);
+  assert.equal(game.members.m1.hp, 60);
+  assert.equal(game.members.m2.hp, 80);
+  assert.equal(game.registry.governmentHeads["head-c1"].hp, 50);
   assert.equal(game.registry.governmentHeads["head-c2"].hp, undefined);
 });
