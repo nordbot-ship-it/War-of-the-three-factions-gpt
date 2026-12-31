@@ -9011,8 +9011,8 @@ This is a presentation/input-layout correction only. Do not modify `engine.js`, 
 
 1. Recruitment checks occur once every **54 global turns**, equivalent to 18 in-game days / six nine-turn cohort cycles for an individual Lord. The last check is stored as one integer, `scheduler.lastVassalRecruitmentGlobalTurn`, on the existing rival record. Do not create another roster, recruitment database, per-candidate history, or save version.
 2. A Lord is eligible only at level 3+ after its assigned race has activated. Use existing Vassal capacity. Only living/active Lords may recruit; dead, absorbed, vassalized, surrendered, or otherwise inactive Lords cannot.
-3. At each due check, attempt to fill **each open Vassal slot independently**. Use a base 20% chance per slot, with small, explicit race-specific percentage-point modifiers and deterministic rolls derived from the world seed, Lord ID, check turn, and slot. A failed slot remains empty and is retried on the next 18-day check. A successful slot recruits one Vassal. There is no roll to skip the whole recruitment phase.
-4. If one or more Vassals are recruited, the Lord spends/discards **all AP for that cohort simulation cycle**. It does not also raid, breed, run intelligence or diplomacy actions, command groups, or spend the same cycle's AP on another strategic task. A failed/empty recruitment check does not consume the cycle's AP. A pending construction skip remains pending if recruitment consumes the cycle.
+3. At each due check, attempt to fill **each open Vassal slot independently**. Use a base **50% chance per slot**, with small, explicit race-specific percentage-point modifiers and deterministic rolls derived from the world seed, Lord ID, check turn, and slot. Current modifiers and final chances: Human 0 (50%), Oni +5 (55%), Demonic 0 (50%), Elf 0 (50%), Dwarf 0 (50%), Slime +5 (55%), Beast 0 (50%), Fairy −5 (45%), Vampiric 0 (50%), Dragon −5 (45%), Fallen Angel −5 (45%). A failed slot remains empty and is retried on the next 18-day check. A successful slot recruits one Vassal. There is no roll to skip the whole recruitment phase.
+4. If one or more Vassals are recruited, **only that recruiting Demon Lord** spends/discards all AP allocated to their own nine-global-turn simulation cycle. This is a per-Lord cost, not a cohort-wide or batch-wide cost: other Demon Lords processed in the same cohort, sub-cohort, or database batch keep their AP and continue their own turns normally. The recruiting Lord does not also raid, breed, run intelligence or diplomacy actions, command groups, or spend that same Lord's cycle AP on another strategic task. A failed/empty recruitment check does not consume that Lord's AP. A pending construction skip remains pending if recruitment consumes that Lord's cycle.
 5. Candidates are limited to that Lord's own active summoned army stacks and eligible prisoners. Never search the world or another Lord's records. Recruit the strongest available candidates using overall rank first, then level and Veterancy, with a bounded playstyle suitability adjustment:
    - Mage: mages/healers/support plus strong frontline protection.
    - Fighter: powerful melee fighters and tanks.
@@ -9030,7 +9030,7 @@ This is a presentation/input-layout correction only. Do not modify `engine.js`, 
 
 ### Initial balance constants
 
-- Base slot success: 20%.
+- Base slot success: 50%.
 - Race modifiers (percentage points): Human 0; Oni +5; Demonic 0; Elf 0; Dwarf 0; Slime +5; Beast 0; Fairy -5; Vampiric 0; Dragon -5; Fallen Angel -5.
 - Candidate preference is deterministic and bounded; rank remains the dominant strength signal.
 - Prisoner personality threshold: Deceitfulness >= 60 or Pragmatism >= 60 for non-specialist styles.
