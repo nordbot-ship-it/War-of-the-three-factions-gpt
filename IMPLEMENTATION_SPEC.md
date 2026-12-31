@@ -9277,3 +9277,161 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 7. Idle living tracked human Adventurers/government heads and idle members of every simulated rival Demon Lord recover 10% max HP per in-game day. Raid/mission participants and same-day battle participants do not recover.
 8. Human and rival recovery writes back to the existing canonical records and survives reload/cohort processing. Missing HP/maxHP remains missing rather than being synthesized.
 9. Existing stamina/mana regeneration, wound/rest rules, world autoresolve power calculations, player-only training scope, and save schema/version remain unchanged.
+
+## 2026-12-31 — Order Adventurer equipment economy, salvage, durability, and repair
+
+**Status:** Updated with the user's clarifications on 2026-12-31. This remains a specification-only update. Do not change gameplay code or merge gameplay implementation until the user approves the exact implementation change set. Loot-condition probabilities are confirmed below. Repair pricing and durability wear rates still need proposed defaults in the implementation plan.
+
+### 1. Order Adventurer starting equipment
+
+- Apply this starting-equipment policy only to Adventurers belonging to countries whose authoritative faction alignment is Order. Do not change Chaos, Neutral, player Demon Lord, or other non-Order unit loadouts.
+- Cover every Order Adventurer creation path: initial field roster, country government-head Adventurers, reserve materialization, replacements, story/named Adventurers, and later newly created Order Adventurers.
+- Every new Order Adventurer receives only the lowest-grade weapon loadout matching their existing class-preferred weapon type(s). Preserve existing class preferences and an additional hand only where the existing class definition requires dual wielding. Use the proper weapon/staff/wand catalogue entry.
+- **F-rank Bronze is the lowest-grade starting material.** Bronze already exists as the first F-rank material family in `items.js`. Do not add Copper or any new Copper resource/material/item definitions.
+- Starting weapons are F-rank Bronze regardless of Adventurer class rank. No Order Adventurer starts with armor or any other free equipment.
+- Record that this starter weapon has already been issued. Later combat preparation, class-playstyle attachment, story-character weapon policies, reserve promotion, or other loadout refreshes must not recreate/upgrade a missing or broken starter weapon for free. An Adventurer can replace it only by acquiring actual gear through the approved loot sources.
+- Preserve class weapon preferences and all non-Order loadout behavior.
+
+### 2. Preserve the existing dungeon chest / offer-pool mechanic
+
+The current chest reward mechanic is intentional and must not be replaced or removed. It is the dungeon owner's existing way to place rewards where invading Adventurers may be lured by treasure or incentivized to leave peacefully.
+
+- Preserve the existing chest reward categories and their current probabilities: 70% currency, 25% junk, and 5% item from the configured `inventory.offerPool`.
+- Preserve the existing offer-pool weighting and consumption behavior: an offered entry is selected using its current weighting and its available count is decremented when awarded. Do not replace this curated offer pool with a new random equipment table.
+- Preserve non-equipment chest outcomes. An item reward can be a catalogue item; when that item is equipment, instantiate the offered catalogue definition as an equipment instance and apply the loot-condition rule in section 5.
+- For tactical player-dungeon raids, keep using the actual dungeon owner's existing inventory, currency and offer-pool data. Do not create duplicate reward stock or award an item twice.
+- AI Demon Lord dungeon autobattles must simulate both reward sources: (a) chest rewards using the same dungeon-owner offer-pool rules and (b) battle salvage from actual equipment worn by defending troops who die. Resolve both as dungeon-raid rewards at the end of that AI dungeon assault, with each source recorded and consumed only once.
+- Rival Demon Lord records currently round-trip `resources.inventoryItems` but do not round-trip the simulation's `inventory.offerPool`. If needed for equivalent AI chest simulation, persist that same existing offer pool additively (for example under the Lord's existing `resources` record) and hydrate it back into `sim.inventory.offerPool`. This is persistence for the existing offer-pool mechanic, not a second inventory or reward system.
+
+### 3. Battle salvage and transfer timing
+
+The missing mechanic is salvage of the actual equipment worn by combatants who die. Equipment is already stored on individual units/Adventurers/Vassals in their `equipment` records; the persistent Adventurer party currently has no equipment-inventory field.
+
+- In player-controlled tactical combat between the player's defending troops and an invading party, when the localized battle ends, transfer actual equipped gear from the player's troops/Vassals who died in that battle into the invading party's persistent equipment inventory. Do not wait for the entire dungeon raid to end. Do not transfer gear from survivors, escaped units, or captured units.
+- Settle salvage once per localized battle completion, not once per dead-unit event and not again when the raid later ends. Preserve item identity and current durability; remove transferred gear from the dead combatant so the same instance cannot remain in two inventories.
+- In world autoresolved battles, only the winning side receives actual equipment from combatants who died on the losing side. A draw transfers no equipment to either side, regardless of casualties. Survivors, escaped units, and captured units do not drop gear.
+- World-autobattle salvage is based on the actual casualty records and their actual equipped items, not on invented rank-based rewards. Gear must be persisted to the canonical winning party/Lord inventory and survive the current save and rival-worker synchronization paths.
+- In an AI Demon Lord dungeon assault, the invaders' final dungeon reward combines the chest rewards described in section 2 with salvage from dead defending troops. Settle that combined dungeon reward only once when the dungeon assault finishes; do not award the same casualty equipment again through the general world-battle settlement path.
+- The recipient is the invading/winning party's equipment inventory, not the general Demon Lord Alchemy inventory. Preserve current ownership boundaries and avoid creating a second troop roster or parallel equipment model.
+- A complete party wipe must not award loot to an invading party that has no survivors to carry it. Record any lost/unrecoverable gear as destroyed or left behind according to the existing party-wipe outcome; do not silently put it into the party inventory.
+
+### 4. Dungeon-owner Alchemy and actual equipment stock
+
+- The dungeon owner is the source of dungeon gear, not the raiding party's Lord. For a Demon Lord-owned dungeon, the relevant Alchemy rank is the defending/dungeon-owning Demon Lord's `stats.Alchemy`. Human Adventurers and Order country leaders do not have an Alchemy stat; do not add one or use an Adventurer's rank as a substitute.
+- Prefer real equipment records already available from the dungeon owner's stock/roster. The player's Alchemy inventory is `s.inventory.items`; rival Demon Lord item stock is synchronized through `resources.inventoryItems`. Individual troop equipment remains on each troop's own `equipment` record.
+- Do not fabricate replacement gear when an actual chest offer or equipped casualty item exists. Preserve the real catalogue ID, item identity, rank, and existing durability when moving it to the raiding party.
+- When creating or replenishing new gear rather than transferring an existing item, never create gear above the dungeon owner's Alchemy capability. If the existing game has no working Lord-produced equipment stock for a required reward source, identify that gap in the proposed change set rather than treating the unused rival `resources.weapons` / `resources.armor` arrays as a functional pool or inventing gear. Those arrays are currently placeholders with no population/consumption path.
+- Existing real gear already in the owner's stock is authoritative; do not apply an additional attacker-side Alchemy cap or generate substitute items just to fill a quota.
+
+### 5. Loot condition, weapon durability, and damage consequences
+
+Every equipment item received through chest loot or battle salvage is subject to one condition roll. The confirmed probabilities are:
+
+| Condition | Chance | Result |
+|---|---:|---|
+| Broken | 40% | Destroyed; recipient gets nothing |
+| Heavily damaged | 30% | Durability set in the approved heavily-damaged band |
+| Damaged | 25% | Durability set in the approved damaged band |
+| Worn | 5% | Durability set in the approved worn band |
+| Pristine | 0% | Never awarded as dungeon/combat loot |
+
+- Broken items are removed/destroyed, including their item record, and are not placed in the recipient inventory. Consume the corresponding offered/drop stock entry so the same broken item cannot be awarded again.
+- No equipment received from dungeon chests or battle salvage may be pristine. The confirmed 40/30/25/5 distribution is deliberately stingy; do not soften it or silently reweight it.
+- The exact durability ranges for Heavily damaged, Damaged, and Worn still require centralized defaults in the proposed implementation plan. A loot-condition roll can only reduce existing durability; it can never repair or improve an item.
+- Existing armor durability is updated during tactical combat. Armor at zero durability supplies no damage mitigation on subsequent hits. Keep the existing damage pipeline authoritative and verify that broken armor takes full unmitigated damage on subsequent hits.
+- Add durability to standard weapons and staffs, and update that durability during tactical combat in real time as those items are used. A broken weapon/staff must contribute no weapon rating, flat weapon damage, or staff rating/effect bonus. Do not grant replacement equipment automatically when an equipped item breaks.
+- Standard weapon/staff starting durability and per-action wear rates are not yet specified; propose tunable constants and focused balance tests before implementation. Keep armor durability behavior intact, except for any narrowly required correctness fix.
+- Where a world-autobattle winner receives equipment, use the same condition roll once per recovered item. Do not roll condition twice when the battle is also part of a dungeon assault.
+
+### 6. Repairs
+
+- Equipment can be repaired to full/pristine durability only when its owner is out of combat and has returned to its own territory, at an eligible city or dungeon.
+- Repair applies to equipped and stored equipment, must be unavailable during an active tactical or world battle, and restores the item's durability to its maximum.
+- The repair charge may use the existing owner's reserve Zenny and/or AP: Order Adventurer party Zenny reserve (`party.rewardBalanceZenny`), player Demon Lord Zenny (`s.inventory.gold`), or rival Demon Lord Zenny (`resources.gold`). The user has not selected Zenny-only versus Zenny-plus-AP or a repair-cost formula. The implementation proposal must present a concrete cost formula and identify its currency owner before code changes; do not silently debit AP or currency.
+
+### 7. Acceptance criteria and focused tests
+
+- Every new Order Adventurer, including government-head, initial field-roster, story/named, reserve, replacement, and later-spawn paths, gets only class-preferred F-rank Bronze weapon(s), with no armor. Class rank does not increase the starter weapon rank.
+- Later class attachment, tactical combat setup, story weapon policy, reserve promotion, or other loadout refreshes never refill a missing/broken Order weapon or upgrade it for free. Non-Order loadouts remain unchanged. No Copper item/resource is added.
+- The existing chest category odds, offer-pool selection/weighting, stock decrement, currency, junk, and non-equipment item outcomes remain unchanged. Gear chest rewards preserve the offered catalogue ID and receive exactly one condition roll.
+- AI Demon Lord dungeon raid simulation accounts separately for actual chest offer-pool loot and actual battle salvage, consumes each source once, awards at dungeon-assault completion, and respects the dungeon owner's gear stock and Alchemy production capability.
+- Tactical salvage transfers actual equipment from dead defending player troops/Vassals to the invading party at localized battle completion, without waiting for the complete raid. Transfers are idempotent and no item instance is duplicated. A wiped invading party does not receive salvage.
+- World autoresolve transfers actual gear only from dead members of the losing side to the winner. A draw yields no gear on either side. Survivors, escaped, or captured combatants retain their equipment.
+- Loot-condition tests cover the exact 40% Broken / 30% Heavily damaged / 25% Damaged / 5% Worn / 0% Pristine distribution, destruction of broken items, no pristine dungeon loot, single-roll semantics, and no durability increases.
+- Tactical durability tests verify armor wear and zero-durability mitigation removal, weapon/staff wear during use, and zero weapon/staff rating/effect contribution once broken.
+- Repair tests verify home-territory and out-of-combat restrictions, full restoration, correct owner wallet/AP debit, insufficient-funds behavior, and refusal to repair during any active combat.
+- Relevant existing suites include `tests/named-adventurers.test.cjs`, `tests/player-character-creation.test.cjs`, `tests/defensive-reactions.test.cjs`, `tests/world-autoresolve.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/rival-world-raid-integration.test.cjs`, plus focused equipment salvage/repair tests as needed.
+
+### 8. Anticipated implementation files
+
+- `items.js`: add weapon/staff durability defaults to existing catalogue instances; preserve Bronze as lowest F-rank material. Do not add Copper definitions or a Copper resource.
+- `engine.js`: Order-only F-rank Bronze starting loadout and no-free-refill guard; retain current chest offer-pool behavior; create/consume actual gear item instances for item offers; tactical localized-battle salvage; weapon/staff durability wear and broken-rating behavior; repair API and eligibility/cost checks; world-battle salvage at canonical battle settlement.
+- `world-raid-scheduler.js`: preserve and distribute world-autobattle casualty gear only to the winner; ensure draws transfer nothing; settle AI dungeon chest offers and battle salvage together at dungeon-assault completion without double-counting.
+- `rival-runner.js`: round-trip the existing offer pool if AI dungeon chest simulation requires it, and preserve canonical item/party inventory contents through current record synchronization.
+- Party/equipment UI files (likely `diplomacy-ui.js` and relevant party views): expose party-held equipment and repair controls only where existing ownership and visibility rules allow.
+- `ITEM_CATALOG.md`, `SYSTEMS.md`, `IMPLEMENTATION_LOG.md`, and `DESIGN_DECISIONS.md`: update after implementation; record lasting decisions only after implementation and user confirmation.
+
+### 9. AI dungeon-autobattle currency, objective-aware gear rewards, and loot recovery
+
+This section extends the existing chest, salvage, and party-inventory rules above. It does not replace the established chest mechanism or create a second source of generated equipment.
+
+#### 9.1 Currency grants from AI Demon Lord dungeon owners
+
+- When an AI Demon Lord's dungeon assault resolves as a strategic autobattle, the dungeon-owning Lord may grant currency to the invading party as part of the final post-battle reward/peaceful-departure decision.
+- The currency must come out of the dungeon owner's **actual current currency balances**. For rival Lords, use their canonical `resources.gold`, `resources.silver`, and `resources.copper` balances. For the player-owned dungeon, use the corresponding existing `s.inventory` balances. Do not mint currency, debit a different Lord, or allow a balance to go negative.
+- Credit the receiving party through its existing currency/reward wallet path; do not create a new currency type or parallel wallet. The grant must be an atomic debit/credit and must persist through save/load and rival-worker synchronization.
+- A party that is completely wiped has no recipient and receives no currency or equipment reward. A surviving or successfully retreating party may receive a currency grant if the owner's behavior chooses to make one.
+- This post-autobattle grant is separate from the existing chest result. It must not alter the existing chest odds (70% currency / 25% junk / 5% configured offer-pool item), and the same currency must never be credited once as a chest result and again as a Lord grant.
+- The AI reward decision must consider the Lord's current available stock and existing playstyle/personality. Any grant is bounded by the available balance and recorded so the same dungeon assault cannot pay twice.
+
+#### 9.2 Party objectives determine the bonus gear allotment
+
+- Use the raid party's actual assigned objective/behavior when resolving its reward. Do not infer a different objective or overwrite an explicit objective during reward settlement.
+- **XP-farming parties and loot-run parties receive a larger post-autobattle equipment allotment than dungeon-clearing parties.** These are deliberately distinct from parties whose primary objective is to clear/complete the dungeon. This is a relative priority; exact multipliers or item-count caps must be proposed as tunable defaults before gameplay implementation.
+- Apply objective weighting to the additional gear that the owner elects to release from actual available stock after the autobattle. It must not change the existing 70/25/5 chest-roll probabilities or fabricate items. The normal casualty-salvage path still transfers only real equipment worn by actual dead combatants.
+- The additional gear grant must draw from the dungeon owner's real existing equipment stock / configured offer-pool catalogue and consume that stock exactly once. Respect the dungeon owner's Alchemy capability when new stock is deliberately created or replenished. Do not treat the unused rival `resources.weapons` / `resources.armor` placeholder arrays as operational stock.
+- Objective-weighted grants, normal chest rewards, and battle salvage must be reported/settled as distinct sources in one idempotent final dungeon-assault settlement. Do not count one item in more than one source.
+
+#### 9.3 Owner personality and deliberate threat reduction
+
+- Reward decisions must use the dungeon owner's existing playstyle/personality rather than a generic unconditional generosity rule.
+- A **Trickster** or **Mastermind** may deliberately grant a larger-than-normal gear and/or currency reward as a deception or appeasement tactic. The purpose is to reduce the raiding party's perceived threat and perceived dungeon ranking so the party is less likely to treat the dungeon as a high-priority/high-danger target on a later visit.
+- Record that effect only in the raiding party's existing intelligence/perception of that dungeon. Do not reduce the dungeon's true rank, actual combat power, resident roster, defenses, or underlying threat. Do not create a duplicate intelligence dossier or a second threat system.
+- This is an AI option, not a guaranteed payout. The decision remains bounded by the Lord's actual stock and currency, the party's survival/ability to receive the reward, and the existing behavior/personality decision path. Exact generosity weights and perception reduction must be proposed as tunable values before implementation.
+
+#### 9.4 Retreat, wipe, and ownership return for unextracted gear
+
+- Treat all gear gained from a dungeon's chest/offer rewards, owner-stock reward grants, or defending-unit salvage as **source-attributed loot** until the receiving raid party successfully extracts it to its own territory.
+- Each such item must retain minimal provenance on the existing item/equipment record through party storage, equipping onto a member, combat, save/load, and rival-worker synchronization. Provenance must identify the original inventory owner and the source dungeon/operation; where relevant, retain the current carrier/member identity. Do not create a separate loot database.
+- A party that successfully retreats may extract only a **small, capped amount** of the source-attributed gear it has collected; depending on the retreat result/behavior, it may extract none. Gear not successfully carried out, gear left in the dungeon, and gear abandoned during retreat immediately returns to the original owner's canonical inventory when that battle/retreat settlement resolves. The cap and selection policy must be proposed as tunable defaults before implementation.
+- A party that is wiped receives **no dungeon gear reward**. All surviving source-attributed gear still carried by that party, including items previously looted from defending units or granted by the dungeon owner, returns to the corresponding original owner's canonical inventory as part of the same battle settlement. Broken/destroyed items do not return.
+- If an enemy carrier holding source-attributed loot is killed, return that carrier's surviving source-attributed items to their original owner's inventory at the completion of that localized battle. This applies even when other members of the raiding party survive. It must work in tactical combat and world-autoresolved combat.
+- If the raiders killed a player's defenders and took their equipment, then the player later kills the raider carrying that equipment or wipes the raiding party, every surviving item originating from the player's dungeon/defenders must be returned to the player's canonical inventory after that battle. Do not award the same item a second time as generic winner salvage.
+- Apply recovery before/alongside generic battle salvage with explicit source precedence: source-attributed items return to their original owner; otherwise, the existing winner-only salvage rule applies to actual equipment from dead members of the losing side. Preserve the existing world-autoresolve rule that a draw produces no generic salvage. A wiped raiding party keeps none of its acquired dungeon loot, but the winning defenders may still recover the raiders' own non-source-attributed equipment under the existing winner-salvage rule.
+- When a party reaches its own territory with extracted loot, that loot becomes its own stock and its original-source recovery tag is cleared. Until extraction is complete, a later battle can still return it to the original owner if the carrier dies or the party is wiped.
+- Apply the existing single loot-condition roll when the item is first acquired. Returning a surviving item to its source owner does not roll condition again or improve durability. A Broken result remains destroyed and is never recreated or returned.
+- These returns must be immediate at the relevant localized battle or world-operation settlement, idempotent, and consistent with the existing canonical inventory. There must be no duplicate instance left on a dead unit, raid party, owner inventory, or a second reward record.
+
+#### 9.5 Additional acceptance criteria
+
+- AI dungeon-autobattle currency grants debit the correct dungeon owner's real balance, credit the existing recipient wallet, never mint/overdraw, persist through load and rival-worker sync, and cannot be paid twice. A wiped party receives no payout.
+- Chest 70/25/5 probabilities, curated offer-pool weighting/count consumption, and existing currency/junk results remain unchanged while the separate post-autobattle Lord grant works.
+- For equivalent available stock and settlement conditions, XP-farming and loot-run objectives receive a greater bonus equipment allotment than dungeon-clearing objectives. Tests must also prove that the implementation never invents gear or duplicates an offered/stocked item.
+- Trickster/Mastermind behavior can choose a deliberately larger reward when appropriate, with the debit bounded by actual stock, and changes only the raiding party's perceived dungeon threat/rank in its existing intel record; true dungeon rank and combat strength remain unchanged.
+- Retreat tests cover a small capped extraction and a zero-extraction case, returning all unextracted/abandoned source-attributed gear to the correct original owner.
+- Carrier-death tests prove surviving source-attributed gear returns to the original inventory after the localized battle even when other raiders survive. Party-wipe tests prove all surviving source-attributed loot returns, no dungeon loot remains with the wiped party, and Broken items stay destroyed.
+- Cross-battle tests cover gear looted from player defenders, a later battle killing its carrier, and a later party wipe; in both cases the survived gear returns to the player's canonical inventory exactly once.
+- Tests cover gear sourced from rival Lord stock and multiple original owners, including save/load and rival-worker round trips. Generic winner salvage still applies only to non-source-attributed equipment; draws still grant no generic salvage.
+- The complete settlement must be idempotent across tactical battle completion, world-operation completion, and final dungeon-assault completion. No duplicate chest grant, objective bonus, casualty salvage, currency payment, or source-owner return is allowed.
+
+#### 9.6 Additional implementation areas
+
+- `engine.js`: carry source-owner provenance with item instances/equipped gear; return loot from dead carriers at localized tactical battle completion; integrate recipient/owner wallet transfers and ensure generic salvage does not duplicate source-attributed gear.
+- `world-raid-scheduler.js`: settle objective-aware stock rewards, AI owner currency grants, retreat/wipe extraction, carrier-death recovery, and final dungeon-autobattle payout exactly once.
+- `demon-lord-simulation.js`: connect existing Lord playstyle/personality decisions (especially Trickster/Mastermind) to bounded reward/appeasement choices without creating a parallel behavior system.
+- `rival-runner.js`: persist/hydrate the same existing offer-pool and any source-attributed item / currency changes through the canonical rival record and worker synchronization.
+- Existing party/operation data structures: retain explicit raid objective and behavior through the reward settlement; use an additive provenance field on existing item/party records rather than a second inventory database.
+- Focused regressions should be added alongside `tests/world-autoresolve.test.cjs`, `tests/world-raid-scheduler.test.cjs`, and `tests/rival-world-raid-integration.test.cjs`; add a dedicated dungeon reward/provenance suite if that is the clearest isolation.
+
+
+No gameplay files are changed by this specification entry. Implementation remains blocked pending explicit approval of the exact gameplay change set, including proposed wear bands/rates and repair pricing.
