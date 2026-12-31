@@ -1,6 +1,6 @@
 ## 2026-12-30 — Synchronize active combat Inspect level and skills (implementation and CI validation complete)
 
-**Status:** Reapplied on top of latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` in `fix/combat-inspect-level-skills-sync-20261230`; PR #69 remains open and unmerged. The earlier pre-rebase source/test commit `52c50618c0741ce42b9d66ef68036aa8f55c9bfc` passed 752/752 tests in workflow [#52868551739](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52868551739); post-rebase validation is pending.
+**Status:** Reapplied on top of latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` in `fix/combat-inspect-level-skills-sync-20261230`; PR #69 remains open and unmerged. The earlier pre-rebase source/test commit `52c50618c0741ce42b9d66ef68036aa8f55c9bfc` passed 752/752 tests in workflow [#52868551739](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52868551739); post-rebase validation is being rerun on the reopened PR head.
 **Baseline:** latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` (includes the merged mobile landscape map fit/scroll work).
 **Authorization:** User approved the exact active-combat snapshot synchronization, Inspect display fallback, regression coverage, and cache-key changes in this conversation.
 
