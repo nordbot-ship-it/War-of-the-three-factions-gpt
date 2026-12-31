@@ -2939,22 +2939,23 @@ PR #66 is not merged. The class stat-rank fix remains a separate follow-up PR.
 
 ## 2026-12-30 — Mobile landscape world-map fit and scroll
 
-**Status:** Reapplied onto the latest `main` in preparation for merge; current-head CI validation pending.
-**Current-main baseline:** `85afd853681888b1501aa7e0d6514dff67fd4807`.
-**Original PR head reviewed:** `6975a70b543b25626fee2e5e1924cc7b8c32f3fa`, based on `c283c306f733d7a39580c311f06f3027b5a81a5b` and 112 commits behind the current main snapshot at review time.
-**Authorization:** User approved the exact mobile landscape layout and touch-gesture scope in this conversation.
+**Status:** Merged to `main` through PR #67 on 2026-12-31. Merge commit: `13723d01d639da3a54d7d8454fa2a02ddc63f756`. Final PR head: `84323d638d609ae8d0cbdfd1bc0d818373297b41`.
+**Current-main baseline before merge:** `85afd853681888b1501aa7e0d6514dff67fd4807`.
+**Original PR head reviewed:** `6975a70b543b25626fee2e5e1924cc7b8c32f3fa`, based on `c283c306f733d7a39580c311f06f3027b5a81a5b` and 112 commits behind current main. The approved feature was reapplied onto the latest main before merge; the final PR was one commit ahead and zero behind.
+**Authorization:** User approved the exact mobile landscape layout and touch-gesture scope.
 
-### Reviewed and reapplied
-- Preserved current-main versions of all changed files and reapplied only the approved additions to `index.html`, the CI workflow, and focused regression coverage.
+### Implemented
 - `index.html`: fit the map within the short touch-first landscape viewport below the top navigation, retaining its aspect ratio; vertical touch gestures scroll the world screen, horizontal gestures pan the map, and mouse behavior is unchanged.
-- Added `tests/world-map-mobile-layout.test.cjs` to the current-main CI command.
+- Added `tests/world-map-mobile-layout.test.cjs` to the current-main CI command. All five mobile layout/gesture regressions passed.
 - Recorded the durable layout rule in `DESIGN_DECISIONS.md` and the requirements/acceptance criteria in `IMPLEMENTATION_SPEC.md`.
+- No `engine.js`, `dev.html`, world map data, or game-state files were changed.
 
-### Previous-head validation (not the refreshed branch)
-- GitHub Actions run [#52852615599](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52852615599) on the stale PR head completed its JavaScript syntax and embedded dungeon UI syntax steps successfully; its configured suite reported 725 passed / 727 total and two failures.
-- One failure was the Uncaring Slime Devour-selection regression, which is already corrected in current main through PR #65 and is absent from this refreshed source baseline.
-- The other was the known Aura Knight finisher assertion. It is not treated as a mobile-layout failure and must be assessed against the refreshed current-main run.
-- All five mobile layout/gesture regression tests passed on the old PR head. This does not replace validation of the refreshed branch.
+### Final validation
+- GitHub Actions run [#52869355628](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52869355628) on final PR head `84323d638d609ae8d0cbdfd1bc0d818373297b41`: JavaScript syntax check passed; embedded dungeon UI syntax check passed; **755/756 tests passed**.
+- All five mobile-specific regression tests passed: compact landscape map fit, navigation position, below-map controls, touch scrolling vs horizontal panning/tap selection, and preservation of portrait/desktop responsive rules.
+- The only failure was `Aura Knight's Revenge World is a standard single-target finisher that damages bosses`. The same assertion failed on current main before this PR in run [#52867100400](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52867100400), which also reported 750/751. This is a pre-existing mainline failure, not a mobile-layout regression.
+- The earlier stale PR head run [#52852615599](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52852615599) had an additional Uncaring Slime failure that is already fixed in current main; that test passed on the refreshed PR head.
 
-### Compatibility
-Presentation/input-layout only. No world data, gameplay state, save schema/version, migration, persistence, or save protocol changes.
+### Compatibility and merge
+- Presentation/input-layout only. No world data, gameplay state, save schema/version, migration, persistence, or save protocol changes.
+- PR #67 successfully merged to `main` using a merge commit, SHA `13723d01d639da3a54d7d8454fa2a02ddc63f756`.
