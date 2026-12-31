@@ -42,8 +42,15 @@ function addSlimeStack(state, id, {
   role = "melee",
   healthRatio = 1
 } = {}) {
-  const spawned = E.summonUnit(state, "slime", count, { x: 1, y: 1 }, true);
-  const unit = state.units.find(member => member.id === spawned.id);
+  const existing = state.units.find(member => !member.vassal && !member.vassalId && member.unitKey === "slime");
+  let unit;
+  if (existing) {
+    unit = structuredClone(existing);
+    state.units.push(unit);
+  } else {
+    const spawned = E.summonUnit(state, "slime", count, { x: 1, y: 1 }, true);
+    unit = state.units.find(member => member.id === spawned.id);
+  }
   unit.id = id;
   unit.stackRootId = id;
   unit.stackGroupId = id;
@@ -55,8 +62,9 @@ function addSlimeStack(state, id, {
   unit.unitMaxHp = 100;
   unit.maxHp = count * 100;
   unit.hp = Math.round(unit.maxHp * healthRatio);
-  unit.xp = 700;
-  unit.totalXP = 1100;
+  unit.xp = E.xpThresholdForLevel(level, "alliedStack");
+  unit.totalXP = unit.xp;
+  unit.xpProgressionType = "alliedStack";
   unit.baseXP = 50;
   unit.sp = 7;
   unit.statRanks = { Power: "C", Magic: "B", Knowledge: "D" };
@@ -353,8 +361,9 @@ test("NPC promotion splits one creature, keeps the stack's proportional HP and p
   stack.damage = 30;
   stack.speed = 45;
   stack.range = 2;
-  stack.xp = 4500;
-  stack.totalXP = 6100;
+  const sourceXP = E.xpThresholdForLevel(12, "alliedStack");
+  stack.xp = sourceXP;
+  stack.totalXP = sourceXP;
   const originalEquipment = structuredClone(stack.equipment);
   const originalSkills = [...stack.skills];
   const vassal = E.completeVassalRecruitment(state, stack.id, {
@@ -370,8 +379,9 @@ test("NPC promotion splits one creature, keeps the stack's proportional HP and p
   assert.equal(vassal.rank, "C");
   assert.equal(vassal.overallRank, "C");
   assert.equal(vassal.level, 12);
-  assert.equal(vassal.xp, 4500);
-  assert.equal(vassal.totalXP, 6100);
+  assert.equal(vassal.xp, sourceXP);
+  assert.equal(vassal.xpProgressionType, "alliedStack");
+  assert.equal(vassal.totalXP, sourceXP);
   assert.equal(vassal.sp, 7);
   assert.deepEqual(vassal.statRanks, stack.statRanks);
   assert.deepEqual(vassal.statInvestment, stack.statInvestment);
@@ -391,7 +401,8 @@ test("NPC promotion splits one creature, keeps the stack's proportional HP and p
   const proxy = loaded.units.find(item => item.vassalId === vassal.id);
   assert.equal(savedVassal.method, "rival_recruitment");
   assert.equal(savedVassal.level, 12);
-  assert.equal(savedVassal.xp, 4500);
+  assert.equal(savedVassal.xp, sourceXP);
+  assert.equal(savedVassal.xpProgressionType, "alliedStack");
   assert.equal(savedVassal.veterancyRecord.stars, 2);
   assert.equal(proxy.veterancyRecord.stars, 2);
   assert.deepEqual(savedVassal.statInvestment, { Power: 4, Magic: 2 });
