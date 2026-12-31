@@ -1,3 +1,32 @@
+## 2026-12-30 — Rebalance class starting stat ranks (clarified distribution)
+
+**Status:** Implementation and original source/test validation complete; latest-main integration/CI validation pending. PR [#73](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/73) remains open and unmerged.
+**Baseline:** `main` at `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`; the branch is 0 commits behind.
+**Source commit:** `204fea054464407e8d7672b18e53853bcc156901`.
+**Regression-test commit:** `2ab0dc91dfaf6cac76d1c5ea9fa24093fc257342`.
+**User clarification:** The first pass incorrectly gave every E–A class one stat +1 and one at class rank. That distribution is superseded. The clarified target is approximately 80% with two stats at class rank, 10% with one identity stat at +1 and a second at class rank, and 10% with three stats at class rank. Runtime overall rank is the second-highest stat, so the specialist pattern must keep its second identity stat at class rank.
+
+### Implemented
+
+- Updated all 174 E–A starting-stat profiles to an exact 140 / 17 / 17 distribution: 140 two-at-rank profiles (80.5%), 17 specialist one-above/one-at profiles (9.8%), and 17 three-at-rank profiles (9.8%).
+- Chose the 17 specialist and 17 three-stat profiles from distinctive class themes and the existing individualized stat-investment priority order. Every remaining stat is below the declared class rank, and no stat exceeds +1.
+- Preserved all 271 canonical class identities and ranks, the class-specific investment priorities, and the story-only Weakest Hunter F/F/F/F/F baseline. Upper tiers retain exactly S=2, S+=3, SS=4, SSR=5 S-ranked stats.
+- Retained the narrow `skill-system.js` loader-precedence fix so stale nested catalogue metadata cannot overwrite the authored profile's starting stats or investment priorities.
+- Updated `tests/class-skill-design.test.cjs` to check every runtime class profile, the 140 / 17 / 17 E–A split, exact identity-stat placement, upper-tier S counts, and the story-only exception.
+- Updated `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` with the clarified distribution and the second-highest-stat constraint.
+
+### Compatibility and implementation boundary
+
+- No class IDs/ranks, Active/Passive/Ultimate pools, investment priorities, weapons, playstyles, XP, Veterancy, earned stat progression, specialization rules, or combat formulas changed.
+- No save schema/version, serialization, IndexedDB, cloud-save protocol, or migration changes.
+
+### Validation
+
+- Static audit: all 174 E–A profiles match their assigned bucket, with exactly 140 / 17 / 17 profiles. The 240 base-profile assignment rows and 31 additive S-rank classes together remain covered by the 272-profile runtime regression test.
+- Original corrected-source GitHub Actions run [#52884694221](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52884694221) passed **761/761 tests, 0 failures** before the latest-main refresh. A fresh full run against the refreshed branch is required before merge. Both JavaScript syntax checks passed, including the embedded Dungeon UI syntax check. The updated class-profile regression passed as subtest 25.
+- Earlier attempts encountered unrelated non-deterministic combat-AI failures. The Aura Knight finisher assertion also fails on pre-change `main` in runs [#52867100400](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52867100400) and [#52871311470](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52871311470); the original corrected-source run completed cleanly.
+
+
 ## 2026-12-30 — Synchronize active combat Inspect level and skills (implementation and CI validation complete)
 
 **Status:** Implemented and merged to `main` through PR #69 on 2026-12-31. Merge commit: `a4cae5f206907087b2091170fc6291e4e57d23c2`. Final PR head: `5b2e6c69ec7443fb7740f558883d543fa455bbbf`. PR #70 was closed as an unmerged duplicate.
