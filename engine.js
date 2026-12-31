@@ -4942,6 +4942,7 @@ function blockRatingFor(unit,category="melee") {
     const hasHumanoidVassal=(s.vassals||[]).some(vassal=>rivalVassalCandidateIsAlive(vassal)&&
       (vassal.isHumanoid===true&&vassal.canUseWeapons===true||vassalCanPassAsHuman(vassal)));
     const failedCandidateIds=new Set(),rolls=[],recruited=[];
+    const hasInitialHumanoidCandidate=candidates.some(candidate=>candidate.qualifiesAsInfiltrator&&candidate.isAvailable());
     const chance=rivalVassalRecruitmentChance(race);
     const seed=options.seed??s.meta?.seed??1;
     const checkTurn=Math.max(1,Math.floor(Number(options.globalTurn)||Number(s.meta?.turn)||1));
@@ -4955,6 +4956,10 @@ function blockRatingFor(unit,category="melee") {
       if(!hasInfiltratorHumanoid&&humanoidCandidates.length){
         candidate=humanoidCandidates[0];
       }else{
+        // If a humanoid was available when this cycle began but every eligible
+        // humanoid roll failed, do not let a non-humanoid become the first Vassal.
+        // The humanoid remains eligible for a fresh roll at the next 18-day check.
+        if(!hasInfiltratorHumanoid&&hasInitialHumanoidCandidate)break;
         if(!hasInfiltratorHumanoid&&slotsRemaining<1)break;
         const generalCandidates=hasInfiltratorHumanoid?available:available.filter(item=>!item.qualifiesAsInfiltrator);
         candidate=generalCandidates[0]||null;
