@@ -3302,4 +3302,13 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 - Updated IMPLEMENTATION_SPEC.md to require denomination-aware recipe metadata, Silver/Copper AP recipe support, matching wallet credit, and rival AI selection/execution, while preserving both existing Gold recipe amounts and AP costs.
 - Silver and Copper output quantities/AP prices are still unconfirmed; they must be presented as explicit balance values in the implementation proposal and approved before code changes. Currency crafting remains separate from post-autobattle currency grants, which debit actual held stock.
 - No gameplay files or tests changed.
+## 2026-12-31 — Final tactical/AI reward integration-point audit
+
+- Confirmed `startOrderExplorationRaid` invokes `startCombat` with `orderRaid: true` and preserves the selected objective (`grinding`, `looting`, `dungeon_clear`, etc.) in `partyState`; this provides a narrow and reliable tactical player-dungeon raid gate.
+- Confirmed `finishCombat` calls `syncPersistentRaidOutcome` after outcome recording and before final party reactivation. Tactical player-dungeon salvage/provenance settlement must run before that sync, because the sync can remove dead Adventurers and destroy wiped party records.
+- Confirmed current `rollDungeonChestLoot` already consumes actual owner currency balances for currency outcomes and decrements the selected `inventory.offerPool` entry for item outcomes while retaining the existing 70/25/5 odds and weighting. Rival record sync currently persists `inventoryItems` and all three coin balances, but not `offerPool`.
+- Confirmed rival Demon Lord records persist `playstyle.id` (including `trickster` and `mastermind`) and current dungeon-autobattle processing saves a pending battle outcome before resolving the operation after the existing multi-day assault commitment. AI chest, salvage, bonus gear, currency gifts, and perception updates therefore belong to the final idempotent operation settlement, not an early duplicate battle branch.
+- Confirmed `world-raid-scheduler.js` mission selection distinguishes `grinding`, `looting`, and `dungeon_clear`; party target scoring currently uses the site's true rank and can be extended to consult only the attacking party's own optional `dungeonIntelligence[siteId]` perception record for deception effects.
+- The player's Adventurer Registry in `dev.html` is the existing own-party management surface; Known Parties in `diplomacy-ui.js` is a separate intelligence/presentation view and is not the gear UI target.
+- No gameplay files or tests changed. This source audit informs the exact implementation proposal for review/approval.
 
