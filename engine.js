@@ -5337,7 +5337,7 @@ function blockRatingFor(unit,category="melee") {
     if(isEnemy&&!isCapturedVassalTarget(s,target)&&!(rivalRecruitment&&isPrisoner))throw new Error("An enemy must be captured before vassalization.");
     if(isFriendly&&target.status!=="active")throw new Error("Only an active allied unit can become a vassal.");
     const race=String(s.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_"),status=rivalRecruitment?{allowed:true,method:"rival_recruitment"}:vassalRecruitmentStatus(s,target),method=status.method||"recruitment";
-    if(race==="dwarf"&&options.dwarvenCeremonyComplete!==true)throw new Error("A Dwarf Demon Lord must win the existing Drinking Bout.");
+    if(!rivalRecruitment&&race==="dwarf"&&options.dwarvenCeremonyComplete!==true)throw new Error("A Dwarf Demon Lord must win the existing Drinking Bout.");
     if(["oni_submission","slime_absorption","beast_sympathy","dragon_domination","fallen_angel_convert"].includes(method)){
       const challenge=s.vassalChallenge;
       if(options.challengeComplete!==true||challenge?.status!=="won"||challenge.targetId!==targetId||challenge.method!==method)throw new Error("Complete the matching vassalization minigame first.");
