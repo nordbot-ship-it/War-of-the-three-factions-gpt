@@ -25,8 +25,11 @@ function makeWorkerRuntime() {
       if (scripts.some(path => path.startsWith("character-names.js"))) {
         sandbox.GameCharacterNameDataReady = Promise.resolve();
       }
+      if (scripts.some(path => path.startsWith("breeding-system.js"))) {
+        sandbox.GameBreedingSystem = { name: "stub-breeding-rules" };
+      }
       if (scripts.some(path => path.startsWith("engine.js"))) {
-        sandbox.GameEngine = { name: "stub-engine" };
+        sandbox.GameEngine = { name: "stub-engine", breedingRules: sandbox.GameBreedingSystem };
       }
       if (scripts.some(path => path.startsWith("demon-lord-simulation.js"))) {
         sandbox.DemonLordSimulation = { recordKey: (databaseId, lordId) => databaseId + ":" + lordId };
@@ -80,6 +83,10 @@ test("Worker restores chunked runtime items before importing items.js and waits 
     "items.js must see the fully reassembled registered-item value at import time");
   assert.ok(runtime.imports.findIndex(path => path.startsWith("items.js")) <
     runtime.imports.findIndex(path => path.startsWith("class-skill-profiles.js")));
+  const breedingImportIndex = runtime.imports.findIndex(path => path.startsWith("breeding-system.js"));
+  const engineImportIndex = runtime.imports.findIndex(path => path.startsWith("engine.js"));
+  assert.ok(breedingImportIndex >= 0 && breedingImportIndex < engineImportIndex,
+    "the Worker must load breeding rules before engine.js so GameEngine exposes breedingRules");
   assert.ok(runtime.messages.some(message => message.type === "request-context"));
   assert.equal(runtime.messages.some(message => message.status?.stage === "simulation-starting"), false);
 
@@ -107,6 +114,8 @@ test("Worker restores chunked runtime items before importing items.js and waits 
   await new Promise(resolve => setTimeout(resolve, 0));
 
   assert.ok(runtime.simulationOptions, "the Worker should start after the final transfer marker");
+  assert.equal(runtime.simulationOptions.engine.breedingRules.name, "stub-breeding-rules",
+    "the rival simulation must receive an engine with breeding rules loaded");
   assert.equal(runtime.simulationOptions.index.databaseId, "runtime-db");
   assert.equal(Object.hasOwn(runtime.simulationOptions.index, "territoryToDemonLordId"), false);
   assert.deepEqual(runtime.simulationOptions.intelligenceTargets, payload.intelligenceTargets);
