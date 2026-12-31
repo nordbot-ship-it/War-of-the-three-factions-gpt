@@ -937,11 +937,3 @@ Training resolves once at the daily boundary (three 8-hour global turns). Both m
 A character does not passively recover for a day in which they were deployed on a world raid/expedition or participated in a world autoresolve. The player's entire owned roster receives no passive HP recovery on a daily boundary while an active tactical battle is taking place in the Combat screen. This same-day lockout also applies after a tactical battle started and finished within that day. Recovery requires an existing finite HP and max-HP record; it never invents missing health values or a parallel health database.
 
 Training pairs, per-member deployment-day markers and battle-day markers are additive fields in existing state/character records. No save-format/schema version, IndexedDB version, cloud-save protocol or destructive migration is introduced.
-
-### Equipment crafting, durability, and rival stock
-
-- Equipment and item acquisition is governed by the Demon Lord's **Alchemy** rank. Creation remains the existing creature-summoning rank and does not unlock higher-ranked equipment.
-- Standard weapons and staffs have fixed-point durability. Rank maximums are F 1,000; E 1,150; D 1,350; C 1,650; B 2,000; A 2,500; S 3,250. Normal weapon-use actions consume one durability point from each item used; a parry/block consumes 15 durability from each defensive item actually used. Broken weapons/staffs contribute no rating or staff effect. Armor durability behavior remains separate and unchanged.
-- Currency recipes are defined once in `items.js`; catalogue entries derive their denomination, output, description, and AP cost from that recipe table. The base crafting rate is 1 Gold, 100 Silver, or 100,000 Copper for 350 AP.
-- Rival Demon Lords craft catalogue weapons, staffs, and armor with their own strategic AP and Alchemy limit. Created items are equipped on a suitable Demon Lord, troop, or Vassal when they improve the loadout; otherwise the exact item instance is retained in the rival's canonical inventory stock. That stock is persisted separately from the chest offer pool.
-- Loot-condition rules, casualty salvage, assault rewards, Demon Lord equipment inheritance, tactical provenance/retreat recovery, and Copper-only repairs are specified in the PR #82 implementation specification. Save additions remain additive; save format version 2 is unchanged.

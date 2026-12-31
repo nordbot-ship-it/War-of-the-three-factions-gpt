@@ -69,11 +69,3 @@ Add the definition to the `items` object in `items.js` with a unique stable `id`
 ## Rank data
 
 Rank multipliers and the material roster are exported on `GameItemCatalog`. Equipment AP prices and ratings are catalogue data; balancing can be revised by editing the records without changing the catalogue API.
-
-## Currency recipes and equipment durability
-
-Currency recipes have one source of truth in the `recipes` table in `items.js`; currency catalogue presentation fields are derived from those entries. The base recipes create 1 Gold, 100 Silver, or 100,000 Copper for 350 AP. Bulk equivalents use 70,000 AP for 200 Gold, 20,000 Silver, or 20,000,000 Copper.
-
-New weapon and staff instances receive rank-based maximum durability: F 1,000; E 1,150; D 1,350; C 1,650; B 2,000; A 2,500; S 3,250. Existing armor durability remains defined by each armor catalogue entry and its established initialization formula.
-
-Alchemy is the rank ceiling for item and equipment crafting. Creation remains the rank ceiling for creature summoning.
