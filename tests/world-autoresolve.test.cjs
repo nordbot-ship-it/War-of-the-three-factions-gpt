@@ -16,6 +16,7 @@ window.GameSkillCatalogue = window.GameSkillSystem.build(classSource);
 
 require("../data/monster_catalogue.js");
 require("../data/race_monster_catalogue.js");
+require("../data/demon_lord_race_skills.js");
 require("../skill-system.js");
 require("../engine.js");
 const E = window.GameEngine;
@@ -976,7 +977,7 @@ test("default world dungeon guards use Human base damage and preferred weapons",
     "the weapon is not counted a second time as generic equipment");
 });
 
-test("world Demon Lord attack power requires an unlocked offensive skill", () => {
+test("world autobattler preserves the composite power formula and applies a basic-attack floor", () => {
   const game = createWorldState();
   const lord = {
     id: "player", name: "Demon Lord", isDemonLord: true,
@@ -993,10 +994,20 @@ test("world Demon Lord attack power requires an unlocked offensive skill", () =>
     targetSite: { id: "target", tileId: "target", name: "Target", rank: "E" },
     targetKind: "party", mission: "dungeon_clear", random: () => 0.5
   });
-  assert.equal(noSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0].effectiveAttackPower, 0,
-    "the Demon Lord receives no free basic attack in strategic combat");
+  const noSkillBreakdown = noSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0];
+  assert.ok(noSkillBreakdown.basicAttackFloor > 0,
+    "an E-rank Demon Lord with no unlocked offensive race skills still contributes its base-damage attack floor");
+  assert.ok(noSkillBreakdown.effectiveAttackPower >= noSkillBreakdown.basicAttackFloor,
+    "the composite attack contribution never falls below the Basic Attack floor");
+  assert.ok(noSkillBreakdown.levelMultiplier >= 1 && noSkillBreakdown.rankMultiplier >= 1,
+    "the existing character level and overall-rank multipliers remain in the composite model");
 
-  lord.activeSkills = [{ id: "lord-spell", kind: "active", actionType: "spell", baseDamage: 40, range: 4 }];
+  lord.level = 3;
+  lord.race = "human";
+  lord.demonLordRace = "human";
+  lord.raceChosen = true;
+  lord.stats.Body = "D";
+  lord.stats.Magic = "D";
   lord.equipment = { staff: { kind: "staff", weaponType: "Staff", rank: "F", rating: 1000 } };
   const withSkill = E.resolveWorldRaidBattle(game.state, {
     operation: { id: "lord-unlocked-spell", mission: "dungeon_clear" },
@@ -1005,8 +1016,13 @@ test("world Demon Lord attack power requires an unlocked offensive skill", () =>
     targetSite: { id: "target-2", tileId: "target-2", name: "Target", rank: "E" },
     targetKind: "party", mission: "dungeon_clear", random: () => 0.5
   });
-  assert.ok(withSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0].effectiveAttackPower > 40,
-    "an unlocked spell uses Magic scaling and the staff bonus");
+  const withSkillBreakdown = withSkill.battleReport.powerBreakdown.attacker.unitBreakdown[0];
+  assert.ok(withSkillBreakdown.effectiveAttackPower > noSkillBreakdown.effectiveAttackPower,
+    "rank-unlocked race skills can exceed the basic-attack floor");
+  assert.ok(withSkillBreakdown.basicAttackFloor > 0,
+    "the Basic Attack floor remains present even when stronger race skills are unlocked");
+  assert.ok(withSkillBreakdown.effectiveAttackPower > 40,
+    "unlocked high-power Demon Lord race skills contribute through the existing Magic/staff calculation");
 });
 
 test("world raid power calculation uses each rival combatant's own stat and equipment profile", () => {
