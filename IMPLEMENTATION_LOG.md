@@ -3272,3 +3272,18 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 
 - GitHub Actions run [#52929994671](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52929994671) on gameplay/test head `8bf531cb23724c760215eb23b5b14a3165dc5280`: **success**; JavaScript syntax and dungeon UI syntax passed; full suite **798 passed / 798 total, 0 failed, 0 skipped** (67.63 seconds).
 - The subsequent Implementation Log update is documentation-only; no gameplay or test files changed after the validated head.
+
+## 2026-12-31 — Order equipment economy specification expanded for AI dungeon rewards and provenance
+
+**Status:** Specification-only update on `docs/order-equipment-economy-current-main-20261231`, based on current `main` at `6dee0d00b26db41727513777c8feeb8a7cbdca66`. No gameplay or test files changed.
+
+- Carried the previously clarified Order starting-equipment, existing chest/offer-pool, battle-salvage, condition, durability, Alchemy, and repair requirements onto a fresh branch based on current `main`; the earlier documentation branch was 38 commits behind and was not reused as the base.
+- Added AI Demon Lord post-autobattle currency grants debited from the dungeon owner's real existing balances, with the party paid through its existing wallet and no currency creation or duplicate settlement.
+- Added objective-aware bonus equipment allocation: XP-farming and loot-run parties receive more than dungeon-clearing parties, using only the owner's actual available equipment stock and without altering the existing chest 70% currency / 25% junk / 5% offer-pool item odds.
+- Added Trickster/Mastermind appeasement behavior: they may grant larger gear/currency rewards to lower the party's perceived dungeon threat/rank, while the dungeon's true rank and combat strength remain unchanged.
+- Added source-owner provenance and recovery rules for dungeon loot: carrier death, abandoned loot, retreat, and party wipe return surviving source-attributed items to their original owner's canonical inventory; a wiped party retains no dungeon loot; condition is rolled only once.
+- Added focused acceptance criteria for owner-wallet debits, objective comparisons, personality-driven rewards, retreat/wipe outcomes, carrier death, multi-owner recovery, idempotency, and rival-worker/save-load persistence.
+- Updated only `IMPLEMENTATION_SPEC.md` and this log. No `DESIGN_DECISIONS.md` or `SYSTEMS.md` change was made because these requirements are not yet implemented/validated as lasting shipped behavior.
+
+**Implementation gate:** Gameplay edits remain blocked until the exact file-level implementation plan, tunable durability bands/wear rates, repair pricing, objective reward weights, retreat extraction cap, and AI reward/perception weights are presented and explicitly approved by the user.
+
