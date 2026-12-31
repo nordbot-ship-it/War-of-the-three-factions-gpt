@@ -3294,5 +3294,12 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 - Corrected the currency model: Gold, Silver, and Copper are the three existing coin denominations. Lords can craft each denomination for AP through the established currency-crafting system. Autobattle payouts debit actual held balances; coin crafting is a separate AP-paid operation, not a free reward-settlement mint.
 - Clarified that Bronze remains the lowest-grade F-rank **weapon material**. Copper is a coin denomination, not a new weapon material, equipment item, or starter material.
 - Updated the tactical-only recovery acceptance criteria and implementation file responsibilities. No gameplay files or tests changed.
+## 2026-12-31 — Three-denomination currency crafting source audit
 
+- Audited current-main items.js, engine.js, and rival AI action selection after the user's clarification that Lords can craft Gold, Silver, and Copper for AP.
+- Confirmed that the currency state and denomination conversion helpers support Gold, Silver, and Copper, but current-main AP-crafting definitions include only gold_bundle (100 Gold / 25 AP) and gold_bundle_200 (200 Gold / 35 AP).
+- Confirmed the current core craftItem credits s.inventory.gold for all kind: currency recipes, and rival AI resource-acquisition selection considers only Gold. Silver and Copper denomination-specific AP crafting therefore require an implementation extension rather than a documentation-only assumption.
+- Updated IMPLEMENTATION_SPEC.md to require denomination-aware recipe metadata, Silver/Copper AP recipe support, matching wallet credit, and rival AI selection/execution, while preserving both existing Gold recipe amounts and AP costs.
+- Silver and Copper output quantities/AP prices are still unconfirmed; they must be presented as explicit balance values in the implementation proposal and approved before code changes. Currency crafting remains separate from post-autobattle currency grants, which debit actual held stock.
+- No gameplay files or tests changed.
 
