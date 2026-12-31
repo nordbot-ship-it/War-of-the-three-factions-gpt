@@ -360,6 +360,9 @@
     const recruitmentSuppressedTurns=recruitmentLockStart>0&&recruitmentLockEnd>=recruitmentLockStart
       ?Math.max(0,Math.min(recruitmentCycleEndTurn,recruitmentLockEnd)-Math.max(recruitmentGlobalTurn,recruitmentLockStart)+1):0;
     const recruitmentAvailableTurns=Math.max(0,SIMULATED_TURNS_PER_COHORT_CYCLE-recruitmentSuppressedTurns);
+    // This cycle handles one persistent Lord only. A successful recruitment below
+    // exhausts this Lord's personal AP budget; other Lords in the same batch are
+    // processed independently by processDueCohorts and retain their own AP.
     const vassalRecruitment=typeof options.processVassalRecruitment==="function"
       ?await options.processVassalRecruitment(lord,{day,globalTurn:recruitmentGlobalTurn,cycleStartTurn:recruitmentGlobalTurn,
         cycleEndTurn:recruitmentCycleEndTurn,maximumAP:recruitmentMaximumAP,availableTurns:recruitmentAvailableTurns})
@@ -368,7 +371,7 @@
     if(recruitedVassalCount>0){
       const apSpent=recruitmentMaximumAP*recruitmentAvailableTurns;
       const recruitmentHistory=[{id:"vassal_recruitment",apCost:apSpent,
-        result:recruitedVassalCount+" Vassal(s) were recruited; the Demon Lord committed the full cohort AP budget to recruitment and took no other strategic actions."}];
+        result:recruitedVassalCount+" Vassal(s) were recruited; this Demon Lord committed their own full nine-turn AP budget to recruitment. Other Lords in the same cohort batch keep their own AP and continue processing."}];
       lord.ap=lord.ap&&typeof lord.ap==="object"?lord.ap:{};
       lord.ap.maxPerTurn=recruitmentMaximumAP;
       lord.ap.simulationBudgetPerCycle=recruitmentMaximumAP*SIMULATED_TURNS_PER_COHORT_CYCLE;
