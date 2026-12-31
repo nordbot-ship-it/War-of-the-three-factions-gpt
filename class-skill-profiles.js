@@ -1701,12 +1701,12 @@
       "Armour-Breaking World",
       "Berserker's Last Stand",
       "Dragonfall Cleave",
-      "Black Swordsman's Judgement"
+      "Black Blade Judgement"
     ]
   },
   "barren_fang": {
     "a": [
-      "Barren Fang Draw",
+      "Twin Fang Draw",
       "Silencing Crosscut",
       "Spellbreaker Lunge",
       "Fang's Double Strike",
@@ -1715,7 +1715,7 @@
       "Stunning Reversal",
       "Twin Fang Flurry",
       "Skillbreaker Slash",
-      "Barren Execution"
+      "Twin Fang Execution"
     ],
     "p": [
       "Twin-Sword Rhythm",
@@ -1727,7 +1727,7 @@
       "Stamina Discipline",
       "Evasive Footwork",
       "Target Interrupt Sense",
-      "Barren Resolve"
+      "Twin Fang Resolve"
     ],
     "u": [
       "Twin Fang Tempest",
@@ -1829,7 +1829,7 @@
       "Bastion Discipline"
     ],
     "u": [
-      "Heaven's Bastion",
+      "Celestial Refuge",
       "Sanctuary of Ten Thousand",
       "Aegis of the Heavens",
       "Celestial Shelter",
@@ -1949,7 +1949,7 @@
       "Cleave"
     ],
     "p": [
-      "Sword God Rhythm",
+      "Blade Rhythm",
       "Consecutive Edge",
       "Target Focus",
       "Dual Longsword Mastery",
@@ -1964,8 +1964,8 @@
       "Sword Rain: Heavenfall",
       "Blade Cyclone: Godstorm",
       "World of the Burning Edge",
-      "Sword God's Judgment",
-      "Cleave of the Sword God"
+      "Judgment of the Blade",
+      "Heaven-Cleaving Finish"
     ]
   },
   "menace": {
@@ -1995,7 +1995,7 @@
     ],
     "u": [
       "Final Revolver",
-      "Menace's Barrage",
+      "Overwhelming Barrage",
       "Deadly Crossfire",
       "Hatchet Execution",
       "World of the Last Shot"
@@ -2090,14 +2090,14 @@
       "Vulnerability Reading",
       "Venom Efficiency",
       "Free Revival",
-      "Tang Sect Discipline"
+      "Inner Path Discipline"
     ],
     "u": [
       "Frozen Time",
       "Blue Grass Domain",
       "Poisoned Thousand Webs",
       "Heaven-Shaking Hammer",
-      "World of Tang Sect"
+      "World of the Inner Sect"
     ]
   },
   "arbiter_of_the_covenant": {
@@ -2146,7 +2146,7 @@
       "Tail-Sweep Counter",
       "Wyrmplate Advance",
       "Ancient Guard",
-      "Dragon Bastion"
+      "Scale Bastion"
     ],
     "p": [
       "Dragonhide Conditioning",
@@ -2245,7 +2245,7 @@
       "Glass Bastion",
       "Reflective Challenge",
       "Shattered Counter",
-      "Mirror Fortress"
+      "Reflective Bastion"
     ],
     "p": [
       "Reflective Guard",
@@ -2425,7 +2425,7 @@
       "Eclipse Resolve"
     ],
     "u": [
-      "Eclipse Reaver's End",
+      "Dusk-Ending Reave",
       "Duskfall Tempest",
       "Night-Sundered Edge",
       "The Vanishing Cut",
@@ -2641,7 +2641,7 @@
       "Nova Pulse",
       "Falling Constellation",
       "Astral Detonation",
-      "Starcaller Nova"
+      "Astral Nova"
     ],
     "p": [
       "Celestial Calculation",
@@ -2653,7 +2653,7 @@
       "Arcane Efficiency",
       "Starlight Attunement",
       "Casting Rhythm",
-      "Starcaller Resolve"
+      "Stellar Resolve"
     ],
     "u": [
       "Meteor Sovereignty",
@@ -3016,7 +3016,7 @@
       "Concealment Sense",
       "Mental Discipline",
       "Control Efficiency",
-      "Dreamweaver's Composure"
+      "Dreambound Composure"
     ],
     "u": [
       "Nightmare Procession",
@@ -3049,7 +3049,7 @@
       "Mark Discipline",
       "Status Duration",
       "Command Presence",
-      "Hex Marshal's Resolve"
+      "Hexbound Resolve"
     ],
     "u": [
       "Hex of the Forsaken",
@@ -3445,7 +3445,7 @@
       "Debuff Efficiency",
       "Battlefield Reading",
       "Control Focus",
-      "Thread Sovereign Resolve"
+      "Threadbound Resolve"
     ],
     "u": [
       "Threads of Eternity",
@@ -4789,10 +4789,10 @@
   profiles["arbiter_of_the_covenant"].statRanks = {"Knowledge":"S","Magic":"S","Mana":"S","Body":"S","Power":"S"};
   profiles["arbiter_of_the_covenant"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
   Object.assign(profiles["black_swordsman"],{className:"Black Swordsman",category:"Physical Fighter",focus:"greatsword specialist; heavy cleaves, armor breaks and punishing close-range pressure",prohibited:"No healing, spellcasting or ranged weapon kit",ultimate:"Black Blade Cataclysm: a devastating greatsword assault with existing Rended and Stunned effects",personality:"brave / proud / protective / relentless"});
-  Object.assign(profiles["dragon_bastion"],{className:"Dragon Bastion",category:"Tank",focus:"dragon-scale frontline defender; shield pressure, interception and heavy counters",prohibited:"No healing or ranged caster kit",ultimate:"Citadel of Scales: a powerful defensive ultimate that fortifies allies and punishes attackers",personality:"proud / steadfast / protective"});
+  Object.assign(profiles["dragon_bastion"],{className:"Scale Bastion",category:"Tank",focus:"dragon-scale frontline defender; shield pressure, interception and heavy counters",prohibited:"No healing or ranged caster kit",ultimate:"Citadel of Scales: a powerful defensive ultimate that fortifies allies and punishes attackers",personality:"proud / steadfast / protective"});
   Object.assign(profiles["valkyrie_marshal"],{className:"Valkyrie Marshal",category:"Tank",focus:"mobile guardian; spear-and-shield interception, rescue and rallying charges",prohibited:"No healer spell pool or assassin kit",ultimate:"Wings of the Battlefield: a party-protection and rallying assault",personality:"brave / loyal / compassionate"});
   Object.assign(profiles["titan_warden"],{className:"Titan Warden",category:"Tank",focus:"heavy restraint defender; anchors the frontline and punishes enemies that approach",prohibited:"No healing or mage artillery",ultimate:"Titan's Bulwark: an overwhelming guard and counterattack",personality:"calm / stubborn / disciplined"});
-  Object.assign(profiles["mirror_fortress"],{className:"Mirror Fortress",category:"Tank",focus:"reflective shield specialist; wards, intercepts and precise defensive counters",prohibited:"No healing or dedicated offensive mage skills",ultimate:"Hall of Reflections: a party-wide defensive shield and counter",personality:"cautious / calculating / patient"});
+  Object.assign(profiles["mirror_fortress"],{className:"Reflective Bastion",category:"Tank",focus:"reflective shield specialist; wards, intercepts and precise defensive counters",prohibited:"No healing or dedicated offensive mage skills",ultimate:"Hall of Reflections: a party-wide defensive shield and counter",personality:"cautious / calculating / patient"});
   Object.assign(profiles["sacred_oath_sovereign"],{className:"Sacred Oath Sovereign",category:"Tank",focus:"vow-bound protector; shield discipline, ally protection and radiant challenge",prohibited:"No generic mage artillery or assassin techniques",ultimate:"Oath of the Last Guardian: protect allies and punish attackers",personality:"loyal / honourable / protective"});
   Object.assign(profiles["oni_breaker"],{className:"Oni Breaker",category:"Physical Fighter",focus:"brutal unarmed fighter; bone-rattling strikes, stuns and guard-crushing combinations",prohibited:"No spellcasting, ranged weapons or healing",ultimate:"Demon King's Fist: an overwhelming physical combination",personality:"bloodthirsty / bold / competitive"});
   Object.assign(profiles["crimson_flash"],{className:"Crimson Flash",category:"Physical Fighter",focus:"high-speed swordsman; fast cuts, precise counters and relentless pursuit",prohibited:"No healing or dedicated ranged weapon kit",ultimate:"Crimson Flash: Final Light: a rapid sequence of high-damage sword strikes",personality:"graceful / proud / aggressive"});
@@ -4819,7 +4819,7 @@
   Object.assign(profiles["dreamweaver"],{className:"Dreamweaver",category:"Support",focus:"illusion controller; Blinded, Disoriented and misdirection through existing status effects",prohibited:"No healing or direct weapon damage focus",ultimate:"Nightmare Procession: inflict widespread existing control effects",personality:"cunning / curious / subtle"});
   Object.assign(profiles["hex_marshal"],{className:"Hex Marshal",category:"Support",focus:"curse specialist; linked weaknesses, suppression and persistent debuffs",prohibited:"No healing or physical weapon rotation",ultimate:"Hex of the Forsaken: afflict hostile targets with powerful existing curses",personality:"calculating / proud / severe"});
   Object.assign(profiles["atlas_colossus"],{className:"Atlas Colossus",category:"Tank",focus:"massive defensive champion; powerful blocks, interception and retaliatory impact",prohibited:"No healing or ranged mage kit",ultimate:"Atlas's Burden: absorb pressure and protect the party",personality:"unshakable / protective / proud"});
-  Object.assign(profiles["heaven_s_bastion"],{className:"Heaven's Bastion",category:"Tank",focus:"divine shield guardian; party-wide magical shields, protection and defensive counters",prohibited:"No healer spell pool or assassin kit",ultimate:"Sanctuary of Ten Thousand: a powerful one-turn party-wide magical shield",personality:"serene / loyal / selfless"});
+  Object.assign(profiles["heaven_s_bastion"],{className:"Celestial Refuge",category:"Tank",focus:"divine shield guardian; party-wide magical shields, protection and defensive counters",prohibited:"No healer spell pool or assassin kit",ultimate:"Sanctuary of Ten Thousand: a powerful one-turn party-wide magical shield",personality:"serene / loyal / selfless"});
   Object.assign(profiles["crown_bastion"],{className:"Crown Bastion",category:"Tank",focus:"royal shield defender; command presence, group protection and punishing counters",prohibited:"No healing or offensive mage artillery",ultimate:"Crown of the Last Wall: protect allies and strike back against attackers",personality:"commanding / protective / disciplined"});
   Object.assign(profiles["sword_saint_ascendant"],{className:"Sword Saint Ascendant",category:"Physical Fighter",focus:"master swordsman; flawless measure, counters and high-precision cuts",prohibited:"No healing or unrelated spellcasting",ultimate:"Sword Saint's Arc: a decisive sequence of sword techniques",personality:"calm / proud / perfectionist"});
   Object.assign(profiles["ashura_fist"],{className:"Ashura Fist",category:"Physical Fighter",focus:"relentless martial artist; rapid combinations, pressure points and heavy impact",prohibited:"No ordinary weapon or healing skills",ultimate:"Six-Armed Ruin: an overwhelming series of unarmed strikes",personality:"fierce / courageous / relentless"});
@@ -5143,7 +5143,7 @@
       archetype:"arcane",types:["spell","spell","control","spell","control","spell","control","spell","control","spell"],
       active:["Psychic Lance","Telekinetic Hammer","Thought-Pressure Wave","Neural Disruption","Focused Repulsion","Mind's Edge","Silent Compression","Kinetic Burst","Concentration Break","Limitless Focus"],
       passive:["Psychic Output Control","Mental Fortitude","Thought-Pattern Reading","Focus Recovery","Kinetic Precision","Emotional Restraint","Concentration Under Fire","Target-Mind Awareness","Mana Discipline","Prodigy's Clarity"],
-      ultimateNames:["Overwhelming Psychic Field","Mindstorm Cataclysm","The Unspoken Pressure","Silent Neural Collapse","Psychic Prodigy's Zenith"],
+      ultimateNames:["Overwhelming Psychic Field","Mindstorm Cataclysm","The Unspoken Pressure","Silent Neural Collapse","Mind's Zenith"],
       scopes:"HHHHA",effects:["weakened","stunned","disoriented","rended","rooted","weakened","suppressed","stunned","blinded","stunned"],
       personalityType:"calm",ai:["rear",72,82,100,54,10,12,90,44,46,94,94],
       prefs:{spell:100,control:100,support:8,physical:0,ranged:0},affinity:"air"
@@ -5217,7 +5217,7 @@
       stats:{"Magic":"S","Mana":"S","Knowledge":"C","Body":"D","Power":"F"},priority:["Magic","Mana","Knowledge","Body","Power"],
       archetype:"divine_heal",types:["support","support","support","support","support","support","support","support","support","support"],
       active:["Cure","Cura","Renewal Blessing","Esuna","Protect","Greater Restoration","Shell","Downed Ally Recovery","Holy Ward","Benediction"],
-      passive:["White-Magic Affinity","Restoration Potency","Cleanse Discipline","Protective Instinct","Mana Conservation","Sanctuary Awareness","Healing Precision","Blessing Duration","Gentle Resolve","White Mage's Oath"],
+      passive:["White-Magic Affinity","Restoration Potency","Cleanse Discipline","Protective Instinct","Mana Conservation","Sanctuary Awareness","Healing Precision","Blessing Duration","Gentle Resolve","Sanctuary Oath"],
       ultimateNames:["Sanctuary of the White Star","Grand Curaga","Pure Light Benediction","Absolute Esuna","One Turn of Sanctuary"],
       scopes:"AAAAA",effects:["regenerating","regenerating","regenerating","cleansed","fortified","fortified","regenerating","inspired","fortified","cleansed"],
       personalityType:"kind",ai:["rear",42,100,92,100,0,0,44,100,8,100,98],
@@ -5232,7 +5232,7 @@
       stats:{"Knowledge":"S","Mana":"S","Magic":"C","Body":"D","Power":"F"},priority:["Knowledge","Mana","Magic","Body","Power"],
       archetype:"nature_heal",types:["support","support","support","support","support","support","support","support","support","support"],
       active:["Jade Dew Recovery","Lotus-Petal Cleanse","Green Meridian Flow","Herbal Renewal","Bamboo-Reed Ward","Jade-Blood Circulation","Poison-Root Purge","Living Branch Repair","Spring Qi Blessing","Lotus Heart Restoration"],
-      passive:["Herbal Diagnosis","Jade Meridian Knowledge","Poison Recognition","Living-Root Practice","Restorative Patience","Gentle Mana Flow","Body-Part Expertise","Nature's Balance","Patient's Pulse","Jade Physician's Wisdom"],
+      passive:["Herbal Diagnosis","Jade Meridian Knowledge","Poison Recognition","Living-Root Practice","Restorative Patience","Gentle Mana Flow","Body-Part Expertise","Nature's Balance","Patient's Pulse","Jade Healing Lore"],
       ultimateNames:["Jade Lotus Sanctuary","Ten-Thousand Leaves Renewal","Green Spring Benediction","Purity of the Jade Heart","Worldtree's Gentle Hand"],
       scopes:"AAAAA",effects:["regenerating","cleansed","regenerating","regenerating","fortified","regenerating","cleansed","regenerating","inspired","regenerating"],
       personalityType:"calm",ai:["rear",38,100,96,100,0,0,34,100,6,100,100],
