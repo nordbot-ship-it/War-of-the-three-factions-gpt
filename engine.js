@@ -4588,7 +4588,7 @@
   function resolveArmorDamage(unit,damage,weaponRating,category="melee",part=null,forcedRoll=null,durabilityDamageBase=null){const parts=Object.keys(BODY_PARTS),hitPart=part&&BODY_PARTS[part]?part:parts[Math.floor(Math.random()*parts.length)]||"torso",found=armorRatingForPart(unit,hitPart,category),armor=found.armor;if(!armor)return {damage:Math.max(0,Math.round(damage)),part:hitPart,armor:null,slot:found.slot,multiplier:1,roll:null,pierced:false,durabilityDamage:0};const attack=Math.max(0,Number(weaponRating)||0),defense=found.rating,ratio=defense>0?attack/defense:Infinity;let multiplier=0,roll=null,pierced=false;if(ratio>1.1){multiplier=1;pierced=true;}else if(ratio>=.9){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=2?.4:roll<=4?.7:.9;}else if(ratio>.8){roll=forcedRoll??(1+Math.floor(Math.random()*6));multiplier=roll<=3?.2:.4;}const durabilityScale=ratio>1.1?2.5:ratio>=.9?1.5:ratio>.8?1:.7,durabilityDamage=Math.max(1,Math.round(durabilityDamageBase!==null&&durabilityDamageBase!==undefined?Math.max(0,Number(durabilityDamageBase)||0):Math.max(0,Number(damage)||0)*durabilityScale));armor.durability=Math.max(0,Math.round((Number(armor.durability)||0)-durabilityDamage));return {damage:Math.max(0,Math.round((Number(damage)||0)*multiplier)),part:hitPart,armor:armor.name,slot:found.slot,armorRating:defense,weaponRating:attack,multiplier,roll,pierced,durabilityDamage,durability:armor.durability,maxDurability:armor.maxDurability};}
   function attackRatingFor(attacker,category,base=1){return Math.max(1,Math.round(Math.max(0,Number(base)||0)*100));}
   function defensiveWeaponProfile(unit){
-    const weapon=unit?.equipment?.weapon||{},type=String(weapon.weaponType||weapon.type||weapon.name||"").toLowerCase();
+    const weapon=rightHandItem(unit)||{},type=String(weapon.weaponType||weapon.type||weapon.name||"").toLowerCase();
     const block=Number(weapon.blockValue);
     const blockValue=Number.isFinite(block)?clamp(block,0,100):
       /sword and shield|short sword/.test(type)?100:
@@ -4606,7 +4606,7 @@ function blockRatingFor(unit,category="melee") {
     return 0;
   }
   function defensiveShieldBonus(unit) {
-    const weapon=unit?.equipment?.weapon||{},shield=unit?.equipment?.shield||unit?.equipment?.offhand||unit?.shield;
+    const weapon=rightHandItem(unit)||{},shield=unit?.equipment?.shield||unit?.equipment?.offhand||unit?.equipment?.offHand||unit?.shield;
     let bonus=Math.max(0,Number(weapon.shieldBlockBonus)||0)+Math.max(0,Number(shield?.blockBonus??unit?.shieldBlockBonus)||0);
     if(shield||weapon.hasShield===true)bonus+=12;
     if(hasStatus(unit,"fortified"))bonus+=22;
@@ -11209,7 +11209,7 @@ function blockRatingFor(unit,category="melee") {
     if(options.enforceRange!==false&&d>range)return 0;
     const physical=actionType==="physical"||actionType==="ranged";
     const category=physical?(actionType==="ranged"?"ranged":"melee"):actionType==="control"?"control":"magic";
-    const check=resolveCombatAttackCheck(actor,target,{category,distance:d,range,clearShot:hasClearShot(s,b,origin,position),light:ambientLightAt(s,origin),accuracyModifier:Number(skill.accuracy)||0,turn:b.turn,guardians:(options.hostiles||[]).filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===position?.x&&g.position?.y===position?.y)});
+    const check=resolveCombatAttackCheck(actor,target,{category,distance:d,range,clearShot:hasClearShot(s,b,origin,position),light:ambientLightAt(s,origin),accuracyModifier:Number(skill.accuracy)||0,turn:b.turn,weaponHand:skill.weaponHand||"right",weaponUseActionId:options.weaponUseActionId||null,guardians:(options.hostiles||[]).filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===position?.x&&g.position?.y===position?.y)});
     if(check.outcome==="dodged"||check.outcome==="perfect_block"||check.outcome==="critical_miss"||check.outcome==="parried")return 0;
     const base=physical?physicalAttackPower(actor,Number(skill.damageMultiplier)||1,Math.max(1,Number(actor.count)||1),skill.weaponHand||"right"):
       spellAttackPower(actor,Math.max(1,Number(skill.baseDamage)||40),Math.max(1,Number(actor.count)||1),skill.weaponHand||"right");
@@ -11226,6 +11226,10 @@ function blockRatingFor(unit,category="melee") {
     return damage;
   }
   function executeClassUltimate(s,b,actor,target,skill,context={}){
+    const weaponUseActionId=String(context.weaponUseActionId||uid("ultimate-weapon-use"));
+    const actionType=String(skill?.actionType||"physical").toLowerCase();
+    if(["physical","ranged","spell","control","debuff"].includes(actionType))
+      consumeWeaponUseDurability(actor,skill.weaponHand||"right",weaponUseActionId);
     const effect=skill?.ultimateEffect;
     if(!effect||typeof effect!=="object")return {handled:false};
     const kind=String(effect.kind||"");
@@ -11411,7 +11415,7 @@ function blockRatingFor(unit,category="melee") {
       const radius=Math.max(1,Number(skill.range)||8);
       for(const foe of hostiles){
         if(distance(actor===s.player?b.playerPosition:actor.position,foe.position)>radius)continue;
-        if(!effect.noDamage)total+=applyUltimateDamage(s,b,actor,foe,skill,actionType,{hostiles,enforceRange:false});
+        if(!effect.noDamage)total+=applyUltimateDamage(s,b,actor,foe,skill,actionType,{hostiles,enforceRange:false,weaponUseActionId});
       }
       const applied=Array.isArray(effect.statusKeys)?effect.statusKeys:
         (kind==="horizon_blade_world"?["rended","marked"]:kind==="elemental_domain"?["burning"]:kind==="null_field"?["silenced"]:kind==="curse_domain"?["weakened","suppressed"]:kind==="illusion_domain"?["blinded","disoriented"]:kind==="gravity_domain"?["rooted","slowed"]:kind==="reality_rupture"?["suppressed","disoriented"]:[]);
@@ -11469,7 +11473,7 @@ function blockRatingFor(unit,category="melee") {
       return {handled:true,damage:0,target:actor};
     }
     if(target){
-      const damage=applyUltimateDamage(s,b,actor,target,skill,String(skill.actionType||"physical"),{hostiles});
+      const damage=applyUltimateDamage(s,b,actor,target,skill,String(skill.actionType||"physical"),{hostiles,weaponUseActionId});
       log(actor.name+" invoked "+skill.name+" against "+target.name+" for "+damage+" damage.");
       return {handled:true,damage,target};
     }
@@ -11938,6 +11942,8 @@ function blockRatingFor(unit,category="melee") {
       throw new Error("Not enough BP. "+skill.name+" requires "+skillCosts.bp+" BP; have "+costSituation.bp+".");
     }
     const bpCost=Math.max(1,Math.ceil(skillCosts.bp||1));
+    const weaponUseActionId=uid("player-skill-use");
+    if(support)consumeWeaponUseDurability(s.player,skill.weaponHand||"right",weaponUseActionId);
     if(!b.infiniteBP)b.bp-=bpCost;
     if(skillCosts.hp>0){s.player.hp=Math.max(0,s.player.hp-skillCosts.hp);if(s.player.hp<=0)s.player.status="dead";}
     if(skillCosts.stamina>0)s.player.stamina=Math.max(0,s.player.stamina-skillCosts.stamina);
@@ -11953,7 +11959,8 @@ function blockRatingFor(unit,category="melee") {
 
     if(skill.ultimateEffect){
       const ultimate=executeClassUltimate(s,b,s.player,target,skill,{
-        hostiles:b.enemies||[],friends:[s.player,...(s.units||[])].filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0),allFriends:[s.player,...(s.units||[])]
+        hostiles:b.enemies||[],friends:[s.player,...(s.units||[])].filter(unit=>unit&&unit.status==="active"&&Number(unit.hp)>0),allFriends:[s.player,...(s.units||[])],
+        weaponUseActionId
       });
       if(ultimate.handled){
         updateBattleClearState(b);
@@ -12006,6 +12013,7 @@ function blockRatingFor(unit,category="melee") {
       category,distance,range,clearShot:hasClearShot(s,b,b.playerPosition,target.position),
       light:ambientLightAt(s,b.playerPosition),accuracyModifier:Number(skill.accuracy)||0,
       incomingDamage:Math.max(1,preDefenseBase),turn:b.turn,
+      weaponHand:skill.weaponHand||"right",weaponUseActionId,
       guardians:b.enemies.filter(g=>g.id!==target.id&&g.status==="active"&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)
     });
     const stealthStrike=stealthEffectiveTier(s.player)>0&&!stealthAware(target,s.player);
@@ -12553,12 +12561,14 @@ function blockRatingFor(unit,category="melee") {
       };
       if(!system.canAffordSkillCosts(skill,costState,costs))return 0;
       const bpCost=Math.max(1,Math.ceil(costs.bp||2));
+      const weaponUseActionId=uid("ally-skill-use");
+      if(actionType==="support")consumeWeaponUseDurability(actor,skill.weaponHand||"right",weaponUseActionId);
       if(costs.hp>0)actor.hp=Math.max(0,Number(actor.hp||0)-costs.hp);
       if(costs.stamina>0)actor.stamina=Math.max(0,Number(actor.stamina||0)-costs.stamina);
       if(costs.mana>0)drainMana(actor,costs.mana);
       if(actor.hp<=0){actor.status="dead";return bpCost;}
       if(skill.ultimateEffect){
-        const ultimate=executeClassUltimate(s,b,actor,target,skill,{hostiles,friends,allFriends:(b.enemies||[]).some(unit=>unit.id===actor.id)?b.enemies:[s.player,...(s.units||[])]});
+        const ultimate=executeClassUltimate(s,b,actor,target,skill,{hostiles,friends,allFriends:(b.enemies||[]).some(unit=>unit.id===actor.id)?b.enemies:[s.player,...(s.units||[])],weaponUseActionId});
         if(ultimate.handled)return bpCost;
       }
       const resolved=system.resolveValues(skill,staffRatingFor(actor,skill.weaponHand||"right"),{magicMultiplier:combatStatValue(actor,"magic",10).multiplier});
@@ -12593,7 +12603,7 @@ function blockRatingFor(unit,category="melee") {
       }
       const category=actionType==="spell"?"magic":["control","debuff"].includes(actionType)?"control":actionType==="ranged"?"ranged":"melee";
       const physical=category==="melee"||category==="ranged",ranged=category!=="melee";
-      const check=resolveCombatAttackCheck(actor,target,{category,distance:distance(actor.position||b.playerPosition,target.position),range:Math.max(1,Number(skill.range)||1),clearShot:hasClearShot(s,b,actor.position||b.playerPosition,target.position),light:ambientLightAt(s,actor.position||b.playerPosition),accuracyModifier:Number(skill.accuracy)||0,turn:b.turn,guardians:livingEnemies().filter(g=>g.id!==target.id&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
+      const check=resolveCombatAttackCheck(actor,target,{category,distance:distance(actor.position||b.playerPosition,target.position),range:Math.max(1,Number(skill.range)||1),clearShot:hasClearShot(s,b,actor.position||b.playerPosition,target.position),light:ambientLightAt(s,actor.position||b.playerPosition),accuracyModifier:Number(skill.accuracy)||0,turn:b.turn,weaponHand:skill.weaponHand||"right",weaponUseActionId,guardians:livingEnemies().filter(g=>g.id!==target.id&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
       const formation=formationDamage(actor,target,actor.position||b.playerPosition,{ranged,protectors:livingEnemies()});
       const stealthStrike=stealthEffectiveTier(actor)>0&&!stealthAware(target,actor);
       if(stealthEffectiveTier(actor)>0)handleStealthAttack(s,b,actor,target);
@@ -13977,8 +13987,10 @@ function blockRatingFor(unit,category="melee") {
               if(chosenCosts.stamina>0)enemy.stamina=Math.max(0,Number(enemy.stamina||0)-chosenCosts.stamina);
               if(chosenCosts.mana>0)drainMana(enemy,chosenCosts.mana);
               if(enemy.hp<=0){enemy.status="dead";b.log.unshift(enemy.name+" paid a lethal skill cost.");continue;}
+              const weaponUseActionId=uid("enemy-skill-use");
+              if(isSupport)consumeWeaponUseDurability(enemy,chosenSkill.weaponHand||"right",weaponUseActionId);
               if(chosenSkill.ultimateEffect){
-                const ultimate=executeClassUltimate(s,b,enemy,skillTarget,chosenSkill,{hostiles:hostileTargets,friends:[enemy,...supportFriends],allFriends:b.enemies||[]});
+                const ultimate=executeClassUltimate(s,b,enemy,skillTarget,chosenSkill,{hostiles:hostileTargets,friends:[enemy,...supportFriends],allFriends:b.enemies||[],weaponUseActionId});
                 if(ultimate.handled)continue;
               }
               let skillHit=true,skillDamage=0;
@@ -14001,7 +14013,7 @@ function blockRatingFor(unit,category="melee") {
               }else if(skillTarget){
                 const category=chosenSkill.actionType==="spell"?"magic":chosenSkill.actionType==="ranged"?"ranged":["control","debuff"].includes(chosenSkill.actionType)?"control":"melee";
                 const baseline=category==="magic"?80:category==="ranged"?90:category==="control"?70:100;
-                const check=resolveCombatAttackCheck(enemy,skillTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,skillTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline,physicalMissPenalty:false,turn:b.turn,guardians:livingAllies().filter(g=>g.id!==skillTarget.id&&g.position?.x===skillTarget.position?.x&&g.position?.y===skillTarget.position?.y)});
+                const check=resolveCombatAttackCheck(enemy,skillTarget,{category,distance:skillDistance,range:skillRange,clearShot:hasClearShot(s,b,enemy.position,skillTarget.position),light:ambientLightAt(s,enemy.position),accuracyModifier:Number(chosenSkill.accuracy??baseline)-baseline,physicalMissPenalty:false,turn:b.turn,weaponHand:chosenSkill.weaponHand||"right",weaponUseActionId,guardians:livingAllies().filter(g=>g.id!==skillTarget.id&&g.position?.x===skillTarget.position?.x&&g.position?.y===skillTarget.position?.y)});
                 skillHit=check.damageMultiplier>0&&check.outcome!=="critical_miss";
                 if(skillHit){
                   const raw=["spell","control","debuff"].includes(chosenSkill.actionType)?Number(values.damage)||0:physicalAttackPower(enemy,Number(chosenSkill.damageMultiplier)||1,1,chosenSkill.weaponHand||"right");
