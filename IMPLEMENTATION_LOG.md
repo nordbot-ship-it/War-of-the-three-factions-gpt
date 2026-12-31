@@ -1,3 +1,18 @@
+## 2026-12-31 — Dungeon Master System implementation guide authored
+
+**Status:** Documentation-only PR. No gameplay implementation has been performed or claimed.
+
+**Baseline:** Latest inspected main commit fd7f630cd47cb7d72e6139444012fe6c60f6d25b.
+
+**Documentation created/updated:**
+- Added DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md, a standalone end-to-end implementation guide for the evil-god Dungeon Master.
+- Added the current task, user-confirmed requirements, acceptance criteria and save boundary to the top of IMPLEMENTATION_SPEC.md.
+- The guide records the current repository boundary: the existing api/dungeon-master.js is a tactical dialogue endpoint, not the proposed world-event director. It also identifies the current world battle resolver, expedition scheduler, named-story roster, population/income and intelligence systems to preserve.
+
+**Core requirements captured:** 30-game-day world/story AI reviews; strictly filtered world-autobattle observation; faction-neutral persistent favor and personality; events, disasters, economic effects, treasure, population loss/migration and fixed ORDER population; supernatural/territorial/dungeon effects; no ordinary wild monsters or monster migrations; the one event-owned divine-monster exception; deceptive quests and named-character story arcs; temporary empowered agents and god-summoned raiding parties; battle outcome intervention; non-removable timed blessings/curses; intelligence deception; divine objectives; structured validation and deterministic fallback.
+
+**Validation:** Documentation content and repository paths were checked against the inspected latest main source/docs. No gameplay tests were run because this PR changes documentation only. The full implementation and its regression suite remain future work under the guide's definition of done.
+
 ## 2026-12-31 — Known Party details, Demon Lord HP progression, Summon atlas, and hybrid parent validation
 
 **Status:** Implemented on a fresh branch from current `main`. Draft PR #83 is open for review/testing and is not merged.
