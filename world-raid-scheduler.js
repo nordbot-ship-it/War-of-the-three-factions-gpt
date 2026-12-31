@@ -3262,12 +3262,13 @@
     }
     const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
     const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
+    const ownerInventory=ownerId==="player"?engineState?.inventory:(owner?.resources||(owner.resources={}));
     const lordDeath=outcome.demonLordKilled===true||report.defenderLordKilled===true||
       report.attackerLordKilled===true||losingRoster.some(member=>(member?.isDemonLord===true||String(member?.id||"")===ownerId)&&
         ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
     const dungeonWiped=outcome.dungeonWiped===true||report.dungeonWiped===true||
       (outcome.success===true&&String(operation.mission||"")==="dungeon_clear");
-    const ownerStock=list(owner?.resources?.inventoryItems);
+    const ownerStock=list(ownerInventory?.items||ownerInventory?.inventoryItems);
     let objectiveBonus=0;
     if(outcome.success===true&&String(operation.mission||"")==="dungeon_clear"&&ownerStock.length){
       const eligible=ownerStock.filter(equipmentLootItem);
@@ -3285,8 +3286,8 @@
         if(equipmentLootItem(item)&&transfer(item,"owner-equipped|"+String(item.instanceId||item.id||item.name)))
           owner.equipment[slot]=null;
       }
-      const resources=owner.resources||(owner.resources={});
-      const stock=list(resources.inventoryItems);
+      const stockKey=ownerId==="player"?"items":"inventoryItems";
+      const stock=list(ownerInventory?.[stockKey]);
       const kept=[];
       for(const entry of stock){
         if(!equipmentLootItem(entry)){kept.push(entry);continue;}
@@ -3305,7 +3306,7 @@
           }
         }
       }
-      resources.inventoryItems=kept;
+      ownerInventory[stockKey]=kept;
     }
     // The one objective bonus is a distinct item instance, separate from casualty salvage.
     operation.equipmentSettlement={settled:true,day,transferred:transferred.length,destroyed:destroyed.length,objectiveBonus};
