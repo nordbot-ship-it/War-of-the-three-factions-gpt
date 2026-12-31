@@ -169,6 +169,16 @@ test("player Basic Attack costs exactly 1 BP and 3 stamina without skill-only ef
   assert.equal(state.player.stamina, staminaBefore - 3);
   assert.equal(state.player.mana, manaBefore);
   assert.deepEqual(target.statusEffects || [], statusBefore);
+
+  const mage = {
+    ...state.player, role: "mage", baseSpellDamage: 5,
+    stats: { ...state.player.stats, Magic: "D" },
+    equipment: { staff: { kind: "staff", weaponType: "Staff", rating: 0 } }
+  };
+  const staffBaseDamage = E.basicAttackSkillFor(mage).baseDamage;
+  mage.equipment.staff.rating = 1000;
+  assert.equal(E.basicAttackSkillFor(mage).baseDamage, staffBaseDamage,
+    "staff rating must not multiply Basic Attack damage for Mage/staff users");
 });
 
 test("legacy full skill definitions refresh from the stable class catalogue ID without losing player data", () => {

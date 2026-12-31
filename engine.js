@@ -11392,7 +11392,7 @@ function blockRatingFor(unit,category="melee") {
     return {id:"basic_attack",kind:"active",isBasicAttack:true,name:"Basic Attack",
       description:"A standard attack using base damage and applicable flat physical weapon damage only.",
       actionType:profile.actionType,range:profile.range,accuracy:100,damageMultiplier:1,
-      baseDamage:profile.magical?Math.max(0,Number(member?.baseSpellDamage??member?.baseDamage??member?.damage??1)):0,
+      baseDamage:profile.baseDamage,color:"#8b8b8b",
       bpCost:BASIC_ATTACK_BP_COST,costs:{hp:0,stamina:BASIC_ATTACK_STAMINA_COST,mana:0},
       tags:["basic_attack",profile.magical?"spell":profile.ranged?"ranged":"physical"]};
   }
@@ -11415,8 +11415,8 @@ function blockRatingFor(unit,category="melee") {
       clearShot:hasClearShot(s,b,origin,destination),light:ambientLightAt(s,origin),incomingDamage:base,turn:b.turn,
       guardians:(options.protectors||[]).filter(g=>g&&g.id!==target.id&&g.status==="active"&&g.position?.x===destination.x&&g.position?.y===destination.y)});
     const formation=formationDamage(actor,target,origin,{ranged:profile.ranged||profile.magical,protectors:options.protectors||[]});
-    const stealthStrike=stealthEffectiveTier(actor)>0&&!stealthAware(target,actor);
-    if(stealthEffectiveTier(actor)>0)handleStealthAttack(s,b,actor,target);
+    const stealthStrike=!profile.magical&&stealthEffectiveTier(actor)>0&&!stealthAware(target,actor);
+    if(!profile.magical&&stealthEffectiveTier(actor)>0)handleStealthAttack(s,b,actor,target);
     const damage=base<=0||formation.damage<=0?0:rollDamage(base*creaturePassiveDamageMultiplier(actor,category)*formation.damage*
       check.damageMultiplier*combatOutgoingDamageMultiplier(actor,target,b.turn)*
       (physical?localizedInjuryEffects(actor).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*
@@ -12119,7 +12119,7 @@ function blockRatingFor(unit,category="melee") {
               targetMaxHp:Number(target.maxHp)||100,targetPriority:Math.max(0,combatThreatScore(actor,target.id,b.turn)/10),
               targetRankScore:({F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(target.rank||"F").toUpperCase()]||0),
               weaponDamage:profile.baseDamage,baseDamage:profile.baseDamage,staffRating:0,
-              magicMultiplier:combatStatValue(actor,"magic",10).multiplier,resourceConservation:100
+              magicMultiplier:1,resourceConservation:100
             }});
           }
         }
@@ -13530,7 +13530,7 @@ function blockRatingFor(unit,category="melee") {
                 targetMaxHp:Number(target.maxHp)||100,targetPriority:targetPriority(target)/5,
                 targetRankScore:({F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(target.rank||"F").toUpperCase()]||0)*2,
                 weaponDamage:basicProfile.baseDamage,baseDamage:basicProfile.baseDamage,staffRating:0,
-                magicMultiplier:combatStatValue(enemy,"magic",10).multiplier,resourceConservation:100,
+                magicMultiplier:1,resourceConservation:100,
                 staminaCostMultiplier:1,manaCostMultiplier:1
               }});
             }
@@ -14444,7 +14444,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const skillPhysicalMultiplier=Math.max(1,...physicalSkill.map(skill=>Number(skill.damageMultiplier)||1));
       const skillSpellBase=Math.max(0,...magicSkill.map(skill=>Number(skill.baseDamage)||0));
       const physicalAttack=(baseDamage+weaponDamage)*statMultiplier("Power")*skillPhysicalMultiplier;
-      const spellBase=skillSpellBase||Math.max(0,Number(member.baseSpellDamage)||0);
+      const spellBase=magicSkill.length?Math.max(0,Number(skillSpellBase)||Number(member.baseSpellDamage)||0):0;
       const spellAttack=spellBase*statMultiplier("Magic")*staffMultiplier;
       const staffUser=!!staff||isMage;
       const basicAttackFloor=staffUser
