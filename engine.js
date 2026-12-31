@@ -635,6 +635,198 @@
     }
     return {xpGained:amount,totalXP:character.totalXP,level:character.level,xpNext:character.xpNext,levelsGained:levels.length,levels};
   }
+
+  const PLAYER_UNIT_TRAINING_RULES=Object.freeze({dailyApCost:15,dailyXP:2,dailyHpDamagePct:.05,dailyRecoveryPct:.10});
+  function ensureUnitTrainingState(s){
+    if(!s||typeof s!=="object")throw new Error("A game state is required.");
+    s.unitTraining=s.unitTraining&&typeof s.unitTraining==="object"?s.unitTraining:{version:1,pairs:[]};
+    s.unitTraining.version=1;
+    s.unitTraining.pairs=Array.isArray(s.unitTraining.pairs)?s.unitTraining.pairs:[];
+    s.unitTraining.pairs=s.unitTraining.pairs.filter(pair=>pair&&pair.id&&Array.isArray(pair.memberIds)&&pair.memberIds.length===2);
+    return s.unitTraining;
+  }
+  function playerTrainingMember(s,id){
+    const key=String(id||"");
+    if(!key||key==="player")return null;
+    const vassal=(s?.vassals||[]).find(member=>String(member?.id||"")===key);
+    if(vassal)return {member:vassal,type:"vassal"};
+    const unit=(s?.units||[]).find(member=>String(member?.id||"")===key&&!member.vassal&&!member.vassalId&&!!member.unitKey);
+    return unit?{member:unit,type:"unit"}:null;
+  }
+  function playerTrainingMemberAvailable(s,entry,{allowTraining=false}={}){
+    if(!entry?.member)return false;
+    const member=entry.member,id=String(member.id||""),status=String(member.status||"active").toLowerCase();
+    if(entry.type==="vassal"){
+      if(!["loyal","active"].includes(status)||Number(member.hp??member.maxHp??0)<=0)return false;
+      if(member.intelMissionId||member.expeditionId||member.worldRaidOperationId||member.worldRaidExpeditionId||
+        member.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,id))return false;
+    }else if(status!=="active"||Number(member.hp??0)<=0||Number(member.count??0)<=0)return false;
+    if(member.breedingChamberId||member.gestationId)return false;
+    if(!allowTraining&&isPlayerUnitTraining(s,id))return false;
+    const deployed=new Set((s?.world?.playerDeployedMemberIds||[]).map(String));
+    if(deployed.has(id)||member.intelMissionId||member.expeditionId||member.worldRaidOperationId||member.worldRaidExpeditionId)return false;
+    const day=Math.max(1,Math.floor(Number(s?.meta?.day)||1));
+    const deployedToday=s?.meta?.deployedMemberIdsByDay?.[String(day)];
+    if(Array.isArray(deployedToday)&&deployedToday.map(String).includes(id))return false;
+    return true;
+  }
+  function isPlayerUnitTraining(s,id){
+    const key=String(id||"");
+    if(!key)return false;
+    return ensureUnitTrainingState(s).pairs.some(pair=>pair.memberIds.map(String).includes(key));
+  }
+  function getPlayerUnitTrainingPairs(s){
+    return clone(ensureUnitTrainingState(s).pairs);
+  }
+  function getPlayerUnitTrainingMemberIds(s){
+    return [...new Set(ensureUnitTrainingState(s).pairs.flatMap(pair=>pair.memberIds.map(String)))];
+  }
+  function assignUnitTraining(s,firstMemberId,secondMemberId){
+    if(s?.combat?.active)throw new Error("Units cannot begin training during an active battle.");
+    const firstId=String(firstMemberId||""),secondId=String(secondMemberId||"");
+    if(!firstId||!secondId||firstId===secondId)throw new Error("Choose two different units to train together.");
+    const first=playerTrainingMember(s,firstId),second=playerTrainingMember(s,secondId);
+    if(!first||!second)throw new Error("Both training partners must be your summoned units or Vassals.");
+    if(!playerTrainingMemberAvailable(s,first)||!playerTrainingMemberAvailable(s,second))
+      throw new Error("Both units must be alive, available at home, and free of other deployments or training.");
+    const training=ensureUnitTrainingState(s);
+    const occupied=new Set(training.pairs.flatMap(pair=>pair.memberIds.map(String)));
+    if(occupied.has(firstId)||occupied.has(secondId))throw new Error("A unit can belong to only one training pair at a time.");
+    const pair={id:uid("training"),memberIds:[firstId,secondId],createdDay:Math.max(1,Number(s.meta?.day)||1),lastProcessedDay:0};
+    training.pairs.push(pair);
+    addEvent(s,"training",(first.member.name||firstId)+" and "+(second.member.name||secondId)+" began training together.");
+    return clone(pair);
+  }
+  function stopUnitTraining(s,pairId){
+    const training=ensureUnitTrainingState(s),index=training.pairs.findIndex(pair=>String(pair.id)===String(pairId));
+    if(index<0)throw new Error("Training pair not found.");
+    const [pair]=training.pairs.splice(index,1);
+    const names=pair.memberIds.map(id=>playerTrainingMember(s,id)?.member?.name||String(id));
+    addEvent(s,"training",names.join(" and ")+" stopped training.");
+    return clone(pair);
+  }
+  function recordPlayerDailyDeployment(s,memberIds=[]){
+    if(!s?.meta)return;
+    const day=Math.max(1,Math.floor(Number(s.meta.day)||1));
+    s.meta.deployedMemberIdsByDay=s.meta.deployedMemberIdsByDay&&typeof s.meta.deployedMemberIdsByDay==="object"?s.meta.deployedMemberIdsByDay:{};
+    const key=String(day),ids=new Set((s.meta.deployedMemberIdsByDay[key]||[]).map(String));
+    for(const id of [...(memberIds||[]),...(s.world?.playerDeployedMemberIds||[])])if(id!==undefined&&id!==null&&String(id))ids.add(String(id));
+    s.meta.deployedMemberIdsByDay[key]=[...ids];
+  }
+  function memberWasDeployedOnDay(s,member,day){
+    const id=String(member?.id||"");
+    const daily=s?.meta?.deployedMemberIdsByDay?.[String(day)];
+    return (Array.isArray(daily)&&daily.map(String).includes(id))||
+      (Array.isArray(member?.deployedWorldDays)&&member.deployedWorldDays.map(Number).includes(Number(day)))||
+      Number(member?.lastWorldDeploymentDay)===Number(day);
+  }
+  function memberWasInWorldBattleOnDay(member,day){
+    return Number(member?.lastWorldBattleDay)===Number(day);
+  }
+  function trainingMemberCommitted(s,entry,previousDay){
+    const member=entry?.member,id=String(member?.id||"");
+    return !member||!playerTrainingMemberAvailable(s,entry,{allowTraining:true})||
+      memberWasDeployedOnDay(s,member,previousDay)||memberWasInWorldBattleOnDay(member,previousDay)||
+      Number(member?.lastWorldBattleDay)===Number(s.meta?.day);
+  }
+  function applyUnitTrainingDamage(entry){
+    const member=entry?.member;if(!member)return 0;
+    if(entry.type==="vassal"){
+      const maxHp=Math.max(1,Number(member.maxHp)||Number(member.hp)||1),before=Math.max(1,Math.min(maxHp,Number(member.hp)||maxHp));
+      const damage=maxHp*PLAYER_UNIT_TRAINING_RULES.dailyHpDamagePct;
+      member.hp=Math.max(1,before-damage);
+      return before-member.hp;
+    }
+    const count=Math.max(1,Math.floor(Number(member.count)||1)),current=individualStackHp(member);
+    if(!current.length)return 0;
+    const maxPerUnit=Math.max(1,Number(member.maxHp)/current.length||Number(member.unitMaxHp)||1);
+    const damage=maxPerUnit*PLAYER_UNIT_TRAINING_RULES.dailyHpDamagePct;
+    const next=current.map(hp=>Math.max(1,hp-damage));
+    const before=current.reduce((sum,hp)=>sum+hp,0);
+    member.individualHp=next;member.count=next.length;member.hp=next.reduce((sum,hp)=>sum+hp,0);
+    normalizeUnitStack(member);
+    return before-Number(member.hp||0);
+  }
+  function syncVassalTrainingProxy(s,vassal){
+    const proxy=(s?.units||[]).find(unit=>String(unit.vassalId||"")===String(vassal?.id||""));
+    if(!proxy||!vassal)return;
+    for(const key of ["xp","totalXP","xpNext","xpProgressionType","level","sp","statRanks","statInvestment","statProgress","evolution"])
+      if(vassal[key]!==undefined)proxy[key]=clone(vassal[key]);
+    proxy.hp=Math.max(0,Number(vassal.hp)||0);proxy.maxHp=Math.max(1,Number(vassal.maxHp)||proxy.hp||1);
+    if(Number(proxy.hp)<=0)proxy.status="defeated";
+    else if(vassal.status==="loyal")proxy.status="active";
+  }
+  function processPlayerUnitTrainingDay(s,{day,previousDay,combatBlocked=false}={}){
+    const training=ensureUnitTrainingState(s),currentDay=Math.max(1,Math.floor(Number(day)||Number(s.meta?.day)||1));
+    const priorDay=Math.max(1,Math.floor(Number(previousDay)||currentDay-1)),results=[];
+    const pairs=training.pairs.slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    for(const pair of pairs){
+      if(Number(pair.lastProcessedDay)===currentDay)continue;
+      pair.lastProcessedDay=currentDay;
+      const entries=pair.memberIds.map(id=>playerTrainingMember(s,id));
+      if(combatBlocked||entries.some(entry=>trainingMemberCommitted(s,entry,priorDay))){
+        results.push({pairId:pair.id,trained:false,reason:combatBlocked?"combat":"member_unavailable"});
+        continue;
+      }
+      if((Number(s.player?.ap)||0)<PLAYER_UNIT_TRAINING_RULES.dailyApCost){
+        results.push({pairId:pair.id,trained:false,reason:"insufficient_ap"});
+        continue;
+      }
+      s.player.ap=Math.max(0,Number(s.player.ap)-PLAYER_UNIT_TRAINING_RULES.dailyApCost);
+      for(const entry of entries){
+        grantCharacterXP(entry.member,PLAYER_UNIT_TRAINING_RULES.dailyXP,{
+          type:entry.type==="vassal"?"vassal":"alliedStack",stack:entry.type==="unit"
+        });
+        applyUnitTrainingDamage(entry);
+        if(entry.type==="vassal")syncVassalTrainingProxy(s,entry.member);
+      }
+      results.push({pairId:pair.id,trained:true,apCost:PLAYER_UNIT_TRAINING_RULES.dailyApCost,xpPerMember:PLAYER_UNIT_TRAINING_RULES.dailyXP});
+      addEvent(s,"training",entries.map(entry=>entry.member.name||entry.member.id).join(" and ")+
+        " completed a day of training · 2 XP each · 5% HP strain each · 15 AP.");
+    }
+    return {day:currentDay,results,apSpent:results.filter(result=>result.trained).length*PLAYER_UNIT_TRAINING_RULES.dailyApCost};
+  }
+  function recoverLivingMemberHP(member,{stack=false}={}){
+    if(!member||!Number.isFinite(Number(member.hp))||!Number.isFinite(Number(member.maxHp)))return 0;
+    const status=String(member.status||"active").toLowerCase();
+    if(["dead","defeated","captured","released","retired","inactive","absorbed","imprisoned"].includes(status)||Number(member.hp)<=0)return 0;
+    const maxHp=Math.max(1,Number(member.maxHp)||0);
+    if(Number(member.hp)>=maxHp)return 0;
+    if(stack){
+      const current=individualStackHp(member);if(!current.length)return 0;
+      const before=current.reduce((sum,hp)=>sum+hp,0),maxPerUnit=Math.max(1,maxHp/current.length),healing=maxPerUnit*PLAYER_UNIT_TRAINING_RULES.dailyRecoveryPct;
+      member.individualHp=current.map(hp=>Math.min(maxPerUnit,hp+healing));
+      member.count=member.individualHp.length;member.hp=member.individualHp.reduce((sum,hp)=>sum+hp,0);
+      normalizeUnitStack(member);
+      return Math.max(0,Number(member.hp)-before);
+    }
+    const before=Number(member.hp)||0;
+    member.hp=Math.min(maxHp,before+maxHp*PLAYER_UNIT_TRAINING_RULES.dailyRecoveryPct);
+    return member.hp-before;
+  }
+  function processPlayerDailyHPRecovery(s,{day,previousDay,combatBlocked=false}={}){
+    const currentDay=Math.max(1,Math.floor(Number(day)||Number(s.meta?.day)||1));
+    const priorDay=Math.max(1,Math.floor(Number(previousDay)||currentDay-1));
+    if(combatBlocked)return {day:currentDay,recovered:0,skipped:"combat"};
+    const trainingIds=new Set(getPlayerUnitTrainingMemberIds(s));
+    let recovered=0;
+    const deployedCurrent=new Set((s.world?.playerDeployedMemberIds||[]).map(String));
+    const recover=(member,{stack=false,type="unit"}={})=>{
+      const id=String(member?.id||"");
+      if(!id||trainingIds.has(id)||deployedCurrent.has(id)||memberWasDeployedOnDay(s,member,priorDay)||
+        memberWasInWorldBattleOnDay(member,priorDay)||memberWasInWorldBattleOnDay(member,currentDay)||
+        member.intelMissionId||member.expeditionId||member.worldRaidOperationId||member.worldRaidExpeditionId)return;
+      recovered+=recoverLivingMemberHP(member,{stack});
+    };
+    recover(s.player,{type:"demonLord"});
+    for(const unit of s.units||[])if(!unit.vassal&&!unit.vassalId)recover(unit,{stack:true});
+    for(const vassal of s.vassals||[]){
+      const before=Number(vassal.hp)||0;recover(vassal,{type:"vassal"});
+      if(Number(vassal.hp)!==before)syncVassalTrainingProxy(s,vassal);
+    }
+    return {day:currentDay,recovered};
+  }
+
   function addXP(s,amount,source="") {if(!Number.isFinite(amount)||amount<0)throw new Error("XP must be a positive number.");ensureXPProgression(s.player,"demonLord");s.player.xp+=amount;s.player.totalXP+=amount;addEvent(s,"experience",`Gained ${Math.floor(amount)} XP${source?` (${source})`:""}.`);return s.player.xp;}
   function demonLordTerritoryKillShareRate(s,context={},assumeHomeWhenUnspecified=false,ownerIdValue=null){
     const lordId=String(ownerIdValue??s?.player?.id??"player");
@@ -1066,6 +1258,7 @@
     return members.filter(value=>value>0);
   }
   function splitUnitStack(s,unitId,splitCount) {
+    if(isPlayerUnitTraining(s,unitId))throw new Error("A unit stack cannot be split while it is assigned to training.");
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");if(!u.vassal){u.stackRootId=u.stackRootId||u.id;u.stackGroupId=u.stackGroupId||u.stackRootId;u.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);u.stackOrders=u.stackOrders||u.orders||"guard";u.stackGoal=u.stackGoal??u.goal??null;}
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Split amount must leave at least one unit in each stack.");
     const def=UNIT_CATALOG[u.unitKey],perUnit=u.unitMaxHp||def.hp,inCombat=!!(s.combat?.active&&u.floorId===s.combat.floorId),available=Number(inCombat?(u.turnBP??u.worldBP??movementProfile(u).bp):(u.worldBP??movementProfile(u).bp));
@@ -1082,6 +1275,7 @@
     addEvent(s,"unit",`${u.name} stack split into groups of ${u.count} and ${newStack.count}.`);return clone(newStack);
   }
   function splitUnitStackToTile(s,unitId,splitCount,x,y) {
+    if(isPlayerUnitTraining(s,unitId))throw new Error("A unit stack cannot be split while it is assigned to training.");
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");
     if(!u)throw new Error("Active unit stack not found.");
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Choose a split amount that leaves at least one unit in each stack.");
@@ -1102,6 +1296,7 @@
     addEvent(s,"unit",splitCount+" "+created.name+" detached to tile ("+(x+1)+", "+(y+1)+").");return clone(created);
   }
   function combineUnitStacks(s,firstId,secondId) {
+    if(isPlayerUnitTraining(s,firstId)||isPlayerUnitTraining(s,secondId))throw new Error("A unit stack cannot be combined while assigned to training.");
     if(firstId===secondId)throw new Error("Choose two different stacks.");
     const a=s.units.find(v=>v.id===firstId&&v.status==="active"),b=s.units.find(v=>v.id===secondId&&v.status==="active");
     if(!a||!b||a.unitKey!==b.unitKey)throw new Error("Only active stacks of the same unit type can be combined.");
@@ -5325,6 +5520,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function completeVassalRecruitment(s,targetId,options={}){
     if(s.combat?.active)throw new Error("Vassalization can only be completed after combat ends.");
+    if(isPlayerUnitTraining(s,targetId))throw new Error("A unit cannot be converted into a Vassal while assigned to training.");
     const rivalRecruitment=options.rivalRecruitment===true&&s.player?.isRivalDemonLord===true;
     if(options.rivalRecruitment===true&&!rivalRecruitment)throw new Error("NPC-only recruitment is reserved for rival Demon Lords.");
     const target=vassalTargetById(s,targetId);if(!target)throw new Error("The vassalization target is no longer available.");
@@ -5595,6 +5791,7 @@ function blockRatingFor(unit,category="melee") {
   function deployVassal(s,id,options={}){
     if(s.combat?.active)throw new Error("Vassals cannot be redeployed during combat.");
     const v=s.vassals.find(x=>x.id===id);if(!v)throw new Error("Vassal not found.");
+    if(isPlayerUnitTraining(s,id))throw new Error("A Vassal cannot be redeployed while assigned to unit training.");
     if(v.intelMissionId)throw new Error("This vassal is away on an intelligence expedition and cannot be redeployed.");if(v.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,v.id))throw new Error("A gestating Vassal cannot be deployed on a field mission.");
     const floorId=options.floorId||"floor-1";let position=null,mode="tile",stack=null;
     if(options.unitId){stack=s.units.find(u=>!u.vassal&&u.id===options.unitId&&u.status==="active"&&u.floorId===floorId);if(!stack)throw new Error("Choose an active monster stack on this floor.");position={...stack.position};mode="stack";}
@@ -5622,12 +5819,14 @@ function blockRatingFor(unit,category="melee") {
   }
   function makeUnitVassal(s,unitId,options={}){
     if(s.combat?.active)throw new Error("A friendly unit cannot be made a vassal during combat.");
+    if(isPlayerUnitTraining(s,unitId))throw new Error("A unit cannot be made a Vassal while assigned to training.");
     const unit=(s.units||[]).find(member=>member.id===unitId&&!member.vassal&&!member.vassalId&&member.status==="active"&&member.unitKey);
     if(!unit)throw new Error("Choose an active friendly summoned unit stack.");
     return completeVassalRecruitment(s,unitId,options);
   }
   function makeSlimeVassal(s,unitId) {const unit=s.units.find(u=>u.id===unitId);if(!unit||unit.unitKey!=="slime")throw new Error("Choose an active summoned slime stack.");return makeUnitVassal(s,unitId);}
   function releaseVassal(s,id) {
+    if(isPlayerUnitTraining(s,id))throw new Error("A Vassal cannot be released while assigned to training.");
     const missionVassal=(s.vassals||[]).find(v=>v.id===id);if(missionVassal?.intelMissionId)throw new Error("A vassal cannot be released while away on an intelligence expedition.");if(missionVassal?.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,id))throw new Error("A Vassal cannot be released during hybrid gestation.");
     const i=s.vassals.findIndex(v=>v.id===id);if(i<0)throw new Error("Vassal not found.");
     const v=s.vassals[i];detachVassalFromStack(s,v);s.vassals.splice(i,1);s.units=s.units.filter(u=>u.vassalId!==id);s.player.vassalIds=s.player.vassalIds.filter(x=>x!==id);syncVassalApCapacity(s);
@@ -7546,6 +7745,7 @@ function blockRatingFor(unit,category="melee") {
   function startDemonLordIntelOperation(s,options={}){
     const root=ensureIntelligenceSystems(s),durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),v=(s.vassals||[]).find(item=>item.id===String(options.vassalId||""));
     if(!v||v.status!=="loyal")throw new Error("Choose one of your loyal vassals for the expedition.");
+    if(isPlayerUnitTraining(s,v.id))throw new Error("A Vassal cannot be sent on an intelligence expedition while training.");
     if(v.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,v.id))throw new Error("A gestating Vassal cannot be sent on an intelligence expedition.");
     if(v.intelMissionId)throw new Error("That vassal is already away on an intelligence expedition.");
     if(knowledgeRankIndex(s.player)<2&&Math.max(1,Math.floor(Number(s.player.level)||1))<3)throw new Error("D-rank Knowledge or Demon Lord level 3 is required to learn how to send a Vassal on a field-intelligence expedition.");
@@ -8437,6 +8637,7 @@ function blockRatingFor(unit,category="melee") {
   function startDemonLordCounterIntelligenceMission(s,options={}){
     const root=ensureIntelligenceSystems(s),durationDays=clamp(Math.floor(Number(options.durationDays)||3),1,14),v=(s.vassals||[]).find(item=>item.id===String(options.vassalId||""));
     if(!v||v.status!=="loyal"||v.intelMissionId)throw new Error("Choose an available loyal Vassal for counter-intelligence.");
+    if(isPlayerUnitTraining(s,v.id))throw new Error("A Vassal cannot be assigned to counter-intelligence while training.");
     if(v.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,v.id))throw new Error("A gestating Vassal cannot undertake counter-intelligence.");
     if(Math.floor(Number(v.level)||1)<10)throw new Error("This Vassal must be level 10 or higher for an external counter-intelligence assignment.");
     const missionType=String(options.missionType||"identify_spies").toLowerCase();
@@ -9936,6 +10137,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function startCombat(s, encounter="Dungeon Defense", options={}) {
     if(s.combat?.active) throw new Error("A combat encounter is already active.");
+    s.meta=s.meta||{};s.meta.lastCombatDay=Math.max(1,Math.floor(Number(s.meta.day)||1));
     ensureDemonLordRaceProgress(s.player);refreshDemonLordCurrentLight(s);
     if(options?.orderRaid){
       const selection=evaluateOrderRaidSelection(s,{orderRaid:true,dungeonRank:options.dungeonRank,availableAdventurers:options.availableAdventurers||options.adventurers||[],distance:options.distance,partySize:options.partySize,objective:options.objective,specialConditions:options.specialConditions});
@@ -13891,9 +14093,12 @@ function blockRatingFor(unit,category="melee") {
     if(result.collapsed.length)addEvent(s,"territory",result.collapsed.length+" territory group(s) auto-merged after seven days without Vassal oversight; their troops were lost.");
     return result;
   }
-  function endTurn(s) {
+  function endTurn(s,options={}) {
+    const previousDay=Math.max(1,Math.floor(Number(s.meta?.day)||1));
+    recordPlayerDailyDeployment(s,options.deployedMemberIds||[]);
     const b=s.combat?.active?s.combat:null;let simulated=0;
     if(b){
+      s.meta.lastCombatDay=previousDay;
       b.worldTurnSimulation=true;
       try {
         const throne=s.dungeon.rooms.find(r=>r.floorId===b.floorId&&r.template==="throne_room");
@@ -13928,9 +14133,17 @@ function blockRatingFor(unit,category="melee") {
       if(s.player?.position){const playerFloor=s.player.currentFloorId||"floor-1";if(!floorGroups.has(playerFloor))floorGroups.set(playerFloor,[]);floorGroups.get(playerFloor).push(s.player);}
       for(const [floorId,members] of floorGroups)detectAdjacentDungeonTraps(s,null,members,ensurePlayerTrapKnowledge(s),"world:"+String(s.meta?.turn||1),{floorId});
     }
-    for(const u of s.units){if(["active","downed"].includes(u.status)){if(u.status==="active")u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*.03));regenerateStamina(u,.05);regenerateMana(u,.05);}}
+    for(const u of s.units){if(["active","downed"].includes(u.status)){regenerateStamina(u,.05);regenerateMana(u,.05);}}
     regenerateStamina(s.player,.05);regenerateMana(s.player,.05);
     for(const v of s.vassals||[]){regenerateStamina(v,.05);regenerateMana(v,.05);}
+    const dayAdvanced=Math.max(1,Math.floor(Number(s.meta?.day)||1))>previousDay;
+    if(dayAdvanced){
+      const combatBlocked=!!b||!!s.combat?.active||Number(s.meta?.lastCombatDay)===previousDay;
+      processPlayerUnitTrainingDay(s,{day:s.meta.day,previousDay,combatBlocked});
+      processPlayerDailyHPRecovery(s,{day:s.meta.day,previousDay,combatBlocked});
+      delete s.meta.deployedMemberIdsByDay?.[String(previousDay)];
+      for(const key of Object.keys(s.meta.deployedMemberIdsByDay||{}))if(Number(key)<previousDay)delete s.meta.deployedMemberIdsByDay[key];
+    }
     applyPassiveBondTrust(s);if(!b)addEvent(s,"turn",`Day ${s.meta.day}, turn ${((s.meta.turn-1)%3)+1} begins. AP restored to ${s.player.ap}.`);
     return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap,combatTurns:simulated,gameOver:!!s.gameOver};
   }
@@ -15274,7 +15487,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     return classIdOfUnit(unit)==="shadow_monarch"?Math.max(1,Math.round(base*2)):base;
   }
   window.GameEngine = Object.freeze({
-XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,consumeFoodItems,purchaseCatalogItem,purchaseFoodItems,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,debugSetAllNamedCharactersMaxVeterancy,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
+XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,consumeFoodItems,purchaseCatalogItem,purchaseFoodItems,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,PLAYER_UNIT_TRAINING_RULES,ensureUnitTrainingState,getPlayerUnitTrainingPairs,getPlayerUnitTrainingMemberIds,isPlayerUnitTraining,assignUnitTraining,stopUnitTraining,processPlayerUnitTrainingDay,processPlayerDailyHPRecovery,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,debugSetAllNamedCharactersMaxVeterancy,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     combatSkillCostsFor,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,pruneDefaultDiplomacyFear,getDiplomacyRelation,adjustDiplomacyFear,recordWorldBattleIntelForPerspective,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,CURRENCY_VALUE_COPPER,convertCountryCurrency,convertGuildCurrency,convertWalletCurrency,processCountryEconomy,ensureCountryGuilds,assignPartyToCountryGuild,desiredCountryGuildCount,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,settleGuildDungeonEarnings,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,rightHandItem,leftHandItem,isDualWielding,effectiveHandRating,skillWeaponForHand,skillWeaponAvailable,arbiterAttackAllowed,applyArbiterSkillTerms,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,processPrisonCellRescue,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,

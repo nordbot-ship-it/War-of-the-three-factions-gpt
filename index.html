@@ -1202,6 +1202,12 @@ function buildRivalDivineWarContext(requiredRivalDemonLordIds=null){
  for(const rival of world?.expeditions?.scheduler?.rivalDemonLords||[]){
   if(!rival?.id||!isRequired(rival.id))continue;
   const lordId=String(rival.id),previous=context[lordId]||{};
+  const deployedMemberIds=[...new Set(Object.values(world?.expeditions?.parties||{})
+   .filter(expedition=>String(expedition?.kind||"")==="rival_demon_lord"&&
+    String(expedition?.demonLordId||expedition?.partyId||"")===lordId&&
+    ["in_transit","encounter","arrived"].includes(String(expedition?.status||""))&&
+    String(expedition?.missionStatus||"")!=="returned")
+   .flatMap(expedition=>(expedition.memberIds||[]).map(String)))];
   context[lordId]={
    ...previous,
    worldOwnedState:{
@@ -1211,6 +1217,9 @@ function buildRivalDivineWarContext(requiredRivalDemonLordIds=null){
     territoryGroups:JSON.parse(JSON.stringify(rival.territoryGroups||[])),
     vassals:JSON.parse(JSON.stringify(rival.vassals||[])),
     armies:JSON.parse(JSON.stringify(rival.armies||{stacks:[]})),
+    deployedMemberIds,
+    deployedWorldDays:JSON.parse(JSON.stringify(rival.deployedWorldDays||[])),
+    lastWorldBattleDay:Number(rival.lastWorldBattleDay)||0,
     ap:JSON.parse(JSON.stringify(rival.ap||{})),
     surrenderAPBonus:Math.max(0,Number(rival.surrenderAPBonus)||Number(rival.ap?.surrenderBonus)||0),
     hp:Number(rival.hp)||undefined,maxHp:Number(rival.maxHp)||undefined
@@ -2691,7 +2700,7 @@ $('urbanAssaultClose').onclick=()=>{
   window.FantasyWars?.resolveUrbanAssault({assault:state.pendingUrbanAssault,choice:'leave',claimTerritory:false});
  }else $('urbanAssaultModal').style.display='none';
 };
-function advanceTurn(){if(!state?.started||state.gameOver)return;if(state.world?.rivalRaidProfileProcessing){alert('The world cannot advance while a rival raid is loading or resolving.');return;}if(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed)){alert('The world cannot advance until rival Demon Lord processing is complete.');return;}if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
+function advanceTurn(){if(!state?.started||state.gameOver)return;if(state.world?.rivalRaidProfileProcessing){alert('The world cannot advance while a rival raid is loading or resolving.');return;}if(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed)){alert('The world cannot advance until rival Demon Lord processing is complete.');return;}if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn',deployedMemberIds:[...new Set(getPlayerDeployedExpeditions().flatMap(expedition=>expedition.memberIds||[]).map(String))]},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
  if(x>.79&&y<.25)return regions[4];
@@ -2811,6 +2820,7 @@ function dungeonSyncData(){
  let shared=false;try{shared=live?.getDungeonState?.()===state.dungeonState}catch(error){}
  const payload=shared?{}:{world:state.dungeonState.world,relationships:state.dungeonState.relationships,events:state.dungeonState.events};
  payload.warState=state.world?.wars||{};
+ payload.playerDeployedMemberIds=[...new Set(getPlayerDeployedExpeditions().flatMap(expedition=>expedition.memberIds||[]).map(String))];
  return payload;
 }
 function syncWorldRaidStateToDungeon(){
@@ -2945,6 +2955,11 @@ function mergeWorldRaidActorIntoDemonLordRecord(record,actor){
    stacks:JSON.parse(JSON.stringify(actor.armies.stacks||[]))};
  if(Number.isFinite(Number(actor.hp)))record.hp=Math.max(0,Number(actor.hp));
  if(Number.isFinite(Number(actor.maxHp)))record.maxHp=Math.max(1,Number(actor.maxHp));
+ if(Number.isFinite(Number(actor.lastWorldBattleDay)))record.lastWorldBattleDay=Math.max(Number(record.lastWorldBattleDay)||0,Math.floor(Number(actor.lastWorldBattleDay)));
+ if(Array.isArray(actor.deployedWorldDays))record.deployedWorldDays=[...new Set([
+  ...(Array.isArray(record.deployedWorldDays)?record.deployedWorldDays:[]),
+  ...actor.deployedWorldDays
+ ].map(value=>Math.max(0,Math.floor(Number(value)||0))).filter(value=>value>0))].sort((a,b)=>a-b).slice(-45);
  record.divineWarCooldownUntilTurn=Math.max(Number(record.divineWarCooldownUntilTurn)||0,Number(actor.divineWarCooldownUntilTurn)||0);
  record.divineWarAPLockStartTurn=Math.max(Number(record.divineWarAPLockStartTurn)||0,Number(actor.divineWarAPLockStartTurn)||0);
  record.divineWarAPLockUntilTurn=Math.max(Number(record.divineWarAPLockUntilTurn)||0,Number(actor.divineWarAPLockUntilTurn)||0);
@@ -3575,12 +3590,14 @@ function getPlayerOutgoingMarchRoster(){
    range:Number(player.range)||1,size:Number(player.size)||1
   }
  };
+ const trainingIds=new Set(window.GameEngine?.getPlayerUnitTrainingMemberIds?.(source)||[]);
  return buildRivalDemonLordRaidMembers(lordRecord,{
   units:source.units||[],vassals:source.vassals||[],marching:true,
   includeDemonLord:Math.max(1,Math.floor(Number(player.level)||1))>=10,
   includeUnattachedUnits:false,
   leaderSource:{...player,id:"player"}
- });
+ }).filter(member=>!trainingIds.has(String(member.id||""))&&
+   !(member.attachedVassalId&&trainingIds.has(String(member.attachedVassalId))));
 }
 function playerPartyIsDeployed(expedition){
  return !!expedition&&window.WorldExpeditions?.isDeployedExpedition?.(expedition)===true;
@@ -3768,6 +3785,7 @@ function dispatchSelectedExpedition(){
     ...(warAssignment||{}),name:party?.name||"Demon Lord's Raiding Party"
    });
   }
+  syncWorldRaidStateToDungeon();
   expeditionEstimateCacheKey="";renderGame();drawMap("game");
  }catch(error){alert("Expedition order failed: "+String(error?.message||error));}
 }
@@ -3776,6 +3794,7 @@ function recallPlayerExpedition(){
  const raidPartyId=String(state.world.raidPartyId||"legacy");
  try{
   window.WorldExpeditions.recallPlayer(state.world,tiles,Number(state.day)||1,getPlayerMarchRoster(),raidPartyId);
+  syncWorldRaidStateToDungeon();
   expeditionEstimateCacheKey="";renderGame();drawMap("game");
  }catch(error){alert("Recall failed: "+String(error?.message||error));}
 }

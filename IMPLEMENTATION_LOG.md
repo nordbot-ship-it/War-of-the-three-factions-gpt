@@ -3270,5 +3270,5 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 
 ### Validation
 
-- Fresh GitHub Actions validation for this modifier update is pending.
-- The preceding run [#52911177307](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52911177307) reached the full suite but failed one unrelated test: `Aura Knight's Revenge World` asserted boss damage after the remote class-catalogue request returned HTTP 503 and the bundled catalogue fallback was selected. The new same-batch AP-isolation regression itself passed in that run.
+- GitHub Actions run [#52929994671](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52929994671) on gameplay/test head `8bf531cb23724c760215eb23b5b14a3165dc5280`: **success**; JavaScript syntax and dungeon UI syntax passed; full suite **798 passed / 798 total, 0 failed, 0 skipped** (67.63 seconds).
+- The subsequent Implementation Log update is documentation-only; no gameplay or test files changed after the validated head.

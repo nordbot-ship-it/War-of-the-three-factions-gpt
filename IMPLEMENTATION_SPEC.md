@@ -9237,3 +9237,43 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 - Creature stack splitting, Vassal progression/equipment/skills/Veterancy/identity, existing save/load, and world-raid roster behavior are correct.
 - Existing player vassal recruitment regressions and relevant rival simulation/raid integrations pass.
 - No new database, continuous/worldwide candidate scan, save schema/version migration, IndexedDB/cloud change, or player ritual change.
+
+## 2026-12-30 — Player unit training and faction-wide idle recovery
+
+**Current-chat approved requirements**
+
+- Unit Training is a player-only system for the player's own summoned creature stacks and Vassals. It does not train the player Demon Lord, rival Demon Lords, human Adventurers, or NPC units.
+- The player assigns two distinct, living, available owned units to a persistent training pair. A unit may belong to only one pair. Either member may be a summoned stack or a Vassal.
+- Training costs **15 AP per pair per in-game day**. Each member receives **2 XP per day** through the existing character progression/level-up path and takes **5% of its own maximum HP** as direct training damage per day.
+- Training damage is nonlethal: every living individual remains at at least 1 HP; it does not create wounds, body-part damage, injuries, permanent injury flags, or death. For a stack, preserve its living member count and individual HP representation.
+- Training assignments persist through save/load. The player may stop a pair at any time. A training member cannot be dispatched on a player world expedition or assigned to another training pair.
+- A pair only advances on a day when both members remain eligible and the player can pay the full pair cost. Insufficient AP pauses the pair for that day without XP or training damage. An active tactical combat, a member deployed away from home, or a member committed to a raid/mission pauses the whole pair for that day.
+- The game advances through three global 8-hour turns per in-game day. Training charges and rewards resolve exactly once at the daily boundary, after the normal player AP refresh, so the 15 AP charge remains deducted from the new day's AP pool.
+- Replace the existing summoned-stack passive HP recovery of 3% per global turn with **10% of maximum HP once per in-game day** for every living, tracked player-owned unit/Vassal that is idle at home. Include the player's Demon Lord in this recovery rule.
+- Extend the same **10% maximum-HP daily recovery** to all other tracked Demon Lords and their tracked summoned units/Vassals, and to tracked human Adventurers/government heads. This recovery is not limited to the player.
+- A character/member that is physically deployed on a raid/expedition, travelling to or from a raid, or otherwise committed to an active world operation does not recover HP that day. A character/member that participates in a battle (including the world scheduler's one-day autoresolve) does not recover HP for that day. Any active tactical battle in the player's Combat screen suppresses HP recovery for the player's entire owned roster for that daily recovery tick.
+- Human and rival Demon Lord health updates must use their existing persistent HP/maxHP records and normal roster/database write-back paths. Do not create a parallel health database. Do not recover missing/untracked HP fields by inventing new max-HP baselines.
+- Keep stamina/mana regeneration, wound healing, rest behavior, combat HP handling, world battle calculations, and unrelated gameplay unchanged except where needed to block same-day passive recovery after a battle.
+- Save serialization/schema version remains unchanged. Add only optional, safely defaulted fields to the existing state/character records; no migration, destructive conversion, IndexedDB version change, or cloud-save protocol change.
+
+**Planned implementation scope**
+
+- `engine.js`: persistent player training-pair state and APIs; pair validation/start/stop; once-per-day AP/XP/nonlethal HP processing; player and rival-simulation daily passive recovery; player tactical-combat and deployed-member suppression; Vassal progression-proxy synchronization.
+- `dev.html`: Unit Training panel, eligible-member selectors, active-pair status/progress, stop controls, and action wiring in the existing Units screen.
+- `index.html`: pass the player's deployed member IDs into the embedded world-turn handler; include rival members' deployed IDs and battle-day markers in the existing rival world-owned state context; preserve the current daily scheduler ordering.
+- `world-raid-scheduler.js`: mark every participant in a resolved world autoresolve with the current battle day; apply daily 10% recovery to idle tracked human Adventurers/government heads after that day's operations/battles are resolved; exclude deployed/committed parties and same-day battle participants.
+- `rival-runner.js`: transfer rival deployed-member and last-battle-day metadata into the existing simulation and preserve the battle-day marker through roster write-back.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md`: document the accepted rules, actual implementation, test results, and compatibility outcome.
+- Add focused tests for player training, save/load, deployment exclusions, active combat, nonlethal HP changes, AP charging, XP progression, global player recovery, human recovery, rival Demon Lord recovery, and battle/deployment exclusions.
+
+**Acceptance criteria**
+
+1. A player can start and stop training between two eligible owned members; duplicate assignment, self-pairing, unavailable/deployed members, and active-combat assignments are rejected.
+2. Every eligible pair pays 15 AP once per in-game day, awards 2 XP to each member using normal progression, and deals 5% max-HP training damage to each member.
+3. Insufficient AP, active tactical combat, or either member's deployment/commitment pauses the entire pair for the day; no partial charge, XP, or damage occurs.
+4. Training damage cannot kill a stack member or Vassal and never creates or worsens injuries/wounds. Stack count and individual HP records remain valid.
+5. Training assignments persist through the existing save/load path. Training members cannot be selected for player world expeditions.
+6. Idle living tracked player units, Vassals, and the player Demon Lord recover 10% max HP exactly once per in-game day. Deployed members, battle participants, and the player's entire roster during an active tactical battle do not recover.
+7. Idle living tracked human Adventurers/government heads and idle members of every simulated rival Demon Lord recover 10% max HP per in-game day. Raid/mission participants and same-day battle participants do not recover.
+8. Human and rival recovery writes back to the existing canonical records and survives reload/cohort processing. Missing HP/maxHP remains missing rather than being synthesized.
+9. Existing stamina/mana regeneration, wound/rest rules, world autoresolve power calculations, player-only training scope, and save schema/version remain unchanged.
