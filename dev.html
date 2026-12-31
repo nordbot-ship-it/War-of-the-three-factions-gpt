@@ -149,10 +149,11 @@
 <script src="class-catalogue.js?v=story-roster-catalogue-20261229-1"></script>
 <script src="data/monster_catalogue.js?v=counter-intel-20261230-1"></script>
 <script src="data/race_monster_catalogue.js?v=counter-intel-20261230-1"></script>
+<script src="data/demon_lord_race_skills.js?v=demon-lord-race-skills-20261230-1"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="war-management.js?v=war-completion-20261227-2"></script>
 <script src="breeding-system.js?v=breeding-runtime-20261230-3"></script>
-<script src="engine.js?v=breeding-runtime-20261230-3"></script>
+<script src="engine.js?v=demon-lord-race-skills-20261230-1"></script>
 <script src="named-character-portraits.js?v=named-character-portraits-20261230-3"></script>
 <script src="named-story-character-roster.js?v=ultimate-party-registry-20261230-1"></script>
 <script>
@@ -487,7 +488,7 @@ function raceSelectionCard(p){
 }
 function stats(){
  const p=state.player,check=E.checkLevelRequirements(state),knowledge=E.demonLordKnowledgeCodex(state),knowledgeRank=knowledge.rankIndex;
- const startingSkill=p.startingSkill||(p.activeSkills||[]).find(skill=>skill?.id===p.startingSkillId)||null;
+ const raceSkills=window.GameDemonLordRaceSkills?.getUnlockSummary?.(p)||{raceKey:"human",bodyRank:"E",magicRank:"E",physicalUnlocked:0,physicalTotal:10,magicalUnlocked:0,magicalTotal:10};
  const statRows=Object.entries(p.stats).map(([key])=>{
   const progress=E.demonLordStatInvestment(state,key);
   const icon=key==="Creation"?uiIcon("tab_units","Creation","small"):key==="Alchemy"?uiIcon("tab_alchemy","Alchemy","small"):statIcon(key);
@@ -499,7 +500,8 @@ function stats(){
   <div class="card"><h3>Character</h3><div class="grid2">
    <div class="stat"><span class="label">Character name</span><b>${esc(p.name||"Demon Lord")}</b></div>
    <div class="stat"><span class="label">Gender</span><b>${esc(p.gender||p.sex||"Not set")}</b></div>
-   <div class="stat"><span class="label">Starting skill</span><b>${esc(startingSkill?.name||"Not chosen")}</b>${startingSkill?.description?`<span class="label">${esc(startingSkill.description)}</span>`:""}</div>
+   <div class="stat"><span class="label">Basic Attack</span><b>1 BP · 3 Stamina</b><span class="label">Always available · no skill-only effects</span></div>
+   <div class="stat"><span class="label">Race Skills</span><b>${esc(raceSkills.raceKey.replace(/_/g," "))}</b><span class="label">Physical (Body): ${raceSkills.physicalUnlocked}/${raceSkills.physicalTotal} · Magical (Magic): ${raceSkills.magicalUnlocked}/${raceSkills.magicalTotal}</span></div>
   </div></div>
   <div class="stats-summary-row stats-summary-primary">
    <div class="stat"><span class="label">Demon Lord Level</span><b>${p.level}</b></div>
@@ -634,7 +636,17 @@ function renderPlayerCombatSkillTiles(attacks,b){
 }
 
 function playerCombatSkills(){
- const skills=[...(state?.player?.activeSkills||[]),...(state?.player?.startingSkill?[state.player.startingSkill]:[])];
+ const player=state?.player||{};
+ const equipment=player.equipment||{};
+ const weapon=equipment.weapon||equipment.mainHand||equipment.offHand||null;
+ const weaponType=String(weapon?.weaponType||player.weaponType||"").toLowerCase();
+ const staff=!!equipment.staff||weapon?.kind==="staff"||["staff","wand"].includes(weaponType)||String(player.role||"").toLowerCase()==="mage";
+ const ranged=!staff&&(String(player.role||"").toLowerCase()==="ranged"||["bow","crossbow","longbow"].includes(weaponType));
+ const basic={id:"basic_attack",kind:"active",isBasicAttack:true,name:"Basic Attack",description:"Use base damage and applicable flat physical weapon damage. Costs 1 BP and 3 Stamina.",
+  actionType:staff?"spell":ranged?"ranged":"physical",range:staff?Math.max(1,Number(player.range)||3):ranged?Math.max(2,Number(player.range)||3):Math.max(1,Number(player.range)||1),
+  accuracy:100,bpCost:1,costs:{hp:0,stamina:3,mana:0},baseDamage:staff?Number(player.baseSpellDamage??player.baseDamage??player.damage??1):Number(player.baseDamage??player.damage??1),damageMultiplier:1,color:"#8b8b8b"};
+ const racial=window.GameDemonLordRaceSkills?.getUnlockedSkills?.(player)||[];
+ const skills=[basic,...(player.activeSkills||[]).filter(skill=>skill&&skill.kind!=="passive"),...racial];
  const unique=new Map();
  for(const skill of skills){if(skill&&skill.id&&skill.kind!=="passive")unique.set(String(skill.id),skill);}
  return [...unique.values()].filter(skill=>["physical","ranged","spell","control","debuff","support"].includes(String(skill.actionType||"physical").toLowerCase()));
