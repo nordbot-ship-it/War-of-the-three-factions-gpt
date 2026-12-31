@@ -1218,6 +1218,7 @@ function buildRivalDivineWarContext(requiredRivalDemonLordIds=null){
     vassals:JSON.parse(JSON.stringify(rival.vassals||[])),
     armies:JSON.parse(JSON.stringify(rival.armies||{stacks:[]})),
     deployedMemberIds,
+    deployedWorldDays:JSON.parse(JSON.stringify(rival.deployedWorldDays||[])),
     lastWorldBattleDay:Number(rival.lastWorldBattleDay)||0,
     ap:JSON.parse(JSON.stringify(rival.ap||{})),
     surrenderAPBonus:Math.max(0,Number(rival.surrenderAPBonus)||Number(rival.ap?.surrenderBonus)||0),
