@@ -3302,13 +3302,14 @@
         if(entry.instanceId){
           transfer(entry,"owner-stock|"+entry.instanceId);
           for(let n=1;n<count;n++){
-            const extra={...clone(entry),instanceId:"world-loot-"+hash(operation.id+"|"+entry.instanceId+"|"+n).toString(36)};
-            delete extra.condition;delete extra.conditionBand;delete extra.conditionRoll;delete extra.conditionRollApplied;
+            const extra=root?.GameItemCatalog?.createInstance?.(entry.catalogId||entry.key||entry.id)||clone(entry);
+            extra.instanceId="world-loot-"+hash(operation.id+"|"+entry.instanceId+"|"+n).toString(36);
             transfer(extra,"owner-stock|"+entry.instanceId+"|"+n,true);
           }
         }else{
           for(let n=0;n<count;n++){
-            const extra={...clone(entry),instanceId:"world-loot-"+hash(operation.id+"|"+(entry.catalogId||entry.key||entry.id)+"|"+n).toString(36)};
+            const extra=root?.GameItemCatalog?.createInstance?.(entry.catalogId||entry.key||entry.id)||clone(entry);
+            extra.instanceId="world-loot-"+hash(operation.id+"|"+(entry.catalogId||entry.key||entry.id)+"|"+n).toString(36);
             transfer(extra,"owner-stock|"+(entry.catalogId||entry.key||entry.id)+"|"+n,true);
           }
         }
