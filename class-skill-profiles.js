@@ -1300,375 +1300,375 @@
 };
   // Each five-stat profile and investment order is individually authored from the
   // class's actual skill kit, mechanics, focus and written identity; no category template.
-  profiles["footman"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"C"};
+  profiles["footman"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["footman"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["guard"].statRanks = {"Magic":"D","Mana":"D","Body":"S","Power":"A","Knowledge":"C"};
+  profiles["guard"].statRanks = {"Body":"E","Power":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["guard"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["shield_infantry"].statRanks = {"Magic":"D","Mana":"D","Body":"S","Power":"A","Knowledge":"C"};
+  profiles["shield_infantry"].statRanks = {"Body":"E","Power":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["shield_infantry"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["sentry"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["sentry"].statRanks = {"Knowledge":"E","Power":"E","Body":"F","Mana":"F","Magic":"F"};
   profiles["sentry"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["bulwark"].statRanks = {"Magic":"D","Mana":"C","Body":"S","Power":"A","Knowledge":"B"};
+  profiles["bulwark"].statRanks = {"Body":"E","Power":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["bulwark"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["militia_defender"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"B","Knowledge":"C"};
+  profiles["militia_defender"].statRanks = {"Body":"E","Power":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["militia_defender"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["gatekeeper"].statRanks = {"Magic":"C","Mana":"C","Body":"S","Power":"A","Knowledge":"B"};
+  profiles["gatekeeper"].statRanks = {"Body":"E","Knowledge":"E","Power":"F","Mana":"F","Magic":"F"};
   profiles["gatekeeper"].statInvestmentPriority = ["Body","Knowledge","Power","Mana","Magic"];
-  profiles["man_at_arms"].statRanks = {"Magic":"D","Mana":"C","Body":"A","Power":"S","Knowledge":"C"};
+  profiles["man_at_arms"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["man_at_arms"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["heavy_infantry"].statRanks = {"Magic":"D","Mana":"D","Body":"S","Power":"A","Knowledge":"C"};
+  profiles["heavy_infantry"].statRanks = {"Body":"D","Power":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["heavy_infantry"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["shieldbearer"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"B"};
+  profiles["shieldbearer"].statRanks = {"Power":"D","Body":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["shieldbearer"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["sentinel"].statRanks = {"Magic":"C","Mana":"C","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["sentinel"].statRanks = {"Knowledge":"D","Power":"D","Body":"E","Mana":"F","Magic":"F"};
   profiles["sentinel"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["ironclad"].statRanks = {"Magic":"D","Mana":"C","Body":"S","Power":"A","Knowledge":"C"};
+  profiles["ironclad"].statRanks = {"Body":"D","Power":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["ironclad"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["guardian"].statRanks = {"Magic":"C","Mana":"C","Body":"S","Power":"A","Knowledge":"A"};
+  profiles["guardian"].statRanks = {"Body":"D","Knowledge":"D","Power":"E","Mana":"F","Magic":"F"};
   profiles["guardian"].statInvestmentPriority = ["Body","Knowledge","Power","Mana","Magic"];
-  profiles["phalanx_soldier"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"B"};
+  profiles["phalanx_soldier"].statRanks = {"Power":"D","Body":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["phalanx_soldier"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["tower_guard"].statRanks = {"Magic":"D","Mana":"C","Body":"A","Power":"S","Knowledge":"S"};
+  profiles["tower_guard"].statRanks = {"Knowledge":"D","Power":"D","Body":"E","Mana":"F","Magic":"F"};
   profiles["tower_guard"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["bodyguard"].statRanks = {"Magic":"D","Mana":"D","Body":"S","Power":"A","Knowledge":"A"};
+  profiles["bodyguard"].statRanks = {"Body":"D","Power":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["bodyguard"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["knight"].statRanks = {"Magic":"D","Mana":"C","Body":"A","Power":"S","Knowledge":"B"};
+  profiles["knight"].statRanks = {"Power":"C","Body":"C","Knowledge":"D","Mana":"E","Magic":"F"};
   profiles["knight"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["paladin"].statRanks = {"Magic":"A","Mana":"B","Body":"A","Power":"S","Knowledge":"B"};
+  profiles["paladin"].statRanks = {"Magic":"C","Power":"C","Body":"C","Knowledge":"D","Mana":"E"};
   profiles["paladin"].statInvestmentPriority = ["Magic","Power","Body","Knowledge","Mana"];
-  profiles["oathbearer"].statRanks = {"Magic":"A","Mana":"B","Body":"S","Power":"A","Knowledge":"B"};
+  profiles["oathbearer"].statRanks = {"Body":"C","Magic":"C","Knowledge":"D","Power":"E","Mana":"F"};
   profiles["oathbearer"].statInvestmentPriority = ["Body","Magic","Knowledge","Power","Mana"];
-  profiles["warden"].statRanks = {"Magic":"B","Mana":"B","Body":"S","Power":"A","Knowledge":"S"};
+  profiles["warden"].statRanks = {"Knowledge":"C","Body":"C","Mana":"D","Magic":"E","Power":"F"};
   profiles["warden"].statInvestmentPriority = ["Knowledge","Body","Mana","Magic","Power"];
-  profiles["vanguard"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"B"};
+  profiles["vanguard"].statRanks = {"Power":"C","Body":"C","Knowledge":"D","Mana":"E","Magic":"F"};
   profiles["vanguard"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["fortress_knight"].statRanks = {"Magic":"D","Mana":"C","Body":"S","Power":"A","Knowledge":"B"};
+  profiles["fortress_knight"].statRanks = {"Body":"C","Power":"C","Knowledge":"D","Mana":"E","Magic":"F"};
   profiles["fortress_knight"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["dreadnought"].statRanks = {"Magic":"D","Mana":"D","Body":"S","Power":"S","Knowledge":"C"};
+  profiles["dreadnought"].statRanks = {"Body":"C","Power":"C","Magic":"D","Mana":"E","Knowledge":"F"};
   profiles["dreadnought"].statInvestmentPriority = ["Body","Power","Magic","Mana","Knowledge"];
-  profiles["bastion_guard"].statRanks = {"Magic":"C","Mana":"C","Body":"S","Power":"A","Knowledge":"A"};
+  profiles["bastion_guard"].statRanks = {"Body":"C","Knowledge":"C","Power":"D","Mana":"E","Magic":"F"};
   profiles["bastion_guard"].statInvestmentPriority = ["Body","Knowledge","Power","Mana","Magic"];
-  profiles["templar"].statRanks = {"Magic":"B","Mana":"C","Body":"A","Power":"S","Knowledge":"B"};
+  profiles["templar"].statRanks = {"Power":"B","Magic":"B","Body":"C","Knowledge":"D","Mana":"E"};
   profiles["templar"].statInvestmentPriority = ["Power","Magic","Body","Knowledge","Mana"];
-  profiles["juggernaut"].statRanks = {"Magic":"D","Mana":"D","Body":"S","Power":"S","Knowledge":"D"};
+  profiles["juggernaut"].statRanks = {"Power":"B","Body":"B","Magic":"B","Mana":"C","Knowledge":"D"};
   profiles["juggernaut"].statInvestmentPriority = ["Power","Body","Magic","Mana","Knowledge"];
-  profiles["aegis_defender"].statRanks = {"Magic":"B","Mana":"C","Body":"S","Power":"A","Knowledge":"B"};
+  profiles["aegis_defender"].statRanks = {"Body":"B","Magic":"B","Knowledge":"C","Power":"D","Mana":"E"};
   profiles["aegis_defender"].statInvestmentPriority = ["Body","Magic","Knowledge","Power","Mana"];
-  profiles["aegis_knight"].statRanks = {"Magic":"B","Mana":"B","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["aegis_knight"].statRanks = {"Power":"A","Knowledge":"A","Body":"B","Magic":"C","Mana":"D"};
   profiles["aegis_knight"].statInvestmentPriority = ["Power","Knowledge","Body","Magic","Mana"];
-  profiles["immortal_guardian"].statRanks = {"Magic":"B","Mana":"A","Body":"S","Power":"A","Knowledge":"B"};
+  profiles["immortal_guardian"].statRanks = {"Body":"A","Magic":"A","Power":"B","Knowledge":"C","Mana":"D"};
   profiles["immortal_guardian"].statInvestmentPriority = ["Body","Magic","Power","Knowledge","Mana"];
-  profiles["worldshield"].statRanks = {"Magic":"A","Mana":"A","Body":"S","Power":"A","Knowledge":"S"};
+  profiles["worldshield"].statRanks = {"Knowledge":"S","Body":"S","Magic":"C","Mana":"D","Power":"F"};
   profiles["worldshield"].statInvestmentPriority = ["Knowledge","Body","Magic","Mana","Power"];
-  profiles["king_of_kings"].statRanks = {"Magic":"B","Mana":"B","Body":"S","Power":"S","Knowledge":"A"};
+  profiles["king_of_kings"].statRanks = {"Power":"S","Body":"S","Knowledge":"C","Magic":"D","Mana":"F"};
   profiles["king_of_kings"].statInvestmentPriority = ["Power","Body","Knowledge","Magic","Mana"];
-  profiles["brawler"].statRanks = {"Magic":"D","Mana":"F","Body":"A","Power":"S","Knowledge":"D"};
+  profiles["brawler"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["brawler"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["swordsman"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"C"};
+  profiles["swordsman"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["swordsman"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["axeman"].statRanks = {"Magic":"D","Mana":"F","Body":"A","Power":"S","Knowledge":"D"};
+  profiles["axeman"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["axeman"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["spearman"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"B"};
+  profiles["spearman"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["spearman"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["club_fighter"].statRanks = {"Magic":"D","Mana":"F","Body":"A","Power":"S","Knowledge":"D"};
+  profiles["club_fighter"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["club_fighter"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["pit_fighter"].statRanks = {"Magic":"D","Mana":"F","Body":"A","Power":"S","Knowledge":"C"};
+  profiles["pit_fighter"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["pit_fighter"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["knifeman"].statRanks = {"Magic":"D","Mana":"F","Body":"B","Power":"S","Knowledge":"C"};
+  profiles["knifeman"].statRanks = {"Power":"E","Knowledge":"E","Body":"F","Mana":"F","Magic":"F"};
   profiles["knifeman"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["thug"].statRanks = {"Magic":"D","Mana":"F","Body":"A","Power":"S","Knowledge":"D"};
+  profiles["thug"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["thug"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["berserker"].statRanks = {"Magic":"E","Mana":"F","Body":"S","Power":"S","Knowledge":"D"};
+  profiles["berserker"].statRanks = {"Body":"D","Power":"D","Magic":"E","Knowledge":"F","Mana":"F"};
   profiles["berserker"].statInvestmentPriority = ["Body","Power","Magic","Knowledge","Mana"];
-  profiles["lancer"].statRanks = {"Magic":"D","Mana":"F","Body":"A","Power":"S","Knowledge":"C"};
+  profiles["lancer"].statRanks = {"Power":"D","Body":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["lancer"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["martial_artist"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["martial_artist"].statRanks = {"Power":"D","Knowledge":"D","Body":"E","Magic":"F","Mana":"F"};
   profiles["martial_artist"].statInvestmentPriority = ["Power","Knowledge","Body","Magic","Mana"];
-  profiles["greatweapon_fighter"].statRanks = {"Magic":"D","Mana":"F","Body":"S","Power":"S","Knowledge":"D"};
+  profiles["greatweapon_fighter"].statRanks = {"Power":"D","Body":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["greatweapon_fighter"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["cutpurse"].statRanks = {"Magic":"D","Mana":"F","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["cutpurse"].statRanks = {"Knowledge":"D","Power":"D","Body":"E","Mana":"F","Magic":"F"};
   profiles["cutpurse"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["skirmisher"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"A"};
+  profiles["skirmisher"].statRanks = {"Power":"D","Body":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["skirmisher"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["trapper"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["trapper"].statRanks = {"Knowledge":"C","Power":"D","Body":"E","Mana":"F","Magic":"F"};
   profiles["trapper"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["scout"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["scout"].statRanks = {"Knowledge":"C","Power":"D","Body":"E","Mana":"F","Magic":"F"};
   profiles["scout"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["weaponmaster"].statRanks = {"Magic":"D","Mana":"C","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["weaponmaster"].statRanks = {"Power":"C","Body":"C","Knowledge":"D","Magic":"E","Mana":"F"};
   profiles["weaponmaster"].statInvestmentPriority = ["Power","Body","Knowledge","Magic","Mana"];
-  profiles["gladiator"].statRanks = {"Magic":"D","Mana":"F","Body":"A","Power":"S","Knowledge":"C"};
+  profiles["gladiator"].statRanks = {"Power":"C","Body":"C","Knowledge":"D","Mana":"E","Magic":"F"};
   profiles["gladiator"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["champion"].statRanks = {"Magic":"C","Mana":"D","Body":"A","Power":"S","Knowledge":"B"};
+  profiles["champion"].statRanks = {"Power":"C","Body":"C","Knowledge":"D","Magic":"E","Mana":"F"};
   profiles["champion"].statInvestmentPriority = ["Power","Body","Knowledge","Magic","Mana"];
-  profiles["duelist"].statRanks = {"Magic":"D","Mana":"F","Body":"B","Power":"S","Knowledge":"A"};
+  profiles["duelist"].statRanks = {"Power":"C","Knowledge":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["duelist"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["assassin"].statRanks = {"Magic":"D","Mana":"F","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["assassin"].statRanks = {"Knowledge":"C","Power":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["assassin"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["cutthroat"].statRanks = {"Magic":"D","Mana":"F","Body":"B","Power":"S","Knowledge":"A"};
+  profiles["cutthroat"].statRanks = {"Power":"C","Knowledge":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["cutthroat"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["nightstalker"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["nightstalker"].statRanks = {"Knowledge":"C","Power":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["nightstalker"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["poisoner"].statRanks = {"Magic":"C","Mana":"B","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["poisoner"].statRanks = {"Knowledge":"B","Magic":"C","Power":"D","Body":"E","Mana":"F"};
   profiles["poisoner"].statInvestmentPriority = ["Knowledge","Magic","Power","Body","Mana"];
-  profiles["shadowblade"].statRanks = {"Magic":"C","Mana":"D","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["shadowblade"].statRanks = {"Knowledge":"B","Power":"B","Magic":"C","Body":"D","Mana":"E"};
   profiles["shadowblade"].statInvestmentPriority = ["Knowledge","Power","Magic","Body","Mana"];
-  profiles["deathstalker"].statRanks = {"Magic":"C","Mana":"C","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["deathstalker"].statRanks = {"Power":"B","Knowledge":"B","Body":"C","Magic":"D","Mana":"E"};
   profiles["deathstalker"].statInvestmentPriority = ["Power","Knowledge","Body","Magic","Mana"];
-  profiles["saboteur"].statRanks = {"Magic":"D","Mana":"C","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["saboteur"].statRanks = {"Knowledge":"A","Power":"B","Body":"C","Mana":"D","Magic":"E"};
   profiles["saboteur"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["phantom_blade"].statRanks = {"Magic":"B","Mana":"D","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["phantom_blade"].statRanks = {"Power":"A","Knowledge":"A","Magic":"B","Body":"C","Mana":"D"};
   profiles["phantom_blade"].statInvestmentPriority = ["Power","Knowledge","Magic","Body","Mana"];
-  profiles["soul_assassin"].statRanks = {"Magic":"A","Mana":"C","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["soul_assassin"].statRanks = {"Knowledge":"S","Magic":"A","Power":"B","Body":"C","Mana":"D"};
   profiles["soul_assassin"].statInvestmentPriority = ["Knowledge","Magic","Power","Body","Mana"];
-  profiles["living_shadow"].statRanks = {"Magic":"B","Mana":"C","Body":"S","Power":"A","Knowledge":"S"};
+  profiles["living_shadow"].statRanks = {"Knowledge":"S","Body":"S","Power":"C","Magic":"D","Mana":"F"};
   profiles["living_shadow"].statInvestmentPriority = ["Knowledge","Body","Power","Magic","Mana"];
-  profiles["aura_knight"].statRanks = {"Magic":"C","Mana":"S","Body":"S","Power":"S","Knowledge":"D"};
+  profiles["aura_knight"].statRanks = {"Power":"S","Body":"S","Mana":"S","Magic":"C","Knowledge":"D"};
   profiles["aura_knight"].statInvestmentPriority = ["Power","Body","Mana","Magic","Knowledge"];
-  profiles["blade_master"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["blade_master"].statRanks = {"Power":"S","Knowledge":"S","Body":"C","Mana":"D","Magic":"F"};
   profiles["blade_master"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["slinger"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"B"};
+  profiles["slinger"].statRanks = {"Power":"E","Knowledge":"E","Body":"F","Mana":"F","Magic":"F"};
   profiles["slinger"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["bow_hunter"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"A"};
+  profiles["bow_hunter"].statRanks = {"Knowledge":"E","Power":"E","Body":"F","Mana":"F","Magic":"F"};
   profiles["bow_hunter"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["javelin_thrower"].statRanks = {"Magic":"D","Mana":"D","Body":"F","Power":"S","Knowledge":"C"};
+  profiles["javelin_thrower"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["javelin_thrower"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["knife_thrower"].statRanks = {"Magic":"D","Mana":"D","Body":"F","Power":"S","Knowledge":"A"};
+  profiles["knife_thrower"].statRanks = {"Power":"E","Knowledge":"E","Body":"F","Mana":"F","Magic":"F"};
   profiles["knife_thrower"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["axe_thrower"].statRanks = {"Magic":"D","Mana":"D","Body":"F","Power":"S","Knowledge":"C"};
+  profiles["axe_thrower"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["axe_thrower"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["crossbowman"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"B"};
+  profiles["crossbowman"].statRanks = {"Power":"E","Knowledge":"E","Body":"F","Mana":"F","Magic":"F"};
   profiles["crossbowman"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["pistolier"].statRanks = {"Magic":"D","Mana":"D","Body":"F","Power":"S","Knowledge":"A"};
+  profiles["pistolier"].statRanks = {"Power":"E","Knowledge":"E","Body":"F","Mana":"F","Magic":"F"};
   profiles["pistolier"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["musketeer"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"B"};
+  profiles["musketeer"].statRanks = {"Power":"E","Body":"E","Knowledge":"F","Mana":"F","Magic":"F"};
   profiles["musketeer"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["archer"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"A"};
+  profiles["archer"].statRanks = {"Power":"D","Body":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["archer"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["longbowman"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["longbowman"].statRanks = {"Power":"D","Knowledge":"D","Body":"E","Mana":"F","Magic":"F"};
   profiles["longbowman"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["shortbow_skirmisher"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["shortbow_skirmisher"].statRanks = {"Knowledge":"D","Power":"D","Body":"E","Mana":"F","Magic":"F"};
   profiles["shortbow_skirmisher"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["composite_bowman"].statRanks = {"Magic":"D","Mana":"D","Body":"F","Power":"S","Knowledge":"B"};
+  profiles["composite_bowman"].statRanks = {"Power":"D","Body":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["composite_bowman"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["harpooner"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"B"};
+  profiles["harpooner"].statRanks = {"Power":"D","Body":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["harpooner"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["blowgunner"].statRanks = {"Magic":"C","Mana":"B","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["blowgunner"].statRanks = {"Knowledge":"D","Magic":"D","Power":"E","Body":"F","Mana":"F"};
   profiles["blowgunner"].statInvestmentPriority = ["Knowledge","Magic","Power","Body","Mana"];
-  profiles["rifleman"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"A"};
+  profiles["rifleman"].statRanks = {"Power":"D","Knowledge":"D","Body":"E","Mana":"F","Magic":"F"};
   profiles["rifleman"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["grenadier"].statRanks = {"Magic":"D","Mana":"C","Body":"B","Power":"S","Knowledge":"A"};
+  profiles["grenadier"].statRanks = {"Power":"D","Body":"D","Knowledge":"E","Mana":"F","Magic":"F"};
   profiles["grenadier"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["marksman"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["marksman"].statRanks = {"Knowledge":"C","Power":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["marksman"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["crossbow_sniper"].statRanks = {"Magic":"D","Mana":"C","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["crossbow_sniper"].statRanks = {"Knowledge":"C","Power":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["crossbow_sniper"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["javelin_master"].statRanks = {"Magic":"D","Mana":"D","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["javelin_master"].statRanks = {"Power":"C","Knowledge":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["javelin_master"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["chakram_fighter"].statRanks = {"Magic":"D","Mana":"C","Body":"B","Power":"S","Knowledge":"A"};
+  profiles["chakram_fighter"].statRanks = {"Power":"C","Knowledge":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["chakram_fighter"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["dual_pistol_shooter"].statRanks = {"Magic":"D","Mana":"D","Body":"F","Power":"S","Knowledge":"A"};
+  profiles["dual_pistol_shooter"].statRanks = {"Power":"C","Knowledge":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["dual_pistol_shooter"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["sharpshooter"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["sharpshooter"].statRanks = {"Knowledge":"C","Power":"C","Body":"D","Mana":"E","Magic":"F"};
   profiles["sharpshooter"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["bombardier"].statRanks = {"Magic":"D","Mana":"C","Body":"B","Power":"S","Knowledge":"A"};
+  profiles["bombardier"].statRanks = {"Power":"C","Body":"C","Knowledge":"D","Mana":"E","Magic":"F"};
   profiles["bombardier"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["repeater_gunner"].statRanks = {"Magic":"D","Mana":"D","Body":"F","Power":"S","Knowledge":"B"};
+  profiles["repeater_gunner"].statRanks = {"Power":"C","Body":"C","Knowledge":"D","Mana":"E","Magic":"F"};
   profiles["repeater_gunner"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["deadeye"].statRanks = {"Magic":"D","Mana":"D","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["deadeye"].statRanks = {"Knowledge":"A","Power":"B","Body":"C","Mana":"D","Magic":"E"};
   profiles["deadeye"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["artillery_specialist"].statRanks = {"Magic":"D","Mana":"B","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["artillery_specialist"].statRanks = {"Power":"B","Knowledge":"B","Body":"C","Mana":"D","Magic":"E"};
   profiles["artillery_specialist"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["demolitionist"].statRanks = {"Magic":"C","Mana":"C","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["demolitionist"].statRanks = {"Power":"B","Body":"B","Knowledge":"C","Mana":"D","Magic":"E"};
   profiles["demolitionist"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["phantom_marksman"].statRanks = {"Magic":"B","Mana":"C","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["phantom_marksman"].statRanks = {"Knowledge":"A","Power":"A","Magic":"B","Body":"C","Mana":"D"};
   profiles["phantom_marksman"].statInvestmentPriority = ["Knowledge","Power","Magic","Body","Mana"];
-  profiles["master_bombardier"].statRanks = {"Magic":"C","Mana":"B","Body":"A","Power":"S","Knowledge":"S"};
+  profiles["master_bombardier"].statRanks = {"Power":"A","Knowledge":"A","Body":"B","Magic":"C","Mana":"D"};
   profiles["master_bombardier"].statInvestmentPriority = ["Power","Knowledge","Body","Magic","Mana"];
-  profiles["death_s_reach"].statRanks = {"Magic":"D","Mana":"C","Body":"B","Power":"S","Knowledge":"S"};
+  profiles["death_s_reach"].statRanks = {"Knowledge":"S","Power":"S","Body":"C","Mana":"D","Magic":"F"};
   profiles["death_s_reach"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["gunslinger"].statRanks = {"Magic":"D","Mana":"D","Body":"F","Power":"S","Knowledge":"A"};
+  profiles["gunslinger"].statRanks = {"Power":"S","Knowledge":"S","Body":"C","Mana":"D","Magic":"F"};
   profiles["gunslinger"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["apprentice_mage"].statRanks = {"Magic":"S","Mana":"A","Body":"D","Power":"D","Knowledge":"C"};
+  profiles["apprentice_mage"].statRanks = {"Magic":"E","Mana":"E","Knowledge":"F","Body":"F","Power":"F"};
   profiles["apprentice_mage"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["fire_caster"].statRanks = {"Magic":"S","Mana":"B","Body":"C","Power":"D","Knowledge":"C"};
+  profiles["fire_caster"].statRanks = {"Magic":"E","Mana":"E","Body":"F","Knowledge":"F","Power":"F"};
   profiles["fire_caster"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["frost_caster"].statRanks = {"Magic":"A","Mana":"S","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["frost_caster"].statRanks = {"Magic":"E","Mana":"E","Knowledge":"F","Body":"F","Power":"F"};
   profiles["frost_caster"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["storm_caster"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["storm_caster"].statRanks = {"Magic":"E","Mana":"E","Knowledge":"F","Body":"F","Power":"F"};
   profiles["storm_caster"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["earth_caster"].statRanks = {"Magic":"A","Mana":"B","Body":"S","Power":"D","Knowledge":"B"};
+  profiles["earth_caster"].statRanks = {"Body":"D","Magic":"E","Mana":"F","Knowledge":"F","Power":"F"};
   profiles["earth_caster"].statInvestmentPriority = ["Body","Magic","Mana","Knowledge","Power"];
-  profiles["water_caster"].statRanks = {"Magic":"A","Mana":"S","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["water_caster"].statRanks = {"Magic":"E","Mana":"E","Knowledge":"F","Body":"F","Power":"F"};
   profiles["water_caster"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["arcane_student"].statRanks = {"Magic":"S","Mana":"B","Body":"D","Power":"D","Knowledge":"A"};
+  profiles["arcane_student"].statRanks = {"Magic":"E","Knowledge":"E","Mana":"F","Body":"F","Power":"F"};
   profiles["arcane_student"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["necromantic_acolyte"].statRanks = {"Magic":"A","Mana":"A","Body":"D","Power":"D","Knowledge":"B"};
+  profiles["necromantic_acolyte"].statRanks = {"Magic":"E","Mana":"E","Knowledge":"F","Body":"F","Power":"F"};
   profiles["necromantic_acolyte"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["pyromancer"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["pyromancer"].statRanks = {"Magic":"D","Mana":"D","Body":"E","Knowledge":"F","Power":"F"};
   profiles["pyromancer"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["cryomancer"].statRanks = {"Magic":"A","Mana":"S","Body":"C","Power":"D","Knowledge":"A"};
+  profiles["cryomancer"].statRanks = {"Mana":"C","Magic":"D","Knowledge":"E","Body":"F","Power":"F"};
   profiles["cryomancer"].statInvestmentPriority = ["Mana","Magic","Knowledge","Body","Power"];
-  profiles["electromancer"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"A"};
+  profiles["electromancer"].statRanks = {"Magic":"D","Mana":"D","Knowledge":"E","Body":"F","Power":"F"};
   profiles["electromancer"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["geomancer"].statRanks = {"Magic":"A","Mana":"B","Body":"S","Power":"D","Knowledge":"B"};
+  profiles["geomancer"].statRanks = {"Body":"C","Magic":"D","Knowledge":"E","Mana":"F","Power":"F"};
   profiles["geomancer"].statInvestmentPriority = ["Body","Magic","Knowledge","Mana","Power"];
-  profiles["hydromancer"].statRanks = {"Magic":"A","Mana":"S","Body":"C","Power":"D","Knowledge":"A"};
+  profiles["hydromancer"].statRanks = {"Magic":"D","Mana":"D","Knowledge":"E","Body":"F","Power":"F"};
   profiles["hydromancer"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["windcaller"].statRanks = {"Magic":"A","Mana":"B","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["windcaller"].statRanks = {"Magic":"D","Knowledge":"D","Mana":"E","Body":"F","Power":"F"};
   profiles["windcaller"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["shadow_caster"].statRanks = {"Magic":"A","Mana":"A","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["shadow_caster"].statRanks = {"Magic":"D","Knowledge":"D","Mana":"E","Body":"F","Power":"F"};
   profiles["shadow_caster"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["spirit_caller"].statRanks = {"Magic":"A","Mana":"S","Body":"D","Power":"D","Knowledge":"B"};
+  profiles["spirit_caller"].statRanks = {"Magic":"D","Mana":"D","Knowledge":"E","Body":"F","Power":"F"};
   profiles["spirit_caller"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["elementalist"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["elementalist"].statRanks = {"Magic":"C","Mana":"C","Knowledge":"D","Body":"E","Power":"F"};
   profiles["elementalist"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["battle_mage"].statRanks = {"Magic":"S","Mana":"B","Body":"A","Power":"A","Knowledge":"C"};
+  profiles["battle_mage"].statRanks = {"Magic":"B","Power":"C","Mana":"D","Body":"E","Knowledge":"F"};
   profiles["battle_mage"].statInvestmentPriority = ["Magic","Power","Mana","Body","Knowledge"];
-  profiles["arcanist"].statRanks = {"Magic":"S","Mana":"A","Body":"D","Power":"D","Knowledge":"S"};
+  profiles["arcanist"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["arcanist"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["necromancer"].statRanks = {"Magic":"S","Mana":"A","Body":"D","Power":"D","Knowledge":"A"};
+  profiles["necromancer"].statRanks = {"Magic":"C","Mana":"C","Knowledge":"D","Body":"E","Power":"F"};
   profiles["necromancer"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["summoner"].statRanks = {"Magic":"A","Mana":"S","Body":"C","Power":"D","Knowledge":"A"};
+  profiles["summoner"].statRanks = {"Mana":"C","Magic":"C","Knowledge":"D","Body":"E","Power":"F"};
   profiles["summoner"].statInvestmentPriority = ["Mana","Magic","Knowledge","Body","Power"];
-  profiles["blood_mage"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["blood_mage"].statRanks = {"Magic":"C","Mana":"C","Knowledge":"D","Body":"E","Power":"F"};
   profiles["blood_mage"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["curse_weaver"].statRanks = {"Magic":"S","Mana":"A","Body":"D","Power":"D","Knowledge":"S"};
+  profiles["curse_weaver"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["curse_weaver"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["rune_mage"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["rune_mage"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["rune_mage"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["spellblade"].statRanks = {"Magic":"S","Mana":"B","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["spellblade"].statRanks = {"Magic":"B","Power":"B","Mana":"C","Knowledge":"D","Body":"E"};
   profiles["spellblade"].statInvestmentPriority = ["Magic","Power","Mana","Knowledge","Body"];
-  profiles["void_mage"].statRanks = {"Magic":"S","Mana":"S","Body":"D","Power":"D","Knowledge":"A"};
+  profiles["void_mage"].statRanks = {"Magic":"B","Mana":"B","Knowledge":"C","Body":"D","Power":"E"};
   profiles["void_mage"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["soul_reaper"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"A"};
+  profiles["soul_reaper"].statRanks = {"Magic":"A","Knowledge":"B","Power":"C","Mana":"D","Body":"E"};
   profiles["soul_reaper"].statInvestmentPriority = ["Magic","Knowledge","Power","Mana","Body"];
-  profiles["archmage"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["archmage"].statRanks = {"Magic":"A","Mana":"A","Knowledge":"A","Body":"B","Power":"C"};
   profiles["archmage"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["elemental_sovereign"].statRanks = {"Magic":"S","Mana":"S","Body":"B","Power":"D","Knowledge":"A"};
+  profiles["elemental_sovereign"].statRanks = {"Magic":"A","Mana":"A","Body":"A","Knowledge":"B","Power":"C"};
   profiles["elemental_sovereign"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["worldbreaker"].statRanks = {"Magic":"S","Mana":"S","Body":"D","Power":"C","Knowledge":"A"};
+  profiles["worldbreaker"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Knowledge":"D","Power":"F"};
   profiles["worldbreaker"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["field_medic"].statRanks = {"Magic":"B","Mana":"B","Body":"S","Power":"D","Knowledge":"B"};
+  profiles["field_medic"].statRanks = {"Body":"E","Magic":"E","Mana":"E","Knowledge":"F","Power":"F"};
   profiles["field_medic"].statInvestmentPriority = ["Body","Magic","Mana","Knowledge","Power"];
-  profiles["herbalist"].statRanks = {"Magic":"B","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["herbalist"].statRanks = {"Mana":"E","Knowledge":"E","Magic":"F","Body":"F","Power":"F"};
   profiles["herbalist"].statInvestmentPriority = ["Mana","Knowledge","Magic","Body","Power"];
-  profiles["first_aid_adept"].statRanks = {"Magic":"B","Mana":"B","Body":"S","Power":"D","Knowledge":"B"};
+  profiles["first_aid_adept"].statRanks = {"Body":"E","Magic":"E","Mana":"F","Knowledge":"F","Power":"F"};
   profiles["first_aid_adept"].statInvestmentPriority = ["Body","Magic","Mana","Knowledge","Power"];
-  profiles["novice_cleric"].statRanks = {"Magic":"A","Mana":"B","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["novice_cleric"].statRanks = {"Magic":"E","Mana":"E","Knowledge":"F","Body":"F","Power":"F"};
   profiles["novice_cleric"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["life_acolyte"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["life_acolyte"].statRanks = {"Magic":"E","Mana":"E","Body":"F","Knowledge":"F","Power":"F"};
   profiles["life_acolyte"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["chirurgeon"].statRanks = {"Magic":"B","Mana":"B","Body":"S","Power":"D","Knowledge":"A"};
+  profiles["chirurgeon"].statRanks = {"Body":"D","Knowledge":"E","Mana":"F","Magic":"F","Power":"F"};
   profiles["chirurgeon"].statInvestmentPriority = ["Body","Knowledge","Mana","Magic","Power"];
-  profiles["wound_tender"].statRanks = {"Magic":"A","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["wound_tender"].statRanks = {"Mana":"E","Knowledge":"E","Magic":"F","Body":"F","Power":"F"};
   profiles["wound_tender"].statInvestmentPriority = ["Mana","Knowledge","Magic","Body","Power"];
-  profiles["vitalist_apprentice"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"B"};
+  profiles["vitalist_apprentice"].statRanks = {"Magic":"E","Mana":"E","Body":"F","Knowledge":"F","Power":"F"};
   profiles["vitalist_apprentice"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["medic"].statRanks = {"Magic":"B","Mana":"B","Body":"S","Power":"D","Knowledge":"A"};
+  profiles["medic"].statRanks = {"Body":"D","Knowledge":"D","Magic":"D","Mana":"E","Power":"F"};
   profiles["medic"].statInvestmentPriority = ["Body","Knowledge","Magic","Mana","Power"];
-  profiles["priest"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["priest"].statRanks = {"Magic":"D","Mana":"D","Knowledge":"E","Body":"F","Power":"F"};
   profiles["priest"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["druidic_healer"].statRanks = {"Magic":"A","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["druidic_healer"].statRanks = {"Mana":"D","Knowledge":"D","Magic":"D","Body":"E","Power":"F"};
   profiles["druidic_healer"].statInvestmentPriority = ["Mana","Knowledge","Magic","Body","Power"];
-  profiles["restoration_mage"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"B"};
+  profiles["restoration_mage"].statRanks = {"Magic":"D","Mana":"D","Knowledge":"E","Body":"F","Power":"F"};
   profiles["restoration_mage"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["purifier"].statRanks = {"Magic":"A","Mana":"B","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["purifier"].statRanks = {"Knowledge":"D","Magic":"D","Mana":"E","Body":"F","Power":"F"};
   profiles["purifier"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["spirit_healer"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"A"};
+  profiles["spirit_healer"].statRanks = {"Magic":"D","Knowledge":"D","Mana":"E","Body":"F","Power":"F"};
   profiles["spirit_healer"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["regenerator"].statRanks = {"Magic":"A","Mana":"A","Body":"S","Power":"D","Knowledge":"B"};
+  profiles["regenerator"].statRanks = {"Body":"D","Magic":"D","Mana":"E","Knowledge":"F","Power":"F"};
   profiles["regenerator"].statInvestmentPriority = ["Body","Magic","Mana","Knowledge","Power"];
-  profiles["bone_mender"].statRanks = {"Magic":"C","Mana":"C","Body":"S","Power":"D","Knowledge":"A"};
+  profiles["bone_mender"].statRanks = {"Body":"D","Knowledge":"D","Mana":"E","Magic":"F","Power":"F"};
   profiles["bone_mender"].statInvestmentPriority = ["Body","Knowledge","Mana","Magic","Power"];
-  profiles["cleric"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"A"};
+  profiles["cleric"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["cleric"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["life_weaver"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["life_weaver"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["life_weaver"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["high_medic"].statRanks = {"Magic":"B","Mana":"A","Body":"S","Power":"D","Knowledge":"A"};
+  profiles["high_medic"].statRanks = {"Body":"B","Knowledge":"C","Magic":"D","Mana":"E","Power":"F"};
   profiles["high_medic"].statInvestmentPriority = ["Body","Knowledge","Magic","Mana","Power"];
-  profiles["plague_doctor"].statRanks = {"Magic":"B","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["plague_doctor"].statRanks = {"Knowledge":"C","Mana":"C","Magic":"D","Body":"E","Power":"F"};
   profiles["plague_doctor"].statInvestmentPriority = ["Knowledge","Mana","Magic","Body","Power"];
-  profiles["soul_healer"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["soul_healer"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["soul_healer"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["resurrectionist"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Power":"D","Knowledge":"A"};
+  profiles["resurrectionist"].statRanks = {"Magic":"C","Mana":"C","Knowledge":"D","Body":"E","Power":"F"};
   profiles["resurrectionist"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["nature_s_hand"].statRanks = {"Magic":"A","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["nature_s_hand"].statRanks = {"Knowledge":"C","Mana":"C","Magic":"D","Body":"E","Power":"F"};
   profiles["nature_s_hand"].statInvestmentPriority = ["Knowledge","Mana","Magic","Body","Power"];
-  profiles["blood_healer"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"A"};
+  profiles["blood_healer"].statRanks = {"Magic":"C","Mana":"C","Body":"C","Knowledge":"D","Power":"E"};
   profiles["blood_healer"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["high_priest"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Power":"D","Knowledge":"A"};
+  profiles["high_priest"].statRanks = {"Magic":"B","Mana":"B","Knowledge":"C","Body":"D","Power":"E"};
   profiles["high_priest"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["saint"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["saint"].statRanks = {"Magic":"B","Knowledge":"B","Mana":"C","Body":"D","Power":"E"};
   profiles["saint"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["life_sage"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["life_sage"].statRanks = {"Magic":"B","Knowledge":"B","Mana":"C","Body":"D","Power":"E"};
   profiles["life_sage"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["miracle_worker"].statRanks = {"Magic":"S","Mana":"S","Body":"D","Power":"D","Knowledge":"A"};
+  profiles["miracle_worker"].statRanks = {"Magic":"A","Mana":"A","Knowledge":"B","Body":"C","Power":"D"};
   profiles["miracle_worker"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["soul_redeemer"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["soul_redeemer"].statRanks = {"Knowledge":"A","Magic":"A","Mana":"B","Body":"C","Power":"D"};
   profiles["soul_redeemer"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["avatar_of_life"].statRanks = {"Magic":"S","Mana":"S","Body":"S","Power":"D","Knowledge":"A"};
+  profiles["avatar_of_life"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Knowledge":"D","Power":"F"};
   profiles["avatar_of_life"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["the_blessed_one"].statRanks = {"Magic":"S","Mana":"S","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["the_blessed_one"].statRanks = {"Magic":"S","Knowledge":"S","Mana":"C","Body":"D","Power":"F"};
   profiles["the_blessed_one"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["standard_bearer"].statRanks = {"Magic":"B","Mana":"A","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["standard_bearer"].statRanks = {"Knowledge":"E","Mana":"E","Power":"E","Body":"F","Magic":"F"};
   profiles["standard_bearer"].statInvestmentPriority = ["Knowledge","Mana","Power","Body","Magic"];
-  profiles["war_drummer"].statRanks = {"Magic":"C","Mana":"B","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["war_drummer"].statRanks = {"Knowledge":"E","Mana":"E","Power":"F","Body":"F","Magic":"F"};
   profiles["war_drummer"].statInvestmentPriority = ["Knowledge","Mana","Power","Body","Magic"];
-  profiles["encourager"].statRanks = {"Magic":"C","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["encourager"].statRanks = {"Knowledge":"E","Mana":"E","Magic":"E","Body":"F","Power":"F"};
   profiles["encourager"].statInvestmentPriority = ["Knowledge","Mana","Magic","Body","Power"];
-  profiles["hex_acolyte"].statRanks = {"Magic":"A","Mana":"B","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["hex_acolyte"].statRanks = {"Knowledge":"E","Magic":"E","Mana":"F","Body":"F","Power":"F"};
   profiles["hex_acolyte"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["intimidator"].statRanks = {"Magic":"B","Mana":"C","Body":"A","Power":"A","Knowledge":"S"};
+  profiles["intimidator"].statRanks = {"Knowledge":"E","Magic":"E","Power":"E","Body":"F","Mana":"F"};
   profiles["intimidator"].statInvestmentPriority = ["Knowledge","Magic","Power","Body","Mana"];
-  profiles["distractor"].statRanks = {"Magic":"A","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["distractor"].statRanks = {"Knowledge":"E","Magic":"E","Mana":"F","Body":"F","Power":"F"};
   profiles["distractor"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["snare_setter"].statRanks = {"Magic":"B","Mana":"B","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["snare_setter"].statRanks = {"Knowledge":"D","Power":"E","Mana":"F","Body":"F","Magic":"F"};
   profiles["snare_setter"].statInvestmentPriority = ["Knowledge","Power","Mana","Body","Magic"];
-  profiles["signal_caller"].statRanks = {"Magic":"C","Mana":"A","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["signal_caller"].statRanks = {"Knowledge":"D","Mana":"E","Power":"F","Body":"F","Magic":"F"};
   profiles["signal_caller"].statInvestmentPriority = ["Knowledge","Mana","Power","Body","Magic"];
-  profiles["war_priest"].statRanks = {"Magic":"A","Mana":"A","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["war_priest"].statRanks = {"Magic":"D","Knowledge":"D","Mana":"E","Power":"F","Body":"F"};
   profiles["war_priest"].statInvestmentPriority = ["Magic","Knowledge","Mana","Power","Body"];
-  profiles["tactician"].statRanks = {"Magic":"B","Mana":"A","Body":"B","Power":"A","Knowledge":"S"};
+  profiles["tactician"].statRanks = {"Knowledge":"D","Power":"D","Mana":"D","Body":"E","Magic":"F"};
   profiles["tactician"].statInvestmentPriority = ["Knowledge","Power","Mana","Body","Magic"];
-  profiles["banner_knight"].statRanks = {"Magic":"B","Mana":"B","Body":"A","Power":"S","Knowledge":"A"};
+  profiles["banner_knight"].statRanks = {"Power":"C","Knowledge":"D","Mana":"E","Body":"F","Magic":"F"};
   profiles["banner_knight"].statInvestmentPriority = ["Power","Knowledge","Mana","Body","Magic"];
-  profiles["curse_caster"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["curse_caster"].statRanks = {"Magic":"D","Knowledge":"D","Mana":"E","Body":"F","Power":"F"};
   profiles["curse_caster"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["enfeebler"].statRanks = {"Magic":"A","Mana":"B","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["enfeebler"].statRanks = {"Knowledge":"D","Magic":"D","Mana":"E","Body":"F","Power":"F"};
   profiles["enfeebler"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["fearmonger"].statRanks = {"Magic":"A","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["fearmonger"].statRanks = {"Knowledge":"D","Magic":"D","Mana":"E","Body":"F","Power":"F"};
   profiles["fearmonger"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["entangler"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["entangler"].statRanks = {"Knowledge":"D","Magic":"D","Mana":"E","Body":"F","Power":"F"};
   profiles["entangler"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["illusionist"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["illusionist"].statRanks = {"Magic":"D","Knowledge":"D","Mana":"D","Body":"E","Power":"F"};
   profiles["illusionist"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["battle_commander"].statRanks = {"Magic":"B","Mana":"A","Body":"A","Power":"A","Knowledge":"S"};
+  profiles["battle_commander"].statRanks = {"Knowledge":"C","Power":"C","Body":"C","Mana":"D","Magic":"E"};
   profiles["battle_commander"].statInvestmentPriority = ["Knowledge","Power","Body","Mana","Magic"];
-  profiles["enchanter"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["enchanter"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["enchanter"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["spirit_conductor"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Power":"D","Knowledge":"A"};
+  profiles["spirit_conductor"].statRanks = {"Magic":"C","Mana":"C","Knowledge":"D","Body":"E","Power":"F"};
   profiles["spirit_conductor"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["doom_weaver"].statRanks = {"Magic":"A","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["doom_weaver"].statRanks = {"Knowledge":"C","Magic":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["doom_weaver"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["plague_binder"].statRanks = {"Magic":"A","Mana":"S","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["plague_binder"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["plague_binder"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["suppressor"].statRanks = {"Magic":"S","Mana":"A","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["suppressor"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["suppressor"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["gravity_controller"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["gravity_controller"].statRanks = {"Magic":"C","Knowledge":"C","Mana":"D","Body":"E","Power":"F"};
   profiles["gravity_controller"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["battlefield_shaper"].statRanks = {"Magic":"A","Mana":"B","Body":"S","Power":"D","Knowledge":"S"};
+  profiles["battlefield_shaper"].statRanks = {"Body":"C","Knowledge":"C","Magic":"C","Mana":"D","Power":"E"};
   profiles["battlefield_shaper"].statInvestmentPriority = ["Body","Knowledge","Magic","Mana","Power"];
-  profiles["grand_enchanter"].statRanks = {"Magic":"S","Mana":"S","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["grand_enchanter"].statRanks = {"Magic":"B","Mana":"B","Knowledge":"C","Body":"D","Power":"E"};
   profiles["grand_enchanter"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["master_hexer"].statRanks = {"Magic":"S","Mana":"A","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["master_hexer"].statRanks = {"Magic":"B","Knowledge":"B","Mana":"B","Body":"C","Power":"D"};
   profiles["master_hexer"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["war_controller"].statRanks = {"Magic":"A","Mana":"S","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["war_controller"].statRanks = {"Knowledge":"B","Magic":"B","Mana":"B","Body":"C","Power":"D"};
   profiles["war_controller"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["archon_of_command"].statRanks = {"Magic":"S","Mana":"S","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["archon_of_command"].statRanks = {"Magic":"S","Knowledge":"A","Mana":"B","Body":"C","Power":"D"};
   profiles["archon_of_command"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["grand_manipulator"].statRanks = {"Magic":"A","Mana":"S","Body":"B","Power":"D","Knowledge":"S"};
+  profiles["grand_manipulator"].statRanks = {"Knowledge":"A","Magic":"A","Mana":"B","Body":"C","Power":"D"};
   profiles["grand_manipulator"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["fate_weaver"].statRanks = {"Magic":"S","Mana":"S","Body":"C","Power":"D","Knowledge":"S"};
+  profiles["fate_weaver"].statRanks = {"Magic":"S","Knowledge":"S","Mana":"C","Body":"D","Power":"F"};
   profiles["fate_weaver"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
   const customSkillNames = {
   "black_swordsman": {
@@ -4678,115 +4678,115 @@
     profiles[id] = profiles[id] || {};
     profiles[id].skillOverrides = patch;
   }
-  profiles["black_swordsman"].statRanks = {Magic:"D",Mana:"C",Body:"S",Power:"S",Knowledge:"B"};
+  profiles["black_swordsman"].statRanks = {"Body":"S","Power":"S","Mana":"C","Knowledge":"D","Magic":"F"};
   profiles["black_swordsman"].statInvestmentPriority = ["Body","Power","Mana","Knowledge","Magic"];
-  profiles["dragon_bastion"].statRanks = {Magic:"B",Mana:"A",Body:"S",Power:"A",Knowledge:"B"};
+  profiles["dragon_bastion"].statRanks = {"Body":"S","Power":"S","Mana":"S","Magic":"C","Knowledge":"D"};
   profiles["dragon_bastion"].statInvestmentPriority = ["Body","Power","Mana","Magic","Knowledge"];
-  profiles["valkyrie_marshal"].statRanks = {Magic:"B",Mana:"B",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["valkyrie_marshal"].statRanks = {"Body":"S","Power":"S","Knowledge":"S","Mana":"C","Magic":"D"};
   profiles["valkyrie_marshal"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["titan_warden"].statRanks = {Magic:"C",Mana:"B",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["titan_warden"].statRanks = {"Body":"S","Power":"S","Knowledge":"S","Mana":"C","Magic":"D"};
   profiles["titan_warden"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["mirror_fortress"].statRanks = {Magic:"S",Mana:"A",Body:"S",Power:"B",Knowledge:"A"};
+  profiles["mirror_fortress"].statRanks = {"Magic":"S","Body":"S","Knowledge":"S","Mana":"C","Power":"D"};
   profiles["mirror_fortress"].statInvestmentPriority = ["Magic","Body","Knowledge","Mana","Power"];
-  profiles["sacred_oath_sovereign"].statRanks = {Magic:"A",Mana:"S",Body:"S",Power:"A",Knowledge:"S"};
+  profiles["sacred_oath_sovereign"].statRanks = {"Mana":"S","Body":"S","Knowledge":"S","Power":"C","Magic":"D"};
   profiles["sacred_oath_sovereign"].statInvestmentPriority = ["Mana","Body","Knowledge","Power","Magic"];
-  profiles["oni_breaker"].statRanks = {Magic:"D",Mana:"C",Body:"S",Power:"S",Knowledge:"B"};
+  profiles["oni_breaker"].statRanks = {"Power":"S","Body":"S","Mana":"S","Knowledge":"C","Magic":"D"};
   profiles["oni_breaker"].statInvestmentPriority = ["Power","Body","Mana","Knowledge","Magic"];
-  profiles["crimson_flash"].statRanks = {Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["crimson_flash"].statRanks = {"Power":"S","Knowledge":"S","Body":"S","Mana":"C","Magic":"D"};
   profiles["crimson_flash"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["dragonheart_lancer"].statRanks = {Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["dragonheart_lancer"].statRanks = {"Power":"S","Body":"S","Knowledge":"S","Mana":"C","Magic":"D"};
   profiles["dragonheart_lancer"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["eclipse_reaver"].statRanks = {Magic:"C",Mana:"D",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["eclipse_reaver"].statRanks = {"Power":"S","Knowledge":"S","Body":"S","Magic":"C","Mana":"D"};
   profiles["eclipse_reaver"].statInvestmentPriority = ["Power","Knowledge","Body","Magic","Mana"];
-  profiles["phantom_gunslinger"].statRanks = {Magic:"D",Mana:"C",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["phantom_gunslinger"].statRanks = {"Power":"S","Body":"S","Knowledge":"S","Mana":"C","Magic":"D"};
   profiles["phantom_gunslinger"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["dragonbane_ballistician"].statRanks = {Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["dragonbane_ballistician"].statRanks = {"Power":"S","Knowledge":"S","Body":"S","Mana":"C","Magic":"D"};
   profiles["dragonbane_ballistician"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["mirage_sharpshooter"].statRanks = {Magic:"C",Mana:"D",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["mirage_sharpshooter"].statRanks = {"Power":"S","Knowledge":"S","Magic":"S","Body":"C","Mana":"D"};
   profiles["mirage_sharpshooter"].statInvestmentPriority = ["Power","Knowledge","Magic","Body","Mana"];
-  profiles["skyfall_archer"].statRanks = {Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"B"};
+  profiles["skyfall_archer"].statRanks = {"Power":"S","Body":"S","Knowledge":"S","Mana":"C","Magic":"D"};
   profiles["skyfall_archer"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["starshot_sniper"].statRanks = {Magic:"D",Mana:"B",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["starshot_sniper"].statRanks = {"Power":"S","Knowledge":"S","Mana":"S","Body":"C","Magic":"D"};
   profiles["starshot_sniper"].statInvestmentPriority = ["Power","Knowledge","Mana","Body","Magic"];
-  profiles["prism_arcanist"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["prism_arcanist"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"C","Power":"D"};
   profiles["prism_arcanist"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["starcaller"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"C",Knowledge:"S"};
+  profiles["starcaller"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Power":"C","Body":"D"};
   profiles["starcaller"].statInvestmentPriority = ["Magic","Mana","Knowledge","Power","Body"];
-  profiles["mirror_dimension_mage"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["mirror_dimension_mage"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"C","Power":"D"};
   profiles["mirror_dimension_mage"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["abyssal_tidecaller"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"A"};
+  profiles["abyssal_tidecaller"].statRanks = {"Magic":"S","Mana":"S","Body":"S","Knowledge":"C","Power":"D"};
   profiles["abyssal_tidecaller"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["soulflame_magus"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"A"};
+  profiles["soulflame_magus"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"C","Power":"D"};
   profiles["soulflame_magus"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["phoenix_chirurgeon"].statRanks = {Magic:"S",Mana:"S",Body:"B",Power:"D",Knowledge:"A"};
+  profiles["phoenix_chirurgeon"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"C","Power":"D"};
   profiles["phoenix_chirurgeon"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["dawn_seraph"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["dawn_seraph"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"C","Power":"D"};
   profiles["dawn_seraph"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["worldtree_keeper"].statRanks = {Magic:"A",Mana:"S",Body:"B",Power:"D",Knowledge:"S"};
+  profiles["worldtree_keeper"].statRanks = {"Mana":"S","Knowledge":"S","Magic":"S","Body":"C","Power":"D"};
   profiles["worldtree_keeper"].statInvestmentPriority = ["Mana","Knowledge","Magic","Body","Power"];
-  profiles["chrono_medic"].statRanks = {Magic:"S",Mana:"A",Body:"S",Power:"D",Knowledge:"A"};
+  profiles["chrono_medic"].statRanks = {"Body":"S","Magic":"S","Mana":"S","Knowledge":"C","Power":"D"};
   profiles["chrono_medic"].statInvestmentPriority = ["Body","Magic","Mana","Knowledge","Power"];
-  profiles["soul_shepherd"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["soul_shepherd"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"C","Power":"D"};
   profiles["soul_shepherd"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["seal_scribe"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["seal_scribe"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"C","Power":"D"};
   profiles["seal_scribe"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["banner_marshal"].statRanks = {Magic:"A",Mana:"A",Body:"B",Power:"C",Knowledge:"S"};
+  profiles["banner_marshal"].statRanks = {"Knowledge":"S","Mana":"S","Magic":"S","Body":"C","Power":"D"};
   profiles["banner_marshal"].statInvestmentPriority = ["Knowledge","Mana","Magic","Body","Power"];
-  profiles["resonance_conductor"].statRanks = {Magic:"A",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["resonance_conductor"].statRanks = {"Mana":"S","Magic":"S","Knowledge":"S","Body":"C","Power":"D"};
   profiles["resonance_conductor"].statInvestmentPriority = ["Mana","Magic","Knowledge","Body","Power"];
-  profiles["dreamweaver"].statRanks = {Magic:"S",Mana:"A",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["dreamweaver"].statRanks = {"Magic":"S","Knowledge":"S","Mana":"S","Body":"C","Power":"D"};
   profiles["dreamweaver"].statInvestmentPriority = ["Magic","Knowledge","Mana","Body","Power"];
-  profiles["hex_marshal"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["hex_marshal"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"C","Power":"D"};
   profiles["hex_marshal"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["atlas_colossus"].statRanks = {Magic:"C",Mana:"A",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["atlas_colossus"].statRanks = {"Body":"S","Power":"S","Knowledge":"S","Mana":"S","Magic":"D"};
   profiles["atlas_colossus"].statInvestmentPriority = ["Body","Power","Knowledge","Mana","Magic"];
-  profiles["heaven_s_bastion"].statRanks = {Magic:"S",Mana:"S",Body:"A",Power:"D",Knowledge:"S"};
+  profiles["heaven_s_bastion"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"S","Power":"D"};
   profiles["heaven_s_bastion"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["crown_bastion"].statRanks = {Magic:"A",Mana:"S",Body:"S",Power:"A",Knowledge:"S"};
+  profiles["crown_bastion"].statRanks = {"Body":"S","Mana":"S","Power":"S","Knowledge":"S","Magic":"D"};
   profiles["crown_bastion"].statInvestmentPriority = ["Body","Mana","Power","Knowledge","Magic"];
-  profiles["sword_saint_ascendant"].statRanks = {Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["sword_saint_ascendant"].statRanks = {"Power":"S","Knowledge":"S","Body":"S","Mana":"S","Magic":"D"};
   profiles["sword_saint_ascendant"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["ashura_fist"].statRanks = {Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"A"};
+  profiles["ashura_fist"].statRanks = {"Power":"S","Body":"S","Knowledge":"S","Mana":"S","Magic":"D"};
   profiles["ashura_fist"].statInvestmentPriority = ["Power","Body","Knowledge","Mana","Magic"];
-  profiles["barren_fang"].statRanks = {Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["barren_fang"].statRanks = {"Power":"S","Knowledge":"S","Body":"S","Mana":"S","Magic":"D"};
   profiles["barren_fang"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["deadeye_sovereign"].statRanks = {Magic:"D",Mana:"D",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["deadeye_sovereign"].statRanks = {"Power":"S","Knowledge":"S","Body":"S","Mana":"S","Magic":"D"};
   profiles["deadeye_sovereign"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["horizon_breaker"].statRanks = {Magic:"D",Mana:"D",Body:"A",Power:"S",Knowledge:"S"};
+  profiles["horizon_breaker"].statRanks = {"Power":"S","Knowledge":"S","Body":"S","Mana":"S","Magic":"D"};
   profiles["horizon_breaker"].statInvestmentPriority = ["Power","Knowledge","Body","Mana","Magic"];
-  profiles["astral_artillerist"].statRanks = {Magic:"C",Mana:"B",Body:"B",Power:"S",Knowledge:"S"};
+  profiles["astral_artillerist"].statRanks = {"Power":"S","Knowledge":"S","Mana":"S","Body":"S","Magic":"D"};
   profiles["astral_artillerist"].statInvestmentPriority = ["Power","Knowledge","Mana","Body","Magic"];
-  profiles["singularity_sovereign"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["singularity_sovereign"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"S","Power":"D"};
   profiles["singularity_sovereign"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["eclipse_archmage"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["eclipse_archmage"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"S","Power":"D"};
   profiles["eclipse_archmage"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["harbinger_of_annihilation"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"A"};
+  profiles["harbinger_of_annihilation"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"S","Power":"D"};
   profiles["harbinger_of_annihilation"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["lifebound_sovereign"].statRanks = {Magic:"S",Mana:"S",Body:"A",Power:"D",Knowledge:"S"};
+  profiles["lifebound_sovereign"].statRanks = {"Magic":"S","Mana":"S","Body":"S","Knowledge":"S","Power":"D"};
   profiles["lifebound_sovereign"].statInvestmentPriority = ["Magic","Mana","Body","Knowledge","Power"];
-  profiles["divine_oracle"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["divine_oracle"].statRanks = {"Knowledge":"S","Magic":"S","Mana":"S","Body":"S","Power":"D"};
   profiles["divine_oracle"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["sanctuary_paragon"].statRanks = {Magic:"S",Mana:"A",Body:"S",Power:"D",Knowledge:"S"};
+  profiles["sanctuary_paragon"].statRanks = {"Magic":"S","Body":"S","Knowledge":"S","Mana":"S","Power":"D"};
   profiles["sanctuary_paragon"].statInvestmentPriority = ["Magic","Body","Knowledge","Mana","Power"];
-  profiles["thread_sovereign"].statRanks = {Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"};
+  profiles["thread_sovereign"].statRanks = {"Knowledge":"S","Magic":"S","Mana":"S","Body":"S","Power":"D"};
   profiles["thread_sovereign"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
-  profiles["battlefield_cantor"].statRanks = {Magic:"A",Mana:"S",Body:"B",Power:"A",Knowledge:"S"};
+  profiles["battlefield_cantor"].statRanks = {"Mana":"S","Knowledge":"S","Power":"S","Body":"S","Magic":"D"};
   profiles["battlefield_cantor"].statInvestmentPriority = ["Mana","Knowledge","Power","Body","Magic"];
-  profiles["the_oppressor"].statRanks = {Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"};
+  profiles["the_oppressor"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"S","Power":"D"};
   profiles["the_oppressor"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["seal_knight_of_the_throne"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["seal_knight_of_the_throne"].statRanks = {"Body":"S","Power":"S","Magic":"S","Mana":"S","Knowledge":"S"};
   profiles["seal_knight_of_the_throne"].statInvestmentPriority = ["Body","Power","Magic","Mana","Knowledge"];
-  profiles["sword_god"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["sword_god"].statRanks = {"Power":"S","Body":"S","Magic":"S","Mana":"S","Knowledge":"S"};
   profiles["sword_god"].statInvestmentPriority = ["Power","Body","Magic","Mana","Knowledge"];
-  profiles["menace"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["menace"].statRanks = {"Body":"S","Power":"S","Knowledge":"S","Magic":"S","Mana":"S"};
   profiles["menace"].statInvestmentPriority = ["Body","Power","Knowledge","Magic","Mana"];
-  profiles["shadow_monarch"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["shadow_monarch"].statRanks = {"Mana":"S","Magic":"S","Knowledge":"S","Power":"S","Body":"S"};
   profiles["shadow_monarch"].statInvestmentPriority = ["Mana","Magic","Knowledge","Power","Body"];
-  profiles["divine_sacred_beast"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["divine_sacred_beast"].statRanks = {"Mana":"S","Magic":"S","Body":"S","Knowledge":"S","Power":"S"};
   profiles["divine_sacred_beast"].statInvestmentPriority = ["Mana","Magic","Body","Knowledge","Power"];
-  profiles["tang_sect"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["tang_sect"].statRanks = {"Magic":"S","Mana":"S","Knowledge":"S","Body":"S","Power":"S"};
   profiles["tang_sect"].statInvestmentPriority = ["Magic","Mana","Knowledge","Body","Power"];
-  profiles["arbiter_of_the_covenant"].statRanks = {Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"};
+  profiles["arbiter_of_the_covenant"].statRanks = {"Knowledge":"S","Magic":"S","Mana":"S","Body":"S","Power":"S"};
   profiles["arbiter_of_the_covenant"].statInvestmentPriority = ["Knowledge","Magic","Mana","Body","Power"];
   Object.assign(profiles["black_swordsman"],{className:"Black Swordsman",category:"Physical Fighter",focus:"greatsword specialist; heavy cleaves, armor breaks and punishing close-range pressure",prohibited:"No healing, spellcasting or ranged weapon kit",ultimate:"Black Blade Cataclysm: a devastating greatsword assault with existing Rended and Stunned effects",personality:"brave / proud / protective / relentless"});
   Object.assign(profiles["dragon_bastion"],{className:"Dragon Bastion",category:"Tank",focus:"dragon-scale frontline defender; shield pressure, interception and heavy counters",prohibited:"No healing or ranged caster kit",ultimate:"Citadel of Scales: a powerful defensive ultimate that fortifies allies and punishes attackers",personality:"proud / steadfast / protective"});
@@ -4899,7 +4899,7 @@
       prohibited:"No healing, time manipulation, resurrection, or mage artillery; defence and physical retaliation only",
       ultimate:"Atlas of the Last Wall: fortify the allied line, draw hostile pressure and punish attackers with a massive defensive counter",
       personality:"stoic / protective / immovable / patient",weaponTypes:["War Hammer","Sword and Shield","Great Axe"],
-      stats:{Magic:"C",Mana:"B",Body:"S",Power:"S",Knowledge:"A"},priority:["Body","Power","Knowledge","Mana","Magic"],
+      stats:{"Body":"S","Power":"S","Knowledge":"C","Mana":"D","Magic":"F"},priority:["Body","Power","Knowledge","Mana","Magic"],
       archetype:"bastion",types:["physical","physical","control","physical","physical","physical","support","physical","support","physical"],
       active:["Continental Brace","Colossus Challenge","Faultline Shield-Rim","Mountain-Square Counter","Worldweight Intercept","Titan's Heel Turn","Last-Rampart Reprisal","Unbroken Wall","Bastion's Resolve","Atlas Advance"],
       passive:["Continental Stance","Weight-Bearing Frame","Rampart Timing","Pressure Reading","Shield-Root Discipline","Unmoved Guard","Colossus Endurance","Frontline Awareness","Retaliation Measure","Atlas Resolve"],
@@ -4914,7 +4914,7 @@
       prohibited:"No healing, offensive spellcasting, time manipulation or resurrection",
       ultimate:"Beskar's Unbroken Answer: protect a chosen ally through disciplined interception and a decisive counter",
       personality:"disciplined / watchful / loyal / understated",weaponTypes:["Sword and Shield","Long Sword","Spear"],
-      stats:{Magic:"D",Mana:"C",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      stats:{"Knowledge":"S","Power":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Knowledge","Power","Body","Mana","Magic"],
       archetype:"interceptor",types:["physical","support","physical","control","physical","physical","control","physical","support","physical"],
       active:["Beskar Edge Check","Escorter's Guard","Vambrace Riposte","Whistling Feint","Steel-Line Intercept","Armored Crosscut","Countermand Step","Wrist-Lock Reversal","The Protected Charge","Measured Finisher"],
       passive:["Beskar Guard Angle","Parry Calibration","Threat-Path Reading","Escort Distance","Impact Distribution","Counter Timing","Armor Endurance","Quiet Vigil","Ally-First Instinct","Unbroken Discipline"],
@@ -4929,7 +4929,7 @@
       prohibited:"No healer role, summoning, time manipulation or resurrection",
       ultimate:"Wyrm King's Aegis: rally and fortify allies while a commanding counterattack punishes the hostile line",
       personality:"proud / courageous / protective / direct",weaponTypes:["Spear","Sword and Shield","Long Sword"],
-      stats:{Magic:"B",Mana:"B",Body:"S",Power:"S",Knowledge:"A"},priority:["Body","Power","Magic","Knowledge","Mana"],
+      stats:{"Body":"S","Power":"S","Magic":"C","Knowledge":"D","Mana":"F"},priority:["Body","Power","Magic","Knowledge","Mana"],
       archetype:"oath",types:["physical","physical","support","control","physical","physical","physical","support","support","physical"],
       active:["Scale-Breaker Thrust","Wyrmguard Stance","Dragon's Breath Rally","Drake-Tail Sweep","Flameward Intercept","Royal Spearfall","Clawline Counter","Scales of the Vanguard","Wyrm King's Challenge","Heaven-Piercing Reprisal"],
       passive:["Dragonhide Conditioning","Spear-Line Mastery","Wyrm Threat Sense","Scale-Guard Timing","Proud Frontline","Flameproof Resolve","Intercepting Reach","Commanding Presence","Measured Ferocity","Guardian's Oath"],
@@ -4944,7 +4944,7 @@
       prohibited:"No healing, mage artillery, time manipulation or resurrection",
       ultimate:"Centurion's Final Formation: rally the allied line, fortify its defenders and break an advancing hostile formation",
       personality:"disciplined / decisive / dutiful / analytical",weaponTypes:["Sword and Shield","Spear","War Hammer"],
-      stats:{Magic:"D",Mana:"D",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      stats:{"Knowledge":"S","Power":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Knowledge","Power","Body","Mana","Magic"],
       archetype:"infantry",types:["support","physical","physical","physical","control","physical","support","physical","support","physical"],
       active:["Centurion's Signal","Shieldline Advance","Spearpoint Rotation","Lockstep Countermarch","Formation Breaker","Shield-Rim Punisher","Rally the Third Rank","Line-Holder's Cut","Centurion's Guard","Commander's Thrust"],
       passive:["Squadline Awareness","Centurion's Bearing","Shield Spacing","Spear Rotation Drill","Threat Assignment","Rank Integrity","Disciplined Advance","Ally Interposition","Battlefield Read","Last-Rank Resolve"],
@@ -4959,7 +4959,7 @@
       prohibited:"No healing, spell artillery, time manipulation or resurrection",
       ultimate:"Iron Oni's Rampart: withstand a concentrated assault, stun approaching enemies and answer with a crushing impact",
       personality:"stubborn / intimidating / honourable / protective",weaponTypes:["War Hammer","Great Axe","Mace"],
-      stats:{Magic:"D",Mana:"C",Body:"S",Power:"S",Knowledge:"B"},priority:["Body","Power","Knowledge","Mana","Magic"],
+      stats:{"Body":"S","Power":"S","Knowledge":"C","Mana":"D","Magic":"F"},priority:["Body","Power","Knowledge","Mana","Magic"],
       archetype:"momentum",types:["physical","physical","control","physical","physical","physical","support","physical","support","physical"],
       active:["Oni's Iron Stance","Demon-Yoke Smash","Gate-Cracking Blow","Ironwall Shoulder","Mountain-Cleaver","Crushing Pursuit","Unflinching Roar","Anvil Counter","Oni's Challenge","Last Ironfall"],
       passive:["Iron Oni Hide","Impact Conditioning","Intimidating Presence","Heavy-Weapon Grip","Stagger Resistance","Pain-Enduring Frame","Guard-Crush Instinct","Unyielding Footwork","Frontline Appetite","Ironwall Resolve"],
@@ -4974,7 +4974,7 @@
       prohibited:"No healing, time manipulation, resurrection or new breathing meter",
       ultimate:"Final Sunlit Form: a fast sword sequence that rends and burns exposed hostiles through existing effects",
       personality:"focused / compassionate / courageous / relentless",weaponTypes:["Katana","Long Sword"],
-      stats:{Magic:"C",Mana:"B",Body:"A",Power:"S",Knowledge:"S"},priority:["Power","Knowledge","Body","Mana","Magic"],
+      stats:{"Power":"S","Knowledge":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Power","Knowledge","Body","Mana","Magic"],
       archetype:"blade",types:["physical","physical","physical","physical","physical","physical","physical","physical","control","physical"],
       active:["First Ember Draw","Waterline Crescent","Thunderclap Step","Flamewheel Severance","Serpent-Coil Cut","Mist Veil Parry","Sun-Breath Crosscut","Hinokami Horizon","Demon-Slaying Feint","Final Form: Dawn Severance"],
       passive:["Breath Rhythm Discipline","Katana Edge Alignment","Form Transition Memory","Demon-Hunter Resolve","Opening Scent","Footwork Economy","Flame-Cut Precision","Parry Before Dawn","Composure Under Pressure","Final-Form Patience"],
@@ -4989,7 +4989,7 @@
       prohibited:"No ordinary weapon preference, healing, spellcasting, time manipulation or resurrection",
       ultimate:"Dragon Ascendant Combination: a sustained unarmed sequence that stuns, weakens and rends its target",
       personality:"competitive / honourable / energetic / courageous",weaponTypes:["Martial Gauntlet"],
-      stats:{Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"A"},priority:["Power","Body","Knowledge","Magic","Mana"],
+      stats:{"Power":"S","Body":"S","Knowledge":"C","Magic":"D","Mana":"F"},priority:["Power","Body","Knowledge","Magic","Mana"],
       archetype:"martial",types:["physical","physical","physical","physical","physical","physical","control","physical","support","physical"],
       active:["Dragon's Gate Jab","Rising Meteor Fist","Five-Point Nerve Tap","Coiling Dragon Hook","Heavenward Knee","Iron Palm Reversal","Meridian Breaker","Eightfold Dragon Rush","Warrior's Breath","Azure Dragon Impact"],
       passive:["Iron Palm Conditioning","Meridian Knowledge","Combination Rhythm","Bodyline Reading","Perfect Stance","Impact Transfer","Counterflow Instinct","Unbroken Focus","Martial Adaptation","Dragon Fist Mastery"],
@@ -5004,7 +5004,7 @@
       prohibited:"No healing, time manipulation, resurrection or generic spellcasting",
       ultimate:"Moon Without a Master: isolate a chosen foe with a perfect counter-sequence and a final rending cut",
       personality:"quiet / honourable / observant / independent",weaponTypes:["Katana","Long Sword"],
-      stats:{Magic:"D",Mana:"C",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      stats:{"Knowledge":"S","Power":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Knowledge","Power","Body","Mana","Magic"],
       archetype:"blade",types:["physical","physical","physical","control","physical","physical","physical","physical","support","physical"],
       active:["Draw Beneath the Moon","Falling Petal Parry","Crescent Return","Silent Measure","Moon-Shadow Thrust","Lone Road Riposte","White-Robe Cut","Waning Crescent Arc","Wanderer's Focus","No-Master Finish"],
       passive:["Moonlit Observation","Single-Edge Economy","Still-Hand Parry","Duelist's Patience","Footstep Listening","Quiet Resolve","Counter-Cut Geometry","Lone-Wolf Awareness","Wound-Reading","Ronin's Discipline"],
@@ -5019,7 +5019,7 @@
       prohibited:"No healing, spellcasting, time manipulation or resurrection",
       ultimate:"Colossus Fall: a focused weak-point assault that rends and stuns one large hostile",
       personality:"fearless / stubborn / analytical / protective",weaponTypes:["Great Axe","War Hammer","Great Sword"],
-      stats:{Magic:"D",Mana:"D",Body:"S",Power:"S",Knowledge:"A"},priority:["Power","Body","Knowledge","Mana","Magic"],
+      stats:{"Power":"S","Body":"S","Knowledge":"C","Mana":"D","Magic":"F"},priority:["Power","Body","Knowledge","Mana","Magic"],
       archetype:"heavy_weapon",types:["physical","physical","physical","control","physical","physical","physical","physical","control","physical"],
       active:["Nape-Point Hew","Armour-Splitting Windup","Tendon-Crushing Hook","Anchor Break","Colossus Kneebreaker","Wall-Cracking Cleave","Weakpoint Pursuit","Giantfall Reversal","Crippling Overhead","Final Titan Hew"],
       passive:["Anatomical Weakpoint Study","Heavy Grip Mastery","Armor Fracture Sense","Large-Target Measure","Committed Footwork","Impact Followthrough","Tendon-Line Reading","Pain-Enduring Focus","Giant-Hunter Patience","Finisher Discipline"],
@@ -5034,7 +5034,7 @@
       prohibited:"No healing, summoning, time manipulation, resurrection or new disguise/steal systems",
       ultimate:"Calling Card Finale: expose one marked foe, blind its guard and deliver a precise finishing assault",
       personality:"clever / theatrical / daring / loyal",weaponTypes:["Dagger","Katana","Martial Gauntlet"],
-      stats:{Magic:"B",Mana:"C",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Magic","Mana"],
+      stats:{"Knowledge":"S","Power":"S","Body":"C","Magic":"D","Mana":"F"},priority:["Knowledge","Power","Body","Magic","Mana"],
       archetype:"assassin",types:["physical","physical","control","physical","physical","control","physical","support","physical","physical"],
       active:["Calling Card Cut","Velvet-Room Feint","Phantom Step","Blindside Dagger","Mask of Misdirection","Red-Handed Disarm","Curtain-Call Slash","Ace Up the Sleeve","Grand Theft Opening","Final Encore"],
       passive:["Infiltrator's Patience","Calling-Card Timing","Shadowed Footwork","Audience Reading","Escape-Route Memory","False-Opening Sense","Quiet Hands","Team Setup Instinct","Risk Calculation","Phantom's Composure"],
@@ -5049,7 +5049,7 @@
       prohibited:"No healing, melee brawler rotation, time manipulation or resurrection",
       ultimate:"One Breath, One Bullet: a perfectly measured shot against a marked single target",
       personality:"quiet / confident / patient / exacting",weaponTypes:["Pistol","Rifle"],
-      stats:{Magic:"D",Mana:"D",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      stats:{"Knowledge":"S","Power":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Knowledge","Power","Body","Mana","Magic"],
       archetype:"precision",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","ranged"],
       active:["Quickdraw Mark","Dead-Still Sight","Ricochet Needle","Center-Mass Break","Long-Horizon Round","Caliber Feint","Second-Shot Correction","Crosswind Execution","Suppressive Pin","One Breath Release"],
       passive:["Sight Picture Discipline","Trigger Control","Range Estimation","Recoil Recovery","Weakpoint Memory","Calm Under Fire","Ammunition Economy","Target Prioritisation","Steady Breathing","Deadeye Patience"],
@@ -5064,7 +5064,7 @@
       prohibited:"No spirit meter, summoned arrows, healing, time manipulation or resurrection",
       ultimate:"Spirit Arrow: Silent Horizon: a single marked-target shot with exceptional precision",
       personality:"serene / observant / disciplined / compassionate",weaponTypes:["Great Bow","Recurve Bow"],
-      stats:{Magic:"B",Mana:"C",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      stats:{"Knowledge":"S","Power":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Knowledge","Power","Body","Mana","Magic"],
       archetype:"precision",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","ranged"],
       active:["Spirit-Line Nock","Horizon-Seeking Arrow","Quiet Meridian Shot","Piercing Spirit Arc","Marked Quarry Release","Wind-Thread Aim","Stillwater Draw","Seven-Point Volley","Pinned Wing Shot","Last Horizon Arrow"],
       passive:["Spirit Archer's Focus","String-Tension Memory","Long-Range Patience","Wind Reading","Arrow-Line Geometry","Target Rhythm Study","Quiet Draw","Weakpoint Recognition","Breath Economy","Horizon Discipline"],
@@ -5079,7 +5079,7 @@
       prohibited:"No healing, melee brawler rotation, time manipulation or resurrection",
       ultimate:"Last Chamber: draw and fire a rapid sequence at exposed hostiles, ending on a chosen marked target",
       personality:"daring / irreverent / adaptable / opportunistic",weaponTypes:["Pistol","Rifle"],
-      stats:{Magic:"D",Mana:"D",Body:"B",Power:"S",Knowledge:"A"},priority:["Power","Knowledge","Body","Mana","Magic"],
+      stats:{"Power":"S","Knowledge":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Power","Knowledge","Body","Mana","Magic"],
       archetype:"firearm",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","support","ranged"],
       active:["Holster-Flash Draw","Dustline Doubletap","Outlaw's Ricochet","Knee-High Suppression","Last-Round Mark","Backstep Shot","Crossdraw Burst","Hand-Crank Interrupt","Gambler's Haste","Wanted Dead Shot"],
       passive:["Quickdraw Reflex","Holster Familiarity","Recoil Instinct","Moving-Target Aim","Last-Round Awareness","Risky Opening Sense","Dust-Cover Footwork","Ammunition Counting","Pressure Shooting","Outlaw's Nerve"],
@@ -5094,7 +5094,7 @@
       prohibited:"No healing, bespoke ammunition resource, melee brawler kit, time manipulation or resurrection",
       ultimate:"Saturation Sightline: place a coordinated existing explosive barrage across a defined hostile zone",
       personality:"bold / inventive / calculating / relentless",weaponTypes:["Rifle","Pistol"],
-      stats:{Magic:"C",Mana:"B",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      stats:{"Knowledge":"S","Power":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Knowledge","Power","Body","Mana","Magic"],
       archetype:"ordnance",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","ranged"],
       active:["Blast-Radius Sight","Fragmenting Shot","Fuse-Point Volley","Breachline Round","Detonation Marker","Shatter-Screen Burst","Calculated Scatter","Concussive Pin","Safe-Lane Suppression","Saturation Sightline"],
       passive:["Blast Geometry","Fuse Timing","Fragment Pattern Study","Backblast Awareness","Projectile Calibration","Safe-Lane Judgement","Recoil Conditioning","Area Denial Sense","Ordnance Patience","Demolitionist's Focus"],
@@ -5109,7 +5109,7 @@
       prohibited:"No sea-command subsystem, summoning, healing, time manipulation or resurrection",
       ultimate:"Broadside of One: a precise multi-shot attack that punishes a marked hostile line",
       personality:"cheerful / daring / loyal / adventurous",weaponTypes:["Pistol","Recurve Bow","Rifle"],
-      stats:{Magic:"C",Mana:"C",Body:"B",Power:"S",Knowledge:"S"},priority:["Power","Knowledge","Body","Mana","Magic"],
+      stats:{"Power":"S","Knowledge":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Power","Knowledge","Body","Mana","Magic"],
       archetype:"bow",types:["ranged","ranged","ranged","ranged","ranged","ranged","ranged","ranged","control","support"],
       active:["Corsair's Opening Shot","Rigging-Line Ricochet","Jolly Roger Mark","Boarding-Lane Volley","Captain's Warning Round","Crossdeck Snipe","Grappleline Pin","Treasure-Island Barrage","Powder-Smoke Feint","Crew Rally Shot"],
       passive:["Saltwind Aim","Deck-Balance Footwork","Powder Discipline","Rigging-Lane Reading","Crew-Aware Targeting","Broadside Patience","Quick-Reload Habit","Distant-Sail Tracking","Unshaken Sea Legs","Corsair's Nerve"],
@@ -5124,7 +5124,7 @@
       prohibited:"No physical weapon attacks, healing, time manipulation, resurrection or transmutation subsystem",
       ultimate:"Grand Formula: Elemental Convergence: an existing earth-and-fire magical assault that roots and burns hostile targets",
       personality:"curious / exacting / analytical / composed",weaponTypes:["Staff","Wand"],
-      stats:{Magic:"S",Mana:"A",Body:"C",Power:"D",Knowledge:"S"},priority:["Magic","Knowledge","Mana","Body","Power"],
+      stats:{"Magic":"S","Knowledge":"S","Mana":"C","Body":"D","Power":"F"},priority:["Magic","Knowledge","Mana","Body","Power"],
       archetype:"earth",types:["spell","spell","spell","control","spell","spell","spell","spell","control","spell"],
       active:["Calcination Lance","Stone-Salt Array","Cinder Reagent Burst","Binding Sigil","Crucible Shardstorm","Geode Reaction","Redox Fireline","Alkahest Rupture","Containment Formula","Grand Formula: Convergence"],
       passive:["Reaction Sequencing","Reagent Theory","Elemental Proportion","Formula Memory","Crucible Geometry","Arcane Measurement","Catalytic Efficiency","Faultline Observation","Controlled Experiment","Savant's Precision"],
@@ -5139,7 +5139,7 @@
       prohibited:"No physical weapon attacks, healing, direct mind control, time manipulation, resurrection or psychic resource meter",
       ultimate:"Overwhelming Psychic Field: stun and disorient visible hostiles with a bounded existing control effect",
       personality:"intense / empathetic / introspective / disciplined",weaponTypes:["Staff","Wand"],
-      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"},priority:["Magic","Mana","Knowledge","Body","Power"],
+      stats:{"Magic":"S","Mana":"S","Knowledge":"C","Body":"D","Power":"F"},priority:["Magic","Mana","Knowledge","Body","Power"],
       archetype:"arcane",types:["spell","spell","control","spell","control","spell","control","spell","control","spell"],
       active:["Psychic Lance","Telekinetic Hammer","Thought-Pressure Wave","Neural Disruption","Focused Repulsion","Mind's Edge","Silent Compression","Kinetic Burst","Concentration Break","Limitless Focus"],
       passive:["Psychic Output Control","Mental Fortitude","Thought-Pattern Reading","Focus Recovery","Kinetic Precision","Emotional Restraint","Concentration Under Fire","Target-Mind Awareness","Mana Discipline","Prodigy's Clarity"],
@@ -5154,7 +5154,7 @@
       prohibited:"No physical weapon attacks, healing, possession system, time manipulation or resurrection",
       ultimate:"Cursed Technique: Malevolent Pressure: afflict the hostile group with existing curse and suppression effects",
       personality:"sardonic / calculating / severe / fearless",weaponTypes:["Staff","Wand"],
-      stats:{Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"},priority:["Magic","Knowledge","Mana","Body","Power"],
+      stats:{"Magic":"S","Knowledge":"S","Mana":"C","Body":"D","Power":"F"},priority:["Magic","Knowledge","Mana","Body","Power"],
       archetype:"curse",types:["spell","spell","control","spell","debuff","spell","control","spell","debuff","spell"],
       active:["Cursed Energy Bolt","Malison Brand","Hex-Thread Snare","Grudge Spiral","Silencing Curse","Black Votive Lance","Weakness Incantation","Malevolent Burst","Dread Seal","Cursed Technique: Ruin"],
       passive:["Curse Recognition","Malison Potency","Hex Persistence","Enemy Weakness Study","Incantation Timing","Suppression Control","Mana Economy","Grudge Resilience","Debilitating Precision","Sorcerer's Composure"],
@@ -5169,7 +5169,7 @@
       prohibited:"No physical weapon attacks, healing, time manipulation or resurrection",
       ultimate:"Solar Zenith: unleash a radiant magical storm that burns and blinds the hostile line",
       personality:"hopeful / bold / passionate / compassionate",weaponTypes:["Staff","Wand"],
-      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"A"},priority:["Magic","Mana","Knowledge","Body","Power"],
+      stats:{"Magic":"S","Mana":"S","Knowledge":"C","Body":"D","Power":"F"},priority:["Magic","Mana","Knowledge","Body","Power"],
       archetype:"fire",types:["spell","spell","spell","spell","spell","spell","spell","spell","control","spell"],
       active:["Sunlance","Corona Burst","Solar Flare Sigil","Dawnfire Spiral","Radiant Spearfall","Halo of Cinders","Daystar Detonation","Blinding Dawn","Sunspot Lock","Zenith Ray"],
       passive:["Solar Conduction","Radiant Focus","Flare Geometry","Daylight Control","Heat Shaping","Brilliance Timing","Mana Reservoir","Dazzling Precision","Luminous Resilience","Zenith Discipline"],
@@ -5184,7 +5184,7 @@
       prohibited:"No physical weapon attacks, healing, new blood/rune resource, time manipulation or resurrection",
       ultimate:"Crimson Rune Cataclysm: a high-cost magical assault that bleeds, curses and weakens hostiles",
       personality:"solemn / cunning / meticulous / ruthless",weaponTypes:["Staff","Wand"],
-      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"},priority:["Magic","Knowledge","Mana","Body","Power"],
+      stats:{"Magic":"S","Knowledge":"S","Mana":"C","Body":"D","Power":"F"},priority:["Magic","Knowledge","Mana","Body","Power"],
       archetype:"blood_magic",types:["spell","spell","spell","control","spell","spell","debuff","spell","control","spell"],
       active:["Sanguine Glyph","Hemal Lance","Redline Sigil","Veinbinding Hex","Crimson Equation","Blood-Moon Bolt","Withering Rune","Sanguine Rupture","Forbidden Mark","Heart of the Grimoire"],
       passive:["Rune-Pattern Memory","Blood-Price Restraint","Hemal Precision","Ritual Geometry","Vein-Flow Knowledge","Curse Timing","Pain Tolerance","Mana Conversion Discipline","Red Sigil Focus","Witch's Calculation"],
@@ -5199,7 +5199,7 @@
       prohibited:"No physical attacks, offensive magic, dead-character resurrection, time manipulation or chakra resource meter",
       ultimate:"Hundredfold Healing Seal: restore and stabilize the allied party using existing healing and one-turn shield rules",
       personality:"calm / decisive / compassionate / disciplined",weaponTypes:["Staff","Wand"],
-      stats:{Magic:"S",Mana:"A",Body:"S",Power:"D",Knowledge:"S"},priority:["Body","Magic","Knowledge","Mana","Power"],
+      stats:{"Body":"S","Magic":"S","Knowledge":"C","Mana":"D","Power":"F"},priority:["Body","Magic","Knowledge","Mana","Power"],
       archetype:"surgery",types:["support","support","support","support","support","support","support","support","support","support"],
       active:["Chakra Pulse","Mystic Palm Triage","Ten-Thousand-Hand Renewal","Meridian Cleanse","Protective Chakra Barrier","Cellular Renewal","Vital Point Ward","Surgical Chakra Flow","Medical Barrier","Lasting Recovery Seal"],
       passive:["Chakra Control","Anatomical Mastery","Triage Observation","Fine-Handed Healing","Meridian Diagnosis","Calm Under Pressure","Restorative Efficiency","Injury Memory","Patient Protection","Medical-Ninja Discipline"],
@@ -5214,7 +5214,7 @@
       prohibited:"No physical/ranged attacks, offensive mage artillery, dead-character resurrection or time manipulation",
       ultimate:"Sanctuary of the White Star: restore the party, cleanse dangerous conditions and grant a one-turn protective shield",
       personality:"gentle / hopeful / steadfast / selfless",weaponTypes:["Staff","Wand"],
-      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"A"},priority:["Magic","Mana","Knowledge","Body","Power"],
+      stats:{"Magic":"S","Mana":"S","Knowledge":"C","Body":"D","Power":"F"},priority:["Magic","Mana","Knowledge","Body","Power"],
       archetype:"divine_heal",types:["support","support","support","support","support","support","support","support","support","support"],
       active:["Cure","Cura","Renewal Blessing","Esuna","Protect","Greater Restoration","Shell","Downed Ally Recovery","Holy Ward","Benediction"],
       passive:["White-Magic Affinity","Restoration Potency","Cleanse Discipline","Protective Instinct","Mana Conservation","Sanctuary Awareness","Healing Precision","Blessing Duration","Gentle Resolve","White Mage's Oath"],
@@ -5229,7 +5229,7 @@
       prohibited:"No physical attacks, destructive spell artillery, dead-character resurrection, time manipulation or cultivation resource system",
       ultimate:"Jade Lotus Sanctuary: renew and protect the allied party through existing regeneration, cleansing and one-turn shielding",
       personality:"patient / wise / nurturing / observant",weaponTypes:["Staff","Wand"],
-      stats:{Magic:"A",Mana:"S",Body:"A",Power:"D",Knowledge:"S"},priority:["Knowledge","Mana","Magic","Body","Power"],
+      stats:{"Knowledge":"S","Mana":"S","Magic":"C","Body":"D","Power":"F"},priority:["Knowledge","Mana","Magic","Body","Power"],
       archetype:"nature_heal",types:["support","support","support","support","support","support","support","support","support","support"],
       active:["Jade Dew Recovery","Lotus-Petal Cleanse","Green Meridian Flow","Herbal Renewal","Bamboo-Reed Ward","Jade-Blood Circulation","Poison-Root Purge","Living Branch Repair","Spring Qi Blessing","Lotus Heart Restoration"],
       passive:["Herbal Diagnosis","Jade Meridian Knowledge","Poison Recognition","Living-Root Practice","Restorative Patience","Gentle Mana Flow","Body-Part Expertise","Nature's Balance","Patient's Pulse","Jade Physician's Wisdom"],
@@ -5244,7 +5244,7 @@
       prohibited:"No physical attack rotation, offensive magic, dead-character resurrection or time manipulation",
       ultimate:"Sacred Boundary of Purification: cleanse the allied party and establish a one-turn protective shield",
       personality:"serene / vigilant / principled / compassionate",weaponTypes:["Staff","Wand","Sword and Shield"],
-      stats:{Magic:"S",Mana:"A",Body:"C",Power:"D",Knowledge:"S"},priority:["Knowledge","Magic","Mana","Body","Power"],
+      stats:{"Knowledge":"S","Magic":"S","Mana":"C","Body":"D","Power":"F"},priority:["Knowledge","Magic","Mana","Body","Power"],
       archetype:"divine_heal",types:["support","support","support","support","support","support","support","support","support","support"],
       active:["Ofuda Cleansing","Sacred Water Wash","Purity Bell","Boundary Restoration","Exorcist's Ward","Cursed-Thread Removal","Poison-Purging Prayer","Shrine Guardian's Blessing","Hallowed Barrier","Final Purification Rite"],
       passive:["Curse Detection","Purification Knowledge","Sacred Boundary Awareness","Ritual Precision","Poison Diagnosis","Calm Exorcism","Protective Prayer","Mana Discipline","Shrine Vigilance","Purifier's Resolve"],
@@ -5259,7 +5259,7 @@
       prohibited:"No physical/ranged attack skills, offensive spellcasting, dead-character resurrection or time manipulation",
       ultimate:"Field Theatre: Grand Triage: restore critical allies, cleanse complications and shield them for one turn",
       personality:"practical / calm / dutiful / courageous",weaponTypes:["Staff","Wand","Sword and Shield"],
-      stats:{Magic:"A",Mana:"B",Body:"S",Power:"D",Knowledge:"S"},priority:["Body","Knowledge","Mana","Magic","Power"],
+      stats:{"Body":"S","Knowledge":"S","Mana":"C","Magic":"D","Power":"F"},priority:["Body","Knowledge","Mana","Magic","Power"],
       archetype:"surgery",types:["support","support","support","support","support","support","support","support","support","support"],
       active:["Rapid Triage","Arterial Stabilisation","Wound Assessment","Emergency Sutures","Blood Loss Control","Sterile Field Renewal","Clean Dressing Barrier","Critical Patient Recovery","Surgical Ward","Final Patient Stabilisation"],
       passive:["Anatomical Precision","Rapid Diagnosis","Triage Priority","Steady Surgical Hands","Wound Classification","Bleeding Control","Supply Discipline","Pain Recognition","Patient-First Reflex","Chirurgeon's Composure"],
@@ -5274,7 +5274,7 @@
       prohibited:"No true mind control, healing, resurrection, time manipulation or new geass resource",
       ultimate:"Commander's Checkmate: mark and weaken hostile leaders while rallying the allied formation through existing effects",
       personality:"brilliant / theatrical / calculating / commanding",weaponTypes:["Staff","Wand","Sword and Shield"],
-      stats:{Magic:"S",Mana:"S",Body:"C",Power:"D",Knowledge:"S"},priority:["Knowledge","Magic","Mana","Body","Power"],
+      stats:{"Knowledge":"S","Magic":"S","Mana":"C","Body":"D","Power":"F"},priority:["Knowledge","Magic","Mana","Body","Power"],
       archetype:"command",types:["support","control","support","debuff","support","control","support","debuff","support","control"],
       active:["Absolute Command Signal","Zero's Target Mark","Checkmate Directive","Strategic Weakness Seal","Allied Opening","Royal Suppression","Calculated Rally","Enemy Formation Break","Commander's Reversal","Final Decree"],
       passive:["Strategic Foresight","Enemy Intent Reading","Command Signal Efficiency","Threat Hierarchy","Ally Timing","Composure Under Pressure","Deception Recognition","Order Precision","Leader Protection","Checkmate Patience"],
@@ -5289,7 +5289,7 @@
       prohibited:"No puppet summoning system, independent puppets, healing, time manipulation or resurrection",
       ultimate:"Hundred False Strings: disorient and mark hostile targets while coordinating allied focus fire",
       personality:"cunning / patient / theatrical / observant",weaponTypes:["Dagger","Staff","Wand"],
-      stats:{Magic:"A",Mana:"S",Body:"B",Power:"D",Knowledge:"S"},priority:["Knowledge","Magic","Mana","Body","Power"],
+      stats:{"Knowledge":"S","Magic":"S","Mana":"C","Body":"D","Power":"F"},priority:["Knowledge","Magic","Mana","Body","Power"],
       archetype:"illusion",types:["control","support","control","debuff","control","control","debuff","support","control","support"],
       active:["False Master Image","String-Pull Feint","Mirror Body Decoy","Marionette's Misdirection","Crossed Perception","Hidden-Hand Order","Blindspot Projection","Unseen Command","Puppet-Stage Confusion","Final String Directive"],
       passive:["False-Image Stability","Misdirection Timing","Perception Reading","Decoy Placement","Enemy Attention Study","Threadline Geometry","Patient Manipulation","Ally Setup Awareness","Quiet Handwork","Puppetmaster's Calculation"],
@@ -5304,7 +5304,7 @@
       prohibited:"No Haki-like resource, mind control, healing, time manipulation or resurrection",
       ultimate:"King's Advance: rally and fortify allies while spreading fear and weakness through hostile ranks",
       personality:"charismatic / fearless / loyal / ambitious",weaponTypes:["Sword and Shield","Long Sword","War Hammer"],
-      stats:{Magic:"B",Mana:"A",Body:"A",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Body","Mana","Magic"],
+      stats:{"Knowledge":"S","Power":"S","Body":"C","Mana":"D","Magic":"F"},priority:["Knowledge","Power","Body","Mana","Magic"],
       archetype:"morale",types:["support","support","debuff","support","control","support","debuff","support","control","support"],
       active:["Conqueror's Presence","King's Rally","Intimidating Challenge","Unbroken Crew","Overwhelming Roar","Resolve Anchor","Enemy Nerve Break","Captain's Encouragement","Fearsome Advance","Sovereign Rally"],
       passive:["Supreme Confidence","Crew Loyalty","Morale Reading","Fear Resistance","Commanding Bearing","Rally Timing","Battlefield Presence","Unyielding Ambition","Ally Resolve","Conqueror's Will"],
@@ -5319,7 +5319,7 @@
       prohibited:"No healing, physical weapon damage rotation, bespoke curse economy, time manipulation or resurrection",
       ultimate:"Hex of the Forsaken Host: afflict hostile ranks with layered existing curses and weaknesses",
       personality:"severe / calculating / methodical / uncompromising",weaponTypes:["Staff","Wand"],
-      stats:{Magic:"S",Mana:"S",Body:"D",Power:"D",Knowledge:"S"},priority:["Knowledge","Magic","Mana","Body","Power"],
+      stats:{"Knowledge":"S","Magic":"S","Mana":"C","Body":"D","Power":"F"},priority:["Knowledge","Magic","Mana","Body","Power"],
       archetype:"hex",types:["debuff","control","debuff","control","support","debuff","control","debuff","support","control"],
       active:["General's Misfortune Mark","Hexline Deployment","Weakness Command","Black Standard Curse","Suppression Edict","Compounding Malison","Hostile Linkage","Cursed Formation Break","Hexguard Rally","Final Hex Muster"],
       passive:["Curse Persistence","Debuff Coverage","Hex Recognition","Hostile-Link Awareness","Misfortune Timing","Mana Efficiency","Suppression Geometry","Target Weakness Reading","Command Discipline","General's Patience"],
@@ -5334,7 +5334,7 @@
       prohibited:"No future-sight subsystem, time manipulation, healing, resurrection or direct physical damage rotation",
       ultimate:"Perfect Battle Read: reveal and mark the hostile line while rallying allies to exploit existing weaknesses",
       personality:"wise / observant / measured / reassuring",weaponTypes:["Staff","Wand","Recurve Bow"],
-      stats:{Magic:"A",Mana:"S",Body:"C",Power:"D",Knowledge:"S"},priority:["Knowledge","Mana","Magic","Body","Power"],
+      stats:{"Knowledge":"S","Mana":"S","Magic":"C","Body":"D","Power":"F"},priority:["Knowledge","Mana","Magic","Body","Power"],
       archetype:"command",types:["support","control","support","debuff","support","control","support","debuff","support","control"],
       active:["Threat-Pattern Survey","Vulnerability Mark","Calculated Formation","Oracle's Weakness Call","Allied Signal","Enemy Intent Disruption","Measured Rally","Exposed Flank Directive","Tactical Reassessment","Perfect Battle Read"],
       passive:["Battlefield Observation","Threat Pattern Memory","Knowledge Discipline","Weakpoint Catalogue","Signal Clarity","Enemy Role Recognition","Calm Decision Making","Ally Coordination","Information Retention","Oracle's Composure"],
@@ -5349,7 +5349,7 @@
       prohibited:"No separate intelligence currency, mind control, healing, time manipulation, resurrection or physical damage rotation",
       ultimate:"Black Ledger Exposed: blind and disorient hostile ranks, mark key targets and rally allies around the revealed threat",
       personality:"reserved / suspicious / resourceful / calculating",weaponTypes:["Dagger","Recurve Bow","Wand"],
-      stats:{Magic:"B",Mana:"A",Body:"B",Power:"S",Knowledge:"S"},priority:["Knowledge","Power","Magic","Body","Mana"],
+      stats:{"Knowledge":"S","Power":"S","Magic":"C","Body":"D","Mana":"F"},priority:["Knowledge","Power","Magic","Body","Mana"],
       archetype:"illusion",types:["control","debuff","support","control","debuff","support","control","debuff","support","control"],
       active:["Unseen Informant","Black Ledger Mark","Shadowed Signal","False Lead","Threat Exposure","Rumour of Weakness","Hidden Route Call","Interference Pattern","Covert Coordination","Broker's Final Reveal"],
       passive:["Information Discipline","Source Protection","Threat Catalogue","Quiet Observation","Pattern Recognition","Deception Detection","Network Patience","Target Exposure","Shadowed Movement","Broker's Composure"],

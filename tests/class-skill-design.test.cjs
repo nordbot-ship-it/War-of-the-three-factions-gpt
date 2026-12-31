@@ -23,6 +23,18 @@ const mismatched = classes.filter(def => {
   const id = String(def.id || String(def.class_name || def.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""));
   return profiles[id] && profiles[id].className !== (def.class_name || def.name);
 });
+const ABOVE_AND_AT_RANK_CLASS_IDS = new Set([
+  "soul_assassin", "archon_of_command", "saboteur", "soul_reaper", "deadeye",
+  "poisoner", "scout", "high_medic", "battle_mage", "geomancer", "cryomancer",
+  "trapper", "banner_knight", "chirurgeon", "earth_caster", "snare_setter", "signal_caller"
+]);
+const THREE_AT_RANK_CLASS_IDS = new Set([
+  "archmage", "elemental_sovereign", "war_controller", "master_hexer", "juggernaut",
+  "paladin", "battle_commander", "battlefield_shaper", "blood_healer", "medic",
+  "druidic_healer", "illusionist", "tactician", "field_medic", "encourager",
+  "intimidator", "standard_bearer"
+]);
+const eToAStatDistribution = { twoAtRank: 0, oneAboveAndOneAtRank: 0, threeAtRank: 0 };
 
 test("every live class has a matching authored identity profile", () => {
   if (missing.length || mismatched.length) {
@@ -57,7 +69,72 @@ test("all 272 runtime class profiles (271 canonical plus one story-only) have in
     assert.deepEqual(new Set(profile.statInvestmentPriority), new Set(expectedStats), id + " priority covers all five stats");
     assert.deepEqual(roster.statRanks, profile.statRanks, id + " roster exposes the authored baseline");
     assert.deepEqual(roster.statInvestmentPriority, profile.statInvestmentPriority, id + " roster exposes the authored priority");
+    const classRank = roster.rank;
+    assert.equal(EvaluateOverallRank(profile.statRanks), classRank, id + " starting stats must resolve to the declared class rank; profile stats: " + JSON.stringify(profile.statRanks));
+    if (id === "the_weakest_hunter") {
+      assert.deepEqual(profile.statRanks, { Magic: "F", Mana: "F", Body: "F", Power: "F", Knowledge: "F" },
+        "the story-only Weakest Hunter keeps its intentionally weak F/F/F/F/F baseline");
+    } else if (["E", "D", "C", "B", "A"].includes(classRank)) {
+      const rankIndex = ["F", "E", "D", "C", "B", "A", "S"].indexOf(classRank);
+      const startingRanks = Object.values(profile.statRanks);
+      const countAtRank = startingRanks.filter(rank => rank === classRank).length;
+      const countAboveRank = startingRanks.filter(rank => ["F", "E", "D", "C", "B", "A", "S"].indexOf(rank) > rankIndex).length;
+      const countBelowRank = startingRanks.filter(rank => ["F", "E", "D", "C", "B", "A", "S"].indexOf(rank) < rankIndex).length;
+      assert.ok(startingRanks.every(rank => ["F", "E", "D", "C", "B", "A", "S"].indexOf(rank) <= rankIndex + 1),
+        id + " must never have a stat more than one rank above its class rank");
+
+      if (ABOVE_AND_AT_RANK_CLASS_IDS.has(id)) {
+        assert.equal(countAboveRank, 1, id + " specialist profile must have exactly one stat above class rank");
+        assert.equal(countAtRank, 1, id + " specialist profile must have exactly one stat at class rank");
+        assert.equal(countBelowRank, 3, id + " specialist profile must keep the other three stats below class rank");
+        assert.equal(profile.statRanks[profile.statInvestmentPriority[0]], ["F", "E", "D", "C", "B", "A", "S"][rankIndex + 1],
+          id + " highest-priority signature stat must be one rank above class rank");
+        assert.equal(profile.statRanks[profile.statInvestmentPriority[1]], classRank,
+          id + " second identity stat must preserve the declared class rank");
+        eToAStatDistribution.oneAboveAndOneAtRank++;
+      } else if (THREE_AT_RANK_CLASS_IDS.has(id)) {
+        assert.equal(countAboveRank, 0, id + " three-stat identity profile must not exceed class rank");
+        assert.equal(countAtRank, 3, id + " hybrid profile must have exactly three identity stats at class rank");
+        assert.equal(countBelowRank, 2, id + " hybrid profile must keep its other two stats below class rank");
+        assert.deepEqual(profile.statInvestmentPriority.slice(0, 3).map(stat => profile.statRanks[stat]),
+          Array(3).fill(classRank), id + " first three class-specific identity stats must match class rank");
+        eToAStatDistribution.threeAtRank++;
+      } else {
+        assert.equal(countAboveRank, 0, id + " standard profile must not exceed class rank");
+        assert.equal(countAtRank, 2, id + " standard profile must have exactly two identity stats at class rank");
+        assert.equal(countBelowRank, 3, id + " standard profile must keep its other three stats below class rank");
+        assert.deepEqual(profile.statInvestmentPriority.slice(0, 2).map(stat => profile.statRanks[stat]),
+          Array(2).fill(classRank), id + " first two class-specific identity stats must match class rank");
+        eToAStatDistribution.twoAtRank++;
+      }
+    } else {
+      const requiredSCount = { S: 2, "S+": 3, SS: 4, SSR: 5 }[classRank];
+      assert.ok(requiredSCount, id + " has a supported canonical class rank");
+      assert.equal(Object.values(profile.statRanks).filter(rank => rank === "S").length, requiredSCount,
+        id + " must have exactly " + requiredSCount + " S-ranked stats at class rank " + classRank);
+      assert.deepEqual(profile.statInvestmentPriority.slice(0, requiredSCount).map(stat => profile.statRanks[stat]),
+        Array(requiredSCount).fill("S"), id + " must place its identity-defining S stats first in its authored priority");
+      const nonSStats = Object.values(profile.statRanks).filter(rank => rank !== "S");
+      if (classRank === "S") {
+        assert.ok(nonSStats.every(rank => ["C", "D", "F"].includes(rank)),
+          id + " non-identity stats must remain low or very low at S rank");
+      } else if (classRank === "S+") {
+        assert.ok(nonSStats.every(rank => ["C", "D"].includes(rank)),
+          id + " non-identity stats must remain low at S+ rank");
+      } else if (classRank === "SS") {
+        assert.deepEqual(nonSStats, ["D"], id + " only non-identity stat must remain low at SS rank");
+      }
+    }
   }
+  assert.deepEqual(eToAStatDistribution, {
+    twoAtRank: 140,
+    oneAboveAndOneAtRank: 17,
+    threeAtRank: 17
+  }, "the 174 E–A classes must follow the approved approximate 80% / 10% / 10% identity-stat distribution");
+  assert.equal(ABOVE_AND_AT_RANK_CLASS_IDS.size, 17);
+  assert.equal(THREE_AT_RANK_CLASS_IDS.size, 17);
+  assert.equal([...ABOVE_AND_AT_RANK_CLASS_IDS, ...THREE_AT_RANK_CLASS_IDS].filter((id, index, all) => all.indexOf(id) !== index).length, 0,
+    "specialist and three-at-rank identity lists must not overlap");
 });
 
 test("Aura Knight is S+ rank and keeps its individually authored stat identity", () => {

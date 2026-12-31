@@ -497,3 +497,14 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Known Parties cards present the party name and compact intelligence metadata above a prominent horizontal banner spanning the full card width. The banner is the full-width click target for opening that party's registry.
 - The selected-party Adventurer Registry uses the available viewport width. Its party identity, intelligence confidence/level, and leader summary appear above a full-width banner rather than beside a thumbnail.
 - This is a presentation rule only: it does not broaden intelligence visibility, change dossier facts, or modify persistent party/banner data.
+
+
+## Adventurer class starting-stat rank balance (2026-12-30)
+
+- Class rank and individual starting stat ranks remain distinct, but starting profiles must support the class's declared overall rank. Across the 174 E–A classes, target roughly 80% with exactly two stats at class rank, 10% with one identity stat one rank above and another at class rank, and 10% with exactly three stats at class rank; all remaining stats are below class rank. The catalogue target is 140 / 17 / 17 (80.5% / 9.8% / 9.8%), with small identity-driven adjustments allowed. Because runtime overall rank is the second-highest stat, the specialist pattern must retain one stat at class rank as its second-highest value; one above plus one below would change the declared overall rank. No stat may exceed +1, and identity priorities remain individually authored.
+- The one or two higher stats are selected from each class's individually authored identity/investment order. Tanks, physical fighters, Rogues, casters, Healers, and Support classes must not be flattened into one category template; the two leading stats remain class-specific.
+- S-rank classes have exactly two S stats; S+ classes exactly three; SS classes exactly four; SSR classes exactly five. The counts are exact, not lower bounds.
+- Non-identity stats should remain meaningfully lower. S-rank profiles place their three non-S stats at C/D/F, S+ profiles place their two non-S stats at C/D, and SS profiles place their one non-S stat at D. SSR is the explicit five-S exception. Do not fill a profile with the class rank or S rank merely because that rank is permitted elsewhere in the ladder.
+- The story-only F-rank The Weakest Hunter is an explicit exception to the E–A one/two-stat distribution and retains its intentionally weak F/F/F/F/F baseline.
+- Runtime hydration treats `class-skill-profiles.js` as the authoritative source for starting `statRanks` and `statInvestmentPriority`; older nested `skill_profile` duplicates may contribute skill metadata but cannot override those two authored fields.
+- This rule governs authored class starting baselines only. It does not lower earned character stats, alter stat-investment priorities or promotion preservation, or change XP, save formats, persistence, or migration behavior.

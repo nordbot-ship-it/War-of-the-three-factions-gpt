@@ -751,10 +751,22 @@
     for(const definition of classes){
       const nested=definition?.skill_profile||definition?.skillProfile;
       const id=classId(definition);
-      profileIndex[id]={...(profileIndex[id]||{}),className:className(definition),category:categoryOf(definition),
+      const existingProfile=profileIndex[id]||{};
+      // The individually authored profile is authoritative for starting stat ranks
+      // and investment order. Some upper-tier catalogue rows also contain an older
+      // nested skill_profile copy; merge its skill metadata without letting that
+      // stale duplicate overwrite the canonical class stat identity.
+      const authoredStatRanks=existingProfile.statRanks?{...existingProfile.statRanks}:null;
+      const authoredStatInvestmentPriority=Array.isArray(existingProfile.statInvestmentPriority)
+        ?existingProfile.statInvestmentPriority.slice():null;
+      profileIndex[id]={...existingProfile,className:className(definition),category:categoryOf(definition),
         ...(nested||{})};
       const overrides=profileIndex[id]?.skillOverrides;
       if(overrides&&typeof overrides==="object")Object.assign(profileIndex[id],overrides);
+      // Keep authored starting stats authoritative even if a legacy skill override
+      // happens to carry a duplicate stat field.
+      if(authoredStatRanks)profileIndex[id].statRanks=authoredStatRanks;
+      if(authoredStatInvestmentPriority)profileIndex[id].statInvestmentPriority=authoredStatInvestmentPriority;
     }
     const rosters=Object.fromEntries(classes.map(c=>[classId(c),makeClassRoster(c)]));
     const legacyUltimates=Object.fromEntries(CATEGORIES.map(category=>[category,ULTIMATE_FORMS[category].map((name,i)=>{
