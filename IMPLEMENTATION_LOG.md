@@ -3322,4 +3322,9 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 - Changed proposed repair pricing to Copper only, no AP: ceil(item AP cost × 10 × missing durability fraction). A fully broken 25-AP item therefore costs 250 Copper. Use existing owner Copper balances (party.rewardBalanceCopper, s.inventory.copper, or resources.copper); no automatic denomination conversion.
 - Trickster/Mastermind may increase both treasury gear and currency appeasement above the ordinary objective grant, always bounded by stock and survival, while deception updates only the attacking party's existing perceived dungeon rank/threat. Actual dungeon rank and defensive strength do not change.
 - Updated IMPLEMENTATION_SPEC.md with these corrections and test requirements. No gameplay files or tests changed; exact gameplay implementation still requires explicit approval of its file-level change set and balance assumptions.
+## 2026-12-31 — Distinguish treasury stock from chest offer-pool stock
+
+- Clarified that the existing 5% chest item outcome continues to consume only the curated offerPool with its current weighting/count decrement. Objective-based treasury bonus gear is a separate source: actual player inventory.items or rival resources.inventoryItems. A treasury bonus must decrement real stock, instantiate only the stocked catalogue item, and never consume/count the same offerPool entry or salvage item twice.
+- Added proposed Trickster/Mastermind reward defaults for explicit approval: +1 additional treasury equipment item; +5 percentage points to the selected currency outcome range (maximum 45%); one rank band lower perceived dungeon rank and 20% lower perceived threat in only the attacking party's existing perception/intel record. This never changes the dungeon's actual rank, strength, residents, or defenses.
+- No gameplay files or tests changed.
 
