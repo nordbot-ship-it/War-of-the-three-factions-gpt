@@ -11468,7 +11468,7 @@ function blockRatingFor(unit,category="melee") {
       updateBattleClearState(b);
       return {damage:result.damage,bpCost:BASIC_ATTACK_BP_COST,target:clone(target),active:b.active,skillId:"basic_attack"};
     }
-    const skillPool=[...(Array.isArray(s.player.activeSkills)?s.player.activeSkills:[]),...demonLordRaceSkillsFor(s.player)];
+    const skillPool=demonLordRaceSkillsFor(s.player);
     const savedSkill=skillPool.find(entry=>entry&&entry.id===String(skillId||"")&&entry.kind!=="passive");
     const catalogueSkill=window.GameSkillSystem?.findSkill?.(window.GameSkillCatalogue||{},String(skillId||""));
     const skill=catalogueSkill&&(!savedSkill?.classId||catalogueSkill.classId===savedSkill.classId)?catalogueSkill:savedSkill;
@@ -11648,7 +11648,7 @@ function blockRatingFor(unit,category="melee") {
     const target=b.enemies.find(enemy=>enemy.id===enemyId&&enemy.status==="downed");
     if(!target)throw new Error("Only a downed enemy can be executed.");
     if(target.manaDowned)throw new Error("This enemy is unconscious from mana exhaustion and cannot be executed while protected by the mana-recovery window.");
-    const selectedSkills=[...(Array.isArray(s.player.activeSkills)?s.player.activeSkills:[]),...demonLordRaceSkillsFor(s.player)];
+    const selectedSkills=demonLordRaceSkillsFor(s.player);
     const skill=selectedSkills.find(entry=>entry&&entry.id===String(skillId||"")&&entry.kind!=="passive");
     let range=0,validLegacyStyle=false;
     if(skill){
