@@ -13,7 +13,10 @@
 - AI regressions now make a legal class/creature skill clearly more valuable and affordable when asserting skill execution; this preserves Basic Attack as a valid lower-cost candidate rather than forcing the AI to ignore it.
 - Updated three stale iframe cache-version assertions to match the current `index.html` token. The runtime URL was not changed.
 - Updated the world XP fixture to use the Human-equivalent derived racial roster and explicit `baseDamage`, rather than injecting an Adventurer-style skill into a Demon Lord.
-- First corrective workflow run #52924799397: both JavaScript syntax gates passed; the Node suite had one remaining fixture-only failure because the test Demon Lord began at level 3 and did not level from its share. The fixture was corrected to an unspecialized level-one base/Human-equivalent Demon Lord. A fresh full-suite run on the corrected head is pending.
+- First corrective workflow run #52924799397: both JavaScript syntax gates passed; the Node suite had one fixture-only failure because the test Demon Lord began at level 3 and did not level from its share. The fixture was corrected to an unspecialized level-one base/Human-equivalent Demon Lord.
+- Second corrective workflow run #52925023892: the level-one XP fixture passed; the only remaining failure was the creature skill execution assertion. The cause was preference scoring: Basic Attack supplied an explicit `physical` tag while the authored creature skill relied on `actionType: physical` and lacked that generic tag.
+- `skill-system.js`: `preferenceScore` now adds the matching `actionType` category preference when the authored tags omit that category. `tests/tactical-skill-ai.test.cjs` now directly verifies the fallback; the creature execution regression retains a higher-value affordable physical skill.
+- Latest full-suite validation after this action-type scoring correction is pending.
 - Corrective commits: `d24b53855bfbb88ef96744033b2f7b78c6edd2f0` (combat and test corrections); `b100f4245039f226f9959556f32e8805568a0bd0` (level-one XP fixture correction). Save schema/version remains 1; no migration or unlock roster was added.
 
 ### Current-main implementation port (after documentation checkpoint)
