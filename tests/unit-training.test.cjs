@@ -197,6 +197,7 @@ test("training assignments cannot be escaped by splitting, combining, converting
   assert.throws(() => E.splitUnitStackToTile(state, unit.id, 1, 2, 2), /assigned to training/i);
   assert.throws(() => E.combineUnitStacks(state, unit.id, "another-stack"), /assigned to training/i);
   assert.throws(() => E.makeUnitVassal(state, unit.id), /assigned to training/i);
+  assert.throws(() => E.completeVassalRecruitment(state, unit.id), /assigned to training/i);
   assert.throws(() => E.releaseVassal(state, vassal.id), /assigned to training/i);
   assert.equal(E.getPlayerUnitTrainingPairs(state).length, 1);
 });
