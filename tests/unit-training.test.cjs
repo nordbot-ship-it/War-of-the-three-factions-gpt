@@ -188,3 +188,15 @@ test("the same daily recovery lifecycle applies to rival Demon Lord simulations 
   assert.ok(vassal.hp > before.vassal);
   assert.equal(rival.units.find(member => member.vassalId === vassal.id).hp, vassal.hp);
 });
+
+
+test("training assignments cannot be escaped by splitting, combining, converting, or releasing a member", () => {
+  const { state, unit, vassal } = setup();
+  E.assignUnitTraining(state, unit.id, vassal.id);
+  assert.throws(() => E.splitUnitStack(state, unit.id, 1), /assigned to training/i);
+  assert.throws(() => E.splitUnitStackToTile(state, unit.id, 1, 2, 2), /assigned to training/i);
+  assert.throws(() => E.combineUnitStacks(state, unit.id, "another-stack"), /assigned to training/i);
+  assert.throws(() => E.makeUnitVassal(state, unit.id), /assigned to training/i);
+  assert.throws(() => E.releaseVassal(state, vassal.id), /assigned to training/i);
+  assert.equal(E.getPlayerUnitTrainingPairs(state).length, 1);
+});
