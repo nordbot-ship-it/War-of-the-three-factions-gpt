@@ -392,7 +392,7 @@ function applyRivalDemonLordRaidRosterToSimulation(sim, members, engine) {
   .map(member => [String(member.vassalId), member]));
  const combatConditionFields = [
   "hp","maxHp","count","unitMaxHp","kills","injuries","wounds","injuryCount","statusEffects",
-  "equipment","records","availableForAdventure"
+  "equipment","records","availableForAdventure","lastWorldBattleDay","deployedWorldDays"
  ];
  const applyFields = (target, source) => {
   if (!target || !source) return;
@@ -507,6 +507,8 @@ function syncRivalDemonLordRecordFromState(lord,sim,live=false){
  lord.xp=Math.max(0,Number(p.xp)||0);lord.totalXP=Math.max(lord.xp,Number(p.totalXP)||0);
  lord.rank=String(p.rank||lord.rank||"E");lord.stats={...(p.stats||lord.stats||{})};
  lord.hp=Math.max(0,Number(p.hp)||0);lord.maxHp=Math.max(1,Number(p.maxHp)||1);
+ if(Number.isFinite(Number(p.lastWorldBattleDay)))lord.lastWorldBattleDay=Number(p.lastWorldBattleDay);
+ if(Array.isArray(p.deployedWorldDays))lord.deployedWorldDays=copy(p.deployedWorldDays);
  lord.stamina=Math.max(0,Number(p.stamina)||0);lord.maxStamina=Math.max(1,Number(p.maxStamina)||1);
  lord.mana=Math.max(0,Number(p.mana)||0);lord.maxMana=Math.max(1,Number(p.maxMana)||1);
  lord.sp=Math.max(0,Number(p.sp)||0);
@@ -919,6 +921,8 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
  sim.units=cloneRivalData(lord.armies?.stacks||sim.units||[]);
  sim.vassals=cloneRivalData(lord.vassals||sim.vassals||[]);
  sim.player.vassalIds=sim.vassals.map(vassal=>String(vassal.id));
+ if(Number.isFinite(Number(lord.lastWorldBattleDay)))sim.player.lastWorldBattleDay=Number(lord.lastWorldBattleDay);
+ if(Array.isArray(lord.deployedWorldDays))sim.player.deployedWorldDays=cloneRivalData(lord.deployedWorldDays);
  for(const unit of sim.units||[])if(!unit.vassal)unit.deferRaidProfile=true;
  if(typeof engine?.prepareRivalDemonLordSimulationState==="function")
   engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
@@ -947,6 +951,8 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
       if(worldOwned.armies&&typeof worldOwned.armies==="object")lord.armies=cloneRivalData(worldOwned.armies);
       if(Number.isFinite(Number(worldOwned.hp)))lord.hp=Math.max(0,Number(worldOwned.hp));
       if(Number.isFinite(Number(worldOwned.maxHp)))lord.maxHp=Math.max(1,Number(worldOwned.maxHp));
+      if(Number.isFinite(Number(worldOwned.lastWorldBattleDay)))lord.lastWorldBattleDay=Number(worldOwned.lastWorldBattleDay);
+      if(Array.isArray(worldOwned.deployedWorldDays))lord.deployedWorldDays=cloneRivalData(worldOwned.deployedWorldDays);
      }
     }
     return lord;
