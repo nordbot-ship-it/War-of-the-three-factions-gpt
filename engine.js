@@ -767,7 +767,7 @@
         results.push({pairId:pair.id,trained:false,reason:combatBlocked?"combat":"member_unavailable"});
         continue;
       }
-      if(Number(s.player?.ap)||0<PLAYER_UNIT_TRAINING_RULES.dailyApCost){
+      if((Number(s.player?.ap)||0)<PLAYER_UNIT_TRAINING_RULES.dailyApCost){
         results.push({pairId:pair.id,trained:false,reason:"insufficient_ap"});
         continue;
       }
@@ -783,8 +783,6 @@
       addEvent(s,"training",entries.map(entry=>entry.member.name||entry.member.id).join(" and ")+
         " completed a day of training · 2 XP each · 5% HP strain each · 15 AP.");
     }
-    delete s.meta.deployedMemberIdsByDay?.[String(priorDay)];
-    for(const key of Object.keys(s.meta.deployedMemberIdsByDay||{}))if(Number(key)<priorDay)delete s.meta.deployedMemberIdsByDay[key];
     return {day:currentDay,results,apSpent:results.filter(result=>result.trained).length*PLAYER_UNIT_TRAINING_RULES.dailyApCost};
   }
   function recoverLivingMemberHP(member,{stack=false}={}){
@@ -14133,6 +14131,8 @@ function blockRatingFor(unit,category="melee") {
       const combatBlocked=!!b||!!s.combat?.active||Number(s.meta?.lastCombatDay)===previousDay;
       processPlayerUnitTrainingDay(s,{day:s.meta.day,previousDay,combatBlocked});
       processPlayerDailyHPRecovery(s,{day:s.meta.day,previousDay,combatBlocked});
+      delete s.meta.deployedMemberIdsByDay?.[String(previousDay)];
+      for(const key of Object.keys(s.meta.deployedMemberIdsByDay||{}))if(Number(key)<previousDay)delete s.meta.deployedMemberIdsByDay[key];
     }
     applyPassiveBondTrust(s);if(!b)addEvent(s,"turn",`Day ${s.meta.day}, turn ${((s.meta.turn-1)%3)+1} begins. AP restored to ${s.player.ap}.`);
     return {turn:s.meta.turn,day:s.meta.day,ap:s.player.ap,combatTurns:simulated,gameOver:!!s.gameOver};
