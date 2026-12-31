@@ -3336,3 +3336,10 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 - Added the complete Demon Lord gear inheritance rule for successful Demon Lord kills or dungeon wipes: transfer all actual equipped/personal equipment and all actual owner-inventory equipment stock, preserve identity/rank/condition/durability on existing instances, consume source stock, instantiate count-only catalogue stock with one first-acquisition condition roll, exclude currency/junk, deduplicate casualty salvage, and settle idempotently.
 - Removed the conflicting Trickster/Mastermind +1 equipment proposal while retaining bounded currency appeasement and perception-only deception. Made the Copper-only repair formula final and added explicit additive save/persistence constraints without a format-version or cloud schema change.
 - No gameplay code, tests, UI, or save format were changed in this documentation pass. Next step is to submit the exact gameplay/test/UI file set and remaining balance assumptions for explicit approval before implementation.
+
+## 2026-12-31 — Approved rival equipment production and Alchemy correction
+
+- User approved the PR #82 gameplay implementation and clarified that Alchemy is the crafting stat. Creation remains the existing creature-summoning stat; it must not limit item/equipment crafting.
+- Added a required rival AI equipment-acquisition path sourced from the central catalogue, rank-limited by the owner's Alchemy, and funded from the owner's strategic-turn AP. Every crafted item must be assigned to an eligible Demon Lord/unit/Vassal or placed in canonical rival inventory stock (`sim.inventory.items` -> `resources.inventoryItems`). No free stock generation and no use of the legacy `resources.weapons` / `resources.armor` placeholders.
+- Corrected the planned player UI and engine API rank gate to use `stats.Alchemy`. Documented tests for AP debit, rank gate, unit assignment, stock persistence, and preserving Creation's summon gate.
+- Gameplay implementation is now approved. No source files have yet been changed in this documentation-first step.
