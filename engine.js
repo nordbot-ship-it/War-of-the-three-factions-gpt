@@ -10882,9 +10882,13 @@ function blockRatingFor(unit,category="melee") {
       while(toDrop.size<Math.min(record.items.length,dropCount))toDrop.add(Math.floor(Math.random()*record.items.length));
       for(let i=0;i<record.items.length;i++){
         const item=record.items[i];
-        if(dead||toDrop.has(i)){
+        if(dead){
           appendUniqueEquipment(s.inventory.items||(s.inventory.items=[]),item);
-          if(dead)returned++;else dropped++;
+          returned++;
+        }else if(toDrop.has(i)){
+          s.dungeon.abandonedEquipment=Array.isArray(s.dungeon.abandonedEquipment)?s.dungeon.abandonedEquipment:[];
+          appendUniqueEquipment(s.dungeon.abandonedEquipment,item);
+          dropped++;
         }else{
           delete item.sourceOwnerId;delete item.provenance;delete item.carrierId;
           const party=registry?.parties?.[record.partyId]||registry?.parties?.[partyIds[0]];
