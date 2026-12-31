@@ -17,6 +17,7 @@ JOBS = {
     'texas':    ({'inputs/orig.png': 'orig.png', 'mask.py': 'mask.py', 'male.py': 'male.py'},
                  ['step1_hair.py', 'step2_outfit.py'], 'cellinia_texas.png'),
     'marauder': ({'inputs/orig.png': 'orig.png'}, ['make.py'], 'Huntvar_Marauder.png'),
+    'holo':     ({}, ['make.py'], 'Holo-William.png'),
 }
 
 def build(name):
