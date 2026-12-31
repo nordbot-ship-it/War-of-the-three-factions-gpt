@@ -287,6 +287,23 @@ test("a weapon-capable humanoid candidate is promoted before stronger non-humano
     "the stronger non-humanoid stack remains available after the humanoid promotion");
 });
 
+test("a failed humanoid roll prevents non-humanoids from becoming the first Vassal", () => {
+  const id = "rival-demon-lord:humanoid-first-roll-fails";
+  const state = makeState({ id });
+  const human = addHumanUnit(state);
+  const nonHumanoid = addSlimeStack(state, "backline-slime", { rank: "S", level: 50 });
+  const chance = E.rivalVassalRecruitmentChance("oni");
+  const seed = seedForSlots(id, 54, chance, 1, rolls => rolls[0] >= chance);
+
+  const result = recruit(state, seed);
+  assert.equal(result.recruitedCount, 0);
+  assert.equal(result.rolls.length, 1);
+  assert.equal(result.rolls[0].candidateId, human.id);
+  assert.equal(result.rolls[0].passed, false);
+  assert.equal(state.units.some(unit => unit.id === nonHumanoid.id), true);
+  assert.equal(state.vassals.length, 0);
+});
+
 test("a Demon Lord reserves its final open Vassal slot until it can recruit an infiltrator", () => {
   const id = "rival-demon-lord:humanoid-reserve";
   const state = makeState({ id });
