@@ -1,6 +1,6 @@
 ## Current task — Synchronize named Adventurer level and Skills inspection with active combat (2026-12-30)
 
-**Status:** Implemented on `fix/combat-inspect-level-skills-sync-20261230` from latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540`; post-rebase CI validation pending. PR #69 is open and unmerged.
+**Status:** Implemented on `fix/combat-inspect-level-skills-sync-20261230` from latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540`; final CI run [#52870761950](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52870761950) passed **757/757 tests, 0 failures**, including both JavaScript syntax checks. PR #69 is open and unmerged.
 **Baseline:** latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540`, including the merged PR #67 mobile landscape map fit/scroll changes and their final validation records.
 **Authorization:** User approved the exact implementation scope proposed in this conversation. Only the files and behaviors listed below are authorized.
 
