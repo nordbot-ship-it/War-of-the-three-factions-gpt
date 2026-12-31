@@ -8705,3 +8705,38 @@ Implemented on branch `fix/story-character-raid-unresponsive-20261230`, head `08
 - `tests/named-story-character-raid.test.cjs`, `tests/named-character-portraits.test.cjs`: add hard-cap, empty-roster, story roster, and cache regression coverage.
 - `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: record requirements, implementation, tests, and merge status.
 
+
+## Current task — Mobile landscape world-map visibility and scrolling (2026-12-30)
+
+**Status:** Reapplied onto current `main`; CI validation pending.
+**Baseline:** latest `main` at `85afd853681888b1501aa7e0d6514dff67fd4807`.
+**Branch:** `fix/mobile-world-map-landscape-20261230`.
+**Authorization:** User approved the exact proposed scope after review.
+
+### Confirmed requirements
+1. On mobile devices in landscape orientation, the complete world map must fit in the initial visible area below the three top navigation buttons (World, Dungeon, Diplomacy). The map must retain its intrinsic aspect ratio; do not distort or crop its visible content.
+2. The lower world-screen controls remain below the map and are revealed by vertical scrolling: map display modes (Default / Factions / Clear), zoom/reset, territory details, and the End Turn / Save Game actions.
+3. The top three navigation buttons remain visible at the top while the world screen scrolls. The game-menu button remains available with that navigation row.
+4. A vertical finger swipe beginning over the map must scroll the world screen. A predominantly horizontal gesture over the map must continue to pan the map. Tap-to-select, map zoom controls, and wheel zoom must keep their existing behavior.
+5. Scope the compact fit-and-scroll behavior to mobile landscape only. Preserve portrait mobile and desktop layout behavior.
+6. Do not change world-map data, map drawing/selection rules, gameplay actions, save structures, persistence, save versions, or migrations.
+
+### Acceptance criteria
+- At representative mobile landscape viewport sizes, the world navigation row and the complete map are visible without an initial scroll; map bounds are not clipped by the screen viewport.
+- At least one downward touch swipe starting on the map scrolls the world screen to the lower map controls and End Turn / Save Game actions.
+- A horizontal drag starting on the map still pans the map; a tap still selects a territory; zoom buttons and wheel zoom remain operational.
+- The navigation row remains available while the lower content is scrolled.
+- Portrait mobile and desktop retain their existing structure and sizing.
+- Automated regressions cover the landscape-only CSS/layout contract, map touch-action policy, vertical-vs-horizontal gesture handling, and unchanged control/navigation markup.
+- JavaScript/inline-script syntax and the configured full CI test suite pass.
+- No gameplay, save-format/schema, migration, or persistence changes.
+
+### Planned files
+- `index.html`: add landscape-only responsive sizing for the game map, keep the main interface navigation outside the world-screen scroll area, and distinguish vertical scrolling gestures from horizontal map panning without changing map selection/zoom semantics.
+- `tests/world-map-mobile-layout.test.cjs`: add focused static-source regression tests for responsive CSS, navigation, scroll/touch behavior, and preservation of map interactions.
+- `.github/workflows/tactical-skill-ai.yml`: include the new regression test in the configured suite.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: record the approved scope and implementation/validation status.
+- `DESIGN_DECISIONS.md`: record the confirmed, durable mobile landscape map/navigation layout behavior.
+
+### Implementation boundary
+This is a presentation/input-layout correction only. Do not modify `engine.js`, `dev.html`, map data, game state, persistence, or save compatibility.
