@@ -5132,7 +5132,7 @@ function blockRatingFor(unit,category="melee") {
     const site=sites.find(item=>String(item.tileId||item.id)===tileId);
     const siteType=String(s.world?.tiles?.[tileId]?.type||s.world?.territories?.[tileId]?.type||s.world?.tileSets?.[tileId]||"").toLowerCase();
     const city=["city","town"].includes(siteType);
-    return own&&(!!site||city||options.allowOwnedTerritory===true);
+    return own&&(!!site||city);
   }
   function repairEquipment(s,options={}){
     if(!s||!s.player)throw new Error("A valid game state is required to repair equipment.");
