@@ -486,13 +486,21 @@ test("rival ordinary strategic actions exclude dungeon construction while summon
   assert.equal(beforeSummonAP-state.player.ap,summoned.apCost);
   assert.ok(state.units.some(unit=>unit.unitKey===summonAction.unitKey&&unit.status==="active"));
 
-  const gearAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_equipment"&&action.targetType==="demon_lord");
-  assert.ok(gearAction,"a missing gear slot should offer a real Alchemy-funded equipment action");
+  const gearAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_equipment");
+  assert.ok(gearAction,"an eligible recipient or the equipment stock should offer a real Alchemy-funded crafting action");
   const beforeGearAP=state.player.ap;
   const crafted=E.executeRivalDemonLordAction(state,gearAction);
   assert.equal(beforeGearAP-state.player.ap,crafted.apCost);
-  assert.ok(state.player.equipment[gearAction.slot]||state.player.equipment.weapon||state.player.equipment.staff,
-    "crafted equipment should be installed on the Demon Lord");
+  if(crafted.result.stored){
+    assert.ok(state.inventory.items.some(item=>item.instanceId===crafted.result.item.instanceId),
+      "equipment without an upgrade recipient is stored as a real instance");
+  }else{
+    const target=gearAction.targetType==="demon_lord"?state.player:
+      gearAction.targetType==="unit"?state.units.find(unit=>String(unit.id)===String(gearAction.targetId)):
+      state.vassals.find(vassal=>String(vassal.id)===String(gearAction.targetId));
+    assert.ok(target?.equipment?.[gearAction.slot]||target?.equipment?.weapon||target?.equipment?.staff,
+      "crafted equipment should be installed on its selected recipient");
+  }
   assert.equal((state.inventory.items||[]).filter(item=>item.key===gearAction.itemId).length,0,
     "equipped gear must not remain duplicated in the inventory");
 
