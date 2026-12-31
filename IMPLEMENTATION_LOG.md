@@ -1,6 +1,6 @@
 ## 2026-12-30 — Rebalance class starting stat ranks (clarified distribution)
 
-**Status:** Implementation and original source/test validation complete; latest-main integration/CI validation pending. PR [#73](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/73) remains open and unmerged.
+**Status:** Implemented, refreshed to latest `main`, and validated; PR [#73](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/73) remains open and unmerged.
 **Baseline:** `main` at `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`; the branch is 0 commits behind.
 **Source commit:** `204fea054464407e8d7672b18e53853bcc156901`.
 **Regression-test commit:** `2ab0dc91dfaf6cac76d1c5ea9fa24093fc257342`.
@@ -23,7 +23,7 @@
 ### Validation
 
 - Static audit: all 174 E–A profiles match their assigned bucket, with exactly 140 / 17 / 17 profiles. The 240 base-profile assignment rows and 31 additive S-rank classes together remain covered by the 272-profile runtime regression test.
-- Original corrected-source GitHub Actions run [#52884694221](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52884694221) passed **761/761 tests, 0 failures** before the latest-main refresh. A fresh full run against the refreshed branch is required before merge. Both JavaScript syntax checks passed, including the embedded Dungeon UI syntax check. The updated class-profile regression passed as subtest 25.
+- Original corrected-source GitHub Actions run [#52884694221](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52884694221) passed **761/761 tests, 0 failures** before the latest-main refresh. After refreshing to latest `main`, final GitHub Actions run [#52885624747](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52885624747) passed **762/762 tests, 0 failures**. Both JavaScript syntax checks passed; the full 272-profile regression passed as subtest 25. The first attempt on the refreshed branch had the known Aura Knight finisher failure, but the complete failed-job rerun passed. Both JavaScript syntax checks passed, including the embedded Dungeon UI syntax check. The updated class-profile regression passed as subtest 25.
 - Earlier attempts encountered unrelated non-deterministic combat-AI failures. The Aura Knight finisher assertion also fails on pre-change `main` in runs [#52867100400](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52867100400) and [#52871311470](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52871311470); the original corrected-source run completed cleanly.
 
 
