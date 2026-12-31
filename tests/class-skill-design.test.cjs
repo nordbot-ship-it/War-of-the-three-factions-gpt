@@ -137,6 +137,45 @@ test("all 272 runtime class profiles (271 canonical plus one story-only) have in
     "specialist and three-at-rank identity lists must not overlap");
 });
 
+test("all runtime Active, Passive, and Ultimate skill names omit redundant owning-class prefixes", () => {
+  const hasClassNamePrefix = (title, className) => {
+    const name = String(title || "").trim().toLocaleLowerCase();
+    const prefix = String(className || "").trim().toLocaleLowerCase();
+    return name === prefix || name.startsWith(prefix + " ") ||
+      name.startsWith(prefix + "'s ") || name.startsWith(prefix + "’s ");
+  };
+  const violations = [];
+  for (const [id, roster] of Object.entries(catalogue.classes)) {
+    const className = profiles[id]?.className || roster.className || id;
+    const kinds = [
+      ["Active", roster.active, 10],
+      ["Passive", roster.passive, 10],
+      ["Ultimate", catalogue.ultimates[id], 5]
+    ];
+    for (const [kind, skills, expectedCount] of kinds) {
+      assert.equal(Array.isArray(skills), true, id + " exposes its " + kind + " list");
+      assert.equal(skills.length, expectedCount, id + " retains " + expectedCount + " " + kind + " skills");
+      const seen = new Set();
+      for (const skill of skills) {
+        const name = String(skill?.name || "").trim();
+        assert.ok(name, id + " " + kind + " skill titles must be non-empty");
+        if (hasClassNamePrefix(name, className)) violations.push(id + " " + kind + ": " + name);
+        const normalized = name.toLocaleLowerCase();
+        assert.equal(seen.has(normalized), false, id + " " + kind + " titles must be distinct: " + name);
+        seen.add(normalized);
+      }
+    }
+  }
+
+  assert.deepEqual(violations, [], "no skill title may redundantly start with its owning class name");
+
+  const highMedic = catalogue.classes.high_medic;
+  const highMedicActiveNames = new Set(highMedic.active.map(skill => skill.name));
+  for (const name of ["Battle Focus", "Renewal Pulse", "Emergency Dressing"]) {
+    assert.ok(highMedicActiveNames.has(name), "High Medic keeps the intended unprefixed title: " + name);
+  }
+});
+
 test("Aura Knight is S+ rank and keeps its individually authored stat identity", () => {
   const aura = catalogue.classes.aura_knight;
   assert.equal(aura.rank, "S+", "the canonical catalogue build promotes Aura Knight to S+");

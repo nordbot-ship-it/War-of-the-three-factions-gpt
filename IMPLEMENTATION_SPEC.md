@@ -1,3 +1,45 @@
+## Current task — Remove redundant class-name prefixes from Adventurer skills (2026-12-31)
+
+**Status:** Implemented; refreshed onto `main` after PR #73 merged. Revalidation on the refreshed branch is pending.
+**Baseline:** `main` at `4b750932cf5719d5d61d92dc726d37f6552c7d75`.  
+**Branch:** `fix/remove-redundant-skill-name-prefixes-20261231`.
+
+### User requirements
+
+1. Audit every runtime Active, Passive, and Ultimate skill name across the full canonical Adventurer class catalogue and the story-only profile.
+2. Remove redundant class-name prefixes from skill names. A class name belongs in the class identity/skill ownership metadata, not repeated at the front of every skill title. For example, `High Medic Battle Focus`, `High Medic Renewal Pulse`, and `High Medic Emergency Dressing` should display as `Battle Focus`, `Renewal Pulse`, and `Emergency Dressing`.
+3. Preserve meaningful, individually authored skill titles and class-specific terms. Where an explicitly authored title redundantly begins with the full class name (including possessive forms), rename it to a concise, thematic title rather than leaving a bare or awkward fragment.
+4. Apply the same rule to generated fallback Active, Passive, and Ultimate names. Keep their underlying effect, costs, target rules, descriptions, ordering, skill IDs, unlock progression, replacement records, and AI preference data unchanged.
+5. Add regression coverage across the complete runtime catalogue: no Active, Passive, or Ultimate title may begin with its own class name (including possessive variants); skill names remain non-empty and distinct within each class/kind; all runtime classes and skill counts remain intact.
+6. Do not add new class identities or change class rank availability. In particular, do not convert the generated F-rank fallback into a catalogue class in this task.
+
+### Planned files
+
+- `skill-system.js`: stop prepending class/theme names to generic generated Active, Passive, and Ultimate names while preserving the selected semantic move names.
+- `class-skill-profiles.js`: clean any explicitly authored names that redundantly begin with the exact class name; keep their class-specific meaning.
+- `tests/class-skill-design.test.cjs`: validate all 272 runtime profiles, all 10 Active / 10 Passive / 5 Ultimate names, no redundant class-name prefixes, and no within-kind duplicates.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: maintain this contract and the final implementation/validation record.
+- `DESIGN_DECISIONS.md`: record the lasting class-skill naming convention if the source audit confirms that the convention applies across the catalogue.
+
+### Acceptance criteria
+
+- The full 272-profile runtime catalogue builds without missing classes or skills.
+- No skill title redundantly starts with its owning class name or a possessive form of that name.
+- The High Medic examples resolve to the unprefixed titles: Battle Focus, Renewal Pulse, and Emergency Dressing.
+- Explicitly authored thematic names are retained or carefully renamed, not blindly truncated.
+- Names, descriptions, effects, costs, ranges, skill IDs, skill order, AI preferences, unlocks, Veterancy replacements, and save formats remain behaviorally unchanged.
+- Focused class-design tests, syntax checks, and the configured CI suite pass.
+
+### Compatibility boundary
+
+This is a skill-title/content presentation correction only. Do not change combat mechanics, class progression, skill unlock or replacement records, IDs, save payloads, schemas, versions, or migrations.
+
+### F-rank catalogue audit
+
+The current compressed canonical catalogue contains no F-rank class rows (its lowest catalogue rank is E). Ordinary F-rank Adventurer spawns therefore use the existing generated `fallback-f-fighter` / `F-Rank Fighter` placeholder; this is not a canonical catalogue class. The Weakest Hunter is a story-only F-rank profile and is not the general F-rank class fallback. Preserve this behavior in this task.
+
+---
+
 ## Current task — Rebalance all class starting stat ranks (2026-12-30)
 
 **Status:** Implemented, refreshed to latest `main`, and validated on `fix/class-stat-rank-balance-20261230`; PR #73 remains open and unmerged. Latest-main CI passed 762/762 tests in run #52885624747.
