@@ -1,6 +1,6 @@
 ## 2026-12-30 — Synchronize active combat Inspect level and skills (implementation and CI validation complete)
 
-**Status:** Implemented on top of latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` in `fix/combat-inspect-level-skills-sync-20261230`; PR #69 remains open and unmerged. Final current-head validation is recorded below.
+**Status:** Implemented and merged to `main` through PR #69 on 2026-12-31. Merge commit: `a4cae5f206907087b2091170fc6291e4e57d23c2`. Final PR head: `5b2e6c69ec7443fb7740f558883d543fa455bbbf`. PR #70 was closed as an unmerged duplicate.
 **Baseline:** latest `main` at `0022f887d9382bb35d739a863f50ba1ea6df7540` (includes the merged mobile landscape map fit/scroll work).
 **Authorization:** User approved the exact active-combat snapshot synchronization, Inspect display fallback, regression coverage, and cache-key changes in this conversation.
 
@@ -22,13 +22,14 @@
 
 ### Validation
 
-- Final GitHub Actions run [#52870761950](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52870761950) passed on final PR head `f3b042499b3dd47e0149af9fa2eae0e7d522e0e3`: JavaScript syntax check passed; embedded Dungeon UI script syntax check passed; **757 passed / 757 total, 0 failures**.
+- Final PR validation: GitHub Actions run [#52871274526](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52871274526) on PR #69 head `5b2e6c69ec7443fb7740f558883d543fa455bbbf` passed JavaScript syntax and embedded Dungeon UI syntax checks, with **757 passed / 757 total, 0 failures**.
+- Post-merge main validation: workflow [#52871311470](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52871311470) reported **756/757**. Its only failure was the existing Aura Knight finisher assertion in `tests/player-character-creation.test.cjs`; the same assertion was already failing on the pre-fix mainline in workflow [#52867100400](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52867100400). Both JavaScript syntax checks passed.
 - The active-combat Inspect regression passed as subtest **325**, covering exact-ID synchronization, active/passive skill unlocks, combat-resource isolation, and retention across a global world-turn tick.
 - A preceding validation run [#52870669972](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52870669972) passed the same 757-test source/test tree before the final documentation-only status commit.
 
 ### Pull request
 
-- [PR #69](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/69) remains open and unmerged.
+- [PR #69](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/69) is merged into `main`. PR #70 was closed as an unmerged duplicate.
 
 
 ---
