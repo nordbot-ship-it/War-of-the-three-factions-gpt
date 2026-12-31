@@ -197,7 +197,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   const engineSource = fs.readFileSync(require.resolve("../engine.js"), "utf8");
   const indexSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
 
-  assert.match(devSource, /named-story-character-roster\.js\?v=adventurer-progression-20261230-1/);
+  assert.match(devSource, /named-story-character-roster\.js\?v=combat-inspect-sync-20261230-1/);
   assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,null\)/);
   assert.doesNotMatch(devSource, /debugNamedCharacterLevel/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
@@ -210,7 +210,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
   assert.match(engineSource, /const configuredPartyLimit=hasTwelveInvaderLimit\?12:100/);
   assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
-  assert.match(indexSource, /dev\.html\?v=creature-breeding-20261230-1/);
+  assert.match(indexSource, /dev\.html\?v=combat-inspect-sync-20261230-1/);
 });
 
 
@@ -296,6 +296,77 @@ test("XP-levelled story characters keep their earned level in the next combat sn
   assert.equal(snapshot.characterLevel, vlad.level);
   assert.equal(snapshot.classProgression.characterLevel, vlad.level);
   assert.equal(snapshot.classProgression.currentClassId, vlad.classProgression.currentClassId);
+});
+
+test("TEST level presets immediately sync active combat Inspect progression by exact ID and retain it across a world-turn tick", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const progression = { skillSystem: window.GameSkillSystem, catalogue: window.GameSkillCatalogue };
+  const snapshots = rosterResolver.createRaidSnapshots(registry, null, progression);
+
+  E.startCombat(state, "Active Inspect Progression Sync Test", {
+    adventurers: snapshots,
+    partySize: snapshots.length
+  });
+
+  const holo = registry.adventurers[registry.storyCharacters.holo_william];
+  const combatant = state.combat.enemies.find(member => member.id === holo.id);
+  assert.ok(combatant, "Holo William should be present in the active combat roster");
+  assert.equal(combatant.level, holo.level, "the battle starts from the registered character's current level");
+
+  const sentinel = {
+    ...JSON.parse(JSON.stringify(combatant)),
+    id: "unregistered-same-name-combatant",
+    level: 7,
+    characterLevel: 7,
+    classProgression: { currentClassId: "must-not-be-replaced", unlockedSkills: [], unlockedPassives: [] }
+  };
+  state.combat.enemies.push(sentinel);
+
+  combatant.hp = 37;
+  combatant.mana = 41;
+  combatant.stamina = 23;
+  const combatResources = { hp: combatant.hp, mana: combatant.mana, stamina: combatant.stamina };
+
+  rosterResolver.applyTestLevel(holo, 100, progression);
+  const result = rosterResolver.syncActiveCombatProgression(registry, state.combat);
+
+  assert.equal(result.updated, snapshots.length,
+    "only the registered characters in the active combat roster should be synchronized");
+  assert.equal(combatant.level, 100);
+  assert.equal(combatant.characterLevel, 100);
+  assert.equal(combatant.classId, holo.classId);
+  assert.equal(combatant.className, holo.className);
+  assert.deepEqual(combatant.classProgression, holo.classProgression);
+  assert.deepEqual(combatant.classProgression.unlockedSkills, holo.classProgression.unlockedSkills);
+  assert.deepEqual(combatant.classProgression.unlockedPassives, holo.classProgression.unlockedPassives);
+  assert.ok(combatant.classProgression.unlockedSkills.length > 0,
+    "the combat Inspect Skills panel should receive unlocked active skills");
+  assert.ok(combatant.classProgression.unlockedPassives.length > 0,
+    "the combat Inspect Skills panel should receive unlocked passive skills");
+  assert.equal(combatant.hp, combatResources.hp, "combat HP must remain snapshot-owned");
+  assert.equal(combatant.mana, combatResources.mana, "combat Mana must remain snapshot-owned");
+  assert.equal(combatant.stamina, combatResources.stamina, "combat Stamina must remain snapshot-owned");
+
+  assert.equal(sentinel.level, 7, "a same-name character with a different ID must not be synchronized");
+  assert.equal(sentinel.classProgression.currentClassId, "must-not-be-replaced");
+
+  const devSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
+  assert.match(devSource, /syncActiveCombatProgression\(registry,state\?\.combat\)/);
+  assert.match(devSource, /inspectLevel=Math\.max\(1,Math\.floor\(Number\(inspectEnemy\.level\?\?inspectEnemy\.characterLevel\?\?inspectEnemy\.classProgression\?\.characterLevel\)/);
+  assert.match(devSource, /Level '\+esc\(inspectLevel\)/,
+    "both the Inspect header and Skills panel should render the resolved total level");
+
+  const turnBefore = state.meta.turn;
+  state.combat.turn = 8;
+  E.nextBattleTurn(state);
+  assert.equal(state.meta.turn, turnBefore + 1,
+    "the combat turn should advance the global world turn in this fixture");
+  const afterWorldTurn = state.combat.enemies.find(member => member.id === holo.id);
+  assert.equal(afterWorldTurn.level, 100);
+  assert.equal(afterWorldTurn.characterLevel, 100);
+  assert.deepEqual(afterWorldTurn.classProgression, holo.classProgression,
+    "the synchronized class and skill progression must remain intact after a world-turn tick");
 });
 
 test("Limited Incursion caps ordinary and explicitly supplied hostile raids at twelve", () => {
