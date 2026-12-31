@@ -615,8 +615,12 @@ test("recruiting one Lord consumes only that Lord's AP when multiple Lords share
   assert.equal(recruitingLord.ap.lastUnusedAP, 0);
   assert.equal(recruitingLord.ap.remainingSimulationAP, 0);
   assert.equal(recruitingLord.scheduler.lastSimulationHistory[0].id, "vassal_recruitment");
-  assert.equal(unaffectedLord.ap.lastUnusedAP > 0, true);
-  assert.equal(unaffectedLord.ap.remainingSimulationAP > 0, true);
+  const unaffectedLordFullBudget = Simulation.getMaximumAP(3, 1, 1) * 9;
+  assert.equal(unaffectedLord.ap.lastUnusedAP, unaffectedLordFullBudget - 10,
+    "the other Lord executes its own action and keeps the rest of its own AP budget");
+  assert.equal(unaffectedLord.ap.remainingSimulationAP, 0,
+    "the normal scheduler clears the transient remainingSimulationAP field for every Lord");
+  assert.equal(unaffectedLord.scheduler.lastSimulationActionCount, 1);
   assert.equal(unaffectedLord.scheduler.lastSimulationHistory.some(item => item.id === "vassal_recruitment"), false);
   assert.equal(unaffectedLord.scheduler.lastSimulationHistory.some(item => item.id === "routine"), true);
   assert.deepEqual(result.cycles[0].results.map(item => item.lordId), [recruitingLord.id, unaffectedLord.id]);
