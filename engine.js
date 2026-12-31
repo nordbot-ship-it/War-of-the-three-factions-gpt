@@ -16,6 +16,10 @@
     alliedStack:Object.freeze({scale:14,exponent:1.8})
   });
   function xpProgressionType(character,explicitType=""){
+    // NPC-promoted units keep their source progression curve even when later Vassal
+    // systems explicitly request the normal Vassal curve for an XP operation.
+    if(character?.method==="rival_recruitment"&&character?.xpProgressionType&&XP_PROGRESSION_CURVES[character.xpProgressionType])
+      return character.xpProgressionType;
     if(explicitType&&XP_PROGRESSION_CURVES[explicitType])return explicitType;
     if(character?.xpProgressionType&&XP_PROGRESSION_CURVES[character.xpProgressionType])return character.xpProgressionType;
     if(character?.id==="player")return "demonLord";
