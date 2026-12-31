@@ -8708,7 +8708,7 @@ Implemented on branch `fix/story-character-raid-unresponsive-20261230`, head `08
 
 ## Current task — Mobile landscape world-map visibility and scrolling (2026-12-30)
 
-**Status:** Reapplied onto current `main`; CI validation pending.
+**Status:** Implemented and merged to `main` through PR #67 on 2026-12-31; merge commit `13723d01d639da3a54d7d8454fa2a02ddc63f756`.
 **Baseline:** latest `main` at `85afd853681888b1501aa7e0d6514dff67fd4807`.
 **Branch:** `fix/mobile-world-map-landscape-20261230`.
 **Authorization:** User approved the exact proposed scope after review.
@@ -8728,7 +8728,7 @@ Implemented on branch `fix/story-character-raid-unresponsive-20261230`, head `08
 - The navigation row remains available while the lower content is scrolled.
 - Portrait mobile and desktop retain their existing structure and sizing.
 - Automated regressions cover the landscape-only CSS/layout contract, map touch-action policy, vertical-vs-horizontal gesture handling, and unchanged control/navigation markup.
-- JavaScript/inline-script syntax and the configured full CI test suite pass.
+- JavaScript and embedded `dev.html` syntax checks passed. All five mobile-specific regression tests passed. The configured suite reported 755/756; its one failing Aura Knight finisher assertion also fails on the current-main baseline (run #52867100400), so it is an inherited baseline issue rather than a mobile regression.
 - No gameplay, save-format/schema, migration, or persistence changes.
 
 ### Planned files
