@@ -531,7 +531,7 @@ test("rival runner checks recruitment every 54 global turns, with no extra check
   assert.equal(lord.scheduler.lastVassalRecruitmentGlobalTurn, 108);
 });
 
-test("any successful recruitment consumes the entire cohort AP budget before construction, breeding or strategy", async () => {
+test("a successful recruitment consumes only the recruiting Lord's own AP budget", async () => {
   const lord = {
     id: "rival-demon-lord:ap-lock",
     level: 3,
