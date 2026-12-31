@@ -3169,3 +3169,19 @@ GitHub Actions run [#52884713842](https://github.com/nordbot-ship-it/War-of-the-
 - JavaScript syntax check: **passed**. Dungeon UI script syntax check: **passed**.
 - Prior validated head: 989cd84beb53153fa6fbf0ad7ae814b2be4bbcc3 passed the full tactical skill AI suite (**779 passed, 0 failed, 0 skipped**). The 50% chance and two-Lord AP-isolation follow-up requires a fresh CI run before this log is considered current.
 - No known recruitment-related test failures remain.
+
+
+## 2026-12-30 — Rebalance rival Demon Lord Vassal recruitment by race
+
+**Status:** Implemented on `feature/rival-vassal-recruitment-20261230`; PR #78 remains open and unmerged.
+
+- Kept the base chance at 50% per vacant Vassal slot and changed only racial percentage-point modifiers: Human −5; Oni +10; Demonic +8; Elf −10; Dwarf 0; Slime +8; Beast +5; Fairy +5; Vampiric −10; Dragon +10; Fallen Angel −15.
+- Resulting slot chances: Human 45%; Oni 60%; Demonic 58%; Elf 40%; Dwarf 50%; Slime 58%; Beast 55%; Fairy 55%; Vampiric 40%; Dragon 60%; Fallen Angel 35%.
+- Updated the deterministic chance regression to assert both the exact modifier and the exact final chance for all eleven races.
+- Updated `IMPLEMENTATION_SPEC.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` so implementation and documented balance values agree.
+- No cadence, candidate selection, per-Lord AP commitment/isolation, recruitment flow, player ritual, save field, schema/version, or migration behavior changed.
+
+### Validation
+
+- Fresh GitHub Actions validation for this modifier update is pending.
+- The preceding run [#52911177307](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52911177307) reached the full suite but failed one unrelated test: `Aura Knight's Revenge World` asserted boss damage after the remote class-catalogue request returned HTTP 503 and the bundled catalogue fallback was selected. The new same-batch AP-isolation regression itself passed in that run.
