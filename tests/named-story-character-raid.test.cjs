@@ -182,8 +182,6 @@ test("the hostile test raid enters combat with only the eight story-character sn
   E.startCombat(state, "Named Story Character Test Raid", {
     adventurers: snapshots,
     partySize: snapshots.length,
-    divineWar: true,
-    ignoreDungeonInvaderRestrictions: true
   });
 
   assert.equal(state.combat.active, true);
@@ -199,12 +197,201 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   const engineSource = fs.readFileSync(require.resolve("../engine.js"), "utf8");
   const indexSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
 
-  assert.match(devSource, /named-story-character-roster\.js\?v=story-character-raid-20261230-1/);
-  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,debugNamedCharacterLevel\)/);
+  assert.match(devSource, /named-story-character-roster\.js\?v=combat-inspect-sync-20261230-1/);
+  assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,null\)/);
+  assert.doesNotMatch(devSource, /debugNamedCharacterLevel/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
   assert.match(devSource, /getAllNamedTestCharacters\(\)/);
   assert.match(devSource, /setAllNamedTestCharacterLevels/);
+  assert.match(devSource, /const applyTestLevel=window\.GameNamedStoryCharacterRoster\?\.applyTestLevel/);
+  assert.match(devSource, /applyTestLevel\(character,level\)/);
+  assert.match(devSource, /Class: '\+esc\(className\)/);
   assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/i);
-  assert.match(engineSource, /if\(!Array\.isArray\(options\.adventurers\)\|\|options\.adventurers\.length===0\)\{/);
-  assert.match(indexSource, /dev\.html\?v=story-character-raid-20261230-1/);
+  assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
+  assert.match(engineSource, /const configuredPartyLimit=hasTwelveInvaderLimit\?12:100/);
+  assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
+  assert.match(indexSource, /dev\.html\?v=combat-inspect-sync-20261230-1/);
+});
+
+
+
+
+test("TEST level presets synchronize class progression, milestones, and story specialization", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const vlad = registry.adventurers[registry.storyCharacters.vlad_soara];
+  const progression = { skillSystem: window.GameSkillSystem, catalogue: window.GameSkillCatalogue };
+
+  rosterResolver.applyTestLevel(vlad, 50, progression);
+  assert.equal(vlad.level, 50);
+  assert.equal(vlad.characterLevel, 50);
+  assert.equal(vlad.classProgression.characterLevel, 50);
+  assert.equal(vlad.classProgression.currentClassId, "aura_knight",
+    "Vlad's normal level-50 story promotion should execute through the existing skill progression system");
+  assert.equal(vlad.className, "Aura Knight");
+  assert.ok(vlad.classProgression.unlockedSkills.length > 0);
+  assert.ok(vlad.classProgression.unlockedPassives.length > 0);
+
+  rosterResolver.applyTestLevel(vlad, 100, progression);
+  assert.equal(vlad.level, 100);
+  assert.equal(vlad.characterLevel, 100);
+  assert.equal(vlad.classProgression.characterLevel, 100);
+  assert.equal(vlad.classProgression.currentClassLevel, 50,
+    "a specialized class uses its post-specialization class-level track");
+  assert.ok(vlad.classProgression.unlockedSkills.length >= 1);
+
+  rosterResolver.applyTestLevel(vlad, 1, progression);
+  assert.equal(vlad.level, 1);
+  assert.equal(vlad.characterLevel, 1);
+  assert.equal(vlad.classProgression.characterLevel, 1);
+  assert.equal(vlad.classProgression.currentClassLevel, 1);
+});
+
+test("TEST level preset initializes progression from the actual class when a registered Adventurer has no progression object", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const member = registry.adventurers[registry.storyCharacters.vlad_soara];
+  const classId = member.classId;
+  member.classProgression = null;
+  rosterResolver.applyTestLevel(member, 20, {
+    skillSystem: window.GameSkillSystem,
+    catalogue: window.GameSkillCatalogue
+  });
+  assert.equal(member.level, 20);
+  assert.equal(member.characterLevel, 20);
+  assert.equal(member.classProgression.currentClassId, classId);
+  assert.equal(member.classProgression.characterLevel, 20);
+  assert.ok(member.classProgression.unlockedSkills.length > 0);
+  assert.ok(member.classProgression.unlockedPassives.length > 0);
+});
+
+test("XP-level-up initializes missing progression for a registered Adventurer", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const member = registry.adventurers[registry.storyCharacters.vlad_soara];
+  member.classProgression = null;
+  const earned = E.grantCharacterXP(member, 1000000, { type: "adventurer" });
+  assert.ok(earned.levelsGained > 0);
+  assert.equal(member.classProgression.characterLevel, member.level);
+  assert.ok(window.GameSkillCatalogue.classes[member.classProgression.currentClassId]);
+  assert.ok(member.classProgression.unlockedSkills.length > 0);
+  assert.ok(member.classProgression.unlockedPassives.length > 0);
+});
+
+test("XP-levelled story characters keep their earned level in the next combat snapshot", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const vlad = registry.adventurers[registry.storyCharacters.vlad_soara];
+
+  const earned = E.grantCharacterXP(vlad, 1000000, { type: "adventurer" });
+  assert.ok(earned.level > 1, "the XP award should actually level the persistent character");
+
+  const snapshots = rosterResolver.createRaidSnapshots(registry, null, {
+    skillSystem: window.GameSkillSystem,
+    catalogue: window.GameSkillCatalogue
+  });
+  const snapshot = snapshots.find(character => character.storyCharacterKey === "vlad_soara");
+  assert.ok(snapshot);
+  assert.equal(snapshot.level, vlad.level);
+  assert.equal(snapshot.characterLevel, vlad.level);
+  assert.equal(snapshot.classProgression.characterLevel, vlad.level);
+  assert.equal(snapshot.classProgression.currentClassId, vlad.classProgression.currentClassId);
+});
+
+test("TEST level presets immediately sync active combat Inspect progression by exact ID and retain it across a world-turn tick", () => {
+  const state = initializeWorld();
+  const registry = state.world.order.namedAdventurers;
+  const progression = { skillSystem: window.GameSkillSystem, catalogue: window.GameSkillCatalogue };
+  const snapshots = rosterResolver.createRaidSnapshots(registry, null, progression);
+
+  E.startCombat(state, "Active Inspect Progression Sync Test", {
+    adventurers: snapshots,
+    partySize: snapshots.length
+  });
+
+  const holo = registry.adventurers[registry.storyCharacters.holo_william];
+  const combatant = state.combat.enemies.find(member => member.id === holo.id);
+  assert.ok(combatant, "Holo William should be present in the active combat roster");
+  assert.equal(combatant.level, holo.level, "the battle starts from the registered character's current level");
+
+  const sentinel = {
+    ...JSON.parse(JSON.stringify(combatant)),
+    id: "unregistered-same-name-combatant",
+    level: 7,
+    characterLevel: 7,
+    classProgression: { currentClassId: "must-not-be-replaced", unlockedSkills: [], unlockedPassives: [] }
+  };
+  state.combat.enemies.push(sentinel);
+
+  combatant.hp = 37;
+  combatant.mana = 41;
+  combatant.stamina = 23;
+  const combatResources = { hp: combatant.hp, mana: combatant.mana, stamina: combatant.stamina };
+
+  rosterResolver.applyTestLevel(holo, 100, progression);
+  const result = rosterResolver.syncActiveCombatProgression(registry, state.combat);
+
+  assert.equal(result.updated, snapshots.length,
+    "only the registered characters in the active combat roster should be synchronized");
+  assert.equal(combatant.level, 100);
+  assert.equal(combatant.characterLevel, 100);
+  assert.equal(combatant.classId, holo.classId);
+  assert.equal(combatant.className, holo.className);
+  assert.deepEqual(combatant.classProgression, holo.classProgression);
+  assert.deepEqual(combatant.classProgression.unlockedSkills, holo.classProgression.unlockedSkills);
+  assert.deepEqual(combatant.classProgression.unlockedPassives, holo.classProgression.unlockedPassives);
+  assert.ok(combatant.classProgression.unlockedSkills.length > 0,
+    "the combat Inspect Skills panel should receive unlocked active skills");
+  assert.ok(combatant.classProgression.unlockedPassives.length > 0,
+    "the combat Inspect Skills panel should receive unlocked passive skills");
+  assert.equal(combatant.hp, combatResources.hp, "combat HP must remain snapshot-owned");
+  assert.equal(combatant.mana, combatResources.mana, "combat Mana must remain snapshot-owned");
+  assert.equal(combatant.stamina, combatResources.stamina, "combat Stamina must remain snapshot-owned");
+
+  assert.equal(sentinel.level, 7, "a same-name character with a different ID must not be synchronized");
+  assert.equal(sentinel.classProgression.currentClassId, "must-not-be-replaced");
+
+  const devSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
+  assert.match(devSource, /syncActiveCombatProgression\(registry,state\?\.combat\)/);
+  assert.match(devSource, /inspectLevel=Math\.max\(1,Math\.floor\(Number\(inspectEnemy\.level\?\?inspectEnemy\.characterLevel\?\?inspectEnemy\.classProgression\?\.characterLevel\)/);
+  assert.match(devSource, /Level '\+esc\(inspectLevel\)/,
+    "both the Inspect header and Skills panel should render the resolved total level");
+
+  const turnBefore = state.meta.turn;
+  state.combat.turn = 8;
+  E.nextBattleTurn(state);
+  assert.equal(state.meta.turn, turnBefore + 1,
+    "the combat turn should advance the global world turn in this fixture");
+  const afterWorldTurn = state.combat.enemies.find(member => member.id === holo.id);
+  assert.equal(afterWorldTurn.level, 100);
+  assert.equal(afterWorldTurn.characterLevel, 100);
+  assert.deepEqual(afterWorldTurn.classProgression, holo.classProgression,
+    "the synchronized class and skill progression must remain intact after a world-turn tick");
+});
+
+test("Limited Incursion caps ordinary and explicitly supplied hostile raids at twelve", () => {
+  const state = createState();
+  state.dungeon.conditions = [{ id: "limited-incursion", key: "invader_limit_12" }];
+  E.startCombat(state, "Limited Incursion Generic Raid");
+  assert.equal(state.combat.enemies.length, 12);
+
+  const namedState = initializeWorld();
+  namedState.dungeon.conditions = [{ id: "limited-incursion", key: "invader_limit_12" }];
+  const registry = namedState.world.order.namedAdventurers;
+  const snapshots = rosterResolver.createRaidSnapshots(registry, 50);
+  const oversizedRoster = [...snapshots, ...snapshots.map((character, index) => ({ ...character, id: character.id + "-extra-" + index }))];
+  E.startCombat(namedState, "Limited Incursion Custom Raid", {
+    adventurers: oversizedRoster,
+    partySize: oversizedRoster.length,
+    divineWar: true,
+    ignoreDungeonInvaderRestrictions: true
+  });
+  assert.equal(namedState.combat.enemies.length, 12);
+  assert.equal(namedState.combat.enemies.filter(character => character.storyCharacterKey).length, 12);
+});
+
+test("an explicitly supplied empty story roster fails instead of silently creating generic enemies", () => {
+  const state = createState();
+  assert.throws(() => E.startCombat(state, "Empty Story Raid", { adventurers: [], partySize: 8 }), /roster is empty/i);
+  assert.equal(state.combat?.active, undefined);
 });

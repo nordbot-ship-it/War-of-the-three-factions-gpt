@@ -113,10 +113,17 @@ body.in-game>main>#game.active>.panel:first-child .mapwrap{flex:1 1 0;height:100
 #game h2{margin:0;font-size:16px}#game #territoryName{margin:2px 0}#game .stats{display:flex;gap:6px;margin:4px 0}#game .stat{flex:1;padding:4px 8px}#game .stat b{font-size:14px}#game .row button{padding:6px 10px}
 }
 body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-height:28px;flex:0 0 28px;padding:3px 12px}body.in-game>#mainInterfaceNav button{min-height:0;height:21px;padding:0 14px;line-height:19px;font-size:13px;display:flex;align-items:center;justify-content:center}
+@media screen and (orientation:landscape) and (hover:none) and (pointer:coarse) and (max-width:1024px) and (max-height:600px){
+ body.in-game>#mainInterfaceNav{position:relative;z-index:100;flex:0 0 28px}
+ body.in-game>main>#game.active{display:flex;flex-direction:column;align-items:stretch;gap:6px;overflow-x:hidden;overflow-y:auto;padding:8px;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+ body.in-game>main>#game.active>.panel{flex:0 0 auto;min-height:0}
+ body.in-game>main>#game.active>.panel:first-child{display:flex;align-items:center;justify-content:center;padding:7px}
+ body.in-game>main>#game.active>.panel:first-child .mapwrap{flex:0 0 auto;width:min(100%,calc(177.79dvh - 131.57px));height:auto;max-width:100%;aspect-ratio:3344 / 1882;min-height:0;margin:0 auto;touch-action:pan-y}
+}
 
 .character-creation{max-width:900px;margin:20px auto;padding:0 12px}.character-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.character-field{display:grid;gap:7px}.character-field input[type="text"]{width:100%;min-height:46px;border:1px solid #66757b;border-radius:9px;padding:10px 12px;background:#202a30;color:var(--text);font:inherit}.gender-options{display:flex;gap:10px;flex-wrap:wrap}.gender-choice{display:flex;align-items:center;gap:9px;flex:1;min-width:120px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#202a30;cursor:pointer}.gender-choice input{accent-color:#c9a4ff;width:18px;height:18px}.skill-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.starting-skill-option{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#202a30;cursor:pointer;min-height:88px}.starting-skill-option:has(input:checked){border-color:#c9a4ff;background:#30263c;box-shadow:0 0 0 1px #c9a4ff inset}.starting-skill-option input{margin-top:4px;accent-color:#c9a4ff}.starting-skill-copy{display:grid;gap:4px}.starting-skill-copy strong{font-size:15px}.starting-skill-copy span{font-size:13px;color:var(--muted)}@media(max-width:640px){.character-fields,.skill-options{grid-template-columns:1fr}.character-creation{margin:8px auto}.starting-skill-option{min-height:0}}
 </style>
-<link rel="stylesheet" href="diplomacy.css?v=diplomacy-coin-icons-20261225-1">
+<link rel="stylesheet" href="diplomacy.css?v=world-intel-portraits-20261230-1">
 </head>
 <body>
 <header><div class="brand">DUNGEON BATTLE ROYALE</div><div class="small" id="topStatus">Turn 1 · Day 1</div></header><nav id="mainInterfaceNav" class="sectionnav hidden" aria-label="Main interfaces"><button type="button" data-main-view="world" aria-pressed="false">World</button><button type="button" data-main-view="dungeon" aria-pressed="false">Dungeon</button><button type="button" data-main-view="diplomacy" aria-pressed="false">Diplomacy</button><button type="button" id="gameMenu" class="menu-icon" aria-label="Open game menu" title="Menu">☰</button></nav>
@@ -134,7 +141,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <section id="diplomacy" class="screen diplomacy-screen"><div class="diplomacy-page"><div class="diplomacy-page-heading"><div><h1>Diplomacy</h1></div><div class="diplomacy-resource-summary" id="diplomacyResourceSummary">Connecting to the world...</div></div><div id="diplomacyContent" aria-live="polite"><div class="diplomacy-loading">The diplomatic registry is initializing.</div></div></div></section>
 <div id="raidModal" class="country-info-backdrop hidden"><section class="country-info-panel" role="dialog" aria-modal="true" aria-label="Raid parties"><h2>Raid Parties</h2><div class="row"><input id="raidName" maxlength="30" placeholder="Party name"><button type="button" id="raidNew">Form new party</button></div><div id="raidList" class="raid-list"></div><h3>Members</h3><div id="raidMembers" class="raid-members"></div><p id="expeditionStatus" class="small" aria-live="polite">Select a territory to plan a raiding expedition.</p><p id="expeditionEstimate" class="small">March speed and route length will appear here.</p><div class="row expedition-actions"><button type="button" id="dispatchWorldExpedition" disabled>Dispatch to selected territory</button><button type="button" id="recallWorldExpedition" disabled>Recall Home</button></div><button type="button" class="primary wide" id="raidClose">Close</button></section></div>
 <div id="countryInfoModal" class="country-info-backdrop hidden" role="presentation"><section class="country-info-panel" role="dialog" aria-modal="true" aria-labelledby="countryInfoTitle"><div id="countryInfoContent"></div><button type="button" class="primary wide" id="countryInfoClose">Close</button></section></div>
-<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=story-character-raid-20261230-1" title="Dungeon interfaces"></iframe></section>
+<section id="dungeon" class="screen"><iframe id="dungeonFrame" src="dev.html?v=combat-inspect-sync-20261230-1" title="Dungeon interfaces"></iframe></section>
 <section id="saves" class="screen"><button class="back" data-go="home">← Main Menu</button><h1>Load Save</h1><p>Choose a saved game from this device or the shared cloud save.</p><p id="cloudSaveStatusSaves" class="small" role="status" aria-live="polite"></p><div id="cloudSaveConflict" class="panel hidden" role="group" aria-label="Cloud save conflict"><strong>Cloud save conflict</strong><p id="cloudSaveConflictMessage" class="small">A newer cloud save exists. Your local save is safe.</p><div class="row"><button id="loadCloudSave" type="button">Load Cloud Save</button><button id="overwriteCloudSave" type="button">Replace Cloud Save With This Device</button></div></div><div id="cloudSaveHistory" class="panel hidden"><strong>Previous cloud saves</strong><p class="small">Restore one of the two previous cloud snapshots.</p><div id="cloudSaveHistoryList" class="stack"></div></div><h2>Autosaves</h2><p class="small">The three most recent autosaves are kept automatically.</p><div id="autoSaveList" class="stack"></div><h2>Manual Saves</h2><div id="saveList" class="stack"></div></section>
 <section id="menu" class="screen"><h1>Game Menu</h1><div id="rivalSimulationMenuPanel" class="panel" hidden role="status" aria-live="polite"><h2>Rival Demon Lord Simulation</h2><p id="rivalSimulationMenuPhase" class="small">Preparing status…</p><p id="rivalSimulationMenuDetails" class="small muted"></p></div><div class="stack"><button id="saveFromMenu">Save Game</button><button id="returnGame">Return to Game</button><button id="quitGame">Main Menu</button></div></section>
 </main>
@@ -159,8 +166,8 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="war-management.js?v=war-completion-20261227-2"></script>
 <script src="world-expeditions.js?v=divine-war-redirect-20261227-2"></script>
 <script src="world-raid-scheduler.js?v=forced-party-departure-20261227-1"></script>
-<script src="demon-lord-simulation.js?v=country-origin-demon-lord-names-20261228-1"></script>
-<script src="rival-runner.js?v=timing-20261229-3"></script>
+<script src="demon-lord-simulation.js?v=creature-breeding-20261230-1"></script>
+<script src="rival-runner.js?v=creature-breeding-20261230-1"></script>
 <script src="rival-worker-transfer.js?v=rival-worker-handoff-20261227-1"></script>
 <script src="shared-profiles.js?v=1"></script>
 <script src="save-chunks.js?v=2"></script>
@@ -834,7 +841,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
    }
   };
   try{
-   worker=new Worker("rival-worker.js?v=timing-20261229-3");
+   worker=new Worker("rival-worker.js?v=creature-breeding-20261230-1");
    onLifecycle?.({stage:"worker-created"});
    armStartupWatchdog("worker script readiness");
   }catch(error){
@@ -2501,6 +2508,7 @@ window.addEventListener('message',async event=>{
    state.level=engineState.player?.level??state.level;
    state.ap=engineState.player?.ap??state.ap;
    state.apMax=engineState.player?.apMax??state.apMax;
+   try{window.DiplomacyUI?.render?.();}catch(renderError){console.warn("Diplomacy refresh after Reveal All failed:",renderError);}
    frame.postMessage({type:'dungeon-debug-world-intel-complete',requestId,ok:true,result},'*');
   }catch(error){
    $('dungeonFrame').contentWindow?.postMessage({type:'dungeon-debug-world-intel-complete',requestId,ok:false,message:String(error?.message||error)},'*');
@@ -4074,14 +4082,27 @@ function attachMapControls(){
   const activeMap=()=>canvas.closest('#setup')?'setup':'game';
   canvas.onpointerdown=e=>{
    const which=activeMap();if(canvas.style.transform)drawMap(which);const rect=canvas.getBoundingClientRect();
-   drag={which,x:e.clientX,y:e.clientY,rectLeft:rect.left,rectTop:rect.top,rectWidth:rect.width,rectHeight:rect.height,ox:mapViews[which].ox,oy:mapViews[which].oy,moved:false};
-   canvas.style.transform='';canvas.setPointerCapture(e.pointerId);canvas.classList.add('dragging');
+   const nativeVerticalScroll=e.pointerType!=='mouse';
+   drag={which,x:e.clientX,y:e.clientY,pointerId:e.pointerId,rectLeft:rect.left,rectTop:rect.top,rectWidth:rect.width,rectHeight:rect.height,ox:mapViews[which].ox,oy:mapViews[which].oy,nativeVerticalScroll,captured:!nativeVerticalScroll,moved:false};
+   canvas.style.transform='';
+   if(!nativeVerticalScroll)canvas.setPointerCapture(e.pointerId);
+   canvas.classList.add('dragging');
   };
-  // Translate the existing canvas during drag; avoid redrawing 20,000 territories
-  // and the country linework for every pointer event. Redraw once on release.
+  // Touch/pen input keeps vertical gestures native so the world screen can scroll.
+  // A clearly horizontal gesture captures the pointer and pans the map instead.
+  // Mouse input retains its immediate pointer capture and existing drag behavior.
   canvas.onpointermove=e=>{
    if(!drag)return;
-   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y,absX=Math.abs(dx),absY=Math.abs(dy);
+   if(drag.nativeVerticalScroll&&!drag.captured){
+    if(Math.max(absX,absY)>6){
+     if(absY>=absX){
+      drag=null;canvas.style.transform='';canvas.classList.remove('dragging');return;
+     }
+     drag.moved=true;drag.captured=true;canvas.setPointerCapture(e.pointerId);
+    }
+    if(!drag.captured)return;
+   }
    if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
    if(drag.moved)canvas.style.transform='translate('+dx+'px,'+dy+'px)';
   };
@@ -4477,4 +4498,4 @@ async function boot(){
  }
 }
 boot();
-</script><script src="diplomacy-ui.js?v=icon-cdn-2"></script></body></html>
+</script><script src="named-character-portraits.js?v=named-character-portraits-20261230-2"></script><script src="diplomacy-ui.js?v=world-intel-portraits-20261230-1"></script></body></html>

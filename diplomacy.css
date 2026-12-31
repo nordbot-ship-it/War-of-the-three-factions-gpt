@@ -23,7 +23,7 @@
 .dip-panel{background:rgba(27,35,41,.96);border:1px solid var(--dip-line);border-radius:12px;min-width:0;overflow:hidden}
 .dip-panel-heading{padding:13px 14px;border-bottom:1px solid var(--dip-line);display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dip-panel-heading h2,.dip-panel-heading h3{margin:0;color:#e8d7b4}
-.dip-country-search{width:100%;min-width:0;background:#11181d;color:var(--dip-text);border:1px solid #4a5a62;border-radius:8px;padding:9px 11px;min-height:38px}
+.dip-country-search{display:block;width:100%;min-width:0;box-sizing:border-box;margin:0 0 8px;background:#11181d;color:var(--dip-text);border:1px solid #4a5a62;border-radius:8px;padding:9px 11px;min-height:38px}
 .dip-country-list{max-height:calc(100dvh - 330px);min-height:260px;overflow:auto;padding:7px;display:grid;gap:5px}
 .dip-country-row{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;padding:9px 10px;min-height:54px;background:#1c252b;border:1px solid transparent;border-radius:8px}
 .dip-country-row:hover{border-color:#76828a;background:#222f36}
@@ -98,6 +98,7 @@
 .dip-party-member{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:9px;min-width:0;padding:8px;background:#1b252b;border:1px solid #3a4850;border-radius:8px}
 .dip-party-member.leader{border-color:#8b7449;background:#292821}
 .dip-party-portrait{display:grid;place-items:center;width:36px;height:40px;border:1px solid #6d6657;border-radius:7px;background:linear-gradient(145deg,#514633,#24242b);color:#ead6a8;font-size:18px}
+.dip-party-portrait-image{display:block;width:36px;height:40px;object-fit:cover;border:1px solid #8b7449;border-radius:7px;background:#161b20}
 .dip-party-member-copy{display:grid;gap:3px;min-width:0}
 .dip-party-member-copy strong{overflow-wrap:anywhere;color:#f0e7d4;font-size:12px}
 .dip-party-member-rank,.dip-party-member-class{color:var(--dip-muted);font-size:10px;line-height:1.35}

@@ -28,7 +28,7 @@
   const PLAYSTYLES=Object.freeze([
     Object.freeze({id:"fighter",name:"Fighter",preferredActions:Object.freeze(["personal_combat","frontline_deployment","lair_defense","personal_training"])}),
     Object.freeze({id:"trickster",name:"Trickster",preferredActions:Object.freeze(["trap_construction","kill_room_design","loot_bait","dungeon_misdirection"])}),
-    Object.freeze({id:"zerger",name:"Zerger",preferredActions:Object.freeze(["cheap_unit_summon","mass_summon","elite_backline_equipment","swarm_deployment","resource_acquisition"])}),
+    Object.freeze({id:"zerger",name:"Zerger",preferredActions:Object.freeze(["cheap_unit_summon","mass_summon","elite_backline_equipment","swarm_deployment","resource_acquisition","food_procurement","population_housing","creature_breeding"])}),
     Object.freeze({id:"crafter",name:"Crafter",preferredActions:Object.freeze(["equipment_crafting","elite_vassal_equipment","gear_quality_upgrade","equipment_trade","resource_acquisition"])}),
     Object.freeze({id:"ambusher",name:"Ambusher",preferredActions:Object.freeze(["stealth_deployment","ambush_setup","travel_party_hunt","hidden_garrison"])}),
     Object.freeze({id:"head_on",name:"Head-on",preferredActions:Object.freeze(["open_army_deployment","direct_attack","strong_frontline","visible_force_projection"])}),
@@ -354,9 +354,15 @@
       const groups=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
       const constructionAllowance=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groups,lord.ap?.surrenderBonus);
       const globalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((day-1)*3+1)));
+      const maximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groups,lord.ap?.surrenderBonus);
+      const breedingCycle=typeof options.processBreedingCycle==="function"
+        ?await options.processBreedingCycle(lord,{day,globalTurn,cycleStartTurn:globalTurn,cycleEndTurn:globalTurn+8,maximumAP,availableTurns:SIMULATED_TURNS_PER_COHORT_CYCLE})
+        :null;
+      const breedingAPReserved=Math.max(0,Math.floor(Number(breedingCycle?.apReserved??breedingCycle)||0));
+      const constructionAPAdded=Math.max(0,constructionAllowance-breedingAPReserved);
       dungeonProgress.constructionSkipsPending=skipsPending-1;
       dungeonProgress.constructionSkipsConsumed=Math.max(0,Math.floor(Number(dungeonProgress.constructionSkipsConsumed)||0))+1;
-      dungeonProgress.constructionAPCredit=Math.max(0,Number(dungeonProgress.constructionAPCredit)||0)+constructionAllowance;
+      dungeonProgress.constructionAPCredit=Math.max(0,Number(dungeonProgress.constructionAPCredit)||0)+constructionAPAdded;
       dungeonProgress.lastConstructionSkipGlobalTurn=globalTurn;
       dungeonProgress.lastConstructionSkipDay=Math.ceil(globalTurn/3);
       lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
@@ -373,8 +379,14 @@
       lord.ap.lastUnusedAP=0;
       lord.ap.remainingSimulationAP=0;
       lord.ap.constructionAPCredit=Math.max(0,Number(dungeonProgress.constructionAPCredit)||0);
+      const constructionHistory=[{id:"dungeon_construction_skip",apCost:0,
+        result:"This Demon Lord used the entire nine-global-turn cohort opportunity to construct or reorganize the lair."}];
+      if(breedingAPReserved>0)constructionHistory.push({id:"hybrid_breeding_ap_reservation",apCost:breedingAPReserved,
+        result:"Hybrid gestation reserved AP before construction credit was allocated."});
+      lord.scheduler.lastSimulationHistory=constructionHistory;
       return {lordId:lord.id,globalTurn,actionsTaken:0,parentActionsTaken:0,groupActionsTaken:0,
-        remainingAPDiscarded:0,maximumAP:lord.ap.maxPerTurn,constructionSkip:true,constructionAPAdded:constructionAllowance,
+        remainingAPDiscarded:0,maximumAP:lord.ap.maxPerTurn,constructionSkip:true,constructionAPAdded,
+        breedingAPReserved,
         groupReview:{reviewed:false,retained:[],consolidated:[]},
         troopCommand:{commands:[],commandedGroups:0},history:[...lord.scheduler.lastSimulationHistory]};
     }
@@ -390,9 +402,15 @@
     const suppressedTurns=lockStart>0&&lockEnd>=lockStart
       ?Math.max(0,Math.min(cycleEndTurn,lockEnd)-Math.max(cycleStartTurn,lockStart)+1):0;
     const availableTurns=Math.max(0,SIMULATED_TURNS_PER_COHORT_CYCLE-suppressedTurns);
-    const initialBudget=maximumAP*availableTurns;
+    const breedingCycle=typeof options.processBreedingCycle==="function"
+      ?await options.processBreedingCycle(lord,{day,globalTurn:simulationGlobalTurn,cycleStartTurn,cycleEndTurn,maximumAP,availableTurns})
+      :null;
+    const breedingAPReserved=Math.max(0,Math.floor(Number(breedingCycle?.apReserved??breedingCycle)||0));
+    const initialBudget=Math.max(0,maximumAP*availableTurns-breedingAPReserved);
     let remainingAP=initialBudget,actionsTaken=0,groupActionsTaken=0,guard=0;
     const history=[];
+    if(breedingAPReserved>0)history.push({id:"hybrid_breeding_ap_reservation",apCost:breedingAPReserved,
+      result:"Hybrid gestation reserved AP across this nine-turn cohort cycle."});
     let lastReportedActionCount=0,lastReportedActionAt=Date.now();
     const reportLordActionProgress=()=>{
       const actionCount=actionsTaken+groupActionsTaken,now=Date.now();

@@ -913,6 +913,9 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
  if(String(lord.status||"").toLowerCase()==="dead"||sim.player.hp<=0)sim.player.status="dead";
  if(["vassalized","surrendered"].includes(String(lord.status||"").toLowerCase()))sim.player.status="vassalized";
  sim.player.surrenderAPBonus=Math.max(0,Number(lord.surrenderAPBonus)||Number(lord.ap?.surrenderBonus)||0);
+ sim.inventory=sim.inventory&&typeof sim.inventory==="object"?sim.inventory:{};
+ if(Array.isArray(lord.resources?.inventoryItems))sim.inventory.items=cloneRivalData(lord.resources.inventoryItems);
+ for(const currency of ["gold","silver","copper"])if(Number.isFinite(Number(lord.resources?.[currency])))sim.inventory[currency]=Math.max(0,Number(lord.resources[currency])||0);
  sim.units=cloneRivalData(lord.armies?.stacks||sim.units||[]);
  sim.vassals=cloneRivalData(lord.vassals||sim.vassals||[]);
  sim.player.vassalIds=sim.vassals.map(vassal=>String(vassal.id));
@@ -969,6 +972,49 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      const savedActors=(records||[]).filter(Boolean).map(lord=>buildRivalDemonLordWorldRaidActor(lord,Math.ceil(Math.max(1,Number(targetGlobalTurn)||1)/3)));
      if(savedActors.length)onRecordsSaved(savedActors);
     }
+   },
+   processBreedingCycle:(lord,cycle)=>{
+    let sim=runtimeStates.get(lord.id);
+    if(!sim){
+     sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{
+      country:"Chaos",countryId:"chaos",lat:0,lng:0
+     });
+     engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
+     runtimeStates.set(lord.id,sim);
+    }
+    attachRivalDemonLordDiplomacyContext(sim,lord,diplomacyContext);
+    const breeding=engine.breedingRules;
+    if(!breeding?.ensureBreedingState||!breeding?.processTurn)return {apReserved:0,turnsProcessed:0};
+    sim.meta=sim.meta||{};
+    sim.player.apMax=Math.max(1,Number(cycle.maximumAP)||Number(lord.ap?.maxPerTurn)||100);
+    const firstTurn=Math.max(Math.floor(Number(cycle.cycleStartTurn)||1),breeding.ensureBreedingState(sim).lastProcessedTurn+1);
+    const lastTurn=Math.max(firstTurn-1,Math.floor(Number(cycle.cycleEndTurn)||firstTurn+8));
+    let apReserved=0,turnsProcessed=0;
+    const isZerger=String(lord.playstyle?.id||"")==="zerger";
+    const chambers=(sim.dungeon?.rooms||[]).filter(room=>room.template==="breeding_chamber");
+    if(isZerger&&chambers.length){
+     let chamberCursor=0;
+     for(const unit of sim.units||[]){
+      if(unit.status!=="active"||unit.vassal||unit.vassalId||!unit.unitKey||unit.breedingChamberId)continue;
+      const chamber=chambers[chamberCursor%chambers.length];chamberCursor++;
+      try{breeding.assignToBreedingChamber(sim,unit.id,chamber.id);}catch(error){}
+     }
+    }
+    for(let turn=firstTurn;turn<=lastTurn;turn++){
+     sim.meta.turn=Math.max(0,turn-1);sim.meta.day=Math.max(1,Math.ceil(sim.meta.turn/3));
+     sim.player.ap=sim.player.apMax;
+     const gestations=breeding.ensureBreedingState(sim).gestations.filter(item=>item?.status==="gestating");
+     apReserved+=breeding.calculateHybridApCommitment(sim.player.apMax,gestations).ap;
+     // Use the same world-turn lifecycle as a player Demon Lord so rival rescue
+     // expeditions, cell progress, food, healing, and gestation all advance together.
+     engine.endTurn(sim);
+     turnsProcessed++;
+    }
+    sim.meta.turn=Math.max(1,Math.floor(Number(cycle.cycleEndTurn)||lastTurn));
+    sim.meta.day=Math.max(1,Math.ceil(sim.meta.turn/3));
+    syncRivalDemonLordRecordFromState(lord,sim,true);
+    return {apReserved,turnsProcessed,activeGestations:breeding.ensureBreedingState(sim).gestations.filter(item=>item.status==="gestating").length};
    },
    getAvailableActions:(lord,context)=>{
     let sim=runtimeStates.get(lord.id);
@@ -1073,7 +1119,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
      sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
      const actions=engine.getRivalDemonLordAvailableActions(sim,{
-      remainingAP:context.remainingAP,playstyleId:overseer.playstyle?.id||group.playstyleId
+      remainingAP:context.remainingAP,playstyleId:overseer.playstyle?.id||group.playstyleId,allowDungeonConstruction:true
      }).filter(action=>["place_room","add_floor","add_condition","configure_lighting"].includes(String(action.type||"")));
      return actions.map(action=>({...action,groupTerritoryId:tileId,id:String(action.id)+"@"+tileId}));
     }finally{
@@ -1097,7 +1143,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      sim.player.apMax=Math.max(1,Number(context.maximumAP)||100);
      sim.player.ap=Math.max(0,Number(context.remainingAP)||0);
      const executable={...action,id:String(action.id).split("@")[0]};
-     result=engine.executeRivalDemonLordAction(sim,executable);
+     result=engine.executeRivalDemonLordAction(sim,executable,{allowDungeonConstruction:true});
      group.dungeonLayouts[tileId]=JSON.parse(JSON.stringify(sim.dungeon));
      group.lastDungeonManagementDay=Math.max(1,Number(context.day)||1);
      group.lastDungeonManagerVassalId=String(overseer.id);

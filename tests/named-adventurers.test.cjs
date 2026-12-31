@@ -109,7 +109,20 @@ test("country rosters use the 0.05% field-population test setting and one year-o
   const head = registry.governmentHeads[country.governmentHeadId];
   assert.ok(head, "each populated country should have one designated head of government");
   assert.equal(head.classRank, "S");
+  const headClass = window.GameSkillCatalogue.classes[head.classProgression.currentClassId];
+  assert.equal(headClass?.rank, "S", "the government's actual catalogue class is S-rank");
+  assert.equal(Object.values(registry.governmentHeads).filter(person => person.countryId === country.id).length, 1,
+    "each country has exactly one S-class government head");
+  assert.ok(Object.values(registry.governmentHeads).every(person =>
+    window.GameSkillCatalogue.classes[person.classProgression.currentClassId]?.rank === "S" && person.classRank === "S"),
+    "all country heads use an actual S-rank class");
+  assert.ok(fieldMembers.every(member => {
+    const definition = window.GameSkillCatalogue.classes[member.classProgression.currentClassId];
+    const allowedRank = ["F", "E", "D", "C", "B", "A"].includes(member.classRank);
+    return allowedRank && (definition ? definition.rank === member.classRank : member.classRank === "F");
+  }), "ordinary field Adventurers must use matching F–A catalogue classes; only the documented catalogue-less F fallback is exempt");
   assert.equal(head.overallRank, E.calculateCharacterOverallRank(head));
+  assert.equal(head.overallRank, "S", "the country head's initial overall rank is S, not S+/SS/SSR");
   assert.equal(head.rank, head.overallRank);
   assert.deepEqual(head.statRanks, { Magic: "S", Mana: "S", Body: "A", Power: "A", Knowledge: "A" },
     "the government-head role keeps its separately defined S/S/A/A/A baseline");

@@ -461,3 +461,24 @@ This gate applies to every implementation task, including follow-up work in a lo
 ## 2026-12-30 — Effective SS Knowledge trap bonus
 
 An effective SS Knowledge rank receives +45 percentage points for passive trap detection: the existing S bonus of +40 plus five. This covers race-enhanced Demon Lord stats such as an Elf Lord whose base S Knowledge resolves to SS.
+
+## Creature breeding, hybrid Vassals, and forced-breeding response — 2026-12-30
+
+- Breeding Chambers are the normal creature breeding facility. Normal stack breeding does not require gender. Monster Dens are repurposed from hostile kill rooms into housing-only rooms with 20 total creature-size capacity per den; creature size is capped at 10.
+- Normal breeding produces fresh level-1 units. Size principally determines fixed reproduction interval; per-creature/race modifiers and randomized offspring quantity distinguish species. Food cost is modest and size/litter-scaled. The existing food check is authoritative; player food is consumed every turn, and if no food is available normal breeding creates no offspring and resets its breeding timer.
+- Hybrid breeding requires two individual parents, one male and one female, but has no race-compatibility restrictions. Demon Lords may breed with Vassals; Vassals may breed with one another; captured prisoners/creatures may be crossed with either. Hybrid offspring are automatically Vassals and may exceed the normal Vassal cap.
+- A hybrid's mother supplies its base race and physical baseline (including size and movement speed). Both parental racial identities are retained, and UI race labels display Mother • Father. Per-stat rank is inherited from the higher-ranked parent; half of each parent's skill pool contributes to the child's potential skill pool. The child starts at level 1 and inheritance is snapshotted at conception.
+- Hybrid gestation baseline for size-1 Human × Human is 270 turns. Gestation scales with parental size and adds both parents' broad-race modifiers: Human 0, Slime −30, Fairy −15, Elf +15, Dwarf +15, Beast +45, Vampiric +45, Oni +30, Demonic +30, Fallen Angel +80, Dragon +120 each. Initial formula: 270 + 20 × (max(parentSize, 1) − 1) + motherModifier + fatherModifier, with a positive floor.
+- Hybrid gestation is food- and AP-intensive. The responsible Demon Lord's AP pool pays 20% maximum AP per gestation when the Demon Lord is a parent, or 10% when both parents are Vassals. Charges add and no more than five gestations may be active per Lord. Gestating Vassals cannot raid or perform intelligence missions. A successful rescue cancels gestation and produces no hybrid.
+- Zerger AI prioritizes Breeding Chambers, Monster Dens, normal breeding and food procurement. Elite-focused AI seeks powerful captives/Vassals and crossbreeding opportunities. AI forecasts food requirements and buys through existing economy systems during its decision turn.
+- Forced-breeding incidents remain hidden until discovered through existing intelligence systems. Discovery causes major threat and negative relations. Only discovery by a human country that one of its humans is being forcibly bred creates the urgent, high-reward Adventurer captive-rescue mission; high-ranking parties are prioritized and an eligible high-level party is auto-assigned if necessary.
+- No parallel food, Vassal, intelligence, mission or rescue system is introduced; no save schema/version or destructive migration changes are allowed.
+
+## Mobile landscape world-map presentation (2026-12-30)
+
+- On touch-first mobile devices in landscape orientation with a short viewport, keep the World / Dungeon / Diplomacy navigation row visible above the world-screen scroll area.
+- Fit the complete world map into the initial visible area below that navigation row, preserving the map's aspect ratio. Do not crop or stretch the map to force a width-filling layout.
+- Keep the map display modes, zoom/reset controls, territory details, and End Turn / Save Game actions below the map in the same vertical scroll flow.
+- Vertical touch gestures that begin on the map scroll the world screen; predominantly horizontal touch gestures pan the map. Taps continue to select territories.
+- Apply this compact fit-and-scroll layout only to touch-first, short landscape viewports. Keep portrait mobile and desktop layout behavior unchanged.
+- This is a presentation/input-layout decision only. It does not change map data, gameplay rules, world state, save formats, persistence, or migrations.

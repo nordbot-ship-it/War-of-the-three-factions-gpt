@@ -1,0 +1,89 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const html = fs.readFileSync("index.html", "utf8");
+
+function sectionById(id) {
+  const start = html.indexOf('<section id="' + id + '"');
+  assert.notEqual(start, -1, "Expected section #" + id + " in index.html");
+  const endMarker = id === "game" ? '<section id="diplomacy"' : "</section>";
+  const end = html.indexOf(endMarker, start);
+  assert.ok(end > start, "Expected closing boundary for #" + id);
+  return html.slice(start, end);
+}
+
+function blockBetween(startMarker, endMarker) {
+  const start = html.indexOf(startMarker);
+  assert.notEqual(start, -1, "Expected source marker: " + startMarker);
+  const end = html.indexOf(endMarker, start);
+  assert.ok(end > start, "Expected closing source marker: " + endMarker);
+  return html.slice(start, end);
+}
+
+test("mobile landscape uses a compact portrait-independent viewport fit for the full world map", () => {
+  const css = blockBetween(
+    "@media screen and (orientation:landscape)",
+    "\n\n.character-creation"
+  );
+  assert.match(css, /hover:none/);
+  assert.match(css, /pointer:coarse/);
+  assert.match(css, /max-width:1024px/);
+  assert.match(css, /max-height:600px/);
+  assert.match(css, /#game\.active\{display:flex;flex-direction:column/);
+  assert.match(css, /overflow-y:auto/);
+  assert.match(css, /width:min\(100%,calc\(177\.79dvh - 131\.57px\)\)/);
+  assert.match(css, /aspect-ratio:3344\s*\/\s*1882/);
+  assert.match(css, /touch-action:pan-y/);
+});
+
+test("world navigation remains outside the scrollable world content and above the map", () => {
+  const navStart = html.indexOf('<nav id="mainInterfaceNav"');
+  const mainStart = html.indexOf("<main>", navStart);
+  assert.ok(navStart >= 0 && mainStart > navStart);
+  const nav = html.slice(navStart, mainStart);
+  for (const label of ["World", "Dungeon", "Diplomacy"]) {
+    assert.ok(nav.includes(">" + label + "</button>"), "navigation must retain " + label);
+  }
+  assert.match(nav, /id="gameMenu"/);
+  const css = html.slice(html.indexOf("body.in-game>header{display:none}"), html.indexOf(".character-creation"));
+  assert.match(css, /body\.in-game>#mainInterfaceNav\{[^}]*height:28px/);
+  assert.match(css, /position:relative;z-index:100/);
+});
+
+test("lower map and turn controls remain in the scrollable world section below the map", () => {
+  const world = sectionById("game");
+  assert.ok(world.indexOf('id="gameMapWrap"') < world.indexOf('class="panel world-map-info"'));
+  assert.ok(world.indexOf('class="world-map-info"') < world.indexOf('id="endTurn"'));
+  for (const marker of [
+    'data-map-mode="default"',
+    'data-map-mode="factions"',
+    'data-map-mode="naked"',
+    'data-map-zoom="out" data-map="game"',
+    'id="endTurn"',
+    'id="saveGame"'
+  ]) {
+    assert.ok(world.includes(marker), "world screen must preserve " + marker);
+  }
+});
+
+test("touch map gestures allow vertical scrolling while retaining horizontal panning and tap selection", () => {
+  const handlers = blockBetween("function attachMapControls(){", "\nfunction selectedRivalDungeonTarget()");
+  assert.match(handlers, /nativeVerticalScroll=e\.pointerType!=='mouse'/);
+  assert.match(handlers, /if\(drag\.nativeVerticalScroll&&!drag\.captured\)\{/);
+  assert.match(handlers, /if\(Math\.max\(absX,absY\)>6\)\{/);
+  assert.match(handlers, /if\(absY>=absX\)\{/);
+  assert.match(handlers, /if\(!drag\.captured\)return;/, "small touch movement must wait for a clear gesture direction");
+  assert.match(handlers, /drag\.captured=true;canvas\.setPointerCapture\(e\.pointerId\)/);
+  assert.match(handlers, /v\.ox=d\.ox\+dx;v\.oy=d\.oy\+dy/);
+  assert.match(handlers, /selectTileAt\(x,y,d\.which\)/);
+  assert.match(handlers, /canvas\.onwheel=e=>\{\s*e\.preventDefault\(\)/);
+  assert.match(handlers, /canvas\.onpointercancel=/);
+});
+
+test("mobile landscape changes do not replace portrait or desktop responsive rules", () => {
+  assert.match(html, /@media\(max-width:760px\)/);
+  assert.match(html, /@media\(min-width:761px\)/);
+  assert.match(html, /\.mapwrap\{[^}]*touch-action:none/);
+  assert.match(html, /@media screen and \(orientation:landscape\)[\s\S]*?touch-action:pan-y/);
+});

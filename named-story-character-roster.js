@@ -1,8 +1,8 @@
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.GameNamedStoryCharacterRoster = api;
-})(typeof window !== "undefined" ? window : globalThis, function () {
+})(typeof window !== "undefined" ? window : globalThis, function (root) {
   "use strict";
 
   function getStoryCharacterRoster(registry) {
@@ -33,16 +33,90 @@
     return roster;
   }
 
-  function createRaidSnapshots(registry, level) {
-    const chosenLevel = Math.max(1, Math.floor(Number(level) || 1));
+  const ACTIVE_COMBAT_PROGRESSION_FIELDS = Object.freeze([
+    "level", "characterLevel", "rank", "overallRank", "classRank",
+    "classId", "className", "classCategory", "classProgression",
+    "skills", "unlockedSkills", "unlockedSkillIds", "activeSkills", "passiveSkills",
+    "startingSkill", "unlockedActiveSkillIds", "unlockedPassiveSkillIds", "unlockedUltimateSkillIds"
+  ]);
+
+  function syncActiveCombatProgression(registry, combat) {
+    if (!registry || typeof registry !== "object" || !combat || combat.active !== true ||
+        !Array.isArray(combat.enemies)) return { updated: 0 };
+
+    const sourceById = new Map();
+    for (const records of [registry.adventurers, registry.governmentHeads]) {
+      for (const [recordId, character] of Object.entries(records || {})) {
+        if (!character || typeof character !== "object") continue;
+        const id = String(character.id || "").trim();
+        if (!id || id !== String(recordId || "").trim() ||
+            !(character.isNamedAdventurer === true || !!character.storyCharacterKey)) continue;
+        sourceById.set(id, character);
+      }
+    }
+
+    let updated = 0;
+    for (const combatant of combat.enemies) {
+      if (!combatant || typeof combatant !== "object") continue;
+      const id = String(combatant.id || "").trim();
+      const character = sourceById.get(id);
+      if (!id || !character || String(character.id || "").trim() !== id) continue;
+
+      for (const field of ACTIVE_COMBAT_PROGRESSION_FIELDS) {
+        if (!Object.prototype.hasOwnProperty.call(character, field) || character[field] === undefined) continue;
+        combatant[field] = JSON.parse(JSON.stringify(character[field]));
+      }
+      updated += 1;
+    }
+    return { updated };
+  }
+
+  function applyTestLevel(character, level, options = {}) {
+    if (!character || typeof character !== "object") throw new Error("A named character is required.");
+    const chosenLevel = Math.max(1, Math.min(100, Math.floor(Number(level) || 1)));
+    const catalogue = options.catalogue || root.GameSkillCatalogue;
+    const skillSystem = options.skillSystem || root.GameSkillSystem;
+    const progression = character.classProgression && typeof character.classProgression === "object"
+      ? character.classProgression : null;
+    const classId = String(progression?.currentClassId || character.classId || "");
+    const initialClass = catalogue?.classes?.[classId] || null;
+    const isPersistentAdventurer = character.isAdventurer === true || character.isNamedAdventurer === true;
+    const canAdvance = !!initialClass && typeof skillSystem?.advance === "function";
+    const missingClassRank = String(character.classRank || "F").toUpperCase();
+    const limitedCatalogueGovernmentHead = character.governmentHead === true && missingClassRank === "S";
+    if (isPersistentAdventurer && !canAdvance && missingClassRank !== "F" && !limitedCatalogueGovernmentHead) {
+      throw new Error("Named Adventurer " + String(character.name || character.id || "") +
+        " cannot be set to a test level because its current class is missing from the loaded skill catalogue.");
+    }
+    character.level = chosenLevel;
+    character.characterLevel = chosenLevel;
+    if (canAdvance) {
+      skillSystem.advance(character, chosenLevel, catalogue, initialClass);
+    } else if (progression) {
+      progression.characterLevel = chosenLevel;
+      const specialized = Array.isArray(progression.previousClasses) && progression.previousClasses.length > 0;
+      progression.currentClassLevel = specialized
+        ? Math.max(1, chosenLevel - 50)
+        : Math.min(50, chosenLevel);
+    }
+    return character;
+  }
+  function createRaidSnapshots(registry, level, options = {}) {
+    const hasLevelOverride = level !== null && level !== undefined;
+    const chosenLevel = hasLevelOverride
+      ? Math.max(1, Math.min(100, Math.floor(Number(level) || 1)))
+      : null;
     return getStoryCharacterRoster(registry).map(character => {
       const copy = JSON.parse(JSON.stringify(character));
+      const characterLevel = chosenLevel ?? Math.max(1, Math.min(100,
+        Math.floor(Number(character.level ?? character.characterLevel) || 1)));
+      applyTestLevel(copy, characterLevel, options);
       const hp = Number(character.maxHp) || Number(character.hp) || 65;
       return {
         ...copy,
         status: "active",
-        level: chosenLevel,
-        characterLevel: chosenLevel,
+        level: characterLevel,
+        characterLevel,
         hp,
         maxHp: hp,
         position: undefined,
@@ -52,5 +126,5 @@
     });
   }
 
-  return Object.freeze({ getStoryCharacterRoster, createRaidSnapshots });
+  return Object.freeze({ getStoryCharacterRoster, applyTestLevel, createRaidSnapshots, syncActiveCombatProgression });
 });

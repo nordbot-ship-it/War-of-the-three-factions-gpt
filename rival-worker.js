@@ -74,9 +74,10 @@ async function loadDependencies(){
    'character-names.js?v=gendered-name-pools-20261228-1','class-catalogue.js?v=raid-leadership-2',
    'data/monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
-   'engine.js?v=country-origin-demon-lord-names-20261228-1',
-   'demon-lord-simulation.js?v=country-origin-demon-lord-names-20261228-1',
-   'rival-runner.js?v=timing-20261229-3');
+   'breeding-system.js?v=creature-breeding-20261230-1',
+   'engine.js?v=creature-breeding-20261230-1',
+   'demon-lord-simulation.js?v=creature-breeding-20261230-1',
+   'rival-runner.js?v=creature-breeding-20261230-1');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
