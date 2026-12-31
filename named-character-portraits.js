@@ -6,13 +6,11 @@
   "use strict";
 
   const PORTRAIT_DIRECTORY="assets/creatures/named_characters/";
-  const CACHE_VERSION="named-character-portraits-20261230-2";
+  const CACHE_VERSION="named-character-portraits-20261230-3";
   const LEVEL_50=50;
 
   // Keys are the engine's stable storyCharacterKey values, never display names.
-  // Long Haochen's post-50 value intentionally points to his pre-50 art until
-  // the later portrait is supplied; update only this property when ready.
-  const PORTRAITS=Object.freeze({
+    const PORTRAITS=Object.freeze({
     vlad_soara:Object.freeze({file:"vlad_soara.png"}),
     holo_william:Object.freeze({file:"holo_william.png"}),
     cellinia_texas:Object.freeze({file:"cellinia_texas.png"}),
@@ -25,7 +23,7 @@
     long_haochen:Object.freeze({
       switchLevel:LEVEL_50,
       pre50:"long_haochan_pre50.png",
-      post50:"long_haochan_pre50.png"
+      post50:"long_haochan_post50.png"
     })
   });
 
