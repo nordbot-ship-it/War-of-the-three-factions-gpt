@@ -3184,6 +3184,114 @@
     if (typeof options.onResolved === "function") options.onResolved(clone(offer));
     return {accepted:false,offer:clone(offer),execution};
   }
+  function equipmentLootItem(item){
+    if(!item||typeof item!=="object")return false;
+    const kind=String(item.kind||"").toLowerCase();
+    return ["weapon","staff","armor","armor-set"].includes(kind);
+  }
+  function equipmentInstance(item){
+    const copy=clone(item);
+    if(!copy.instanceId)copy.instanceId="world-loot-"+hash(JSON.stringify(copy)).toString(36)+"-"+Math.floor(Math.random()*1e8).toString(36);
+    copy.count=1;
+    return copy;
+  }
+  function appendEquipmentOnce(party,item){
+    party.equipmentInventory=list(party.equipmentInventory);
+    const instance=equipmentInstance(item),id=String(instance.instanceId);
+    if(party.equipmentInventory.some(existing=>String(existing?.instanceId||"")===id))return false;
+    party.equipmentInventory.push(instance);return true;
+  }
+  function conditionWorldLoot(item,world,key,day){
+    if(item.conditionRollApplied===true||item.condition)return item.conditionBand!=="broken"&&number(item.durability,1)>0?item:null;
+    const chance=roll(world,"gear-condition|"+key,day);
+    item.conditionRollApplied=true;item.conditionRoll=chance;
+    const max=Math.max(1,number(item.maxDurability,number(item.durability,1000)));
+    item.maxDurability=max;
+    if(chance<.40){item.condition="Broken";item.conditionBand="broken";item.durability=0;return null;}
+    const min=chance<.70?10:chance<.95?31:61,maxPct=chance<.70?30:chance<.95?60:85;
+    const pct=min+(maxPct-min)*roll(world,"gear-condition-percent|"+key,day);
+    item.condition=chance<.70?"Heavily damaged":chance<.95?"Damaged":"Worn";
+    item.conditionBand=item.condition.toLowerCase().replace(/[^a-z]+/g,"_");
+    item.durability=Math.max(1,Math.min(max,Math.round(max*pct/100)));
+    return item;
+  }
+  function settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day){
+    if(!party||operation.equipmentSettlement?.settled)return operation.equipmentSettlement||{settled:false};
+    const report=object(outcome.battleReport||operation.battleReport||{});
+    const winningRoster=outcome.success?list(outcome.attackerRoster):list(outcome.defenderRoster);
+    const losingRoster=outcome.success?list(outcome.defenderRoster):list(outcome.attackerRoster);
+    const losingSideWon=outcome.success===false;
+    const winningIds=new Set(winningRoster.map(member=>String(member?.id||"")));
+    const ids=new Set(),transferred=[],destroyed=[];
+    const transfer=(item,key)=>{
+      if(!equipmentLootItem(item))return false;
+      const copy=equipmentInstance(item),id=String(copy.instanceId);
+      if(ids.has(id))return false;
+      const condition=conditionWorldLoot(copy,world,String(operation.id)+"|"+key,day);
+      if(!condition){ids.add(id);destroyed.push(id);return false;}
+      ids.add(id);
+      if(appendEquipmentOnce(party,copy)){transferred.push(id);return true;}
+      return false;
+    };
+    // Only actual losing-side deaths yield casualty salvage. A draw has no winner
+    // and therefore cannot reach this success/failure-only settlement path.
+    for(const member of losingRoster){
+      if(!["dead","defeated"].includes(String(member?.status||"").toLowerCase())||number(member?.hp,0)>0)continue;
+      for(const item of Object.values(object(member?.equipment))){
+        if(equipmentLootItem(item))transfer(item,"casualty|"+String(member.id)+"|"+String(item.instanceId||item.id||item.name));
+      }
+    }
+    const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||operation.targetSiteSnapshot?.ownerDemonLordId||"");
+    const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
+    const lordDeath=outcome.demonLordKilled===true||report.defenderLordKilled===true||
+      report.attackerLordKilled===true||losingRoster.some(member=>(member?.isDemonLord===true||String(member?.id||"")===ownerId)&&
+        ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
+    const dungeonWiped=outcome.dungeonWiped===true||report.dungeonWiped===true||
+      (outcome.success===true&&String(operation.mission||"")==="dungeon_clear");
+    if(owner&&(lordDeath||dungeonWiped)){
+      for(const item of Object.values(object(owner.equipment))){
+        if(equipmentLootItem(item))transfer(item,"owner-equipped|"+String(item.instanceId||item.id||item.name));
+      }
+      const resources=owner.resources||(owner.resources={});
+      const stock=list(resources.inventoryItems);
+      const kept=[];
+      for(const entry of stock){
+        if(!equipmentLootItem(entry)){kept.push(entry);continue;}
+        const count=Math.max(1,Math.floor(number(entry.count,1)));
+        if(entry.instanceId){
+          transfer(entry,"owner-stock|"+entry.instanceId);
+          for(let n=1;n<count;n++){
+            const extra={...clone(entry),instanceId:"world-loot-"+hash(operation.id+"|"+entry.instanceId+"|"+n).toString(36)};
+            delete extra.condition;delete extra.conditionBand;delete extra.conditionRoll;delete extra.conditionRollApplied;
+            transfer(extra,"owner-stock|"+entry.instanceId+"|"+n);
+          }
+        }else{
+          for(let n=0;n<count;n++){
+            const extra={...clone(entry),instanceId:"world-loot-"+hash(operation.id+"|"+(entry.catalogId||entry.key||entry.id)+"|"+n).toString(36)};
+            transfer(extra,"owner-stock|"+(entry.catalogId||entry.key||entry.id)+"|"+n);
+          }
+        }
+      }
+      resources.inventoryItems=kept;
+    }
+    // Dungeon-clear objective bonus: exactly one item, in addition to casualty
+    // salvage and any complete Demon Lord gear inheritance.
+    let objectiveBonus=0;
+    if(outcome.success===true&&String(operation.mission||"")==="dungeon_clear"&&owner){
+      const stock=list(owner.resources?.inventoryItems).filter(equipmentLootItem);
+      if(stock.length){
+        const selected=stock[Math.floor(roll(world,"dungeon-clear-bonus|"+operation.id,day)*stock.length)];
+        if(selected){
+          const bonus=equipmentInstance(selected);
+          if(!bonus.instanceId)bonus.instanceId="world-loot-"+hash(operation.id+"|objective-bonus").toString(36);
+          if(!bonus.conditionRollApplied&&!bonus.condition)conditionWorldLoot(bonus,world,"objective-bonus|"+operation.id,day);
+          if(bonus.conditionBand!=="broken"&&number(bonus.durability,1)>0&&appendEquipmentOnce(party,bonus))objectiveBonus=1;
+        }
+      }
+    }
+    operation.equipmentSettlement={settled:true,day,transferred:transferred.length,destroyed:destroyed.length,objectiveBonus};
+    return operation.equipmentSettlement;
+  }
   function resolveOperation(world,engineState,operationIdOrExpeditionId,outcome={}){
     const day=Math.max(1,Math.floor(number(outcome.day,engineState?.meta?.day||1))),state=ensure(world,day),registry=registryOf(engineState);
     const operation=Object.values(state.pendingOperations).find(item=>item.id===String(operationIdOrExpeditionId)||item.expeditionId===String(operationIdOrExpeditionId));
@@ -3587,6 +3695,7 @@
         party.records[field]=Math.max(0,Math.floor(number(party.records[field])))+1;
       }
       if(success){
+        settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day);
         const fame=number(outcome.fame,1.5),renown=number(outcome.renown,1);
         party.fame=clamp(number(party.fame)+fame,0,100);party.renown=clamp(number(party.renown)+renown,0,100);
         adjustReputation(party,"reputation",number(outcome.reputationGain,2));
