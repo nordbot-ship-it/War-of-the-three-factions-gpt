@@ -1,3 +1,45 @@
+## Current task — Correct Known Parties banner sizing and selected-party side-by-side banner (2026-12-30)
+
+**Status:** Approved for implementation on `fix/known-party-banner-sizing-layout-20261230`; not yet implemented or merged.
+**Baseline:** latest `main` at `30056959905e71470a2436f4abbbe902b427d290`.
+**Authorization:** The user explicitly approved the exact corrective scope and asked to implement it to `main`.
+
+### Confirmed requirements
+
+1. Known Parties list cards keep the party name and compact dossier intelligence metadata above each party banner.
+2. List banners remain full card width and clickable, but use a short horizontal strip rather than a tall image: approximately 88px high on desktop and 68px on mobile. The image fills the horizontal width without increasing card height; preserve the image's proportions via a cover crop rather than stretching it vertically.
+3. In the selected-party detail section, keep the “Selected Adventurer Party” eyebrow, party name, Intel Level / Confidence, and Leader line together as one left-side information block.
+4. Place the party banner to the right of that complete information block, occupying approximately 38–40% of the available party-section width and about 96px high on desktop. The banner aligns with the information block and reaches the section's right inner border with no visible right-side gutter.
+5. Keep party statistics and Known Party Members below the combined information/banner row at full section width.
+6. On narrow mobile layouts, retain the same side-by-side composition where practical, with a proportionally narrower banner and shorter fixed height; prevent the party information from being covered or the page from gaining a giant banner.
+7. Do not change party banner assignment, party records, dossier visibility, party search, roster construction, or click behavior.
+
+### Acceptance criteria
+
+- Rendered Known Parties cards show each party's name and intelligence summary above a horizontal banner no taller than the intended responsive strip height; multiple party cards can fit in a normal screen.
+- The list banner remains the full-width click target and opens the correct party registry.
+- In the opened registry, the entire selected-party identity/intelligence/leader block is to the left of the banner; the banner is right-aligned and flush with the party section's right border.
+- The stats grid and member roster remain below the summary/banner row.
+- CSS regression tests assert fixed responsive banner heights and the correct side-by-side DOM/CSS layout; existing intelligence privacy, party data, and banner persistence tests remain intact.
+- JavaScript syntax, embedded `dev.html` syntax, focused party-roster tests, and the configured full Node suite pass.
+- Refresh the Diplomacy CSS and JS cache keys so clients load the corrected presentation.
+- No gameplay, persistence, save format/schema/version, migration, or party-banner asset changes.
+
+### Planned files
+
+- `diplomacy.css`: constrain list-banner heights; switch to a consistent horizontal cover crop; implement the selected-party flex row with a right-edge banner; add mobile sizing.
+- `diplomacy-ui.js`: wrap selected-party information and banner in a shared row while keeping stats after the row.
+- `tests/diplomacy-party-roster.test.cjs`: assert the list banner sizing, selected-party information/banner sibling layout, flush right-edge treatment, mobile sizing, and stats ordering.
+- `index.html`: bump the Diplomacy CSS and JS cache keys.
+- `IMPLEMENTATION_SPEC.md` / `IMPLEMENTATION_LOG.md`: record approved scope and observed implementation / CI / merge results.
+- `DESIGN_DECISIONS.md`: clarify the lasting presentation rule so it describes a short horizontal list banner and a right-aligned summary-row banner in the detail view.
+
+### Compatibility boundary
+
+Presentation-only. No gameplay engine, intelligence, party identity, banner assignment, persistent record, save format/schema/version, or migration changes.
+
+---
+
 ## Current task — Long Haochen post-level-50 portrait (2026-12-30)
 
 **Status:** Implemented and merged to `main` through PR #77 on 2026-12-31. Merge commit: `b981378248083c5e136cc2e0c884e8e72a562085`. The portrait-specific regression and both syntax checks passed; the one pre-existing Aura Knight full-suite failure is recorded in `IMPLEMENTATION_LOG.md`.
