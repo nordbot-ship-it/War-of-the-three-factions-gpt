@@ -87,6 +87,11 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  actor.cohortId = actor.cohortId||existing.cohortId||null;
  actor.subCohortId = actor.subCohortId||existing.subCohortId||null;
  actor.lastDivineWarDeclarationTurn=Math.max(Number(actor.lastDivineWarDeclarationTurn)||0,Number(existing.lastDivineWarDeclarationTurn)||0);
+ actor.lastWorldBattleDay=Math.max(Number(actor.lastWorldBattleDay)||0,Number(existing.lastWorldBattleDay)||0);
+ actor.deployedWorldDays=[...new Set([
+  ...(Array.isArray(actor.deployedWorldDays)?actor.deployedWorldDays:[]),
+  ...(Array.isArray(existing.deployedWorldDays)?existing.deployedWorldDays:[])
+ ].map(value=>Math.max(0,Math.floor(Number(value)||0))).filter(value=>value>0))].sort((a,b)=>a-b).slice(-45);
  if (Array.isArray(actor.knownDungeonIds))
   actor.knownDungeonIds = [...new Set(actor.knownDungeonIds.map(String))];
  else if (Array.isArray(existing.knownDungeonIds))
@@ -480,6 +485,8 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   vassals:JSON.parse(JSON.stringify(lord.vassals||[])),
   armies:{stacks:JSON.parse(JSON.stringify(lord.armies?.stacks||[]))},
   hp:Math.max(0,Number(lord.hp)||0),maxHp:Math.max(1,Number(lord.maxHp)||Number(lord.hp)||1),
+  lastWorldBattleDay:Math.max(0,Math.floor(Number(lord.lastWorldBattleDay)||0)),
+  deployedWorldDays:Array.isArray(lord.deployedWorldDays)?[...new Set(lord.deployedWorldDays.map(value=>Math.max(0,Math.floor(Number(value)||0))).filter(value=>value>0))].sort((a,b)=>a-b).slice(-45):[],
   status: surrendered ? "vassalized" : isDead ? "dead" : isEligible ? "active" : "inactive",
   nextDecisionDay: Math.max(1,Math.floor(Number(worldRaidState.nextDecisionDay??lord.worldRaidNextDecisionDay)||
    (safeDay + 1 + worldRaidDecisionOffset(id)))),
