@@ -236,3 +236,19 @@ test("Wipe Player Intel removes acquired player records but preserves ORDER inte
   assert.equal(state.world.intelligence.market.deliveryLedger["player|old-copy"], undefined);
   assert.equal(state.world.intelligence.market.deliveryLedger["country:debug-country-one|copy"], "2");
 });
+
+
+test("Units screen exposes player-only unit training and wires start/stop actions", () => {
+  assert.match(devSource, /function unitTrainingPanel\(/);
+  assert.match(devSource, /data-unit-training-start/);
+  assert.match(devSource, /data-unit-training-stop/);
+  assert.match(devSource, /E\.assignUnitTraining\(state/);
+  assert.match(devSource, /E\.stopUnitTraining\(state/);
+  assert.match(devSource, /getPlayerUnitTrainingPairs\(state\)/);
+  assert.match(devSource, /getPlayerUnitTrainingMemberIds\(state\)/);
+  assert.match(devSource, /2 XP per member\/day/);
+  assert.match(devSource, /5% max HP strain per member\/day/);
+  assert.match(devSource, /15 AP per pair\/day/);
+  assert.match(worldSource, /getPlayerUnitTrainingMemberIds\?\.\(source\)/);
+  assert.match(worldSource, /deployedMemberIds:\[\.\.\.new Set\(getPlayerDeployedExpeditions\(\)/);
+});
