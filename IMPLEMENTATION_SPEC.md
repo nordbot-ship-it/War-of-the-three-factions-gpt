@@ -1,3 +1,39 @@
+## Current task — Long Haochen post-level-50 portrait (2026-12-30)
+
+**Status:** Refreshed onto current `main` after PRs #73 and #76 merged; integrated validation is pending.
+**Baseline:** `main` at `9cdeba2ca6bf3382eccee0efd565636583ae42ad`.
+**Authorization:** The user explicitly requested that outstanding implementation work be consolidated and merged to `main` in the current conversation. The scope remains limited to portrait selection, cache keys, documentation, and tests.
+
+### User requirements
+
+- Add the supplied Long Haochen post-level-50 portrait to the game's existing level-dependent portrait selection.
+- Use the existing stable `storyCharacterKey: "long_haochen"` identity and the existing level-50 switch. Levels below 50 must continue using `long_haochan_pre50.png`; level 50 and above must use `long_haochan_post50.png`.
+- Preserve the central portrait resolver so combat and Adventuring Parties continue to use the same image selection.
+- Bump portrait asset cache versions where the resolver is loaded so clients do not keep a stale image/script.
+
+### Acceptance criteria
+
+- Long Haochen at levels 1 and 49 resolves to `long_haochan_pre50.png`.
+- Long Haochen at levels 50, 51 and 100 resolves to `long_haochan_post50.png`.
+- Both referenced image files exist in `assets/creatures/named_characters/`.
+- Tang San's existing level-50 behavior and all other named portraits remain unchanged.
+- Regression tests verify portrait resolution and updated script cache references.
+- No changes to character progression, combat, save data, save formats, or migrations.
+
+### Planned files
+
+- `named-character-portraits.js`
+- `dev.html`
+- `index.html`
+- `tests/named-character-portraits.test.cjs`
+- This specification and `IMPLEMENTATION_LOG.md`.
+
+### Compatibility boundary
+
+This is a presentation-only asset-selection correction. Both portrait assets already exist on the baseline branch. No persisted fields, save schema/version, serialization, migration, IndexedDB, or cloud-save changes are permitted.
+
+---
+
 ## Current task — Remove redundant class-name prefixes from Adventurer skills (2026-12-31)
 
 **Status:** Implemented, validated, and merged to `main` through PR #76 on 2026-12-31. Merge commit: `2934c22c020678337b2cdbe78561ffc0160b055d`.

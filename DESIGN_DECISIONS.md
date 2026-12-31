@@ -320,7 +320,7 @@ This gate applies to every implementation task, including follow-up work in a lo
 - Portrait assignment is keyed exclusively by the existing stable `storyCharacterKey`; never infer identity from a visible name, class, race, country, or generated character attributes. Ordinary generated Adventurers with a matching display name do not receive named-story artwork.
 - The client-side `named-character-portraits.js` registry is the sole source of portrait filenames and level-based selection. It does not add persisted character fields or modify the authoritative roster.
 - Tang San uses the pre-50 portrait below level 50 and the post-50 portrait from level 50 onward.
-- Long Haochen uses his pre-50 portrait at all levels until a post-50 portrait is provided. His `post50` filename remains a separate registry setting so the later asset can be switched in without changing rendering logic.
+- Long Haochen uses `long_haochan_pre50.png` below level 50 and `long_haochan_post50.png` from level 50 onward, using the same level-50 threshold as Tang San. Selection uses the existing stable `long_haochen` story-character identity and does not alter progression or persistence.
 - Characters without supplied portraits continue to use the existing UI glyphs/placeholders. Portrait selection has no effect on combat, progression, save data, or party membership.
 
 ## Demon Lord surrender — permanent rules
