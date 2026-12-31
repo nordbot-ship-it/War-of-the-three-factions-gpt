@@ -1,0 +1,787 @@
+# Dungeon Master System — Full Implementation Guide
+
+**Purpose:** Authoritative feature specification for implementing the Dungeon Master as the persistent AI director and evil god of War of the Three Factions.
+
+**Requirements authority:** Rules described as user requirements below were explicitly established in the December 31, 2026 design conversation. Engineering details describe the required implementation boundary. Numeric balance values not supplied by the user must remain centralized, configurable, and documented as implementation defaults rather than represented as user-approved balance decisions.
+
+**Current implementation status:** The repository already has a Dungeon Master battle-dialogue endpoint at **api/dungeon-master.js**. That endpoint handles tactical dialogue and validated dialogue-driven proposals. It is not the world-event director described here. The world director, event lifecycle, favor/memory system, and filtered world-battle intervention flow are new work.
+
+**Scope:** Implement the complete system described here. This guide does not authorize unrelated gameplay changes, a new general wild-monster ecosystem, changes to victory conditions, or destructive save migrations.
+
+---
+
+## 1. Product vision and identity
+
+The Dungeon Master represents the world's evil god. It is not a neutral referee, a faction commander, or a helper that automatically sides with Chaos. It is a bored, cruel, manipulative intelligence that uses every faction and important character as entertainment.
+
+### 1.1 What the world believes
+
+- **ORDER and Neutral humans:** Public religion and folklore describe the god as a benevolent, saving angel or divine protector. Humans believe it is good.
+- **Demon Lords:** They know the truth: the god is evil and deliberately pretends to be good to humanity while trying to bring about the deaths of at least half of humanity.
+- **The player:** The player is a Demon Lord and knows the god's true nature.
+- **The god's actual attitude:** It does not intrinsically prefer Order, Neutral, Chaos, Demon Lords, adventurers, or the player. All are toys. It may repeatedly help a named human story character, then favor a rival Demon Lord, then torment the player, depending on favor, personality, goals, and amusement.
+
+The hidden desire to kill at least half of humanity is part of the god's lore and long-term agenda. It does not make the god a simple Chaos faction AI. The god may help human characters, give them quests, and make them powerful when that is entertaining or consistent with its favor and personality. Do not silently alter existing faction victory rules to implement this lore.
+
+### 1.2 Core design principle
+
+The AI is the god's creative director; the game engine remains the authority over game state.
+
+The model may observe approved snapshots and propose structured actions. It must never execute arbitrary JavaScript, invent arbitrary game-state fields, directly write saves, bypass validation, or mutate the simulation by returning prose. Every proposal passes a deterministic engine validator and then uses existing game systems.
+
+The god may be unfair, deceptive, sadistic, and unpredictable. It must not be mechanically unconstrained: every intervention needs a valid target, a defined duration or lifecycle, a legal effect, and an auditable result.
+
+---
+
+## 2. Existing repository systems to preserve and reuse
+
+This guide was prepared against the latest inspected main commit **fd7f630cd47cb7d72e6139444012fe6c60f6d25b**.
+
+Relevant verified systems include:
+
+- **api/dungeon-master.js** and **api/README.md**: existing server-side tactical dialogue endpoint. It uses server-only provider credentials and returns validated dialogue proposals. Preserve its current behavior and client contract.
+- **engine.js**: authoritative world state, country/adventurer registries, event logging, population/economy functions, and **GameEngine.resolveWorldRaidBattle**.
+- **world-expeditions.js**: existing 20,000-territory graph, route calculation, event-driven expedition travel, scheduled arrivals, and encounter dispatch.
+- **world-raid-scheduler.js**: daily country/party decision scheduling and autonomous world raids. It does not create wild monster encounters.
+- **war-management.js**: existing territory, war, settlement and ownership rules.
+- **named-story-character-roster.js**: canonical story-character lookup. Use stable story-character identity validation rather than matching names.
+- **demon-lord-simulation.js** and **lord-records.js**: persistent rival Demon Lord simulation/record ownership. Reuse the unified rival-Demon-Lord data; do not create a second rival registry.
+- **items.js**: existing item definitions and item/equipment operations. Use existing item and inventory systems for treasure and rewards.
+- **SYSTEMS.md**: current world travel, raid, population, income, combat and persistence behavior.
+- Relevant tests include **tests/world-autoresolve.test.cjs**, **tests/world-expeditions.test.cjs**, **tests/world-raid-scheduler.test.cjs**, **tests/world-battle-intelligence.test.cjs**, **tests/story-character-roster.test.cjs**, and existing API/engine tests.
+
+These are inspection targets, not permission to assume every helper has the required behavior. The implementing agent must read the latest main source and tests, identify actual entry points, and integrate with the current implementation rather than replacing it with an older design.
+
+### 2.1 Important existing constraints
+
+1. World battles currently use the authoritative single-roll **GameEngine.resolveWorldRaidBattle** autoresolver and its existing casualty, XP, Veterancy, roster-writeback and report behavior. Preserve it.
+2. Existing world battle outcomes are **Domination, Decisive, Pyrrhic Victory, Draw, Defeat, Crushing Defeat, and Wipe**. Divine intervention must work with these outcomes rather than creating a parallel resolver.
+3. The existing world expedition graph has 20,000 territories and route costs. Use it for divine raiding parties and territory hazards.
+4. Existing world systems explicitly do not generate free-roaming wild monster encounters. Keep that rule.
+5. The current country income routine runs on a 30-game-day interval and derives income from each country's current population. It also contains existing denomination handling and a guild allocation. Economic events must modify that pipeline without replacing its base formula or allocation.
+6. Named story characters are identified by the existing storyCharacters registry and matching storyCharacterKey. The canonical roster currently includes Vlad Soara, Holo William, Sung Jin-Woo, Cellinia Texas, Long Haochen, Tang San, Ryomen Sukuna and Lappland Saluzzo. Do not identify a character by display name alone, create duplicates, or respawn a dead story character.
+7. The existing country.reservePopulation / Adventurer reserve counters participate in persistent Adventurer materialization. Do not assume this is automatically the same data as a territory's civilian reserve population. Trace the authoritative population model before applying disaster deaths. Update every derived/aggregate population counter consistently.
+8. Existing country and Demon Lord intelligence stores are authoritative. Do not create duplicate guild, party, or country dossiers for Dungeon Master discoveries.
+
+---
+
+## 3. Two distinct AI observation schedules
+
+The god uses two separate observation channels. Do not merge them into one continuously running AI call.
+
+### 3.1 World and story director — every 30 in-game days
+
+**User requirement:** Event-based activity is reviewed only once every 30 game days.
+
+At each 30-day boundary, send the AI one compact, authoritative world snapshot. The model uses it to:
+
+- Review the status and progress of every active world event and story arc.
+- Create new events, quests, bargains, objectives, blessings, curses, agents or story arcs.
+- Modify, extend, redirect, complete or terminate existing events and story arcs.
+- Update favor toward eligible characters and parties.
+- Select or release characters/parties to be tracked for story/event battles.
+- Decide which events should become discoverable through intelligence and which effects should be immediately felt by their targets.
+- Decide whether long-running objectives remain interesting or should be changed.
+
+The AI must not receive the entire world state every turn or every day. It receives the scheduled snapshot only.
+
+The engine may process deterministic effects and expiry of approved events between AI reviews. For example, a 12-day curse must expire on its specified turn without waiting for the next 30-day model call. That is ordinary game simulation, not another AI review.
+
+**Cadence and idempotency:**
+
+- Anchor the cadence to the in-game day counter, not real-world time.
+- Evaluate on 30-day boundaries (Day 30, 60, 90, and so on, unless the current game clock establishes another canonical day origin).
+- Persist the last successfully evaluated game day.
+- Save/load, refresh, duplicate day-boundary callbacks, or retries must not submit the same world review twice or apply the same proposals twice.
+- A failed provider call must not advance the successful-review marker. Use the scripted fallback in Section 11, or a bounded deterministic retry policy that cannot double-apply actions.
+- Do not run a separate AI call for each event, quest step, character conversation or ordinary daily scheduler tick.
+
+### 3.2 Filtered world-autobattle director — only selected battles
+
+**User requirement:** The AI receives world-autobattle information only for battles involving at least one of:
+
+1. The player Demon Lord.
+2. A canonical registered named story character.
+3. A character or party explicitly marked by the Dungeon Master as a story/event-chain participant.
+
+Examples include a rival Demon Lord selected as a temporary divine agent, an Adventurer party given a divine mission, a character involved in a long-running obsession/rivalry arc, or a party taking part in an active god-authored quest.
+
+All other world battles resolve normally without a Dungeon Master AI request.
+
+**Battle watchlist rules:**
+
+- Use stable character/party IDs. For canonical story characters, use the verified storyCharacterKey and canonical roster lookup.
+- When the god marks a character or party for a story/event chain, record the chain/event ID, reason, start day/turn, and explicit end day/turn or release condition.
+- A temporary divine agent is watched only for the duration of the assignment and any explicitly attached story chain. It is not watched forever.
+- If any combatant in a world battle is currently eligible, that battle is eligible for review.
+- Expired/released actors immediately stop generating AI battle requests unless another active chain independently marks them.
+- Do not send ordinary battles to the AI simply because one side belongs to Order, Neutral or Chaos.
+- Keep tactical dialogue requests in the existing endpoint separate from world-autobattle intervention requests.
+
+**Intervention timing:** Integrate the AI decision at the safe point in the existing world-autoresolve pipeline where the engine has a complete battle snapshot and a baseline result, but before final outcome-dependent casualty settlement and persistent writeback. Choose the exact hook only after reading the current resolver. If the resolver cannot safely pause there, refactor only the smallest part necessary while preserving the single-roll resolver and deterministic testability.
+
+The AI receives the relevant battle snapshot and engine baseline outcome. It may decline to intervene or propose a legal outcome intervention. The engine validates the proposal and settles casualties, injuries, XP, reports and roster state consistently with the accepted outcome. Never change the displayed outcome without reconciling actual casualties and the battle report.
+
+---
+
+## 4. Favor system and personality
+
+### 4.1 Favor is individual, persistent and faction-neutral
+
+**User requirement:** The god tracks favor toward the player, named story characters, and any character or party it explicitly marks as a story/event-chain participant.
+
+Favor is not faction reputation. Do not give Order, Neutral, Chaos, Demon Lords or the player a built-in alignment bonus or penalty. The god can favor a human hero just as much as a Demon Lord.
+
+Track favor against stable target identity. Support individual-character targets and party targets where the god favors a whole party. A character's favor remains attached to that character if they change party, country or location. Party favor remains attached to the stable party identity.
+
+Favor must persist and be included in the next 30-day review. It must not be silently recalculated from faction alignment.
+
+### 4.2 How favor affects behavior
+
+Higher favor should make the god more likely to:
+
+- Select that character/party for attention.
+- Offer quests, bargains, secret opportunities and rare rewards.
+- Grant temporary blessings, empowerment or rescue/intervention.
+- Choose to make the target's storyline more important or give them a dramatic role.
+- Revisit their progress and continue a story arc involving them.
+
+Favor is a tendency, not a guarantee of victory or permanent protection. The god may still give a high-favor target a cruel, dangerous or deceptive quest if that is consistent with its personality and objectives. It may help a low-favor target when a sufficiently amusing or strategically interesting event warrants it.
+
+The AI should normally help or reward higher-favor targets more often than lower-favor targets. It must not interpret “evil god” as “always hurt humans” or “always help Demon Lords.”
+
+### 4.3 Favor changes
+
+The god may adjust favor based on events it observes: completing/refusing a divine quest, courage, betrayal, sacrifice, cleverness, cruelty, surprising or entertaining the god, defying it, or participating in an event that advances one of its goals.
+
+The model may propose a favor adjustment with a reason. The engine validates the target, clamps the value to the configured range, records the reason and source event, and prevents duplicate application. Keep the favor scale and balance weights in one configuration source. A neutral shared starting value is required; do not initialize all Demon Lords above humans or vice versa.
+
+### 4.4 Personality dimensions
+
+Personality must affect actual action selection, not merely dialogue. Support configurable weighted traits that can coexist:
+
+- **Sadistic:** prefers suffering, cruel tests, deceptive quests and disproportionate punishments.
+- **Manipulative:** prefers misinformation, bargains, betrayal, rivalries, obsession arcs and indirect consequences.
+- **Chaotic:** prefers unexpected events and abrupt reversals.
+- **Strategic:** pursues long-running faction conflicts and carefully prepared interventions.
+- **Greedy:** creates treasure opportunities, economic disruption and contests over rare items.
+- **Favoritist:** prioritizes high-favor individuals and parties more strongly.
+- **Vengeful:** remembers insults, refusals and perceived betrayal, then arranges delayed consequences.
+- **Amused / theatrical:** creates entertaining, ironic or spectacular situations without necessarily favoring a faction.
+- **Indifferent:** intervenes rarely, but may create an enormous event when sufficiently bored.
+
+Personality weights influence event category, target selection, severity, deception, quest rewards, intervention frequency, favor adjustments and objective selection. They never override engine validation or the faction-neutral favor rule.
+
+---
+
+## 5. World event director
+
+The AI can create, modify, extend, redirect, end, resolve or cancel world events. Events are broad physical, economic, supernatural or political changes that the player can experience directly or discover through existing intelligence systems.
+
+Every event needs a stable ID, category, title/summary, hidden truth, public/rumored description where relevant, target IDs, start day/turn, expiry or completion condition, severity, effects, discovery rules, provenance and an idempotency key.
+
+### 5.1 Natural disasters
+
+Supported examples:
+
+- Earthquakes
+- Volcanic eruptions
+- Floods
+- Severe storms
+- Wildfires
+- Blizzards
+
+**User requirement:** When a natural disaster affects an ORDER city tile, it must permanently kill some of that city's/country's reserve population.
+
+Implementation requirements:
+
+- Target real existing city tiles and resolve their current country/owner through authoritative territory and country data.
+- Calculate population loss in the engine from a validated severity profile. The AI may select event, location and severity; it must not send arbitrary population totals or bypass caps.
+- Population loss is permanent. No automatic recovery, replacement, respawn or later population event may restore the dead population.
+- Reconcile the authoritative affected-country population and all relevant reserve/aggregate counters. Preserve active named Adventurer and party identity unless a separately specified effect explicitly targets them.
+- The loss must affect future population-derived monthly income through the existing country-income calculation.
+- Do not invent a new country, territory or city to host the disaster.
+- Disaster effects on non-ORDER territory may be authored, but the mandatory population-loss rule established here is specifically for ORDER city tiles. Do not silently apply the ORDER rule to a different population model.
+
+The precise death range by severity is a centralized balance constant, not a value freely chosen by the language model.
+
+### 5.2 Economic disruptions and prosperity
+
+Supported examples:
+
+- Trade route collapse or temporary closure
+- Resource shortage
+- Merchant caravan arrival
+- Sudden prosperity / trade boom
+- Temporary market disruption
+- Valuable shipment lost or recovered
+
+**User requirement:** These events must decrease or increase ORDER countries' monthly income generated from their population.
+
+Implementation requirements:
+
+- Attach an economic modifier to affected country/countries with defined start/end days.
+- Apply the modifier inside the existing 30-day population-derived country income payout. Do not create a second income system, directly mint monthly income every turn, or permanently alter the base income formula.
+- Preserve existing currency denomination handling, country/guild treasury separation and guild share.
+- A modifier must not compound on each monthly payout. The same active event contributes its defined modifier once to the payout calculation.
+- A caravan may produce a one-time treasury or item reward if the event says so; recurring prosperity must use the monthly payout hook.
+- Events may target any valid country and must not encode a faction-wide preference. The directly requested ORDER monthly-income effect must be fully covered.
+- Ending/expiring an event removes only that event's modifier; it must not erase another active event's modifier.
+
+### 5.3 Treasure discoveries
+
+Treasure discoveries may benefit **both sides**. They are not reserved for Chaos/Demon Lords or Order. Neutral targets may also receive discoveries where appropriate.
+
+Examples include buried gold, a hidden treasury, lost equipment, rare materials, a unique item/artifact, a hidden dungeon vault, or a merchant caravan carrying a valuable item.
+
+Rewards must be granted through existing treasury, inventory, equipment and item-catalogue systems. The god may create a one-off quest reward normally associated with high-level Alchemy, but the item/effect must still be a valid engine-recognized item or a specifically validated one-off reward schema. The model cannot invent arbitrary item IDs or unsupported item effects.
+
+Each discovery is claimable at most once. A hidden discovery can first appear as an uncertain intelligence lead and become a confirmed reward after the party reaches the actual location. Use existing intelligence ownership and sharing rules.
+
+### 5.4 Supernatural phenomena — concrete gameplay effects
+
+There are no ordinary wild monsters on the world map. Monsters belong to Demon Lord rivals and their dungeons. Supernatural phenomena must therefore change the territory, characters, dungeons, information or existing owned forces; they must not create roaming monster activity.
+
+Use these event concepts:
+
+1. **Mana Surge:** A temporary magical-energy field centered on a real territory or dungeon. While active, eligible characters in that area receive a configured temporary Mana/Magic benefit through existing stat, resource or status-effect hooks. It may make magic more powerful or more sustainable, but it does not spawn creatures.
+2. **Cursed Land:** A territory becomes spiritually hostile. Its explicit mechanical meaning is a temporary route hazard: world-route traversal cost increases, or the tile becomes impassable if the event specifically marks it inaccessible. A party that enters or remains in the area may also receive a specified non-removable divine curse if the event includes that effect. It does not create a random monster battle.
+3. **Demonic Corruption:** A visible supernatural contamination state on a real territory. It may temporarily reduce that territory's existing economic yield, increase its travel hazard, or apply a defined curse to people entering it. Each event must select its actual effects; “corruption” alone is not an unexplained hidden stat. It does not convert ownership or create monsters unless a separate validated territorial action explicitly does so.
+4. **Magical Anomaly:** A localized temporary distortion of existing magic. Examples include a configured temporary bonus/penalty to Magic effectiveness, Mana regeneration or Mana costs for combatants operating in the affected area. Implement only through existing effect hooks or the new bounded divine-effect layer. Do not introduce a new currency, attribute or combat resource.
+5. **Dungeon/territory supernatural activity:** Instead of “increased wild monster activity,” the god may temporarily heighten the alertness or effectiveness of an existing Demon Lord dungeon's owner-controlled defenders, increase Adventurer interest in a registered dungeon, or cause a specific dungeon to become unusually active. Only the dungeon's already-owned monster roster may be used.
+
+The AI must choose an actual effect profile and duration. The engine must not interpret a vague supernatural label as permission to invent arbitrary mechanics.
+
+### 5.5 Population events and migration
+
+Supported examples: refugee movements, plagues, voluntary/forced migration, a settlement being abandoned, population relocation following disaster, and a country losing population through permanent deaths.
+
+**User requirements:**
+
+- ORDER population has a fixed maximum established at the beginning of the game.
+- ORDER can lose population, but it can never gain population. Its initial maximum/population cap must never be raised by the god or migration.
+- A migration from country A to country B removes the same number of people from A that it adds to B. Migration is a transfer, not population creation.
+- Migration into an ORDER country is prohibited, even if people leave another country. No event, reward, prosperity effect or immigration action may increase ORDER population.
+- Migration out of ORDER permanently reduces ORDER population and can reduce future monthly income.
+- Non-ORDER countries may gain population by receiving migrants from another country, provided the source country loses the same number and has enough available population.
+- Deaths from plague, disaster or other events are not migration and are permanently lost; do not add those people to another country's population.
+- No event may respawn a person or restore population lost through death.
+
+Implementation details:
+
+- Use existing authoritative country population records and initial population data. If the source of the ORDER starting cap is not directly represented in the current save, derive it from the authoritative initialization record and persist only the additive baseline required to enforce the cap.
+- Validate source/destination IDs and available population in the engine. The AI proposes a migration; the engine performs the paired decrement/increment atomically.
+- Do not confuse civilian reserve population with country.reservePopulation used for materialized/unmaterialized Adventurers. Trace and reconcile the actual data model before writing population deaths or migration.
+- The sum of source and destination population is conserved for migration. Total living population decreases only for actual deaths.
+
+### 5.6 Territorial conditions and what “dangerous” means
+
+A territory may become corrupted, blessed, cursed, dangerous or temporarily inaccessible.
+
+**Dangerous has a concrete meaning:** the tile is a route hazard in the existing world-expedition graph. While active, it increases route traversal cost and can delay expeditions. At the severe end, an event may mark the territory temporarily impassable so the existing routefinder avoids it or reports no passable route.
+
+- A dangerous tile does not imply monsters, an ambush, a battle or a random casualty roll.
+- If the god wants an actual raid or battle, it must create/dispatch a divine raiding party or use another explicit existing combatant.
+- Additional local consequences (curse, disaster exposure, economic reduction, etc.) must be named as separate validated effects in the event.
+- Temporary inaccessibility must expire or be explicitly ended, and route recalculation must respect existing expedition rules.
+- The state is visible to characters only when seen/discovered under existing information rules; the player must not receive omniscient information merely because the AI knows the event.
+
+Blessed/corrupted/cursed territory effects should use the same event lifecycle and route integration. Do not create a parallel map, ownership layer or movement system.
+
+### 5.7 Dungeon phenomena
+
+Supported examples: mutating an existing dungeon's environment or room arrangement; creating a hidden floor/area; creating a new entrance to an existing dungeon; concealing an existing entrance/floor from ordinary intelligence; adding/removing/changing existing rooms, traps, hazards, lighting or environmental conditions; and opening a temporary vault or treasure chamber.
+
+**Monster ownership rule:** Monsters remain owned by their Demon Lord and belong to that Lord's dungeon/forces. There are no monster migrations between Demon Lords and no free-roaming monster migrations on the world map. Do not move monster stacks from one owner's dungeon to another.
+
+A dungeon mutation may change terrain, layout, traps, conditions, access, secrets or treasure. Preserve dungeon ownership and use existing dungeon tile/room types and room-generation rules. If a proposed mutation requires an unsupported room type or new gameplay mechanic, add the smallest explicit engine-supported feature needed and test it; do not let the AI invent it at runtime.
+
+A quest may deliberately send an Adventurer party to a high-rank dungeon under false pretenses. The dungeon's actual owner-controlled defenders and existing dungeon rules resolve the danger. The AI must not secretly populate that dungeon with unrelated wild monsters.
+
+---
+
+## 6. Quests, scenarios and long-running story arcs
+
+The god can create specific quests for the player, rival Demon Lords, named story characters, Adventurer parties, countries or other eligible parties.
+
+Quests may be honest, deceptive, dangerous, absurd, generous, manipulative or multi-stage.
+
+### 6.1 Quest capability
+
+A quest may include:
+
+- A visible task and a hidden actual purpose.
+- One or more objectives, targets, locations and deadlines.
+- A messenger, divine sign, rumor, false intelligence report or secret offer as its delivery method.
+- A reward, curse, bargain, future obligation or no reward.
+- Success, partial success, failure, refusal, abandonment and betrayal outcomes.
+- A chain of follow-up events that changes after the target's actions.
+- A choice where every option has a meaningful consequence.
+
+A quest can promise rare loot that would normally require exceptionally high Alchemy. It can also send a party to “find something” in a dungeon secretly ranked S and likely to kill them. This deception is intentional and allowed by the god's personality. The engine still resolves the actual dungeon using its real rank, owner, monsters and rules.
+
+### 6.2 Rewards and outcomes
+
+- Use existing XP, item, equipment, inventory, currency and progression systems.
+- Rare rewards must be valid, uniquely identified and granted once.
+- The AI may select existing rewards or propose a validated one-off divine reward. It cannot invent arbitrary item effects or directly edit a character's stat/skill records.
+- A failed or fatal quest may still have story, information or follow-up consequences.
+- Do not resurrect dead characters or recreate deleted parties as a quest reward. Follow existing death rules.
+
+### 6.3 Named story-character narratives
+
+The god can create bespoke storylines involving registered named story characters. Examples include causing one character to develop an obsession with another; creating rivalry, admiration, envy, jealousy, loyalty, distrust, fear or revenge; arranging repeated encounters; giving a character a private divine mission; making one believe another betrayed them; creating rescue/betrayal/sacrifice/competition/alliance arcs; or rewarding/punishing participants based on their actions.
+
+Use stable story-character keys and canonical IDs from the existing roster. Do not use display names as identity keys. The AI may create narrative state and propose changes to existing relationship/party systems where supported. Do not create a parallel duplicate relationship graph simply to store every story beat.
+
+Obsession and similar story states need an owner, target, reason, start/end condition, active event/chain ID and history. The state progresses at the 30-day world review, while the engine handles deterministic timers and event completion between reviews. Named characters remain subject to existing death and save rules.
+
+### 6.4 Multi-stage event chains
+
+Events and quests should form persistent chains, not just disconnected random rolls. Every chain needs:
+
+- Stable chain ID and named participants.
+- Current stage and previous completed stages.
+- Active objectives, unresolved branches and deadline.
+- Hidden truth versus currently known information.
+- Rewards, risks and consequences already committed.
+- Next review day and explicit completion/cancellation rules.
+- Character/party watchlist entries needed for filtered battle intervention.
+
+The god may continue, branch, rewrite or terminate a chain at a 30-day review. Existing completed consequences must not be silently undone.
+
+---
+
+## 7. Divine intervention in world battles
+
+### 7.1 Outcome manipulation
+
+For an eligible battle only, the god may decide to intervene after reviewing the engine's baseline result.
+
+Examples: turn Wipe into Crushing Defeat; Crushing Defeat into Defeat; Defeat into Draw; Draw into Pyrrhic Victory; Pyrrhic Victory into Decisive Victory; give a losing army an improbable victory; or leave the result unchanged.
+
+The allowed results remain the existing seven world battle outcomes: **Domination, Decisive, Pyrrhic Victory, Draw, Defeat, Crushing Defeat, Wipe**.
+
+The god may save a favored target, favor an enemy, or cause an ironic outcome. Do not apply an automatic faction modifier.
+
+### 7.2 Engine settlement
+
+The model returns an intervention proposal, not a final battle report. The engine must:
+
+- Verify the battle is eligible and has not already received an intervention.
+- Verify the proposed outcome is one of the supported outcomes.
+- Apply only the selected, bounded outcome change.
+- Recalculate/settle casualties, HP, injuries, survivors, XP, Veterancy, reports, deaths and roster writeback consistently with the accepted outcome.
+- Preserve existing rules for story-character protection, battle witness reports and survivor handling.
+- Record baseline outcome, accepted final outcome, intervention reason, event/chain/favor reference, and whether the proposal was rejected.
+- Make resolution idempotent so a retry cannot apply a second intervention to the same battle.
+
+The AI cannot directly edit a casualty list or declare an arbitrary character alive/dead. Those are engine-owned consequences of the accepted final outcome. If the current resolver architecture cannot safely support outcome adjustment at the proposed hook, document and test a minimal resolver refactor rather than adding a second battle system.
+
+---
+
+## 8. Blessings, curses and temporary divine effects
+
+Blessings and curses may target the player, a Demon Lord, a named story character, an Adventurer, a party, a dungeon, a territory or a faction/country where the underlying effect supports it.
+
+**User requirements:**
+
+- Divine effects can help or harm.
+- They can affect players and AI characters/parties.
+- They have a defined duration in game turns.
+- They cannot be removed by normal cleansing, dispelling or ordinary status-removal actions.
+- The duration must still expire automatically.
+- Favor and personality influence who receives them and how often.
+
+Examples include increased/reduced physical damage, Magic effectiveness, Mana regeneration or other existing combat attributes; increased/reduced XP gain; increased/reduced loot discovery; temporary protection from death; increased vulnerability; and temporary improvement/penalty to world-battle performance.
+
+Implementation contract:
+
+- Represent divine effects with explicit source/type (blessing or curse), stable effect ID, target identity, magnitude/profile, start turn, expiry turn and owning event/chain.
+- Use existing status/effect/stat modifier infrastructure where possible. If no compatible hook exists, add one centralized, bounded divine-modifier layer rather than scattering special cases.
+- Normal dispel/cleanse code must not remove a divine effect. The turn-expiry processor must remove it when expiry is reached.
+- Expiry must work through save/load and be idempotent.
+- Define stacking centrally. Repeated suggestions must not stack infinitely just because the AI re-suggests an effect at multiple monthly reviews.
+- World autoresolve currently does not read ordinary tactical status effects. If a divine effect should affect a world battle, include it explicitly in the bounded world-battle modifier calculation or let the god intervene through the eligible battle channel. Do not assume tactical status data already affects world autoresolve.
+- Do not add a new stat or resource to express a blessing or curse.
+
+---
+
+## 9. Divine agents and direct manifestations
+
+The god may act through agents instead of always modifying the world directly.
+
+### 9.1 Temporarily empower an existing character or party
+
+The god may choose the player, a rival Demon Lord, a named story character or an Adventurer party and grant enormous but temporary divine empowerment.
+
+- The effect has an explicit start and end.
+- It may make a character/party dramatically stronger for a limited time.
+- Use validated existing stat/status/combat modifier systems.
+- Record source, target, purpose, duration and reason.
+- Add the empowered actor to the battle watchlist for the assignment duration when the god wants to monitor its battles.
+- When the assignment expires, remove only the divine effect. Do not permanently rewrite base ranks, class data, stat investment, Veterancy, equipment or progression.
+
+### 9.2 Summon a raiding party from nothing
+
+The god may summon a temporary raiding party and order it to attack a specific target.
+
+- The party is created by the god, not recruited from a country's population or a Demon Lord's existing roster.
+- It needs a valid generated roster, stable temporary identity, explicit strength/rank profile, target, origin/destination and expiry/cleanup rule.
+- Dispatch it through the existing world-expedition route and battle systems.
+- It must not consume a country's Adventurer reserve, create permanent country population, join a guild, or be mistaken for a normal persistent Adventurer party.
+- Mark it as a divine agent and story/event participant; its battles are eligible for the filtered battle feed until its assignment ends.
+- It may target a specific Demon Lord, Adventurer party, dungeon, country or territory if valid for the chosen raid type.
+- On completion, record results and clean temporary state without deleting permanent records of real characters it fought.
+
+### 9.3 Divine messengers, merchants, champions and avatars
+
+The god may create temporary agents such as a messenger who delivers a bargain or quest; a mysterious merchant who offers rare items; a champion empowered to hunt a target; a herald who spreads a rumor or false intelligence; or a temporary avatar through which the god makes a visible intervention.
+
+These agents are temporary, have stable event ownership and lifetimes, and use existing character/party/merchant interactions where possible. Do not create an unrelated permanent NPC population.
+
+### 9.4 The one permitted wild-monster exception
+
+**User requirement:** A wild monster may exist only when the god directly creates it as part of a specific world event. It must be extraordinarily powerful.
+
+- It is an explicit divine manifestation, not a normal monster spawn or world ecology feature.
+- It exists only for its owning event or explicitly defined lifetime.
+- It must be marked as god-created, event-owned and temporary.
+- It can be directed to a specific target or location.
+- Its power profile must be substantially above ordinary world monsters/parties and tuned centrally. Use supported rank/stat/skill/combat data; do not invent a new rank or arbitrary combat formula.
+- It must use the existing battle engine and must not become a permanent Demon Lord-owned monster unless a separate explicit game rule says so.
+- It must not migrate between territories or Demon Lord dungeons.
+- When the event ends, resolve cleanup according to its battle state and remove its temporary world presence.
+- No other feature or ordinary AI action may create a wild monster.
+
+This is the only exception to the rule that monsters belong to Demon Lord rivals and their dungeons.
+
+---
+
+## 10. Intelligence, rumors and secrecy
+
+The god can manipulate what factions and characters know.
+
+Permitted actions include concealing a real event, dungeon, treasure, champion, raid or character location; revealing a clue to one country, party or Demon Lord while hiding it from others; creating false intelligence about treasure, dungeon rank, target location or planned attack; leaking a valuable treasure or seemingly easy dungeon location; making Demon Lords/countries believe another is preparing an attack; concealing a character's survival or making their location uncertain without resurrecting them; and producing conflicting reports that force investigation.
+
+Implementation requirements:
+
+- The truth is stored in the event/chain's authoritative hidden state.
+- A rumor/report is a separate information artifact delivered through existing report/dossier ingestion pathways.
+- Do not reveal hidden fields to the player UI merely because the AI knows them.
+- Keep country intelligence in each country's existing authoritative store. Guilds and parties remain collection channels/owners as currently defined; do not create duplicate dossiers.
+- Preserve existing intelligence sharing, supplier agreements, confidence, source and staleness rules.
+- False intelligence must be marked internally as god-authored deception so it can later be traced and resolved without silently rewriting legitimate reports.
+
+---
+
+## 11. Divine objectives and scripted fallback
+
+### 11.1 Persistent divine objectives
+
+The god may maintain long-term objectives, for example making a chosen Demon Lord or human hero rise to prominence; causing a war between countries; making a party discover a specific dungeon; keeping a character alive for a later storyline; destroying a settlement; encouraging a character to evolve or become a famous rival; creating a legendary champion/divine monster; or driving the world's population toward its hidden apocalyptic agenda.
+
+Objectives have an ID, hidden description, target, start day, progress state, success/failure conditions and linked events/chains. The AI reviews and updates them at the 30-day cadence. It may abandon, replace or redirect an objective when circumstances change.
+
+Objectives do not override existing game victory rules or let the god directly rewrite a faction's win condition.
+
+### 11.2 Scripted fallback
+
+The feature must still function if the AI provider is unavailable, rate-limited, invalid or returns malformed JSON.
+
+Build a deterministic scripted Dungeon Master fallback that uses the same observation schedules, action schemas, engine validators, event lifecycle, favor rules and effect limits.
+
+Fallback behavior should be simpler and less creative than the AI:
+
+- Use configured personality weights and event-category weights.
+- Continue or expire existing events deterministically.
+- Occasionally choose a legal low-risk event, quest or blessing/curse from authored templates.
+- Avoid creating a divine monster or performing a major battle outcome reversal unless a configured explicit fallback rule permits it.
+- Never bypass validation or invent mechanics.
+- Record that an action came from scripted fallback rather than AI.
+
+Provider failure must not stop turn progression or corrupt the world. Do not expose provider credentials to the browser. Reuse server-side provider configuration conventions, but do not overload the current dialogue response contract.
+
+---
+
+## 12. AI/server contract and validation
+
+### 12.1 Separate world-director contract
+
+The existing **api/dungeon-master.js** expects tactical dialogue fields such as an utterance and returns dialogue/goal/proposal data. Preserve its current clients and contract.
+
+Implement a separate world-director request/response contract, either through a dedicated endpoint or a strictly separated mode with backward-compatible tests. A dedicated endpoint is preferred to avoid breaking dialogue behavior.
+
+Provider keys remain server-only using existing environment-variable configuration conventions. The browser must never receive a provider secret.
+
+### 12.2 World-review request
+
+The world-review snapshot should be compact and purpose-built. Include only data required for the 30-day decisions, such as current game day/turn; relevant country/faction population and income summaries; valid territory IDs, terrain/settlement categories, ownership and route metadata; relevant dungeon sites and their owners/ranks/known access; eligible characters/parties, stable IDs, story keys, faction, location, status, level/rank and relevant existing relationships; active event/story-chain summaries, stage, timers and progress; current favor/personality; current divine objectives and recent interventions; and valid item/reward identifiers and legal action capabilities.
+
+Do not send unfiltered unrelated tactical data, all 20,000 tile objects when a compact summary will do, private hidden character information beyond the god's approved omniscient role, or arbitrary source text that could act as instructions to the model.
+
+### 12.3 Battle request
+
+The battle snapshot is sent only when a battle passes the eligibility filter in Section 3.2. Include actual combatants, stable IDs and relevant story/event tags, location, battle roles, engine-calculated power summary, baseline outcome and limited intervention options. Do not send unrelated battles or the entire world snapshot.
+
+### 12.4 Structured action proposals
+
+Require a versioned JSON response. The response should contain an array of action proposals, each with a stable proposal identifier/idempotency key; allowed action type; target/source IDs; event/chain/objective ID where relevant; explicit start/end timing or completion conditions; bounded severity/effect profile selected from engine-defined options; short in-world rationale and private implementation rationale; and hidden-truth/public-rumor separation where needed.
+
+At minimum, enumerate action types for: create/update/end event; create/update/complete quest; create/update/end story arc; adjust favor; create/end objective; apply/remove expired divine effect; bless/curse target; change territory condition; apply disaster; apply economic modifier; transfer/kill population; create treasure discovery; mutate dungeon; manipulate intelligence; temporarily empower agent; summon raid party; summon divine monster; mark/release battle-watch target; and propose world-battle intervention.
+
+The model may not return executable code, raw database patches, arbitrary status names, arbitrary item effects, unknown IDs or an unbounded action list.
+
+### 12.5 Engine validation
+
+The engine independently validates every proposal:
+
+- Action type is allowed.
+- Target/source IDs exist and are legal for that action.
+- Territory/dungeon IDs exist in the current world and have valid ownership.
+- Faction/population restrictions are met, especially the ORDER no-growth rule.
+- Event/quest/chain timers are valid.
+- Numeric effects are clamped to configured ranges.
+- Item IDs and item effects are engine-recognized.
+- Monsters are not created except through the explicit divine-monster event action.
+- Normal world monsters never migrate.
+- Summoned parties and agents are temporary and use valid rosters.
+- Watchlist entries have explicit lifetime/termination.
+- Battle interventions are limited to eligible, not-yet-intervened battles and supported outcomes.
+- Duplicate proposal/event IDs do not apply twice.
+
+Reject invalid proposals independently. One invalid proposal must not invalidate unrelated valid proposals in the same response. Log the rejection reason without exposing secrets.
+
+---
+
+## 13. Persistent state and save compatibility
+
+The god needs persistent memory for personality, favor, objectives, events, quests, story arcs, hidden intelligence, agent assignments and battle-watch entries.
+
+Store authoritative Dungeon Master state under one additive, clearly namespaced object in the existing world save. It should include at minimum: personality configuration/version; last successful 30-day review day and next scheduled review; favor values keyed by stable character/party identity; active/completed event records; active quest/story-chain records and hidden/public state; divine objectives and progress; temporary divine effects and expiry; divine-agent and summoned-party records; divine-monster event ownership and expiry; battle-watch entries and termination conditions; proposal/intervention idempotency records; and a compact recent-action/history ledger.
+
+Do not duplicate authoritative character, party, country, dungeon, monster, inventory, treasury, intelligence or battle records. Store stable references and event metadata, then use the owning system for real game state.
+
+**Compatibility boundary:**
+
+- Existing saves must load with a lazily initialized empty/default Dungeon Master state.
+- Use additive state only in the existing world/save architecture.
+- Do not delete, rename, reinterpret or destructively rewrite existing fields.
+- Do not change save schema/version, IndexedDB version, cloud-save protocol or add a migration without explicit user approval. If implementation appears to require such a change, stop and report the exact reason and proposed impact rather than silently changing it.
+- Ensure active event timers, favor, story arcs, agent lifetimes and idempotency markers survive save/load.
+- Test old saves with no Dungeon Master object and new saves with active effects/events.
+
+---
+
+## 14. Event discovery and player-facing presentation
+
+The player should not receive the god's complete omniscient event log automatically.
+
+- Some events are directly felt: a territory is physically changed, a blessing/curse is applied, a battle outcome is altered, a raid arrives, or a disaster changes population.
+- Other events begin as rumors/hidden intelligence leads and are discoverable through existing scouting, Adventurer, country, guild and Demon Lord intelligence systems.
+- ORDER/Neutral public descriptions should preserve the belief in a benevolent saving angel where appropriate.
+- Demon Lord descriptions and lore can communicate that the god is evil and manipulative.
+- The full truth remains hidden unless characters obtain it.
+- Reuse the existing Events feed/log where possible. Do not add a new UI subsystem unless current UI cannot present active events and discovered details.
+- Event UI must distinguish confirmed facts, rumors, false intelligence, active effects and completed outcomes. Do not reveal hidden quest objectives or true dungeon rank before discovery when secrecy is part of the event.
+
+Every executed intervention gets an internal audit record. The player-facing feed may show the observable consequence and an appropriate in-world explanation rather than the god's private reasoning.
+
+---
+
+## 15. Implementation sequence
+
+Implement in dependency order. Do not build all behavior as one untestable AI prompt.
+
+### Phase 1 — inspect and define the engine boundary
+
+1. Re-read latest main versions of all relevant source, README and tests.
+2. Trace the existing day boundary and identify the authoritative hook that runs exactly once per 30 game days.
+3. Trace country population and the current monthly income routine. Confirm how ORDER initial population, city ownership, civilian reserves and Adventurer reserves relate.
+4. Trace **GameEngine.resolveWorldRaidBattle** from baseline roll through outcome, casualties, XP, reports and persistent roster writeback. Identify the safe intervention point.
+5. Trace current event logging, intelligence ingestion, named-story identity and save hydration.
+6. Record exact files/functions in IMPLEMENTATION_SPEC.md before gameplay edits. Do not assume a helper based only on its name.
+
+### Phase 2 — persistent Dungeon Master state and observation filters
+
+1. Add additive, default-hydrated Dungeon Master state.
+2. Implement stable target identity, neutral starting favor and personality configuration.
+3. Implement idempotent 30-day world-review scheduler.
+4. Implement battle watchlist with expiry and strict eligible-battle predicate.
+5. Add tests proving ordinary untracked world battles make zero AI calls.
+
+### Phase 3 — safe AI integration and fallback
+
+1. Add separate world-director provider contract.
+2. Add JSON parsing, schema validation, bounded proposals, provider-error handling and action audit records.
+3. Add deterministic scripted fallback using the exact same action validator.
+4. Test with mocked AI responses only; ordinary test runs must not require a real provider key or internet.
+
+### Phase 4 — core event lifecycle and economic/population effects
+
+1. Implement create/update/end/resolve lifecycle and event idempotency.
+2. Implement ORDER city disaster deaths and consistent population reconciliation.
+3. Implement population-derived monthly income modifiers using the existing 30-day income payout.
+4. Implement migration with exact source decrement/destination increment and ORDER no-growth enforcement.
+5. Implement treasure rewards for eligible targets on both sides through existing treasury/inventory/item systems.
+6. Implement territory states, including route-cost danger and temporary inaccessibility.
+
+### Phase 5 — supernatural and dungeon effects
+
+1. Implement Mana Surge, Cursed Land, Demonic Corruption and Magical Anomaly as explicit bounded effect profiles.
+2. Implement owned-dungeon mutations, hidden floors/entrances and environment changes using existing dungeon systems.
+3. Explicitly prohibit world monster migrations and ordinary wild monster generation.
+4. Add event-owned divine-monster exception with temporary lifetime and exceptional configured power.
+
+### Phase 6 — quests, story arcs, divine agents and objectives
+
+1. Implement multi-stage quests and deceptive/hidden quest state.
+2. Implement story-character narrative state using canonical story keys.
+3. Implement favor-weighted target selection and persistent objectives.
+4. Implement temporary character/party empowerment.
+5. Implement temporary summoned raiding parties through world-expeditions.js.
+6. Implement messenger/merchant/champion/avatar delivery using validated existing interactions.
+
+### Phase 7 — world-battle intervention
+
+1. Add intervention hook to the existing resolver without replacing its single-roll architecture.
+2. Call the AI only when the player, canonical story character or active event-watch actor participates.
+3. Validate outcome proposal and settle the final outcome consistently.
+4. Preserve battle XP, Veterancy, injury, casualty, intelligence, witness and story-protection behavior.
+5. Add event/favor/watchlist references to the battle audit record.
+
+### Phase 8 — integration, documentation and PR
+
+1. Add focused unit tests and full integration tests.
+2. Run syntax checks and the complete repository test suite.
+3. Update SYSTEMS.md with implemented behavior only.
+4. Update IMPLEMENTATION_SPEC.md with exact changes and acceptance results.
+5. Update IMPLEMENTATION_LOG.md with changed files, tests, results and commits.
+6. Update DESIGN_DECISIONS.md only for lasting cross-feature decisions confirmed by the user; detailed Dungeon Master behavior belongs in this guide/system documentation.
+7. Open a focused implementation PR. Do not include unrelated cleanup, unrelated balance changes or save-format migrations.
+
+---
+
+## 16. Required regression and integration tests
+
+Tests must use deterministic fixtures and mocked AI responses. They must not depend on live provider calls.
+
+### 16.1 Cadence and request filtering
+
+- World review runs on each 30-game-day boundary and not on intervening days.
+- It runs once only across duplicate callbacks, save/load and retries.
+- Active event timers and expiry progress on ordinary game turns without AI calls.
+- A battle involving the player triggers the battle director.
+- A battle involving each canonical registered story character triggers it.
+- A battle involving an explicitly marked event/agent character or party triggers it.
+- A battle involving only unmarked ordinary characters does not call the AI.
+- A watch entry stops triggering battles after expiry/release condition.
+- An actor marked for one chain does not accidentally mark every member of its faction.
+
+### 16.2 Favor and personality
+
+- Humans, Neutral characters, Demon Lords and player start from the same neutral favor baseline.
+- Faction alignment alone does not change favor or target-selection weight.
+- Higher favor increases selection/quest/beneficial-attention weight under the same personality and comparable circumstances.
+- Favor adjustments are clamped, audited and applied once.
+- Multiple personality traits affect actual action selection.
+- A high-favor character can receive a deceptive/dangerous quest if personality/objective calls for it; favor does not guarantee safety.
+- A named human story character can be favored over the player or a rival Demon Lord.
+
+### 16.3 Disasters and population
+
+- A disaster on an ORDER city tile permanently reduces the correct civilian/reserve population by a bounded amount.
+- The relevant country/current population and derived totals reconcile exactly.
+- The ORDER starting population cap is never increased.
+- Disaster deaths never return automatically.
+- Existing Adventurer/party records are not accidentally deleted by civilian population loss.
+- A disaster on a non-city tile does not kill city reserve population unless the event explicitly targets an associated city.
+- Duplicate disaster proposals do not double-kill population.
+
+### 16.4 Economy and treasure
+
+- A positive economic event increases the affected ORDER country's next existing monthly income payout.
+- A negative event decreases it.
+- Multiple active modifiers combine under the documented bounded rule and do not compound every payout.
+- Expiry removes only the relevant modifier.
+- Existing denomination conversion and guild share remain unchanged.
+- Treasure discovery can reward valid Order and Chaos/Demon Lord recipients; Neutral targets are also supported where eligible.
+- A treasure can be claimed only once.
+- Item and treasury rewards use existing inventory/catalogue and currency logic.
+
+### 16.5 Migration and fixed ORDER population
+
+- Migration decreases source population and increases destination population by exactly the same amount.
+- Migration out of ORDER decreases ORDER population.
+- Migration into ORDER is always rejected.
+- ORDER population never exceeds its initial starting cap.
+- A non-ORDER destination can receive migrants only when the source loses the same number.
+- Death events decrease total living population; they do not transfer people.
+- Invalid IDs, insufficient source population and duplicate migration proposals are rejected safely.
+
+### 16.6 Supernatural, territory and dungeon
+
+- Mana Surge applies the configured temporary effect only to eligible actors/area and expires correctly.
+- Cursed Land increases route cost or closes the selected tile; it does not spawn a monster battle.
+- Demonic Corruption and Magical Anomaly apply only their explicitly configured effects.
+- Dangerous territory delays route travel through the existing graph.
+- Temporarily inaccessible territory is avoided by routefinding and becomes passable after expiry.
+- Dungeon mutations preserve dungeon owner identity and use valid existing room/tile types.
+- Hidden floors/entrances are not exposed through omniscient UI.
+- Monsters never migrate between Demon Lords or dungeons.
+- Ordinary events cannot spawn wild monsters.
+- The explicit divine-monster event creates only one event-owned temporary monster and cleans it up correctly.
+
+### 16.7 Quests, stories, agents and objectives
+
+- A quest can be created, progressed, branched, completed, failed, cancelled and rewarded.
+- A deceptive quest can hide its true destination/rank from the target while the engine retains the actual destination/rank.
+- Rare rewards are valid and cannot be duplicated.
+- Named-character story arcs use stable story keys, not names.
+- Obsession/rivalry arcs persist through save/load and progress on the 30-day review.
+- A temporary empowered agent gains a time-limited effect and loses only that effect at expiry.
+- A summoned raiding party has no country population cost, uses existing expedition/battle systems, is watched while active and is cleaned up on completion.
+- Divine agents do not become permanent country Adventurers or ordinary faction members.
+- Objectives persist, update and terminate without overriding victory rules.
+
+### 16.8 Battle intervention
+
+- All seven current outcomes remain supported.
+- The god can decline intervention.
+- A supported intervention changes the final outcome and actual casualty settlement consistently.
+- Baseline outcome and accepted intervention are both recorded.
+- Duplicate requests cannot intervene twice.
+- Noneligible battles preserve existing resolver output exactly.
+- Existing world-battle XP, Veterancy, intelligence, witness and named-story protection regressions continue to pass.
+- No tactical dialogue behavior regresses.
+
+### 16.9 Persistence and fallback
+
+- An old save with no Dungeon Master state loads and receives safe defaults.
+- New favor, events, quests, objectives, agents, active divine effects and idempotency data survive save/load.
+- Expired effects are removed once after load.
+- A provider timeout, rate limit, invalid JSON or unavailable key invokes fallback without halting the game.
+- Fallback uses the same validation rules and cannot create invalid targets or unsupported mechanics.
+- No provider credentials appear in browser files or saved world data.
+- No save schema/version, IndexedDB version, cloud-save protocol or migration is changed without explicit approval.
+
+---
+
+## 17. Definition of done
+
+The Dungeon Master feature is complete only when:
+
+1. The AI receives one world/story review every 30 in-game days, with reliable idempotency and no continuous world polling.
+2. Only player, canonical story-character and active event-watch battles are sent to the battle director.
+3. Favor and personality materially influence target selection, quests, interventions and rewards without faction bias.
+4. Events, quests and storylines can be created, progressed, modified and ended through validated actions.
+5. Disasters, economy, treasure, migration, supernatural effects, territorial hazards and dungeon phenomena obey every population, ownership and no-wild-monster rule in this guide.
+6. Divine effects are non-removable by normal means and expire automatically after configured turns.
+7. Temporary divine agents, summoned raiding parties and the event-only divine monster work through existing world systems and clean up correctly.
+8. Battle outcome interventions settle the real battle consistently and do not replace the existing resolver.
+9. The AI has persistent memory for favor, personality, objectives, events, story chains and agents.
+10. Scripted fallback works without a provider and uses the same validation boundary.
+11. Existing saves and unrelated gameplay systems remain compatible.
+12. Focused regression tests and the full repository suite pass, and implementation/log/spec records state exactly what changed and what was tested.
+
+**Non-negotiable exclusions:** no ordinary wild monsters; no monster migrations; no automatic ORDER population growth; no migration into ORDER; no resurrection or respawn of dead population/characters; no faction preference in divine favor; no unfiltered world-battle AI feed; no AI-side direct state mutation; no unapproved save migration or unrelated gameplay rewrite.
