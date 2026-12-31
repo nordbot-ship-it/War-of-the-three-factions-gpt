@@ -514,3 +514,14 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Active, Passive, and Ultimate skill titles are concise names for the actual technique, trait, or signature effect. Do not mechanically prepend the owning class name or class theme to generic skill names; class ownership is already represented by the skill's class metadata.
 - Preserve individually authored, thematically meaningful titles. When an authored title redundantly starts with the full class name or its possessive form, rename it to a distinct thematic title rather than blindly truncating it.
 - This naming convention changes display/content strings only. It does not change skill IDs, mechanics, costs, descriptions, targets, unlocks, Veterancy replacements, AI preferences, or save records.
+
+
+## Demon Lord race skill progression and universal Basic Attack
+
+- Each of the 11 Demon Lord races owns exactly 20 tailored active race skills. The mechanically separate, un-specialized base Demon Lord uses the exact Human Demon Lord skill pool/definitions/IDs. Race specialization at level 3 selects the chosen race's tailored pool.
+- Physical race skills unlock from Body; magical race skills unlock from Magic. E unlocks none; D/C/B/A/S distribute each category using floor(total/5) per tier plus remainders assigned from S backward (14 skills: D2/C3/B3/A3/S3). Each category must contain at least five skills.
+- Demon Lord race skills should be comparable to SSR–S-rank Adventurer skills. Each skill may cost HP, stamina, mana, or a combination; early D-rank skills must remain usable by level-1 Demon Lords after reaching the required D stat rank.
+- Adventurers and Demon Lords always have a shared Basic Attack. Tactical use costs 1 BP and 3 stamina. The action has no skill damage multiplier or skill-specific effects. Physical weapon flat damage applies only to valid physical weapons; staff never contributes flat physical damage.
+- Autobattler keeps the universal composite power calculation (base damage, skills, gear, defense, stats, health/injuries, character level, overall rank, and Veterancy) for all combatants. A Basic Attack/base-damage floor ensures members with no unlocked offensive skill still contribute their baseline attack; it does not replace stronger skill output or existing power multipliers.
+- New-game character creation collects name and gender only; no S+ Aura Knight skill choice. New Demon Lords draw unlocked skills from the base/Human Demon Lord race pool according to Body/Magic rank.
+- Unlocked race skill lists are derived from canonical race data and current ranks. Preserve existing save serialization/version and do not introduce a migration or destructive rewrite.

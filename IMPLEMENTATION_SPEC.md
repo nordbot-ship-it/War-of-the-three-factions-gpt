@@ -1,3 +1,84 @@
+## Current task — Demon Lord race-specific skills, progression, and shared basic attacks (2026-12-30)
+
+**Status:** Requirements captured and handoff documentation committed before gameplay changes. Implementation has not started at this documentation checkpoint.
+**Baseline:** Latest inspected main commit 30056959905e71470a2436f4abbbe902b427d290.
+**Working branch:** feat/demon-lord-race-specific-skills.
+**Authorization:** The user explicitly approved implementation and a PR, including removal of selectable Aura Knight starting skills. Subsequent user corrections in this task are authoritative and supersede earlier draft wording.
+**Agent handoff:** Read DEMON_LORD_RACE_SKILLS_IMPLEMENTATION_GUIDE.md before touching code. It contains the complete confirmed requirements, unlock arithmetic, architecture map, non-goals, save constraints, and acceptance tests so an agent does not need the chat history.
+
+### Confirmed requirements
+
+1. **Catalogue and race identity**
+   - Create exactly 20 race-specific active skills for each of the 11 Demon Lord races represented by the existing race profiles: Human, Oni, Demonic, Elf, Dwarf, Slime, Beast, Fairy, Vampiric, Dragon, and Fallen Angel.
+   - Every race's skill designs must be tailored to that Demon Lord race; these are exceptionally powerful techniques comparable to SSR–S-class Adventurer skills, not ordinary E/D-rank Adventurer skills.
+   - Each race may choose its own physical/magical split. The default is 10 physical and 10 magical; a race may use another split such as 8/12 or 6/14, but neither category may have fewer than five skills.
+   - Magical skills can be offensive spells, healing, buffs, debuffs, or control. Use existing supported combat effects and resources; do not invent new mechanics or resource types.
+   - The un-specialized/base Demon Lord is mechanically represented separately, but is the same race as Human in the lore. Its skill pool must be exactly the Human Demon Lord pool: same definitions and IDs, not a similar duplicate catalogue. Before race specialization at level 3, use this base/Human pool. Other races use their own tailored catalogue after specialization.
+
+2. **Rank-based unlocking**
+   - Physical skills unlock from the Demon Lord's **Body** stat rank. Magical skills unlock from **Magic**. Do not use Power for the Demon Lord physical unlock progression.
+   - E rank unlocks zero race-specific skills. D, C, B, A, and S are the five unlock tiers.
+   - Distribute a category of N skills using q = floor(N / 5) at every tier, then distribute N mod 5 remainder skills one at a time starting at S and moving backward through A, B, C, D. This makes 5 skills unlock 1 per tier, 10 unlock 2 per tier, and 15 unlock 3 per tier. For 14 skills the exact tier gains are D=2, C=3, B=3, A=3, S=3. All skills are unlocked by S.
+   - Skills may increase in damage, magnitude, duration, or supported effect strength with later Body/Magic unlock ranks. Do not confuse the stat-rank unlock schedule with Demon Lord character level.
+
+3. **Skill costs and early usability**
+   - Costs may use HP, stamina, mana, or any combination of those three existing resources. Physical skills are not restricted to stamina-only costs and magical skills are not restricted to mana-only costs.
+   - Powerful skills should have correspondingly substantial costs, but costs must be calibrated against actual level-1 Demon Lord starting pools and rank progression. D-rank skills must remain usable by a level-1 Demon Lord who has reached the required D stat rank; do not make the first unlocked tier practically unusable.
+   - Reuse the existing skill-cost resolver and validation rules wherever possible, including current HP affordability/survival handling.
+
+4. **Universal basic attacks and tactical resources**
+   - Adventurers and Demon Lords always have a Basic Attack, independent of rank, level, race-specific unlocks, class skills, cooldowns, or whether they can afford another skill.
+   - Every tactical basic attack costs exactly **1 BP and 3 stamina**. It is not free. Apply the cost to both player-triggered and AI-selected basic attacks so repeated free attacks cannot bypass the turn/action economy.
+   - Physical Basic Attacks use the actor's base damage plus applicable flat physical weapon damage, then the existing ordinary damage calculation. They do not receive any skill damage multiplier or skill-specific effect.
+   - Staff users do not gain flat physical weapon damage from a staff. Their Basic Attack uses the actor's base damage through the existing magical attack/stat path, with no physical weapon bonus. Verify existing staff-multiplier semantics and preserve only the already-supported magical staff behavior.
+   - Basic Attack must not apply skill-specific status effects, healing, buffs, debuffs, control, ultimate effects, or skill-specific multipliers.
+   - AI must evaluate Basic Attack as a real action alongside unlocked skills and may choose it when its expected result is preferable to spending HP, stamina, mana, or BP on a skill. It must remain selectable when other skills are unaffordable or on cooldown.
+   - Adventurers and Demon Lords must share the underlying basic-attack resolution rather than diverging implementations.
+
+5. **Autobattler power floor (correction to earlier draft)**
+   - Preserve the existing universal unit-power model. Every combatant continues to contribute through base damage, skills, applicable gear/weapon values, defense/armor, HP/health state, stat profile, level, overall rank, injuries, skill pool contribution, and Veterancy.
+   - Do **not** replace the autobattler formula with a Demon Lord-specific formula or reduce other units to a basic-attack-only estimate.
+   - Add a basic-attack/base-damage floor to the attack contribution so a unit's unskilled/basic attack remains represented even when it has no unlocked offensive skill. The effective attack used by the existing composite power formula must be at least the correctly calculated Basic Attack baseline, while stronger skill-derived output can still raise it.
+   - Apply the floor consistently to all combatants. Physical weapon flat damage applies only to valid physical weapons; staff users use the existing magical/base-damage path and never get flat physical staff damage. Keep the existing armor, level, overall-rank, stat, gear, HP/injury, skill, and Veterancy multipliers and return the existing breakdown fields (adding diagnostics for the floor if useful).
+
+6. **Character creation and starting skill source**
+   - Remove the Aura Knight S+-rank starting-skill choice from the new-game character-creation screen. Character creation asks for the character's name and Male/Female selection only.
+   - New Demon Lords source race skills from the starting/base Demon Lord (Human-equivalent) skill list and the normal Body/Magic unlock rules. E-rank new Lords have no unlocked racial skills yet, but always have Basic Attack.
+   - Remove the temporary Aura Knight class-skill lookup, radio controls, validation, and starting-skill choice from the new-game path. Do not offer an alternative manual skill chooser during character creation.
+   - Preserve the existing name/gender flow and keep the Stats screen informative by showing the Demon Lord's current race-skill unlock state/basic attack instead of an Aura Knight "Starting skill" selection.
+
+7. **Persistence and compatibility**
+   - Derive unlocked race skills from the canonical race catalogue and current Body/Magic rank where possible; do not add a per-turn tracker or duplicate saved skill unlock roster.
+   - Do not change save schema/version, add a migration, delete unrelated saved fields, or destructively rewrite old saves. Legacy Aura Knight starting-skill fields may remain in old payloads for compatibility, but they must not be treated as the new Demon Lord's authoritative race-skill catalogue/selection.
+   - The new skill system must be deterministic and safe to recompute after load. Keep current player, rival Demon Lord, Adventurer, and world simulation persistence paths intact.
+
+### Implementation and acceptance checkpoints
+
+- This specification and the handoff guide are committed before gameplay/source edits.
+- Implement and test the canonical race catalogue and rank distribution, including exact identity-sharing between base Demon Lord and Human.
+- Test every race has exactly 20 active skills, tailored IDs/names/definitions, and at least five skills in both categories; verify the expected category split.
+- Test D/C/B/A/S unlock counts for categories of 5, 10, 11, 14, 15, and the actual race catalogues; E remains zero and S unlocks all.
+- Test D-rank skills are affordable for level-1 Demon Lords with the required D Body/Magic stat, including HP/stamina/mana mixed-cost cases.
+- Test shared player/AI basic attack resolution, exact 1 BP/3 stamina cost, no skill-only effects/multipliers, physical weapon flat damage, staff exclusion, and availability when skills are unaffordable/on cooldown.
+- Test AI scoring can prefer Basic Attack over skills and does not always consume costly skills when a basic action is more appropriate.
+- Test world-autoresolve power breakdown: base attack floor remains present with no offensive skills; stronger skill-derived attack still wins; the existing armor, gear, rank, level, stat, HP/injury, skill and Veterancy modifiers still affect the final total for ordinary Adventurers, creatures, and Demon Lords.
+- Test the new character-creation flow requires only valid name and gender, no longer requests/validates an Aura Knight skill, initializes the base Demon Lord race pool, and does not alter the save schema.
+- Run all directly affected Node tests, syntax checks, and the full repository test suite. Record pre-existing unrelated failures distinctly.
+- Update SYSTEMS.md and this spec/log from the final implemented behavior; update cache-busting versions on every changed browser/Worker load boundary. Do not merge the PR without a user request.
+
+### Expected change areas (verify against current source before editing)
+
+- New canonical Demon Lord race skill catalogue/helper module under data/ or the existing skill-data layer.
+- engine.js: player/rival skill resolution, rank-unlock access, shared basic attack action/cost/effects, and universal autobattler attack floor.
+- skill-system.js only where the shared tactical selection/cost API needs an additive extension; preserve existing class-skill generation.
+- index.html: remove Aura Knight choice from the character-creation flow while retaining name/gender.
+- dev.html: display the resolved Demon Lord skill state and Basic Attack; expose/select Basic Attack in tactical UI.
+- rival-worker.js and the relevant rival simulation dependency loader: load the new race-skill module on the Worker path as well as the browser path.
+- Focused tests for catalogue/unlocks, player creation, tactical AI/basic attack, and world autoresolve power.
+- SYSTEMS.md, IMPLEMENTATION_LOG.md, and DESIGN_DECISIONS.md as applicable.
+
+---
+
 ## Current task — Long Haochen post-level-50 portrait (2026-12-30)
 
 **Status:** Implemented and merged to `main` through PR #77 on 2026-12-31. Merge commit: `b981378248083c5e136cc2e0c884e8e72a562085`. The portrait-specific regression and both syntax checks passed; the one pre-existing Aura Knight full-suite failure is recorded in `IMPLEMENTATION_LOG.md`.

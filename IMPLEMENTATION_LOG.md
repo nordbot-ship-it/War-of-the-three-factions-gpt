@@ -1,3 +1,33 @@
+## 2026-12-30 — Demon Lord race skills and shared Basic Attack (documentation-first checkpoint)
+
+**Status:** Requirements and agent handoff guide committed on the feature branch before gameplay/source edits. Implementation and tests are pending.
+**Baseline:** main at 30056959905e71470a2436f4abbbe902b427d290.
+**Branch:** feat/demon-lord-race-specific-skills.
+**Authorization:** User approved implementing the Demon Lord race skill catalogue, removing the Aura Knight starting-skill selection, adding shared paid Basic Attacks, and opening a PR. The user explicitly corrected the autobattler scope: preserve the full universal composite-power model and add only a basic-attack/base-damage floor to the attack contribution.
+
+### Documentation committed first
+
+- Added the authoritative task requirements and acceptance criteria at the top of IMPLEMENTATION_SPEC.md.
+- Added DEMON_LORD_RACE_SKILLS_IMPLEMENTATION_GUIDE.md as a self-contained handoff for an agent without access to the conversation.
+- Recorded the confirmed lasting race-skill, unlock, cost, Basic Attack, and autobattler-floor rules in DESIGN_DECISIONS.md.
+- No gameplay files, save payloads, or test files have been changed at this checkpoint.
+
+### Confirmed scope
+
+- 20 tailored skills per each of the 11 Demon Lord races; base Demon Lord and Human share exactly one pool.
+- Physical unlocks follow Body; magical unlocks follow Magic. E=0; rank distribution uses floor(N/5) plus remainder assigned from S backward (14 => 2/3/3/3/3).
+- Skills are SSR–S strength; costs may combine HP, stamina, and mana; D-rank skills must be usable by level-1 Lords at the required D stat rank.
+- Basic Attack is always available to Adventurers and Demon Lords and costs exactly 1 BP + 3 stamina. It has no skill-only multiplier/effects; physical weapons add only valid flat physical damage, staff never adds flat physical weapon damage; shared resolver and AI action selection required.
+- Autobattler retains base damage, skills, gear, defense, stat, HP/injury, level, overall rank, and Veterancy components for all unit types. Add a basic-attack floor without substituting a Demon Lord-only formula.
+- New character creation asks only name and gender; no Aura Knight skill chooser. E-rank Demon Lords still have Basic Attack but zero unlocked race-specific skills.
+- No save schema/version change, migration, or destructive rewrite.
+
+### Next actions
+
+Implementation has not started. Follow the ordered source map and acceptance tests in DEMON_LORD_RACE_SKILLS_IMPLEMENTATION_GUIDE.md. Update this log again after each implementation/test checkpoint and at PR creation.
+
+---
+
 ## 2026-12-30 — Add Long Haochen post-level-50 named-character portrait
 
 **Status:** Implemented, refreshed onto current `main`, and merged through PR #77 on 2026-12-31. Merge commit: `b981378248083c5e136cc2e0c884e8e72a562085`.
