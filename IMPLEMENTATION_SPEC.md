@@ -1,3 +1,49 @@
+## Current task — Correct Veterancy skill visibility and expand Known Parties banners (2026-12-30)
+
+**Status:** Approved; implementation in progress.  
+**Baseline:** `main` at `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`.  
+**Branch:** `fix/inspect-veterancy-skills-wide-party-banners-20261230`.  
+**Authorization:** The user approved the combined Inspect skill-display and Known Parties banner/modal layout correction and explicitly authorized merging the completed change to `main`.
+
+### Confirmed requirements
+
+1. Inspect → Skills must show only currently usable class skills. Resolve Active and Ultimate skills from `GameSkillSystem.getUnlockedSkills(inspectEnemy, catalogue)`, separated by skill kind, and resolve Passives through `GameSkillSystem.getUnlockedPassives(inspectEnemy, catalogue)`. Do not render directly from raw historical unlock arrays.
+2. Keep Veterancy-replaced skill IDs in `classProgression.unlockedSkills` / `unlockedPassives`, `replacedSkillIds`, and replacement history for career visibility. Do not delete or rewrite history. The existing canonical skill resolver and active tactical combat paths already exclude replaced IDs; this task fixes the Inspect UI so the displayed skill list agrees with that eligibility.
+3. Known Parties list cards must show party name and small intelligence metadata above a large horizontal banner. The banner is the full width of the party card, reaches its left and right inner borders, and is the full-width clickable target that opens the selected party.
+4. The selected-party Adventurer Registry must use the full available viewport/content width rather than the narrow 900px-capped popup. Inside the selected-party section, keep party name, intelligence level/confidence, and leader summary above the banner; render the banner as a large full-width horizontal image aligned to the party detail content, not as a small right-side thumbnail.
+5. Preserve intelligence limits, dossier-derived party/member facts, party/banner identity, click-to-open behavior, and responsive usability. Do not add live-registry detail to the known-party list or alter the information revealed by a dossier.
+6. Bump the affected page/resource cache keys so desktop and phone clients load the corrected embedded Inspect UI, Diplomacy script, and Diplomacy stylesheet.
+
+### Acceptance criteria
+
+- After a character reaches the Veterancy replacement milestones, Inspect lists only Active, Passive, and Ultimate skills returned by the canonical usable-skill resolvers; replaced historical IDs remain stored and career history remains intact.
+- Inspect continues to display existing usable skills and class/level information, without changing combat-owned resources or combat behavior.
+- Known Parties shows name and metadata first, followed by a large, edge-to-edge card banner; the banner remains clickable across its full width.
+- Opening a party displays the party identity/intel/leader details above a full-width banner, with no small right-side thumbnail.
+- The registry dialog expands to the available viewport width on desktop and mobile while retaining a usable scroll area and close/backdrop behavior.
+- Regression tests cover retained-but-replaced skill IDs, resolver filtering, Inspect source integration, party banner markup/order, and the responsive/full-width CSS contract.
+- JavaScript syntax, embedded `dev.html` syntax, and the configured GitHub Actions test suite pass.
+- No gameplay/progression formula changes, no save payload/schema/version changes, and no migrations.
+
+### Planned files
+
+- `dev.html`: render Inspect Active/Passive/Ultimate sections from the canonical skill resolvers.
+- `diplomacy-ui.js`: move list banner to the full-width row below party name/metadata; move selected-party banner below the party title and intelligence/leader metadata.
+- `diplomacy.css`: make list cards vertical with a full-width clickable banner; remove compact right-column thumbnail sizing; expand the registry overlay/modal to the available viewport width; size the selected-party banner full width.
+- `index.html`: bump the `dev.html` iframe, `diplomacy.css`, and `diplomacy-ui.js` cache keys.
+- `tests/class-skill-retention.test.cjs`: cover historical replacement IDs remaining stored while canonical Active/Passive skill resolvers exclude them; verify Inspect reads the resolvers rather than raw unlock arrays.
+- `tests/diplomacy-party-roster.test.cjs`: cover banner markup order/click target, full-width layout selectors, and expanded registry sizing.
+- `IMPLEMENTATION_SPEC.md` and `IMPLEMENTATION_LOG.md`: maintain the approved scope, implementation, validation, and merge record.
+- `DESIGN_DECISIONS.md`: record the confirmed full-width, banner-first Known Parties presentation as a lasting UI decision.
+
+- Existing page-integration tests that pin the previous `dev.html` iframe cache key are updated to the new key in `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/player-character-creation.test.cjs`.
+
+### Compatibility boundary
+
+Presentation and display-resolution only. Do not alter Veterancy replacement milestones, skill unlock records, tactical combat eligibility, party dossiers, banner persistence, save serialization, save schema/version, migrations, or gameplay state.
+ 
+---
+
 ## Current task — Ultimate Skills, Max Veterancy TEST preset, and persistent party banners / compact Known Parties registry (2026-12-30)
 
 **Status:** Implemented and regression-validated on the feature branch; draft PR #71 open for review/testing (not merged).

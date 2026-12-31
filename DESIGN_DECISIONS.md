@@ -490,3 +490,10 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - A party's saved `bannerId` is authoritative and is never rerolled during loading or later initialization.
 - Existing party records without `bannerId` receive a deterministic fallback selected from their stable party ID. The fallback is then persisted on the party record so that legacy saves display the same banner on every subsequent load.
 - Banner assignment is presentation metadata only. It does not affect party generation, intelligence, gameplay, rank, or combat, and does not require a save schema/version bump or migration.
+
+
+## Known Parties banner-first layout (2026-12-30)
+
+- Known Parties cards present the party name and compact intelligence metadata above a prominent horizontal banner spanning the full card width. The banner is the full-width click target for opening that party's registry.
+- The selected-party Adventurer Registry uses the available viewport width. Its party identity, intelligence confidence/level, and leader summary appear above a full-width banner rather than beside a thumbnail.
+- This is a presentation rule only: it does not broaden intelligence visibility, change dossier facts, or modify persistent party/banner data.
