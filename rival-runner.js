@@ -974,6 +974,8 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     }
    },
 
+   // processDueCohorts invokes this once for the single Lord currently being
+   // processed. It never deducts AP from any other Lord in the shared batch.
    processVassalRecruitment:(lord,cycle)=>{
     const lordStatus=String(lord.status||"active").toLowerCase();
     if(lordStatus!=="active")return {eligible:false,recruitedCount:0,reason:"lord_inactive"};
