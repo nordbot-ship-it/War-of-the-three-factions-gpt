@@ -2634,6 +2634,7 @@ test("successful Dungeon Clear transfers actual owner gear, casualty salvage, on
   const site={id:"equipment-dungeon",tileId:"C",ownerDemonLordId:"equipment-lord",rank:"B",threat:100};
   game.world.dungeonSites.push(site);
   const state=Scheduler.ensure(game.world,1);
+  state.dungeonSites.push(site);
   const ownerWeapon={instanceId:"owner-equipped-weapon",kind:"weapon",catalogId:"f-bronze-long-sword",rank:"F",apCost:12,durability:700,maxDurability:1000};
   const stockWeapon={instanceId:"owner-stock-weapon",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",apCost:10,durability:800,maxDurability:1000,count:1};
   const casualtyWeapon={instanceId:"casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:600,maxDurability:1000};
