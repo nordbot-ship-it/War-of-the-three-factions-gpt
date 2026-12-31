@@ -150,3 +150,41 @@ test("the full player turn lifecycle applies daily healing only at the three-tur
   assert.equal(state.meta.day, 2);
   assert.ok(state.player.hp > before);
 });
+
+
+test("the same daily recovery lifecycle applies to rival Demon Lord simulations and their stored forces", () => {
+  const rival = E.createRivalDemonLordState({
+    id: "rival-training-recovery",
+    name: "Rival Recovery Lord",
+    assignedRace: "human",
+    level: 3,
+    territoryIds: ["rival-home"],
+    territoryCount: 1
+  }, { country: "Chaos", countryId: "chaos" });
+  rival.player.level = 3;
+  rival.player.raceChosen = true;
+  rival.player.race = "human";
+  const [unitKey] = Object.entries(E.catalogs.units).find(([, definition]) =>
+    definition.summonable !== false && definition.isBaseCharacterTemplate !== true &&
+    !Number(definition.evolution || 0) && definition.raceSummonRequirement === "always" &&
+    ["F", "E"].includes(definition.rank)
+  );
+  const summoned = E.summonUnit(rival, unitKey, 2, { x: 1, y: 1 }, true);
+  const unit = rival.units.find(member => member.id === summoned.id);
+  const createdVassal = E.createVassal(rival, {
+    name: "Rival Home Vassal", race: "human", method: "test", level: 2, rank: "E"
+  });
+  const vassal = rival.vassals.find(member => member.id === createdVassal.id);
+  rival.player.hp = rival.player.maxHp - 10;
+  unit.hp = unit.maxHp - 10;
+  vassal.hp = vassal.maxHp - 10;
+  const before = { lord: rival.player.hp, unit: unit.hp, vassal: vassal.hp };
+  E.endTurn(rival);
+  E.endTurn(rival);
+  E.endTurn(rival);
+
+  assert.ok(rival.player.hp > before.lord);
+  assert.ok(unit.hp > before.unit);
+  assert.ok(vassal.hp > before.vassal);
+  assert.equal(rival.units.find(member => member.vassalId === vassal.id).hp, vassal.hp);
+});
