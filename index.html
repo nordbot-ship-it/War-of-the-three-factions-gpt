@@ -1202,6 +1202,12 @@ function buildRivalDivineWarContext(requiredRivalDemonLordIds=null){
  for(const rival of world?.expeditions?.scheduler?.rivalDemonLords||[]){
   if(!rival?.id||!isRequired(rival.id))continue;
   const lordId=String(rival.id),previous=context[lordId]||{};
+  const deployedMemberIds=[...new Set(Object.values(world?.expeditions?.parties||{})
+   .filter(expedition=>String(expedition?.kind||"")==="rival_demon_lord"&&
+    String(expedition?.demonLordId||expedition?.partyId||"")===lordId&&
+    ["in_transit","encounter","arrived"].includes(String(expedition?.status||""))&&
+    String(expedition?.missionStatus||"")!=="returned")
+   .flatMap(expedition=>(expedition.memberIds||[]).map(String)))];
   context[lordId]={
    ...previous,
    worldOwnedState:{
@@ -1211,6 +1217,8 @@ function buildRivalDivineWarContext(requiredRivalDemonLordIds=null){
     territoryGroups:JSON.parse(JSON.stringify(rival.territoryGroups||[])),
     vassals:JSON.parse(JSON.stringify(rival.vassals||[])),
     armies:JSON.parse(JSON.stringify(rival.armies||{stacks:[]})),
+    deployedMemberIds,
+    lastWorldBattleDay:Number(rival.lastWorldBattleDay)||0,
     ap:JSON.parse(JSON.stringify(rival.ap||{})),
     surrenderAPBonus:Math.max(0,Number(rival.surrenderAPBonus)||Number(rival.ap?.surrenderBonus)||0),
     hp:Number(rival.hp)||undefined,maxHp:Number(rival.maxHp)||undefined
@@ -2811,6 +2819,7 @@ function dungeonSyncData(){
  let shared=false;try{shared=live?.getDungeonState?.()===state.dungeonState}catch(error){}
  const payload=shared?{}:{world:state.dungeonState.world,relationships:state.dungeonState.relationships,events:state.dungeonState.events};
  payload.warState=state.world?.wars||{};
+ payload.playerDeployedMemberIds=[...new Set(getPlayerDeployedExpeditions().flatMap(expedition=>expedition.memberIds||[]).map(String))];
  return payload;
 }
 function syncWorldRaidStateToDungeon(){
@@ -3575,12 +3584,14 @@ function getPlayerOutgoingMarchRoster(){
    range:Number(player.range)||1,size:Number(player.size)||1
   }
  };
+ const trainingIds=new Set(window.GameEngine?.getPlayerUnitTrainingMemberIds?.(source)||[]);
  return buildRivalDemonLordRaidMembers(lordRecord,{
   units:source.units||[],vassals:source.vassals||[],marching:true,
   includeDemonLord:Math.max(1,Math.floor(Number(player.level)||1))>=10,
   includeUnattachedUnits:false,
   leaderSource:{...player,id:"player"}
- });
+ }).filter(member=>!trainingIds.has(String(member.id||""))&&
+   !(member.attachedVassalId&&trainingIds.has(String(member.attachedVassalId))));
 }
 function playerPartyIsDeployed(expedition){
  return !!expedition&&window.WorldExpeditions?.isDeployedExpedition?.(expedition)===true;
