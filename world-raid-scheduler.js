@@ -3252,8 +3252,10 @@
     // and therefore cannot reach this success/failure-only settlement path.
     for(const member of losingRoster){
       if(!["dead","defeated"].includes(String(member?.status||"").toLowerCase())||number(member?.hp,0)>0)continue;
-      for(const item of Object.values(object(member?.equipment))){
-        if(equipmentLootItem(item))transfer(item,"casualty|"+String(member.id)+"|"+String(item.instanceId||item.id||item.name));
+      member.equipment=object(member.equipment);
+      for(const [slot,item] of Object.entries(member.equipment)){
+        if(equipmentLootItem(item)&&transfer(item,"casualty|"+String(member.id)+"|"+String(item.instanceId||item.id||item.name)))
+          member.equipment[slot]=null;
       }
     }
     const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
@@ -3276,8 +3278,10 @@
       }
     }
     if(outcome.success===true&&owner&&(lordDeath||dungeonWiped)){
-      for(const item of Object.values(object(owner.equipment))){
-        if(equipmentLootItem(item))transfer(item,"owner-equipped|"+String(item.instanceId||item.id||item.name));
+      owner.equipment=object(owner.equipment);
+      for(const [slot,item] of Object.entries(owner.equipment)){
+        if(equipmentLootItem(item)&&transfer(item,"owner-equipped|"+String(item.instanceId||item.id||item.name)))
+          owner.equipment[slot]=null;
       }
       const resources=owner.resources||(owner.resources={});
       const stock=list(resources.inventoryItems);
