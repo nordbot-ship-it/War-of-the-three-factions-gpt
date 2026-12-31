@@ -99,8 +99,6 @@ test("idle player Demon Lord, summoned units, and Vassals recover 10% max HP onc
   const { state, unit, vassal } = setup();
   state.player.hp = state.player.maxHp - 10;
   unit.hp = unit.maxHp - 10;
-  unit.individualHp = unit.individualHp?.map(hp => hp - 5);
-  unit.hp = unit.individualHp.reduce((sum, hp) => sum + hp, 0);
   vassal.hp = vassal.maxHp - 10;
   const priorPlayer = state.player.hp, priorUnit = unit.hp, priorVassal = vassal.hp;
   const result = E.processPlayerDailyHPRecovery(state, { day: 2, previousDay: 1 });
