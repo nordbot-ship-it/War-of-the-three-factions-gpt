@@ -4,13 +4,21 @@ const fs = require("node:fs");
 
 global.window = {
   GameItemCatalog: {
-    get: () => null,
-    list: () => [],
+    get: id => id === "iron_blade"
+      ? {id:"iron_blade",kind:"weapon",name:"Iron Blade",rank:"E",weaponType:"Long Sword",rating:1000,apCost:20}
+      : id === "leather_armor"
+        ? {id:"leather_armor",kind:"armor",name:"Leather Armor",rank:"E",slot:"Cuirass",physicalRating:100,magicRating:50,apCost:18}
+        : null,
+    list: filters => ["iron_blade","leather_armor"].map(id=>({
+      id,kind:id==="iron_blade"?"weapon":"armor",name:id==="iron_blade"?"Iron Blade":"Leather Armor",
+      rank:"E",weaponType:"Long Sword",slot:"Cuirass",rating:1000,physicalRating:100,magicRating:50,
+      apCost:id==="iron_blade"?20:18
+    })).filter(item=>(!filters?.kind||item.kind===filters.kind)&&(!filters?.rank||item.rank===filters.rank)),
     register: () => null,
     createInstance: id => id === "iron_blade"
-      ? {id:"test-iron-blade",kind:"weapon",name:"Iron Blade",rank:"E",rating:1000,durability:100,maxDurability:100}
+      ? {id:"test-iron-blade",catalogId:"iron_blade",kind:"weapon",name:"Iron Blade",rank:"E",weaponType:"Long Sword",rating:1000,apCost:20,durability:100,maxDurability:100}
       : id === "leather_armor"
-        ? {id:"test-leather-armor",kind:"armor",name:"Leather Armor",rank:"E",physicalRating:100,magicRating:50,durability:100,maxDurability:100}
+        ? {id:"test-leather-armor",catalogId:"leather_armor",kind:"armor",name:"Leather Armor",rank:"E",physicalRating:100,magicRating:50,apCost:18,durability:100,maxDurability:100}
         : null,
     recipes: {
       iron_blade:{name:"Iron Blade",ap:20,materials:{},kind:"weapon",rank:"E"},
