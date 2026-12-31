@@ -2577,3 +2577,53 @@ test("autobattle scheduler restores an escaped registered story Adventurer as al
   assert.equal(state.pendingOperations["story-escape-op-a"].status, "resolved");
   assert.equal(state.pendingOperations["story-escape-op-b"].status, "resolved");
 });
+
+
+test("idle tracked humans recover 10% max HP daily while deployed Adventurer parties and same-day battle records do not", () => {
+  const game = fixture({ partyNextDecisionDay: 999 });
+  game.members.m1.hp = 40;
+  game.members.m2.hp = 55;
+  const idle = makeMember("m-idle", "c2", null, { hp: 50, maxHp: 100, partyId: null });
+  game.registry.adventurers[idle.id] = idle;
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(1));
+
+  game.setDay(2);
+  game.world.expeditions.parties = game.world.expeditions.parties || {};
+  game.world.expeditions.parties["exp-human-1"] = {
+    id: "exp-human-1", kind: "adventurer", partyId: "p1",
+    status: "in_transit", missionStatus: "travelling", memberIds: ["m1", "m2"],
+    originTileId: "A", destinationTileId: "D", currentTileId: "A"
+  };
+  game.party.worldRaidExpeditionId = "exp-human-1";
+  game.party.worldRaidOperationId = "op-human-1";
+  game.party.worldRaidStatus = "travelling";
+  game.members.m1.lastWorldBattleDay = 2;
+  const before1 = game.members.m1.hp;
+  const before2 = game.members.m2.hp;
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 2, game.schedulerOptions(1));
+
+  assert.equal(game.members.m1.hp, before1, "a same-day battle participant must not recover");
+  assert.equal(game.members.m2.hp, before2, "a deployed party member must not recover");
+  assert.ok(game.members.m1.deployedWorldDays.includes(2));
+  assert.ok(game.members.m2.deployedWorldDays.includes(2));
+  assert.equal(idle.hp, 60, "an idle tracked human recovers 10% of maximum HP");
+});
+
+test("idle tracked human Adventurers and government heads recover but stale/non-finite HP data is not fabricated", () => {
+  const game = fixture({ partyNextDecisionDay: 999 });
+  game.members.m1.hp = 40;
+  game.members.m2.hp = 60;
+  game.registry.governmentHeads["head-c1"].status = "government";
+  game.registry.governmentHeads["head-c1"].hp = 30;
+  game.registry.governmentHeads["head-c1"].maxHp = 100;
+  game.registry.governmentHeads["head-c2"].status = "government";
+  game.registry.governmentHeads["head-c2"].hp = undefined;
+  game.registry.governmentHeads["head-c2"].maxHp = undefined;
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 1, game.schedulerOptions(1));
+  game.setDay(2);
+  Scheduler.processDay(game.world, game.engineState, game.tiles, 2, game.schedulerOptions(1));
+  assert.equal(game.members.m1.hp, 50);
+  assert.equal(game.members.m2.hp, 70);
+  assert.equal(game.registry.governmentHeads["head-c1"].hp, 40);
+  assert.equal(game.registry.governmentHeads["head-c2"].hp, undefined);
+});
