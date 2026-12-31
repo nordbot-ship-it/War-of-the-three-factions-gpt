@@ -136,6 +136,18 @@ function openPartyBanner(content, partyId) {
   });
 }
 
+function openPartyMember(content, memberId) {
+  content.onclick({
+    target: {
+      closest(selector) {
+        return selector === "[data-dip-party-member]"
+          ? { dataset: { dipPartyMember: memberId } }
+          : null;
+      }
+    }
+  });
+}
+
 test("Known Parties cards place party details above a full-width banner and open the expanded intelligence-backed registry", () => {
   const { state, registry, vlad, party } = createWorld();
   assert.equal(Object.values(registry.adventurers).filter(member => member.storyCharacterKey === "vlad_soara").length, 1);
@@ -159,6 +171,10 @@ test("Known Parties cards place party details above a full-width banner and open
   assert.equal(fact("member_" + vlad.id + "_level"), "1");
   assert.equal(fact("member_" + vlad.id + "_veterancy_stars"), "3");
   assert.equal(fact("member_" + vlad.id + "_story_character_key"), "vlad_soara");
+  assert.ok(
+    fact("member_" + vlad.id + "_active_skills") || fact("member_" + vlad.id + "_passive_skills"),
+    "Known Party member dossier facts include unlocked skills when the class has them"
+  );
   assert.match(party.bannerId, /^banner_\d{2}_[a-z0-9_]+\.png$/);
 
   const view = renderDiplomacyTab(state, registry, "parties");
@@ -219,8 +235,18 @@ test("Known Parties cards place party details above a full-width banner and open
     "the right-side banner remains compact on mobile");
   assert.equal(diplomacyCss.includes("max-height:340px"), false, "the former tall list banner is removed");
   assert.equal(diplomacyCss.includes("max-height:360px"), false, "the former tall detail banner is removed");
-  assert.match(indexHtml, /diplomacy\.css\?v=known-party-banner-fit-20261230-2/);
-  assert.match(indexHtml, /diplomacy-ui\.js\?v=known-party-banner-fit-20261230-2/);
+  assert.match(modalHtml, new RegExp('data-dip-party-member="' + vlad.id + '"'));
+  openPartyMember(view.content, vlad.id);
+  const memberDetailHtml=view.content.innerHTML;
+  assert.match(memberDetailHtml,/Known Adventurer/);
+  assert.match(memberDetailHtml,/Attributes/);
+  assert.match(memberDetailHtml,/Equipment/);
+  assert.match(memberDetailHtml,/Active and Ultimate Skills/);
+  assert.match(memberDetailHtml,/Passive Skills/);
+  assert.match(memberDetailHtml,/Vlad Soara/);
+  assert.match(memberDetailHtml,/data-dip-party-member-close/);
+  assert.match(indexHtml, /diplomacy\.css\?v=known-party-details-20261231-1/);
+  assert.match(indexHtml, /diplomacy-ui\.js\?v=known-party-details-20261231-1/);
   assert.doesNotMatch(modalHtml, /Country Parties/);
 });
 
