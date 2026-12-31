@@ -73,7 +73,14 @@ function addSlimeStack(state, id, {
   unit.skills = ["slime_guard", "slime_burst"];
   unit.activeSkills = ["slime_burst"];
   unit.equipment = { armor: { name: "Reinforced Hide", rank: "D" } };
-  unit.veterancyRecord = { stars: 2, xp: 250, veterancySP: 3, career: { battles: 8 } };
+  unit.veterancyRecord = {
+    stars: 2,
+    xp: 250,
+    veterancySP: 3,
+    spAwardVersion: 2,
+    veterancySPAwardedTotal: 10,
+    career: { battles: 8 }
+  };
   unit.veterancyStars = 2;
   unit.veterancyLevel = 2;
   unit.veterancyXP = 250;
