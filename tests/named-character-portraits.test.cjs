@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const path = require("node:path");
 
 const portraits = require("../named-character-portraits.js");
 const devSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
@@ -45,22 +46,27 @@ test("Tang San switches portraits exactly at level 50", () => {
   assert.equal(portraits.getPortraitFilename(character("tang_san", 51)), "tang_san_post50.png");
 });
 
-test("Long Haochen currently uses his pre-50 image on both sides of level 50", () => {
+test("Long Haochen switches to the supplied post-50 portrait exactly at level 50", () => {
+  const assetDirectory = path.join(__dirname, "..", portraits.PORTRAIT_DIRECTORY);
+  assert.equal(portraits.getPortraitFilename(character("long_haochen", 1)), "long_haochan_pre50.png");
   assert.equal(portraits.getPortraitFilename(character("long_haochen", 49)), "long_haochan_pre50.png");
-  assert.equal(portraits.getPortraitFilename(character("long_haochen", 50)), "long_haochan_pre50.png");
-  assert.equal(portraits.getPortraitFilename(character("long_haochen", 100)), "long_haochan_pre50.png");
-  assert.equal(portraits.PORTRAITS.long_haochen.post50, "long_haochan_pre50.png");
+  assert.equal(portraits.getPortraitFilename(character("long_haochen", 50)), "long_haochan_post50.png");
+  assert.equal(portraits.getPortraitFilename(character("long_haochen", 51)), "long_haochan_post50.png");
+  assert.equal(portraits.getPortraitFilename(character("long_haochen", 100)), "long_haochan_post50.png");
+  assert.ok(fs.existsSync(path.join(assetDirectory, "long_haochan_pre50.png")));
+  assert.ok(fs.existsSync(path.join(assetDirectory, "long_haochan_post50.png")));
+  assert.equal(portraits.PORTRAITS.long_haochen.post50, "long_haochan_post50.png");
 });
 
 test("combat and Adventuring Parties UIs both consume the central portrait resolver", () => {
-  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-2/);
+  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-3/);
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(e\)/);
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(portraitIdentity\)/);
   assert.match(devSource, /mappedStoryKey=Object\.entries\(world\.storyCharacters/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
   assert.match(worldSource, /dev\.html\?v=inspect-veterancy-skills-20261230-1/);
-  assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-2/);
+  assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-3/);
   assert.match(diplomacySource, /dip-party-portrait-image/);
   assert.match(diplomacySource, /getPortraitPath\(\{storyCharacterKey:member\.storyCharacterKey,level:member\.level\}\)/);
 });
