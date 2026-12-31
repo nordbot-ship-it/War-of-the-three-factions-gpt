@@ -197,7 +197,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   const engineSource = fs.readFileSync(require.resolve("../engine.js"), "utf8");
   const indexSource = fs.readFileSync(require.resolve("../index.html"), "utf8");
 
-  assert.match(devSource, /named-story-character-roster\.js\?v=combat-inspect-sync-20261230-1/);
+  assert.match(devSource, /named-story-character-roster\.js\?v=ultimate-party-registry-20261230-1/);
   assert.match(devSource, /GameNamedStoryCharacterRoster\?\.createRaidSnapshots\(registry,null\)/);
   assert.doesNotMatch(devSource, /debugNamedCharacterLevel/);
   assert.match(devSource, /Summon All Story Characters as Hostile Raid/);
@@ -210,7 +210,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
   assert.match(engineSource, /const configuredPartyLimit=hasTwelveInvaderLimit\?12:100/);
   assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
-  assert.match(indexSource, /dev\.html\?v=combat-inspect-sync-20261230-1/);
+  assert.match(indexSource, /dev\.html\?v=ultimate-party-registry-20261230-1/);
 });
 
 

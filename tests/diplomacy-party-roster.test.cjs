@@ -140,6 +140,8 @@ test("Known Parties cards are compact banner cards and clicking a banner opens t
   const leader = registry.adventurers[party.leaderId] || registry.governmentHeads[party.leaderId];
   assert.ok(leader, "the party leader must exist in the persistent registry");
 
+  vlad.veterancyRecord = vlad.veterancyRecord || {};
+  vlad.veterancyRecord.stars = 3;
   vlad.veterancyStars = 3;
   const reveal = E.debugRevealAllWorldIntel(state);
   assert.ok(reveal.partyCount > 0);
@@ -301,7 +303,7 @@ test("Reveal All shows level-50 characters in the banner-opened party registry",
   openPartyBanner(view.content, party.id);
   assert.match(view.content.innerHTML, /E:50|S\+:50/);
   assert.match(view.content.innerHTML, /Aura Knight/);
-  assert.match(view.content.innerHTML, /vlad_soara\.png/);
+  assert.ok(view.content.innerHTML.includes(party.bannerId));
 });
 
 test("a later Reveal All replaces stale Known Parties level and class facts in the opened registry", () => {

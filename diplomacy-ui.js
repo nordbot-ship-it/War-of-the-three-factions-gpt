@@ -500,14 +500,17 @@
   });
   const memberTiles=members.map(member=>{
    const stars=member.veterancyStars===undefined||member.veterancyStars===null?null:Math.max(0,Math.min(10,Math.floor(Number(member.veterancyStars)||0)));
+   const portraitPath=window.GameNamedCharacterPortraits?.getPortraitPath({storyCharacterKey:member.storyCharacterKey,level:member.level});
+   const portrait=portraitPath?'<img class="dip-party-portrait-image" src="'+esc(portraitPath)+'" alt="'+esc(member.name)+' portrait" loading="lazy" decoding="async">':"";
    const starsText=stars===null?"Veterancy unknown":'★'.repeat(stars)+'☆'.repeat(10-stars)+' <span class="dip-member-star-count">'+stars+'/10</span>';
-   return '<article class="dip-party-roster-member"><div class="dip-party-roster-stars">'+starsText+'</div><strong>'+esc(member.name)+'</strong><span>'+esc(member.classRank||"Unknown")+':'+esc(member.level??"Unknown")+' · '+esc(member.className||"Unknown class")+'</span></article>';
+   return '<article class="dip-party-roster-member">'+portrait+'<div class="dip-party-roster-stars">'+starsText+'</div><strong>'+esc(member.name)+'</strong><span>'+esc(member.classRank||"Unknown")+':'+esc(member.level??"Unknown")+' · '+esc(member.className||"Unknown class")+'</span></article>';
   }).join("");
   const partySize=partyFact("party_size");
   const bannerRecord=ctx.registry?.parties?.[party.id]||null;
   const bannerId=String(bannerRecord?.bannerId||"");
   const safeBanner=/^banner_\d{2}_[a-z0-9_]+\.png$/i.test(bannerId)?bannerId:"banner_01_lantern.png";
   const banner='<img class="dip-party-modal-banner" src="assets/party%20banners/'+encodeURIComponent(safeBanner)+'" alt="'+esc(party.name)+' banner">';
+  const partyIntelLevel=Math.max(0,Number(party.dossier?.level)||0),partyConfidence=pct(party.dossier?.confidence);
   const detailStats=[
    intelStat("Rank",partyFact("party_rank")),
    intelStat("Members / Capacity",partySize===undefined?"Unknown":String(partySize).replace(/\s+members?$/i,"")+" / "+intelDisplay(partyFact("party_capacity"))),
@@ -521,11 +524,11 @@
    intelStat("Vassals Defeated",partyFact("party_vassals_defeated")),
    intelStat("Member Losses",partyFact("party_member_losses"))
   ].join("");
-  return '<div class="dip-party-overlay" data-dip-party-close><section class="dip-party-modal" role="dialog" aria-modal="true" aria-label="Adventurer Registry · '+esc(party.name)+'">'+
+  return '<div class="dip-party-overlay" data-dip-party-backdrop><section class="dip-party-modal" role="dialog" aria-modal="true" aria-label="Adventurer Registry · '+esc(party.name)+'">'+
    '<header class="dip-party-modal-header"><div><div class="dip-registry-eyebrow">Adventurer Registry</div><h2>'+esc(countryName)+'</h2><p>Country Origin: '+esc(intelDisplay(countryOrigin))+'</p></div><button type="button" class="dip-party-modal-close" data-dip-party-close aria-label="Close registry">×</button></header>'+
    '<section class="dip-registry-section"><h3>National Registry</h3><div class="dip-registry-stats">'+registryStats+'</div></section>'+
    '<section class="dip-registry-head"><div><h3>Head of Government</h3><strong>'+esc(headName)+'</strong><p>'+esc(headRank)+':'+esc(headLevel)+' · '+esc(headClass)+'</p></div></section>'+
-   '<section class="dip-registry-section dip-registry-party"><div class="dip-registry-party-title"><div><div class="dip-registry-eyebrow">Selected Adventurer Party</div><h3>'+esc(party.name)+'</h3><p>Leader: '+esc(leaderName)+' · '+esc(leaderRank)+':'+esc(leaderLevel)+' · '+esc(leaderClass)+'</p></div>'+banner+'</div><div class="dip-registry-stats">'+detailStats+'</div></section>'+
+   '<section class="dip-registry-section dip-registry-party"><div class="dip-registry-party-title"><div><div class="dip-registry-eyebrow">Selected Adventurer Party</div><h3>'+esc(party.name)+'</h3><p>Intel Level '+esc(partyIntelLevel||"Unknown")+' · Confidence '+esc(number(partyConfidence))+'%</p><p>Leader: '+esc(leaderName)+' · '+esc(leaderRank)+':'+esc(leaderLevel)+' · '+esc(leaderClass)+'</p></div>'+banner+'</div><div class="dip-registry-stats">'+detailStats+'</div></section>'+
    '<section class="dip-registry-section"><h3>Known Party Members</h3><div class="dip-party-roster-grid">'+(memberTiles||'<div class="dip-empty">No individual member details have been confirmed by this dossier yet.</div>')+'</div></section>'+
   '</section></div>';
  }
@@ -623,6 +626,7 @@
  function bindContent(content){
   content.onclick=event=>{
    const partyBanner=event.target.closest("[data-dip-party-banner]");if(partyBanner){selectedPartyId=partyBanner.dataset.dipPartyBanner;render();return}
+   const partyBackdrop=event.target.closest("[data-dip-party-backdrop]");if(partyBackdrop&&event.target===partyBackdrop){selectedPartyId=null;render();return}
    const partyClose=event.target.closest("[data-dip-party-close]");if(partyClose){selectedPartyId=null;render();return}
    const info=event.target.closest("[data-dip-info]");if(info){window.openCountryInfo(info.dataset.dipInfo);return}
    const countryButton=event.target.closest("[data-dip-country]");

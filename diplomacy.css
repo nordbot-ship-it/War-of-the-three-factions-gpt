@@ -165,3 +165,6 @@
  .dip-party-modal-banner{width:82px;height:76px;flex-basis:82px}
  .dip-party-roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.dip-party-portrait-image{width:48px;height:62px;align-self:center;object-fit:cover;object-position:top center;border:1px solid #6e6757;border-radius:5px;background:#11191e}
+.dip-party-roster-member{align-items:flex-start}
