@@ -1,3 +1,28 @@
+## 2026-12-30 — Add Long Haochen post-level-50 named-character portrait
+
+**Status:** Implemented on `fix/long-haochan-post50-portrait-20261230`; automated validation pending PR CI.
+**Baseline:** `main` at `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`.
+**Requirements-first specification:** `IMPLEMENTATION_SPEC.md`, “Long Haochen post-level-50 portrait”.
+**Authorization:** User approved the exact portrait-only change in this conversation.
+
+### Implemented
+
+- Confirmed both portrait files were already present on the baseline branch in `assets/creatures/named_characters/`.
+- Updated `named-character-portraits.js` so `long_haochen` uses `long_haochan_pre50.png` below level 50 and `long_haochan_post50.png` at level 50 and above.
+- Bumped the central portrait cache key and both loader references in `dev.html` and `index.html`.
+- Expanded `tests/named-character-portraits.test.cjs` to cover levels 1, 49, 50, 51, and 100, and to assert both assets exist.
+- Updated `DESIGN_DECISIONS.md` to reflect the now-supplied post-50 asset and confirmed level threshold.
+
+### Compatibility boundary
+
+Presentation-only. No changes to character progression, combat, save fields, save schema/version, serialization, migration, IndexedDB, or cloud-save behavior. Tang San's existing portrait selection is unchanged.
+
+### Validation
+
+- GitHub Actions PR validation: pending.
+
+---
+
 ## 2026-12-30 — Synchronize active combat Inspect level and skills (implementation and CI validation complete)
 
 **Status:** Implemented and merged to `main` through PR #69 on 2026-12-31. Merge commit: `a4cae5f206907087b2091170fc6291e4e57d23c2`. Final PR head: `5b2e6c69ec7443fb7740f558883d543fa455bbbf`. PR #70 was closed as an unmerged duplicate.
