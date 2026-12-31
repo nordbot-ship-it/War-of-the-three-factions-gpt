@@ -212,6 +212,23 @@ test("overall rank dominates level, Veterancy and playstyle; Zerger prefers back
   );
 });
 
+test("all eleven races use the NPC shortcut without invoking player rituals", () => {
+  const races = Object.keys(E.RIVAL_VASSAL_RECRUITMENT_RACE_RULES);
+  for (const race of races) {
+    const state = makeState({ id: "rival-race-" + race, race });
+    const stack = addSlimeStack(state, "npc-race-stack-" + race);
+    const vassal = E.completeVassalRecruitment(state, stack.id, { rivalRecruitment: true });
+    assert.equal(vassal.method, "rival_recruitment", race);
+  }
+
+  const player = E.createInitialState({ id: "player-dwarf-ritual", country: "Test", lat: 0, lng: 0 });
+  player.player.level = 3;
+  player.player.race = "dwarf";
+  player.player.raceChosen = true;
+  const stack = E.summonUnit(player, "slime", 1, { x: 1, y: 1 }, true);
+  assert.throws(() => E.completeVassalRecruitment(player, stack.id), /Drinking Bout/i);
+});
+
 test("all eleven Demon Lord races have explicit NPC recruitment flavour and modest chance modifiers", () => {
   assert.equal(Object.keys(E.RIVAL_VASSAL_RECRUITMENT_RACE_RULES).length, 11);
   assert.equal(E.RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE, 20);
@@ -234,8 +251,8 @@ test("a weapon-capable humanoid candidate is promoted before stronger non-humano
   const state = makeState({ id });
   const human = addHumanUnit(state);
   const strongerSlime = addSlimeStack(state, "strong-slime", { rank: "S", level: 50 });
-  const seed = seedForSlots(id, 54, E.rivalVassalRecruitmentChance("oni"), 1,
-    rolls => rolls[0] < E.rivalVassalRecruitmentChance("oni"));
+  const seed = seedForSlots(id, 54, E.rivalVassalRecruitmentChance("oni"), 2,
+    rolls => rolls[0] < E.rivalVassalRecruitmentChance("oni") && rolls[1] >= E.rivalVassalRecruitmentChance("oni"));
   const result = recruit(state, seed);
   assert.ok(result.recruitedCount >= 1);
   assert.equal(result.rolls[0].candidateId, human.id);
@@ -351,7 +368,7 @@ test("NPC promotion splits one creature, keeps the stack's proportional HP and p
   assert.equal(vassal.veterancyXP, 250);
   assert.equal(vassal.maxHp, 100);
   assert.equal(vassal.hp, 60);
-  assert.equal(vassal.baseCombatProfile.damage * 2.656, 30);
+  assert.ok(Math.abs(vassal.baseCombatProfile.damage * 2.656 - 30) < 0.001);
   assert.equal(vassal.baseCombatProfile.speed, 35.15);
 
   const loaded = E.load(E.save(state));
