@@ -3287,11 +3287,13 @@
     const lordDeath=outcome.demonLordKilled===true||report.defenderLordKilled===true||
       report.attackerLordKilled===true||losingRoster.some(member=>(member?.isDemonLord===true||String(member?.id||"")===ownerId)&&
         ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
-    const dungeonWiped=outcome.dungeonWiped===true||report.dungeonWiped===true||
-      (outcome.success===true&&String(operation.mission||"")==="dungeon_clear");
+    const defendersWiped=losingRoster.length>0&&losingRoster.every(member=>
+      ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
+    const dungeonWiped=outcome.dungeonWiped===true||report.dungeonWiped===true||report.dungeonCoreDestroyed===true||
+      (outcome.success===true&&(String(operation.mission||"")==="dungeon_clear"||defendersWiped));
     const ownerStock=list(ownerInventory?.items||ownerInventory?.inventoryItems);
     let objectiveBonus=0;
-    if(outcome.success===true&&String(operation.mission||"")==="dungeon_clear"&&ownerStock.length){
+    if(outcome.success===true&&dungeonWiped&&ownerStock.length){
       const eligible=ownerStock.filter(equipmentLootItem);
       if(eligible.length){
         const selected=eligible[Math.floor(roll(world,"dungeon-clear-bonus|"+operation.id,day)*eligible.length)];
