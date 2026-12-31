@@ -2955,6 +2955,11 @@ function mergeWorldRaidActorIntoDemonLordRecord(record,actor){
    stacks:JSON.parse(JSON.stringify(actor.armies.stacks||[]))};
  if(Number.isFinite(Number(actor.hp)))record.hp=Math.max(0,Number(actor.hp));
  if(Number.isFinite(Number(actor.maxHp)))record.maxHp=Math.max(1,Number(actor.maxHp));
+ if(Number.isFinite(Number(actor.lastWorldBattleDay)))record.lastWorldBattleDay=Math.max(Number(record.lastWorldBattleDay)||0,Math.floor(Number(actor.lastWorldBattleDay)));
+ if(Array.isArray(actor.deployedWorldDays))record.deployedWorldDays=[...new Set([
+  ...(Array.isArray(record.deployedWorldDays)?record.deployedWorldDays:[]),
+  ...actor.deployedWorldDays
+ ].map(value=>Math.max(0,Math.floor(Number(value)||0))).filter(value=>value>0))].sort((a,b)=>a-b).slice(-45);
  record.divineWarCooldownUntilTurn=Math.max(Number(record.divineWarCooldownUntilTurn)||0,Number(actor.divineWarCooldownUntilTurn)||0);
  record.divineWarAPLockStartTurn=Math.max(Number(record.divineWarAPLockStartTurn)||0,Number(actor.divineWarAPLockStartTurn)||0);
  record.divineWarAPLockUntilTurn=Math.max(Number(record.divineWarAPLockUntilTurn)||0,Number(actor.divineWarAPLockUntilTurn)||0);
