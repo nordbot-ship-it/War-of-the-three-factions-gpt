@@ -999,10 +999,11 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
     const result=engine.recruitRivalDemonLordVassals(sim,{
      globalTurn:cycleEndTurn,seed:sim.meta.seed||lord.worldSeed||1,lordStatus
     });
-    if(result?.eligible!==true)return {...(result||{}),due:true,checked:false};
-    // Stamp every eligible monthly check, including empty rosters and failed slot rolls.
-    // Failed slots are retried at the next 54-turn check without per-candidate state.
+    // Stamp every scheduled check for an active Lord, even if level/race eligibility
+    // is not met yet. This keeps the 18-day cadence bounded for low-level rivals.
+    // Failed slot rolls are retried at the next check without per-candidate state.
     lord.scheduler.lastVassalRecruitmentGlobalTurn=cycleEndTurn;
+    if(result?.eligible!==true)return {...(result||{}),due:true,checked:true,globalTurn:cycleEndTurn};
     if(Number(result.recruitedCount)>0){
      sim.player.ap=0;
      syncRivalDemonLordRecordFromState(lord,sim,true);
