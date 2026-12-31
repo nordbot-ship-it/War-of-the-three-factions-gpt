@@ -1,6 +1,6 @@
 ## Current task — Long Haochen post-level-50 portrait (2026-12-30)
 
-**Status:** Refreshed onto current `main` after PRs #73 and #76 merged; integrated validation is pending.
+**Status:** Implemented and merged to `main` through PR #77 on 2026-12-31. Merge commit: `b981378248083c5e136cc2e0c884e8e72a562085`. The portrait-specific regression and both syntax checks passed; the one pre-existing Aura Knight full-suite failure is recorded in `IMPLEMENTATION_LOG.md`.
 **Baseline:** `main` at `9cdeba2ca6bf3382eccee0efd565636583ae42ad`.
 **Authorization:** The user explicitly requested that outstanding implementation work be consolidated and merged to `main` in the current conversation. The scope remains limited to portrait selection, cache keys, documentation, and tests.
 
