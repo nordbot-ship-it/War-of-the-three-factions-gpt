@@ -1,6 +1,6 @@
 ## 2026-12-31 — Demon Lord racial skills and shared Basic Attack (current-main port)
 
-**Status:** Implementation ported on `feat/demon-lord-race-skills-rebased-main`; focused regressions and static checks added. GitHub Actions/full suite pending. Not yet merged.
+**Status:** Current-main implementation and approved corrections are complete. GitHub Actions run #52925368711 passed the full configured suite (793 passed, 0 failed); merge to `main` is pending.
 **Baseline:** current `main` at `3d9a8156d7cb229e32976acb5661257128c469c2`.
 **Merged work explicitly preserved:** PR #78 autonomous rival Demon Lord Vassal recruitment (including per-Lord AP isolation and its integration tests) and PR #79 Known Parties banner/layout fixes.
 **Previous work:** A first implementation attempt was created on a branch based on an earlier main. It is not being merged directly because it was 57 commits behind current main. The approved changes are being reapplied selectively onto this fresh branch.
@@ -16,7 +16,7 @@
 - First corrective workflow run #52924799397: both JavaScript syntax gates passed; the Node suite had one fixture-only failure because the test Demon Lord began at level 3 and did not level from its share. The fixture was corrected to an unspecialized level-one base/Human-equivalent Demon Lord.
 - Second corrective workflow run #52925023892: the level-one XP fixture passed; the only remaining failure was the creature skill execution assertion. The cause was preference scoring: Basic Attack supplied an explicit `physical` tag while the authored creature skill relied on `actionType: physical` and lacked that generic tag.
 - `skill-system.js`: `preferenceScore` now adds the matching `actionType` category preference when the authored tags omit that category. `tests/tactical-skill-ai.test.cjs` now directly verifies the fallback; the creature execution regression retains a higher-value affordable physical skill.
-- Latest full-suite validation after this action-type scoring correction is pending.
+- GitHub Actions run [#52925368711](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52925368711) on code commit `1e000acdb1ab77ebd4b4111750ed984e598f9ed0`: JavaScript syntax checks passed; embedded `dev.html` script syntax passed; full configured Node integration suite **793 passed / 793 total, 0 failures, 0 skipped** (53.84 seconds). This run includes `tests/rival-vassal-recruitment.test.cjs` and `tests/diplomacy-party-roster.test.cjs`. The only commit after the tested code head is this implementation-log update.
 - Corrective commits: `d24b53855bfbb88ef96744033b2f7b78c6edd2f0` (combat and test corrections); `b100f4245039f226f9959556f32e8805568a0bd0` (level-one XP fixture correction). Save schema/version remains 1; no migration or unlock roster was added.
 
 ### Current-main implementation port (after documentation checkpoint)
