@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
+const diplomacyCss = fs.readFileSync(path.join(__dirname, "..", "diplomacy.css"), "utf8");
 
 global.window = {
   GameItemCatalog: {
@@ -134,7 +135,7 @@ function openPartyBanner(content, partyId) {
   });
 }
 
-test("Known Parties cards are compact banner cards and clicking a banner opens the intelligence-backed registry modal", () => {
+test("Known Parties cards place party details above a full-width banner and open the expanded intelligence-backed registry", () => {
   const { state, registry, vlad, party } = createWorld();
   assert.equal(Object.values(registry.adventurers).filter(member => member.storyCharacterKey === "vlad_soara").length, 1);
   const leader = registry.adventurers[party.leaderId] || registry.governmentHeads[party.leaderId];
@@ -171,6 +172,17 @@ test("Known Parties cards are compact banner cards and clicking a banner opens t
   assert.match(listHtml, /data-dip-party-banner=/);
   assert.match(listHtml, /assets\/party%20banners\//);
 
+  const headingAt = listHtml.indexOf('class="dip-party-card-heading"');
+  const metaAt = listHtml.indexOf('class="dip-party-card-meta"');
+  const bannerAt = listHtml.indexOf('class="dip-party-banner-button"');
+  assert.ok(headingAt >= 0 && headingAt < metaAt && metaAt < bannerAt,
+    "party name and intelligence metadata must appear above the banner");
+  assert.ok(diplomacyCss.includes(".dip-party-card-compact{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden}"),
+    "party cards use a vertical, edge-to-edge banner layout");
+  assert.ok(diplomacyCss.includes(".dip-party-banner-button{display:block;box-sizing:border-box;width:100%"),
+    "the full card width is the clickable banner target");
+  assert.equal(diplomacyCss.includes(".dip-party-banner-button{grid-column:2"), false,
+    "the former small right-column thumbnail layout is removed");
   openPartyBanner(view.content, party.id);
   const modalHtml = view.content.innerHTML;
   assert.match(modalHtml, /Adventurer Registry/);
@@ -184,6 +196,17 @@ test("Known Parties cards are compact banner cards and clicking a banner opens t
   assert.match(modalHtml, /Raids Completed/);
   assert.match(modalHtml, /Demon Lords Defeated/);
   assert.ok(modalHtml.includes(party.bannerId));
+  const modalTitleAt = modalHtml.indexOf('class="dip-registry-party-title"');
+  const modalBannerAt = modalHtml.indexOf('class="dip-party-modal-banner-wrap"');
+  const modalStatsAt = modalHtml.indexOf('class="dip-registry-stats"', modalTitleAt);
+  assert.ok(modalTitleAt >= 0 && modalTitleAt < modalBannerAt && modalBannerAt < modalStatsAt,
+    "selected-party identity/intelligence must precede its full-width banner and details");
+  assert.ok(diplomacyCss.includes(".dip-party-modal{box-sizing:border-box;width:100%;max-width:none"),
+    "the registry modal expands to the available viewport width");
+  assert.ok(diplomacyCss.includes(".dip-party-modal-banner{display:block;box-sizing:border-box;width:100%"),
+    "the selected-party banner fills the party detail section");
+  assert.equal(diplomacyCss.includes(".dip-party-modal-banner{width:116px"), false,
+    "the former right-side modal thumbnail sizing is removed");
   assert.doesNotMatch(modalHtml, /Country Parties/);
 });
 
