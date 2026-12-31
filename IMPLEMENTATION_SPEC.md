@@ -1,6 +1,6 @@
 ## Current task — Ultimate Skills, Max Veterancy TEST preset, and persistent party banners / compact Known Parties registry (2026-12-30)
 
-**Status:** Approved for implementation; validation and PR creation pending.
+**Status:** Implemented and regression-validated on the feature branch; draft PR #71 open for review/testing (not merged).
 **Baseline:** `main` at `75b67b26ffcb3db50fcb6dbf73ef068228ceb877`.
 **Authorization:** User approved the exact scope proposed in this conversation. Keep this work on `feature/ultimate-skills-veterancy-party-registry-20261230`; do not merge without a separate instruction.
 

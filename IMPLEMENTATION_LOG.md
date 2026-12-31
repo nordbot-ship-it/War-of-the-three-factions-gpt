@@ -2998,8 +2998,8 @@ PR #66 is not merged. The class stat-rank fix remains a separate follow-up PR.
 
 ## 2026-12-30 — Ultimate Skills, Max Veterancy test preset, and party banner registry
 
-**Status:** Implementation committed to the feature branch; regression validation pending. Not merged.
-**Baseline:** `main` at `75b67b26ffcb3db50fcb6dbf73ef068228ceb877`.
+**Status:** Implemented, regression-validated, and committed on the feature branch. Draft PR #71 is open; not merged.
+**Baseline:** latest `main` at `4b09d3f3553b1cee9d38a0c5226d2efa484cdef8` (branch refreshed before validation).
 **Branch:** `feature/ultimate-skills-veterancy-party-registry-20261230`.
 **Authorization:** User approved the exact implementation scope recorded in `IMPLEMENTATION_SPEC.md`.
 
@@ -3013,6 +3013,9 @@ PR #66 is not merged. The class stat-rank fix remains a separate follow-up PR.
 - `DESIGN_DECISIONS.md`: record the lasting random-on-create / deterministic-on-legacy banner persistence rule.
 
 ### Validation and merge
-- Pending syntax checks and GitHub Actions results. Do not interpret this entry as confirmation that tests have passed.
+- GitHub Actions run [52878723176](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52878723176) on commit `593c38a25a75bc76013d206f437cbc33dd6c2125`: **success**.
+- JavaScript syntax check: passed; embedded Dungeon UI script syntax check: passed.
+- Tactical / integration Node test suite: **761 passed, 0 failed, 0 skipped** (69.2 seconds).
+- The first run found five issues in the new presentation tests and stale test expectations; those were corrected and the complete suite passed on the current head.
 - No save schema/version or migration change is included. Only the additive party `bannerId` is stored.
 - No merge is authorized or performed.
