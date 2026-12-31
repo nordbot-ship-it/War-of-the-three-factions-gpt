@@ -1,3 +1,11 @@
+## Demon Lord additive HP progression and identity-safe hybrid parents — 2026-12-31
+
+- Demon Lord pre-injury base maximum HP is `raceBaseHp × effectiveBodyRankMultiplier + 2 × max(0, level - 1) + 10 × VeterancyStars`. Body rank remains the multiplier for race base HP; level and Veterancy contribute flat additive HP. Level 1 and zero Veterancy stars do not add a bonus; level 100 contributes 198 HP; ten stars contribute 100 HP.
+- Existing wound and localized injury reductions remain downstream of that base calculation. Body-part maxima follow the recalculated base maximum. Increasing maximum HP preserves the Demon Lord's absolute missing-HP amount rather than healing the missing portion.
+- Demon Lord HP is recalculated after level-up, Body stat investment, Veterancy star gain, race selection, and save hydration. Existing save schema/version is retained; no migration or parallel HP record is introduced.
+- Known Adventurer individual detail views are intelligence-limited: only member-specific facts already recorded in the current party dossier may be displayed. A UI selection must not read undiscovered live registry fields. Summary-only roster entries without a member identity fact remain non-interactive.
+- Hybrid parent validation compares canonical underlying character identity, not merely the submitted reference type. The same player Demon Lord cannot occupy both parent slots through alternate `player` / `demon_lord` aliases. Distinct-parent and opposite-gender checks remain mandatory.
+
 ## World-battle intelligence and witnessed leader reactions — 2026-12-29
 
 - A completed world battle is reported only by a side with surviving witnesses. Human-country reports go to that country's single authoritative ORDER intelligence report/dossier store; the player Demon Lord reports to the existing Demon Lord store; rival Demon Lords report to their own saved simulation intelligence store.
