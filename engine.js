@@ -5364,7 +5364,7 @@ function blockRatingFor(unit,category="melee") {
     const sourceRankSpeedBonus=Math.max(0,RANKS.indexOf(sourceVassalRank)-1)*3;
     const sourceLevelSpeedBonus=(sourceVassalLevel-1)*.35;
     const sourceIsHumanoid=target.isHumanoid!==undefined?target.isHumanoid===true:
-      (target.baseCombatProfile?.isHumanoid===true||definition.isHumanoid===true);
+      (target.baseCombatProfile?.isHumanoid===true||definition.isHumanoid===true||normalizeRivalRecruitmentRace(target.race||target.species)==="human");
     const sourceCanUseWeapons=target.canUseWeapons!==undefined?target.canUseWeapons===true:
       (target.baseCombatProfile?.canUseWeapons===true||unitCanUseWeapons(target));
     const rivalCombatProfile=rivalRecruitment?{
