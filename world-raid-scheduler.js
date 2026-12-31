@@ -3318,7 +3318,7 @@
     if(!site||!owner||!resources)return {settled:false};
     const report=object(outcome.battleReport||operation.battleReport||{});
     const label=String(report.attackerOutcome||outcome.attackerOutcome||report.outcome||outcome.outcome||"").toLowerCase().replace(/[_-]+/g," ").trim();
-    const appeases=[owner.playstyle?.id,owner.playstyle?.name,owner.personality?.id,owner.personality?.name,owner.aiPersonality]
+    const appeases=[owner.playstyle?.id,owner.playstyle?.name,owner.personality?.id,owner.personality?.name,owner.personality,owner.aiPersonality]
       .some(value=>["trickster","mastermind"].includes(String(value||"").toLowerCase().replace(/[^a-z]/g,"")));
     let low=0,high=0;
     if(label==="domination"){low=.30;high=.40;}
