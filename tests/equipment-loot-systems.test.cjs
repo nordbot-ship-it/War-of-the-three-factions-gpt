@@ -139,9 +139,9 @@ test("rival equipment that has no troop recipient is retained as an actual stock
   assert.ok(action,"the rival offers an equipment stock action");
   const before=s.player.ap;
   const result=E.executeRivalDemonLordAction(s,action);
-  assert.equal(result.stored,true);
+  assert.equal(result.result.stored,true);
   assert.equal(s.player.ap,before-action.apCost,"stock production is paid from owner AP");
-  const stock=s.inventory.items.find(item=>item.instanceId===result.item.instanceId);
+  const stock=s.inventory.items.find(item=>item.instanceId===result.result.item.instanceId);
   assert.ok(stock,"the real new item instance remains in inventory stock");
   assert.ok(["weapon","staff","armor"].includes(stock.kind));
   assert.ok(stock.maxDurability>0);

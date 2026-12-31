@@ -3767,6 +3767,7 @@
       }
     }
     if(party){
+      ensureParty(party,day);
       settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day);
       settleDungeonCurrencyReward(world,state,engineState,operation,outcome,party,day);
       party.records=object(party.records);

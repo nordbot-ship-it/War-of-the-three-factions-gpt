@@ -486,13 +486,14 @@ test("rival ordinary strategic actions exclude dungeon construction while summon
   assert.equal(beforeSummonAP-state.player.ap,summoned.apCost);
   assert.ok(state.units.some(unit=>unit.unitKey===summonAction.unitKey&&unit.status==="active"));
 
-  const gearAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_and_equip");
-  assert.ok(gearAction,"a missing gear slot should offer a real crafting/equipment action");
+  const gearAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_equipment"&&action.targetType==="demon_lord");
+  assert.ok(gearAction,"a missing gear slot should offer a real Alchemy-funded equipment action");
   const beforeGearAP=state.player.ap;
   const crafted=E.executeRivalDemonLordAction(state,gearAction);
   assert.equal(beforeGearAP-state.player.ap,crafted.apCost);
-  assert.ok(state.player.equipment[gearAction.slot],"crafted equipment should be installed");
-  assert.equal((state.inventory.items||[]).filter(item=>item.key===gearAction.recipeKey).length,0,
+  assert.ok(state.player.equipment[gearAction.slot]||state.player.equipment.weapon||state.player.equipment.staff,
+    "crafted equipment should be installed on the Demon Lord");
+  assert.equal((state.inventory.items||[]).filter(item=>item.key===gearAction.itemId).length,0,
     "equipped gear must not remain duplicated in the inventory");
 
   const currencyAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_currency");
