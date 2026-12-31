@@ -661,6 +661,7 @@
       if(member.intelMissionId||member.expeditionId||member.worldRaidOperationId||member.worldRaidExpeditionId||
         member.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,id))return false;
     }else if(status!=="active"||Number(member.hp??0)<=0||Number(member.count??0)<=0)return false;
+    if(member.breedingChamberId||member.gestationId)return false;
     if(!allowTraining&&isPlayerUnitTraining(s,id))return false;
     const deployed=new Set((s?.world?.playerDeployedMemberIds||[]).map(String));
     if(deployed.has(id)||member.intelMissionId||member.expeditionId||member.worldRaidOperationId||member.worldRaidExpeditionId)return false;
