@@ -97,38 +97,6 @@ test("all runtime Active, Passive, and Ultimate skill names omit redundant ownin
   }
 });
 
-test("Aura Knight is S+ rank and keeps its individually authored stat identity", () => {");
-  for (const [id, roster] of Object.entries(catalogue.classes)) {
-    const className = profiles[id]?.className || roster.className || id;
-    const kinds = [
-      ["Active", roster.active, 10],
-      ["Passive", roster.passive, 10],
-      ["Ultimate", catalogue.ultimates[id], 5]
-    ];
-    for (const [kind, skills, expectedCount] of kinds) {
-      assert.equal(Array.isArray(skills), true, id + " exposes its " + kind + " list");
-      assert.equal(skills.length, expectedCount, id + " retains " + expectedCount + " " + kind + " skills");
-      const seen = new Set();
-      const prefix = new RegExp("^" + escapeRegExp(className) + "(?:['’]s)?(?:\\s+|$)", "i");
-      for (const skill of skills) {
-        const name = String(skill?.name || "").trim();
-        assert.ok(name, id + " " + kind + " skill titles must be non-empty");
-        assert.equal(prefix.test(name), false,
-          id + " " + kind + " title must not repeat its owning class name: " + name);
-        const normalized = name.toLocaleLowerCase();
-        assert.equal(seen.has(normalized), false, id + " " + kind + " titles must be distinct: " + name);
-        seen.add(normalized);
-      }
-    }
-  }
-
-  const highMedic = catalogue.classes.high_medic;
-  const highMedicActiveNames = new Set(highMedic.active.map(skill => skill.name));
-  for (const name of ["Battle Focus", "Renewal Pulse", "Emergency Dressing"]) {
-    assert.ok(highMedicActiveNames.has(name), "High Medic keeps the authored skill title without a class-name prefix: " + name);
-  }
-});
-
 test("Aura Knight is S+ rank and keeps its individually authored stat identity", () => {
   const aura = catalogue.classes.aura_knight;
   assert.equal(aura.rank, "S+", "the canonical catalogue build promotes Aura Knight to S+");
