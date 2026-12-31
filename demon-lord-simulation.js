@@ -227,7 +227,7 @@
       territoryGroupsUnlocked:false,
       dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,layoutGenerated:false,revision:0,terrain:String(options.terrainByTerritory?.[String(tileId)]||"plains"),floorCount:1,estimatedFloorCount:1,trapCount:1,constructionSkipsPending:1,constructionSkipsConsumed:0,constructionAPCredit:0,pendingFloorCount:0,levelsGainedSinceGeneration:0,generatedThroughLevel:1},
       armies:{stacks:[]},vassals:[],prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},
-      resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[],inventoryItems:[],offerPool:[]},
+      resources:{gold:0,silver:0,copper:0,food:0,weapons:[],armor:[]},
       ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0,surrenderBonus:0,surrenderBonusOfferIds:[]},
       threat:0,infamy:0,averageIntelLevel:0,intelligence:{knownTargets:[],reports:[]},
       relationships:[],territorialClaims:[],activeExpeditionId:null,cohortId:mainCohort,subCohortId:subCohort,status:"active",
