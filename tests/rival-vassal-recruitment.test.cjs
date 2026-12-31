@@ -434,7 +434,13 @@ test("NPC promotion splits one creature, keeps the stack's proportional HP and p
     "future Vassal XP awards preserve the recruited creature's progression curve");
   assert.equal(savedVassal.veterancyRecord.stars, 2);
   assert.equal(proxy.veterancyRecord.stars, 2);
-  assert.deepEqual(savedVassal.statInvestment, { Power: 4, Magic: 2 });
+  assert.deepEqual(savedVassal.statInvestment, {
+    Power: 4,
+    Magic: 2,
+    Mana: 0,
+    Body: 0,
+    Knowledge: 0
+  });
 });
 
 test("recruited Vassals persist into the existing rival world-raid roster", () => {
