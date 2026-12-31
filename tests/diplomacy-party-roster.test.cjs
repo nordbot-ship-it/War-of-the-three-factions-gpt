@@ -275,6 +275,8 @@ test("Known Party member summaries are shown only after opening the banner modal
   assert.match(view.content.innerHTML, /Swordsman/);
   assert.match(view.content.innerHTML, /E:1/);
   assert.match(view.content.innerHTML, /Veterancy unknown/);
+  assert.doesNotMatch(view.content.innerHTML, /data-dip-party-member=/,
+    "summary-only roster entries without an individual identity dossier remain non-interactive");
   assert.doesNotMatch(view.content.innerHTML, /party_members|party_identity|member_story-vlad-soara_identity|story-vlad-soara/);
 });
 
