@@ -1,3 +1,35 @@
+## Current task — Dungeon Master System implementation guide (2026-12-31)
+
+**Status:** The user requested a full standalone implementation guide for the evil-god Dungeon Master. The current documentation PR is guide/spec/log only; no gameplay code is authorized or changed by this documentation task.
+
+**Baseline:** Latest inspected main commit: fd7f630cd47cb7d72e6139444012fe6c60f6d25b.
+
+**Authoritative guide:** [DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md](DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md). A future implementation agent must read the complete guide and then re-inspect latest main source/tests before touching gameplay code.
+
+**Key confirmed requirements:**
+- The god is evil, bored and manipulative, but faction-neutral in favor: it can favor the player, Demon Lords, Order/Neutral humans, named story characters or any explicitly marked event participant equally.
+- World/event/story review sends a compact state snapshot to the AI once every 30 in-game days. Existing event effects and expiry run deterministically between reviews.
+- World-autobattle data is sent only for battles involving the player, a canonical registered named story character, or a character/party explicitly marked by the god as a temporary story/event-chain participant.
+- The god tracks persistent favor and configurable personality. Higher favor increases attention, quests and beneficial opportunities, without guaranteeing safety.
+- Natural disasters affecting ORDER city tiles permanently kill some of the relevant reserve/civilian population; ORDER population cannot recover.
+- Economic disruptions/prosperity alter ORDER population-derived monthly income through the existing 30-day income payout.
+- Treasure discoveries can reward both sides (and Neutral where valid) with gold/items through existing systems.
+- Migration conserves population between source and destination. ORDER population has a fixed initial cap, can decline, and can never increase; migration into ORDER is prohibited.
+- Supernatural events have concrete effects; there are no wild monsters or monster migrations. The only wild-monster exception is a very powerful temporary monster directly created by the god for a specific event.
+- “Dangerous territory” means a route hazard that increases existing world-route cost or temporarily makes the tile impassable; it does not imply an unsolicited monster encounter.
+- The god can create deceptive multi-stage quests, named-story-character arcs/obsessions, temporary empowered agents, summoned raiding parties, divine messengers/champions/merchants, blessings/curses, intelligence manipulation, divine objectives and eligible-battle outcome interventions.
+- Blessings/curses cannot be removed by normal status cleansing and expire automatically after their specified turns.
+- AI proposals never mutate game state directly; a deterministic engine validator and scripted fallback use the same bounded action contract.
+- Preserve the existing tactical dialogue endpoint, world autoresolver, expedition scheduler, intelligence ownership, monster ownership and save compatibility.
+
+**Acceptance criteria and required tests:** See Sections 16–17 of the guide. The eventual implementation must include cadence/filtering, favor/personality, population/economy/migration, treasure, supernatural/territory/dungeon, quest/story/agent/objective, battle-intervention, persistence and provider-fallback tests.
+
+**Save rule:** Additive Dungeon Master state may be needed under the existing world save object. Do not change save schema/version, IndexedDB version, cloud-save protocol or add a migration without explicit approval. Old saves must hydrate safe defaults.
+
+**Documentation-only change set:** Add the standalone guide; add this active-task section to this spec; prepend a docs-only entry to IMPLEMENTATION_LOG.md. No gameplay source, tests, SYSTEMS.md behavior claims, DESIGN_DECISIONS.md rules, save data or deployment behavior are changed in this documentation task.
+
+---
+
 ## Current task — Known Adventurer details, Demon Lord HP growth, Summon atlas, and hybrid parent validation (2026-12-31)
 
 **Status:** User authorized implementation of the four non-banner fixes from the current conversation. Party banner artwork and its existing UI borders are explicitly out of scope because the user is preparing four image variants separately.
