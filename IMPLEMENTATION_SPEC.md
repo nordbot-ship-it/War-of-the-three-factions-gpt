@@ -9336,3 +9336,51 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 7. Idle living tracked human Adventurers/government heads and idle members of every simulated rival Demon Lord recover 10% max HP per in-game day. Raid/mission participants and same-day battle participants do not recover.
 8. Human and rival recovery writes back to the existing canonical records and survives reload/cohort processing. Missing HP/maxHP remains missing rather than being synthesized.
 9. Existing stamina/mana regeneration, wound/rest rules, world autoresolve power calculations, player-only training scope, and save schema/version remain unchanged.
+
+
+## 2026-12-31 — Add Leon Kennedy as a named story Adventurer
+
+**Status:** Approved for direct implementation on `main`; no pull request is requested.
+**Baseline:** latest `main` at `fd7f630cd47cb7d72e6139444012fe6c60f6d25b` (reconfirm the branch head before writes).
+**Authorization:** The user selected Sharpshooter and explicitly authorized implementation on `main` without opening a PR.
+
+### Confirmed requirements
+
+1. Register Leon Kennedy as one additional persistent named story Adventurer, using stable key `leon_kennedy` and stable ID `story-leon-kennedy`. He is male, Human, named Leon Kennedy, and always spawns in a country whose origin is exactly `Old English`. Do not create a new country or origin category.
+2. His starting class is the existing canonical `Sharpshooter` class (catalogue ID `sharpshooter`). Read its actual class rank from the live class catalogue; it must be the existing D- or C-rank definition, not a new duplicate/story-only class. Start at level 1 with that class's individually authored stat profile.
+3. Leon's combat behavior is Flanker, represented using the existing `behaviors: ["flanker"]` convention. Do not invent a new personality, formation, or combat mechanic.
+4. Leon is always a morally good character. Set and reassert his existing morality value to 90 through the same persistent story-character spawn/initialization path used by other named characters.
+5. Before level 50, Leon always prefers a Pistol. At the guaranteed level-50 specialization into the existing SSR `menace` class, he continues to prefer a Pistol and automatically prefers/uses Pistol + Axe dual wield. Use the existing `Axe` weapon type; do not add a Hatchet weapon type or item category.
+6. Leon must specialize automatically and deterministically into the existing SSR class ID `menace` exactly when he reaches level 50, following the existing named-story-character promotion exception and preserving earned stat ranks, investments, and partial stat progress.
+7. Leon's normal SP and Veterancy SP use the existing named-character stat policy: before level 50, Body is primary and Power catches up to Body's rank; when ranks are equal, Body is selected again. This produces Body first, then Power to catch up after Body advances, then Body again. After level 50, repeat 10 SP into Body followed by 10 SP into Power. Use the existing persistent story-progression rotation cursor; do not add a parallel progression mechanism.
+8. Register the already-existing portrait `assets/creatures/named_characters/leon_kennedy.png` under the stable `leon_kennedy` story key in `named-character-portraits.js`. Refresh the helper cache version in the parent and dungeon UI references so the new mapping is loaded.
+9. Leon receives the same first-year world-autoresolve protection as every other registered story character: protected through turn 1,095, using the existing `registry.storyCharacters` identity mapping and casualty/escape rules. Do not broaden this protection to ordinary Adventurers or player-controlled tactical dungeon combat.
+10. Repeated initialization and save/load must preserve Leon's one canonical identity, class progression, equipment policy, morality, behavior, and SP rotation. If his identity record is present but dangling, do not respawn a replacement, consistent with the existing story roster lifecycle.
+11. No save schema/version, database, IndexedDB version, cloud-save protocol, or migration change. Reuse existing story identity, progression, weapon, portrait, and world-battle protection fields.
+
+### Acceptance criteria
+
+- A fresh world containing an Old English country creates exactly one Leon Kennedy record and a `registry.storyCharacters.leon_kennedy` mapping; repeated initialization and save/load do not duplicate or reroll him.
+- Leon's country origin is `Old English`; his class ID/name are `sharpshooter` / Sharpshooter; his class rank equals the live catalogue definition and is D or C; he starts at level 1.
+- Leon's morality remains 90 after initialization, and his combat behavior resolves to Flanker through the existing formation behavior system.
+- Before promotion his preferred weapon is Pistol with no story-forced off-hand weapon. At level 50 he promotes exactly once to SSR Menace, retains Pistol preference, and equips/configures Pistol + Axe dual wield through the existing class/story loadout system.
+- Normal SP and Veterancy SP both use the Body-primary / Power-catch-up rule before promotion. After promotion both use the saved 10-Body / 10-Power repeating blocks; partial block progress survives save/load and world-battle progression copying.
+- Leon resolves to `leon_kennedy.png` in the central portrait helper and portrait-consuming UIs; unrelated or same-name non-story characters remain unmapped.
+- The registered Leon identity is included in the existing all-story-character world-autoresolve protection test: a wipe through turn 1,095 causes escape with severe injury rather than death; protection ends after turn 1,095. Existing tactical-combat death rules remain unchanged.
+- Focused story-roster, progression, portrait, world-autoresolve, syntax, and configured full CI tests pass.
+- No new save fields beyond the existing optional `storyProgression` cursor or other schema/version migration is introduced.
+
+### Planned implementation files
+
+- `engine.js`: add Leon to the story spawn registry, require/use the Old English origin, persist/reassert Flanker behavior, morality and his pre/post-50 weapon preferences; add his Body/Power SP policy.
+- `skill-system.js`: add Leon's exact Sharpshooter-to-Menace story promotion rule using the live Sharpshooter catalogue rank.
+- `named-character-portraits.js`: add the Leon portrait mapping and bump the helper cache version.
+- `index.html` and `dev.html`: refresh portrait helper cache references only; preserve existing UI behavior.
+- `tests/story-character-roster.test.cjs`: cover the ninth story identity, Old English placement, class identity/rank, Flanker behavior, weapon preference and pre/post-50 SP policies.
+- `tests/named-character-portraits.test.cjs`: cover the exact Leon asset mapping and refreshed helper cache references.
+- `tests/world-autoresolve.test.cjs`: include Leon among all canonical story characters that receive first-year protection and supply an Old English test country.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md`: document confirmed lasting rules, actual changes, tests and CI status.
+
+### Save impact
+
+No save schema/version migration or database change. Leon uses the existing named Adventurer registry, `storyCharacters` mapping, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields. The post-50 10/10 cursor is stored under his existing `storyProgression` object, which is already copied through save/load and world-battle progression.
