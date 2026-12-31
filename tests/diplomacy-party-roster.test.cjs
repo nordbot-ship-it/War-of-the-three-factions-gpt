@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const diplomacyCss = fs.readFileSync(path.join(__dirname, "..", "diplomacy.css"), "utf8");
+const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 
 global.window = {
   GameItemCatalog: {
@@ -196,17 +197,30 @@ test("Known Parties cards place party details above a full-width banner and open
   assert.match(modalHtml, /Raids Completed/);
   assert.match(modalHtml, /Demon Lords Defeated/);
   assert.ok(modalHtml.includes(party.bannerId));
-  const modalTitleAt = modalHtml.indexOf('class="dip-registry-party-title"');
-  const modalBannerAt = modalHtml.indexOf('class="dip-party-modal-banner-wrap"');
-  const modalStatsAt = modalHtml.indexOf('class="dip-registry-stats"', modalTitleAt);
-  assert.ok(modalTitleAt >= 0 && modalTitleAt < modalBannerAt && modalBannerAt < modalStatsAt,
-    "selected-party identity/intelligence must precede its full-width banner and details");
+  const summaryAt = modalHtml.indexOf('class="dip-registry-party-summary"');
+  const modalTitleAt = modalHtml.indexOf('class="dip-registry-party-title"', summaryAt);
+  const modalBannerAt = modalHtml.indexOf('class="dip-party-modal-banner-wrap"', summaryAt);
+  const modalStatsAt = modalHtml.indexOf('class="dip-registry-stats"', summaryAt);
+  assert.ok(summaryAt >= 0 && modalTitleAt > summaryAt && modalBannerAt > modalTitleAt && modalStatsAt > modalBannerAt,
+    "selected-party details and right-side banner share one summary row above the statistics");
   assert.ok(diplomacyCss.includes(".dip-party-modal{box-sizing:border-box;width:100%;max-width:none"),
     "the registry modal expands to the available viewport width");
-  assert.ok(diplomacyCss.includes(".dip-party-modal-banner{display:block;box-sizing:border-box;width:100%"),
-    "the selected-party banner fills the party detail section");
-  assert.equal(diplomacyCss.includes(".dip-party-modal-banner{width:116px"), false,
-    "the former right-side modal thumbnail sizing is removed");
+  assert.ok(diplomacyCss.includes(".dip-party-banner-button img{display:block;width:100%;height:88px;object-fit:cover;object-position:center}"),
+    "the desktop list banner is a short horizontal strip");
+  assert.ok(diplomacyCss.includes(".dip-party-banner-button img{height:68px;max-height:none}"),
+    "the mobile list banner stays short");
+  assert.ok(diplomacyCss.includes(".dip-registry-party-summary{display:flex;align-items:center;gap:12px;min-height:96px}"),
+    "selected-party information and banner use a shared side-by-side row");
+  assert.ok(diplomacyCss.includes(".dip-party-modal-banner-wrap{box-sizing:border-box;display:block;flex:0 0 40%;width:40%;max-width:40%;height:96px;margin:0 -12px 0 0"),
+    "the detail banner takes the right-side column and reaches the section edge");
+  assert.ok(diplomacyCss.includes(".dip-party-modal-banner{display:block;box-sizing:border-box;width:100%;height:96px;max-height:none;object-fit:cover"),
+    "the detail banner uses a fixed horizontal aspect rather than a tall natural image");
+  assert.ok(diplomacyCss.includes(".dip-party-modal-banner-wrap{flex-basis:34%;width:34%;max-width:34%;height:78px}"),
+    "the right-side banner remains compact on mobile");
+  assert.equal(diplomacyCss.includes("max-height:340px"), false, "the former tall list banner is removed");
+  assert.equal(diplomacyCss.includes("max-height:360px"), false, "the former tall detail banner is removed");
+  assert.match(indexHtml, /diplomacy\.css\?v=known-party-banner-fit-20261230-2/);
+  assert.match(indexHtml, /diplomacy-ui\.js\?v=known-party-banner-fit-20261230-2/);
   assert.doesNotMatch(modalHtml, /Country Parties/);
 });
 
