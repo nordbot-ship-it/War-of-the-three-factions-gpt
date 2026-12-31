@@ -231,7 +231,7 @@
       ap:{maxPerTurn:maxAP,simulationBudgetPerCycle:getSimulationAPBudget(1,territoryIds.length),remainingSimulationAP:0,surrenderBonus:0,surrenderBonusOfferIds:[]},
       threat:0,infamy:0,averageIntelLevel:0,intelligence:{knownTargets:[],reports:[]},
       relationships:[],territorialClaims:[],activeExpeditionId:null,cohortId:mainCohort,subCohortId:subCohort,status:"active",
-      scheduler:{lastSimulatedGlobalTurn:0,lastSimulatedDay:0,lastSimulatedSubCohort:null,nextSimulationGlobalTurn:null,pendingEvents:[]}
+      scheduler:{lastSimulatedGlobalTurn:0,lastVassalRecruitmentGlobalTurn:Math.max(0,Math.floor(Number(options.globalTurn)||((Math.max(1,Math.floor(Number(options.day)||1))-1)*3))),lastSimulatedDay:0,lastSimulatedSubCohort:null,nextSimulationGlobalTurn:null,pendingEvents:[]}
     };
   }
   function yieldToEventLoop(){return new Promise(resolve=>setTimeout(resolve,0));}
@@ -350,6 +350,47 @@
     const day=Math.max(1,Math.floor(Number(options.day)||1));
     const dungeonProgress=lord.dungeon&&typeof lord.dungeon==="object"?lord.dungeon:(lord.dungeon={});
     const skipsPending=Math.max(0,Math.floor(Number(dungeonProgress.constructionSkipsPending)||0));
+
+    const recruitmentGlobalTurn=Math.max(1,Math.floor(Number(options.globalTurn)||((day-1)*3+1)));
+    const recruitmentCycleEndTurn=recruitmentGlobalTurn+SIMULATED_TURNS_PER_COHORT_CYCLE-1;
+    const recruitmentGroups=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
+    const recruitmentMaximumAP=getMaximumAP(lord.level,lord.territoryCount||lord.territoryIds?.length||1,recruitmentGroups,lord.ap?.surrenderBonus);
+    const recruitmentLockStart=Math.max(0,Math.floor(Number(lord.divineWarAPLockStartTurn)||0));
+    const recruitmentLockEnd=Math.max(0,Math.floor(Number(lord.divineWarAPLockUntilTurn)||0));
+    const recruitmentSuppressedTurns=recruitmentLockStart>0&&recruitmentLockEnd>=recruitmentLockStart
+      ?Math.max(0,Math.min(recruitmentCycleEndTurn,recruitmentLockEnd)-Math.max(recruitmentGlobalTurn,recruitmentLockStart)+1):0;
+    const recruitmentAvailableTurns=Math.max(0,SIMULATED_TURNS_PER_COHORT_CYCLE-recruitmentSuppressedTurns);
+    // This cycle handles one persistent Lord only. A successful recruitment below
+    // exhausts this Lord's personal AP budget; other Lords in the same batch are
+    // processed independently by processDueCohorts and retain their own AP.
+    const vassalRecruitment=typeof options.processVassalRecruitment==="function"
+      ?await options.processVassalRecruitment(lord,{day,globalTurn:recruitmentGlobalTurn,cycleStartTurn:recruitmentGlobalTurn,
+        cycleEndTurn:recruitmentCycleEndTurn,maximumAP:recruitmentMaximumAP,availableTurns:recruitmentAvailableTurns})
+      :null;
+    const recruitedVassalCount=Math.max(0,Math.floor(Number(vassalRecruitment?.recruitedCount??vassalRecruitment?.recruited?.length)||0));
+    if(recruitedVassalCount>0){
+      const apSpent=recruitmentMaximumAP*recruitmentAvailableTurns;
+      const recruitmentHistory=[{id:"vassal_recruitment",apCost:apSpent,
+        result:recruitedVassalCount+" Vassal(s) were recruited; this Demon Lord committed their own full nine-turn AP budget to recruitment. Other Lords in the same cohort batch keep their own AP and continue processing."}];
+      lord.ap=lord.ap&&typeof lord.ap==="object"?lord.ap:{};
+      lord.ap.maxPerTurn=recruitmentMaximumAP;
+      lord.ap.simulationBudgetPerCycle=recruitmentMaximumAP*SIMULATED_TURNS_PER_COHORT_CYCLE;
+      lord.ap.lastUnusedAP=0;
+      lord.ap.remainingSimulationAP=0;
+      lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
+      lord.scheduler.lastSimulatedGlobalTurn=recruitmentGlobalTurn;
+      lord.scheduler.lastSimulatedDay=Math.ceil(recruitmentGlobalTurn/3);
+      lord.scheduler.lastSimulatedSubCohort=options.subCohortId||getScheduledCohortForTurn(recruitmentGlobalTurn);
+      lord.scheduler.lastSimulationActionCount=0;
+      lord.scheduler.lastSimulationProgressFraction=1;
+      lord.scheduler.lastSimulationHistory=recruitmentHistory;
+      return {lordId:lord.id,globalTurn:recruitmentGlobalTurn,cycleEndTurn:recruitmentCycleEndTurn,
+        actionsTaken:0,parentActionsTaken:0,groupActionsTaken:0,remainingAPDiscarded:apSpent,
+        maximumAP:recruitmentMaximumAP,recruitmentConsumedCycle:true,vassalRecruitment,
+        constructionSkip:false,breedingAPReserved:0,
+        groupReview:{reviewed:false,retained:[],consolidated:[]},
+        troopCommand:{commands:[],commandedGroups:0},history:recruitmentHistory};
+    }
     if(skipsPending>0){
       const groups=Math.max(1,Array.isArray(lord.territoryGroups)?lord.territoryGroups.length:1);
       const constructionAllowance=getSimulationAPBudget(lord.level,lord.territoryCount||lord.territoryIds?.length||1,groups,lord.ap?.surrenderBonus);

@@ -973,6 +973,45 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      if(savedActors.length)onRecordsSaved(savedActors);
     }
    },
+
+   // processDueCohorts invokes this once for the single Lord currently being
+   // processed. It never deducts AP from any other Lord in the shared batch.
+   processVassalRecruitment:(lord,cycle)=>{
+    const lordStatus=String(lord.status||"active").toLowerCase();
+    if(lordStatus!=="active")return {eligible:false,recruitedCount:0,reason:"lord_inactive"};
+    const cycleEndTurn=Math.max(1,Math.floor(Number(cycle.cycleEndTurn)||Number(cycle.globalTurn)||1)+
+      (cycle.cycleEndTurn===undefined?8:0));
+    lord.scheduler=lord.scheduler&&typeof lord.scheduler==="object"?lord.scheduler:{};
+    const lastCheck=Math.max(0,Math.floor(Number(lord.scheduler.lastVassalRecruitmentGlobalTurn)||0));
+    const period=Math.max(1,Math.floor(Number(engine.RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS)||54));
+    if(cycleEndTurn-lastCheck<period)return {eligible:false,due:false,recruitedCount:0,reason:"not_due"};
+    let sim=runtimeStates.get(lord.id);
+    if(!sim){
+     sim=lord.simulationState?engine.load(lord.simulationState):engine.createRivalDemonLordState(lord,{
+      country:"Chaos",countryId:"chaos",lat:0,lng:0
+     });
+     engine.prepareRivalDemonLordSimulationState(sim,lord.assignedRace||lord.identity?.assignedRace||lord.identity?.race||lord.race);
+     hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
+     runtimeStates.set(lord.id,sim);
+    }
+    attachRivalDemonLordDiplomacyContext(sim,lord,diplomacyContext);
+    sim.meta=sim.meta||{};
+    sim.meta.turn=Math.max(Number(sim.meta.turn)||1,cycleEndTurn);
+    sim.meta.day=Math.max(Number(sim.meta.day)||1,Math.ceil(cycleEndTurn/3));
+    const result=engine.recruitRivalDemonLordVassals(sim,{
+     globalTurn:cycleEndTurn,seed:sim.meta.seed||lord.worldSeed||1,lordStatus
+    });
+    // Stamp every scheduled check for an active Lord, even if level/race eligibility
+    // is not met yet. This keeps the 18-day cadence bounded for low-level rivals.
+    // Failed slot rolls are retried at the next check without per-candidate state.
+    lord.scheduler.lastVassalRecruitmentGlobalTurn=cycleEndTurn;
+    if(result?.eligible!==true)return {...(result||{}),due:true,checked:true,globalTurn:cycleEndTurn};
+    if(Number(result.recruitedCount)>0){
+     sim.player.ap=0;
+     syncRivalDemonLordRecordFromState(lord,sim,true);
+    }
+    return {...result,due:true,checked:true,globalTurn:cycleEndTurn};
+   },
    processBreedingCycle:(lord,cycle)=>{
     let sim=runtimeStates.get(lord.id);
     if(!sim){
