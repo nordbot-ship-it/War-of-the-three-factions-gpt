@@ -1,3 +1,39 @@
+## Current task — Long Haochen post-level-50 portrait (2026-12-30)
+
+**Status:** User-approved; implementation in progress on `fix/long-haochan-post50-portrait-20261230`.
+**Baseline:** `main` at `f62561400adcd4ef1352fb75dd49cb93c43e5b0a`.
+**Authorization:** User explicitly approved this exact portrait-only change. Do not merge without a separate instruction.
+
+### User requirements
+
+- Add the supplied Long Haochen post-level-50 portrait to the game's existing level-dependent portrait selection.
+- Use the existing stable `storyCharacterKey: "long_haochen"` identity and the existing level-50 switch. Levels below 50 must continue using `long_haochan_pre50.png`; level 50 and above must use `long_haochan_post50.png`.
+- Preserve the central portrait resolver so combat and Adventuring Parties continue to use the same image selection.
+- Bump portrait asset cache versions where the resolver is loaded so clients do not keep a stale image/script.
+
+### Acceptance criteria
+
+- Long Haochen at levels 1 and 49 resolves to `long_haochan_pre50.png`.
+- Long Haochen at levels 50, 51 and 100 resolves to `long_haochan_post50.png`.
+- Both referenced image files exist in `assets/creatures/named_characters/`.
+- Tang San's existing level-50 behavior and all other named portraits remain unchanged.
+- Regression tests verify portrait resolution and updated script cache references.
+- No changes to character progression, combat, save data, save formats, or migrations.
+
+### Planned files
+
+- `named-character-portraits.js`
+- `dev.html`
+- `index.html`
+- `tests/named-character-portraits.test.cjs`
+- This specification and `IMPLEMENTATION_LOG.md`.
+
+### Compatibility boundary
+
+This is a presentation-only asset-selection correction. Both portrait assets already exist on the baseline branch. No persisted fields, save schema/version, serialization, migration, IndexedDB, or cloud-save changes are permitted.
+
+---
+
 ## Current task — Ultimate Skills, Max Veterancy TEST preset, and persistent party banners / compact Known Parties registry (2026-12-30)
 
 **Status:** Implemented and regression-validated on the feature branch; draft PR #71 open for review/testing (not merged).
