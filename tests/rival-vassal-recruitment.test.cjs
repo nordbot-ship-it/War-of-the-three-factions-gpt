@@ -229,6 +229,21 @@ test("all eleven races use the NPC shortcut without invoking player rituals", ()
   assert.throws(() => E.completeVassalRecruitment(player, stack.id), /Drinking Bout/i);
 });
 
+test("a failed slot can be attempted again at the next 18-day recruitment check", () => {
+  const id = "rival-demon-lord:retry";
+  const state = makeState({ id });
+  addSlimeStack(state, "retry-stack", { rank: "B" });
+  const chance = E.rivalVassalRecruitmentChance("oni");
+  const failedSeed = seedForSlots(id, 54, chance, 1, rolls => rolls[0] >= chance);
+  const passedSeed = seedForSlots(id, 108, chance, 1, rolls => rolls[0] < chance);
+  const first = recruit(state, failedSeed, 54);
+  assert.equal(first.recruitedCount, 0);
+  assert.equal(state.units.some(unit => unit.id === "retry-stack"), true);
+  const second = recruit(state, passedSeed, 108);
+  assert.equal(second.recruitedCount, 1);
+  assert.equal(state.units.some(unit => unit.id === "retry-stack"), false);
+});
+
 test("all eleven Demon Lord races have explicit NPC recruitment flavour and modest chance modifiers", () => {
   assert.equal(Object.keys(E.RIVAL_VASSAL_RECRUITMENT_RACE_RULES).length, 11);
   assert.equal(E.RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE, 20);
