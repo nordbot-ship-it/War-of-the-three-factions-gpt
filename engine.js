@@ -5520,6 +5520,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function completeVassalRecruitment(s,targetId,options={}){
     if(s.combat?.active)throw new Error("Vassalization can only be completed after combat ends.");
+    if(isPlayerUnitTraining(s,targetId))throw new Error("A unit cannot be converted into a Vassal while assigned to training.");
     const rivalRecruitment=options.rivalRecruitment===true&&s.player?.isRivalDemonLord===true;
     if(options.rivalRecruitment===true&&!rivalRecruitment)throw new Error("NPC-only recruitment is reserved for rival Demon Lords.");
     const target=vassalTargetById(s,targetId);if(!target)throw new Error("The vassalization target is no longer available.");
