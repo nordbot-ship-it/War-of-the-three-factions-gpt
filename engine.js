@@ -1258,6 +1258,7 @@
     return members.filter(value=>value>0);
   }
   function splitUnitStack(s,unitId,splitCount) {
+    if(isPlayerUnitTraining(s,unitId))throw new Error("A unit stack cannot be split while it is assigned to training.");
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");if(!u)throw new Error("Active unit stack not found.");if(!u.vassal){u.stackRootId=u.stackRootId||u.id;u.stackGroupId=u.stackGroupId||u.stackRootId;u.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);u.stackOrders=u.stackOrders||u.orders||"guard";u.stackGoal=u.stackGoal??u.goal??null;}
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Split amount must leave at least one unit in each stack.");
     const def=UNIT_CATALOG[u.unitKey],perUnit=u.unitMaxHp||def.hp,inCombat=!!(s.combat?.active&&u.floorId===s.combat.floorId),available=Number(inCombat?(u.turnBP??u.worldBP??movementProfile(u).bp):(u.worldBP??movementProfile(u).bp));
@@ -1274,6 +1275,7 @@
     addEvent(s,"unit",`${u.name} stack split into groups of ${u.count} and ${newStack.count}.`);return clone(newStack);
   }
   function splitUnitStackToTile(s,unitId,splitCount,x,y) {
+    if(isPlayerUnitTraining(s,unitId))throw new Error("A unit stack cannot be split while it is assigned to training.");
     const u=s.units.find(v=>v.id===unitId&&v.status==="active");
     if(!u)throw new Error("Active unit stack not found.");
     if(!Number.isInteger(splitCount)||splitCount<1||splitCount>=u.count)throw new Error("Choose a split amount that leaves at least one unit in each stack.");
@@ -1294,6 +1296,7 @@
     addEvent(s,"unit",splitCount+" "+created.name+" detached to tile ("+(x+1)+", "+(y+1)+").");return clone(created);
   }
   function combineUnitStacks(s,firstId,secondId) {
+    if(isPlayerUnitTraining(s,firstId)||isPlayerUnitTraining(s,secondId))throw new Error("A unit stack cannot be combined while assigned to training.");
     if(firstId===secondId)throw new Error("Choose two different stacks.");
     const a=s.units.find(v=>v.id===firstId&&v.status==="active"),b=s.units.find(v=>v.id===secondId&&v.status==="active");
     if(!a||!b||a.unitKey!==b.unitKey)throw new Error("Only active stacks of the same unit type can be combined.");
@@ -5815,12 +5818,14 @@ function blockRatingFor(unit,category="melee") {
   }
   function makeUnitVassal(s,unitId,options={}){
     if(s.combat?.active)throw new Error("A friendly unit cannot be made a vassal during combat.");
+    if(isPlayerUnitTraining(s,unitId))throw new Error("A unit cannot be made a Vassal while assigned to training.");
     const unit=(s.units||[]).find(member=>member.id===unitId&&!member.vassal&&!member.vassalId&&member.status==="active"&&member.unitKey);
     if(!unit)throw new Error("Choose an active friendly summoned unit stack.");
     return completeVassalRecruitment(s,unitId,options);
   }
   function makeSlimeVassal(s,unitId) {const unit=s.units.find(u=>u.id===unitId);if(!unit||unit.unitKey!=="slime")throw new Error("Choose an active summoned slime stack.");return makeUnitVassal(s,unitId);}
   function releaseVassal(s,id) {
+    if(isPlayerUnitTraining(s,id))throw new Error("A Vassal cannot be released while assigned to training.");
     const missionVassal=(s.vassals||[]).find(v=>v.id===id);if(missionVassal?.intelMissionId)throw new Error("A vassal cannot be released while away on an intelligence expedition.");if(missionVassal?.gestationId||window.GameBreedingSystem?.isVassalGestating?.(s,id))throw new Error("A Vassal cannot be released during hybrid gestation.");
     const i=s.vassals.findIndex(v=>v.id===id);if(i<0)throw new Error("Vassal not found.");
     const v=s.vassals[i];detachVassalFromStack(s,v);s.vassals.splice(i,1);s.units=s.units.filter(u=>u.vassalId!==id);s.player.vassalIds=s.player.vassalIds.filter(x=>x!==id);syncVassalApCapacity(s);
