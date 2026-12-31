@@ -3231,11 +3231,13 @@
     const defenderOwnerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
     const defenderOwner=defenderOwnerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===defenderOwnerId);
     const recipient=outcome.success?party:(defenderParty||null);
-    const transfer=(item,key)=>{
+    const transfer=(item,key,rollCondition=false)=>{
       if(!equipmentLootItem(item))return false;
       const copy=equipmentInstance(item),id=String(copy.instanceId);
       if(ids.has(id))return false;
-      const condition=conditionWorldLoot(copy,world,String(operation.id)+"|"+key,day);
+      const condition=rollCondition
+        ?conditionWorldLoot(copy,world,String(operation.id)+"|"+key,day)
+        :(String(copy.conditionBand||"").toLowerCase()==="broken"||number(copy.durability,1)<=0?null:copy);
       if(!condition){ids.add(id);destroyed.push(id);return false;}
       ids.add(id);
       if(recipient&&appendEquipmentOnce(recipient,copy)){transferred.push(id);return true;}
@@ -3294,12 +3296,12 @@
           for(let n=1;n<count;n++){
             const extra={...clone(entry),instanceId:"world-loot-"+hash(operation.id+"|"+entry.instanceId+"|"+n).toString(36)};
             delete extra.condition;delete extra.conditionBand;delete extra.conditionRoll;delete extra.conditionRollApplied;
-            transfer(extra,"owner-stock|"+entry.instanceId+"|"+n);
+            transfer(extra,"owner-stock|"+entry.instanceId+"|"+n,true);
           }
         }else{
           for(let n=0;n<count;n++){
             const extra={...clone(entry),instanceId:"world-loot-"+hash(operation.id+"|"+(entry.catalogId||entry.key||entry.id)+"|"+n).toString(36)};
-            transfer(extra,"owner-stock|"+(entry.catalogId||entry.key||entry.id)+"|"+n);
+            transfer(extra,"owner-stock|"+(entry.catalogId||entry.key||entry.id)+"|"+n,true);
           }
         }
       }
