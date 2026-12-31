@@ -265,23 +265,12 @@
       throw new Error("A valid starting territory is required.");
     const demonLordBase=DEMON_LORD_BASE_DEFINITION;
     const suppliedProfile=start.playerProfile&&typeof start.playerProfile==="object"?start.playerProfile:null;
-    let playerName=demonLordBase.name||"Demon Lord",playerGender="",startingSkill=null;
+    let playerName=demonLordBase.name||"Demon Lord",playerGender="";
     if(suppliedProfile){
       playerName=String(suppliedProfile.name||"").trim();
       playerGender=String(suppliedProfile.gender||suppliedProfile.sex||"");
       if(!playerName)throw new Error("Player character creation requires a non-empty character name.");
       if(!["Male","Female"].includes(playerGender))throw new Error("Player character creation requires Male or Female.");
-      const classMatches=Object.values(window.GameSkillCatalogue?.classes||{}).filter(entry=>{
-        const className=String(entry?.className||"").trim().toLowerCase();
-        return className==="aura knight"&&String(entry?.rank||"").toUpperCase()==="S+";
-      });
-      if(classMatches.length!==1)throw new Error("The S+-rank Aura Knight active-skill catalogue is unavailable or ambiguous.");
-      const auraKnightActive=classMatches[0].active;
-      if(!Array.isArray(auraKnightActive)||auraKnightActive.length!==10||auraKnightActive.some(skill=>skill?.kind!=="active"))
-        throw new Error("The S+-rank Aura Knight must provide exactly ten active skills.");
-      const requestedSkillId=String(suppliedProfile.startingSkillId||"");
-      startingSkill=auraKnightActive.find(skill=>String(skill?.id||"")===requestedSkillId)||null;
-      if(!startingSkill)throw new Error("The selected starting skill is not in the S+-rank Aura Knight active-skill pool.");
       startingSkill=clone(startingSkill);
     }
     const initialPlayer={id:"player",creatureDefinitionId:demonLordBase.id,isDemonLord:true,
@@ -295,7 +284,7 @@
     }
     const state={
       schemaVersion:1, meta:{createdAt:new Date().toISOString(),turn:1,day:1,phase:"world",seed:Math.floor(Math.random()*1e9)},
-      player:{id:"player",name:playerName,gender:playerGender,sex:playerGender,startingSkillId:startingSkill?.id||null,startingSkill,creatureDefinitionId:demonLordBase.id,isDemonLord:true,
+      player:{id:"player",name:playerName,gender:playerGender,sex:playerGender,creatureDefinitionId:demonLordBase.id,isDemonLord:true,
         baseXP:Number(demonLordBase.baseXP),faction:"Chaos",race:"Demon Lord",raceChosen:false,rank:demonLordBase.rank||"E",
         species:demonLordBase.species,baseSpeed:demonLordBase.speed,size:Number(demonLordBase.size)||1,totalSize:Number(demonLordBase.size)||1,
         maxStack:5,poise:(Number(demonLordBase.size)||1)*10,battlePoints:battlePointsForSize(demonLordBase.size),
@@ -305,7 +294,7 @@
         elementalAffinity:demonLordBase.elementalAffinity||"dark",attackElement:demonLordBase.attackElement||null,elementalAttacks:[],
         stats:initialPlayer.stats,
         ap:100,apMax:100,baseApMax:100,dpUsed:0,dpCapacity:10,territory:{id:start.id,country:start.country,countryId:start.countryId||null,lat:start.lat,lng:start.lng,terrain:start.terrain||null},
-        kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:startingSkill?[clone(startingSkill)]:[],equipment:{},vassalIds:[],territoryCount:1,territoryIds:[String(start.id)],
+        kills:{players:0,monsters:0},unitsSpawned:0,unitsLost:0,skills:[],activeSkills:[],equipment:{},vassalIds:[],territoryCount:1,territoryIds:[String(start.id)],
         territoryGroups:[{id:"main",territoryIds:[String(start.id)],vassalIds:[],unsupervisedSinceDay:null}],territoryGroupsUnlocked:false},
       dungeon:{floors:[{id:"floor-1",level:1,name:"Ground Floor",width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},lightLevel:5,lightingConfigured:false}],rooms:[{id:"throne-room-default",floorId:"floor-1",template:"throne_room",name:"Throne Room",x:8,y:9,dp:0,apCost:0,blocking:false,hostile:false,artVariant:randomDungeonArtVariant()}],lights:[],conditions:[],entrance:{x:0,y:0},core:{x:9,y:9}},
       units:[],vassals:[],inventory:{items:[],offerPool:[],materials:{herb:5,iron:5,hide:5,wood:5},gold:0,silver:0,copper:0},
@@ -4040,7 +4029,7 @@
   function weaponEffectiveRating(weapon){const rating=weapon?.kind==="staff"?(weapon.rating??weapon.staffEffectRating):weapon?.rating;return weapon&&["weapon","staff"].includes(weapon.kind)?Math.max(0,Number(rating)||0):0;}
   function weaponFlatDamage(unit,hand="right") {
     const weapon=skillWeaponForHand(unit,hand);
-    if(!weapon||weapon.kind!=="weapon"||String(weapon.weaponType||"").toLowerCase()==="wand")return 0;
+    if(!weapon||weapon.kind!=="weapon"||["wand","staff"].includes(String(weapon.weaponType||"").toLowerCase()))return 0;
     return effectiveHandRating(unit,weapon)/100;
   }
   function staffRatingFor(unit,hand="right") {
@@ -11378,6 +11367,84 @@ function blockRatingFor(unit,category="melee") {
       ?window.GameSkillSystem.canAffordSkillCosts(skill,situation,costs)
       :situation.hp-costs.hp>=1&&situation.stamina>=costs.stamina&&situation.mana>=costs.mana&&situation.bp>=costs.bp};
   }
+  const BASIC_ATTACK_BP_COST=1,BASIC_ATTACK_STAMINA_COST=3;
+  function demonLordRaceSkillsFor(member){
+    if(!member||!(member.isDemonLord===true||member.id==="player"))return [];
+    return window.GameDemonLordRaceSkills?.getUnlockedSkills?.(member)||[];
+  }
+  function basicAttackProfile(member,count=1,rangeOverride=null){
+    const equipment=member?.equipment||member?.equippedItems||member?.gear||{};
+    const weapon=equipment.weapon||equipment.mainHand||equipment.offHand||null;
+    const weaponType=String(weapon?.weaponType||member?.weaponType||"").toLowerCase();
+    const staff=equipment.staff||weapon?.kind==="staff"||["wand","staff"].includes(weaponType);
+    const role=String(member?.role||member?.className||"").toLowerCase();
+    const magical=!!staff||role==="mage"||member?.magicUser===true;
+    const ranged=!magical&&(role==="ranged"||["bow","crossbow","longbow"].includes(weaponType)||Number(member?.range)>1);
+    const amount=Math.max(1,Number(count)||1),category=magical?"magic":ranged?"ranged":"melee";
+    const baseDamage=magical
+      ?Math.max(0,Math.round(Math.max(0,Number(member?.baseSpellDamage??member?.baseDamage??member?.damage??1))*combatStatValue(member,"magic",10).multiplier*amount))
+      :physicalAttackPower(member,1,amount);
+    const defaultRange=magical?Math.max(1,Number(member?.range)||3):ranged?Math.max(2,Number(member?.range)||3):Math.max(1,Number(member?.range)||1);
+    return {category,actionType:magical?"spell":ranged?"ranged":"physical",magical,physical:!magical,
+      ranged,baseDamage,range:Math.max(1,Number(rangeOverride)||defaultRange),count:amount};
+  }
+  function basicAttackSkillFor(member){
+    const profile=basicAttackProfile(member,1);
+    return {id:"basic_attack",kind:"active",isBasicAttack:true,name:"Basic Attack",
+      description:"A standard attack using base damage and applicable flat physical weapon damage only.",
+      actionType:profile.actionType,range:profile.range,accuracy:100,damageMultiplier:1,
+      baseDamage:profile.magical?Math.max(0,Number(member?.baseSpellDamage??member?.baseDamage??member?.damage??1)):0,
+      bpCost:BASIC_ATTACK_BP_COST,costs:{hp:0,stamina:BASIC_ATTACK_STAMINA_COST,mana:0},
+      tags:["basic_attack",profile.magical?"spell":profile.ranged?"ranged":"physical"]};
+  }
+  function resolveBasicAttack(s,b,actor,target,options={}){
+    if(!s||!b?.active||!actor||!target)return {used:false,reason:"invalid_action"};
+    const origin=options.actorPosition||actor.position||b.playerPosition||{x:0,y:0};
+    const destination=options.targetPosition||target.position||(target===s.player?b.playerPosition:null);
+    if(!destination)return {used:false,reason:"missing_target_position"};
+    const profile=basicAttackProfile(actor,Math.max(1,Number(actor.count)||1),options.range);
+    const rangeDistance=distance(origin,destination);
+    if(rangeDistance>profile.range)return {used:false,reason:"out_of_range",range:profile.range};
+    initializeStamina(actor);
+    if(Number(actor.stamina)<BASIC_ATTACK_STAMINA_COST)return {used:false,reason:"insufficient_stamina",required:BASIC_ATTACK_STAMINA_COST,available:Number(actor.stamina)||0};
+    actor.stamina=Math.max(0,Number(actor.stamina)-BASIC_ATTACK_STAMINA_COST);
+    const category=profile.category,physical=category==="melee"||category==="ranged",base=profile.baseDamage;
+    actor.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
+    actor.lastVeterancySkillTags=["basic_attack"];
+    actor.lastVeterancyWeaponType=String(actor.equipment?.weapon?.weaponType||actor.equipment?.staff?.weaponType||actor.weaponType||category).toLowerCase();
+    const check=resolveCombatAttackCheck(actor,target,{category,distance:rangeDistance,range:profile.range,
+      clearShot:hasClearShot(s,b,origin,destination),light:ambientLightAt(s,origin),incomingDamage:base,turn:b.turn,
+      guardians:(options.protectors||[]).filter(g=>g&&g.id!==target.id&&g.status==="active"&&g.position?.x===destination.x&&g.position?.y===destination.y)});
+    const formation=formationDamage(actor,target,origin,{ranged:profile.ranged||profile.magical,protectors:options.protectors||[]});
+    const stealthStrike=stealthEffectiveTier(actor)>0&&!stealthAware(target,actor);
+    if(stealthEffectiveTier(actor)>0)handleStealthAttack(s,b,actor,target);
+    const damage=base<=0||formation.damage<=0?0:rollDamage(base*creaturePassiveDamageMultiplier(actor,category)*formation.damage*
+      check.damageMultiplier*combatOutgoingDamageMultiplier(actor,target,b.turn)*
+      (physical?localizedInjuryEffects(actor).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*
+      (hasStatus(actor,"inspired")?1.15:1)*consumeAttackPreparation(actor,category));
+    const priorStatus=target.status;
+    if(damage>0||check.durabilityDamageBase>0){
+      resolveHumanDamage(b,target,damage,category==="magic"?(actor.attackElement||"magic"):category,
+        category,attackRatingFor(actor,category,base),check.durabilityDamageBase,actor,s);
+      if(damage>0){actor.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;
+        if(target===s.player)b.playerLastDamagedTurn=b.turn;
+        if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;
+        triggerDefensiveEffects(target,actor,damage,b,actor.id==="player");}
+    }
+    b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+actor.name+"'s Basic Attack.":
+      check.outcome==="perfect_block"?target.name+" perfectly blocked "+actor.name+"'s Basic Attack.":
+      check.outcome==="critical_miss"?actor.name+"'s Basic Attack critically missed "+target.name+".":
+      actor.name+" used Basic Attack on "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).");
+    if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
+    if(target.status==="defeated"&&priorStatus!=="defeated"){
+      if(actor.id==="player")s.player.kills.players++;
+      awardCombatKillXP(s,b,target,actor);
+    }
+    if(damage>0)recordCombatActionWitnessThreat(s,b,actor,target,"damage",damage*.55,1,{excludeAffected:true});
+    if(actor.id==="player")b.playerContributedToCombat=true;
+    if(target===s.player&&Number(target.hp)<=0){b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");}
+    return {used:true,damage,bpCost:BASIC_ATTACK_BP_COST,category,range:profile.range,active:b.active};
+  }
   function combatAttack(s,targetId,skillId) {
     const b=s.combat;if(!b?.active)throw new Error("There is no active combat.");
     s.player.currentLightLevel=lightLevelAt(s,b.playerPosition,b.floorId);
@@ -11385,11 +11452,27 @@ function blockRatingFor(unit,category="melee") {
     if(s.player.cannotAttackUntilStanceEnds)throw new Error("You cannot attack while in Recon stance. Leave the stance first.");
     if(hasStatus(s.player,"stunned"))throw new Error("You are stunned and cannot act.");
     if(hasStatus(s.player,"resting"))throw new Error("You are resting and cannot act.");
-    const skillPool=[...(Array.isArray(s.player.activeSkills)?s.player.activeSkills:[]),...(s.player.startingSkill?[s.player.startingSkill]:[])];
+    if(String(skillId||"")==="basic_attack"){
+      const target=b.enemies.find(unit=>unit.id===targetId&&unit.status==="active"&&Number(unit.hp)>0)||null;
+      if(!target)throw new Error("Choose an active enemy for Basic Attack.");
+      if(!arbiterAttackAllowed(s.player,target,b.turn,true))throw new Error("The Arbiter's active covenant locks this attack to another target or forbids attacking.");
+      const profile=basicAttackProfile(s.player,1),origin=b.playerPosition,destination=target.position;
+      if(!destination)throw new Error("The selected target has no battle position.");
+      if(distance(origin,destination)>profile.range)throw new Error("Target is outside Basic Attack range.");
+      if(stealthTargetHidden(s.player,target))throw new Error("You have not detected that hidden target.");
+      if(isBehindFacing(b.playerPosition,b.playerFacing||"N",destination))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
+      if(!b.infiniteBP&&Number(b.bp)<BASIC_ATTACK_BP_COST)throw new Error("Basic Attack requires 1 BP.");
+      const result=resolveBasicAttack(s,b,s.player,target,{actorPosition:origin,targetPosition:destination,range:profile.range,protectors:b.enemies});
+      if(!result.used)throw new Error(result.reason==="insufficient_stamina"?"Basic Attack requires 3 stamina.":"Basic Attack cannot reach that target.");
+      if(!b.infiniteBP)b.bp-=BASIC_ATTACK_BP_COST;
+      updateBattleClearState(b);
+      return {damage:result.damage,bpCost:BASIC_ATTACK_BP_COST,target:clone(target),active:b.active,skillId:"basic_attack"};
+    }
+    const skillPool=[...(Array.isArray(s.player.activeSkills)?s.player.activeSkills:[]),...demonLordRaceSkillsFor(s.player)];
     const savedSkill=skillPool.find(entry=>entry&&entry.id===String(skillId||"")&&entry.kind!=="passive");
     const catalogueSkill=window.GameSkillSystem?.findSkill?.(window.GameSkillCatalogue||{},String(skillId||""));
     const skill=catalogueSkill&&(!savedSkill?.classId||catalogueSkill.classId===savedSkill.classId)?catalogueSkill:savedSkill;
-    if(!skill)throw new Error("Demon Lords must use an unlocked active skill or spell; ordinary basic attacks are not available.");
+    if(!skill)throw new Error("That skill is not currently unlocked.");
     const actionType=String(skill.actionType||"physical").toLowerCase();
     const physical=actionType==="physical"||actionType==="ranged";
     const magical=actionType==="spell"||actionType==="control"||actionType==="debuff"||skill.isMagical===true;
@@ -11565,7 +11648,7 @@ function blockRatingFor(unit,category="melee") {
     const target=b.enemies.find(enemy=>enemy.id===enemyId&&enemy.status==="downed");
     if(!target)throw new Error("Only a downed enemy can be executed.");
     if(target.manaDowned)throw new Error("This enemy is unconscious from mana exhaustion and cannot be executed while protected by the mana-recovery window.");
-    const selectedSkills=[...(Array.isArray(s.player.activeSkills)?s.player.activeSkills:[]),...(s.player.startingSkill?[s.player.startingSkill]:[])];
+    const selectedSkills=[...(Array.isArray(s.player.activeSkills)?s.player.activeSkills:[]),...demonLordRaceSkillsFor(s.player)];
     const skill=selectedSkills.find(entry=>entry&&entry.id===String(skillId||"")&&entry.kind!=="passive");
     let range=0,validLegacyStyle=false;
     if(skill){
@@ -11941,43 +12024,30 @@ function blockRatingFor(unit,category="melee") {
     };
     const hitEnemy=(ally,target)=>{
       if(!arbiterAttackAllowed(ally,target,b.turn,true))return false;
-      const reach=ownReach(ally),ranged=reach>1,category=ally.role==="mage"?"magic":ranged?"ranged":"melee";
-      const physical=category==="melee"||category==="ranged";
-      const base=physical?physicalAttackPower(ally,1,ally.count):spellAttackPower(ally,Number(ally.baseSpellDamage??ally.damage??1),ally.count);
-      ally.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
-      ally.lastVeterancyWeaponType=String(ally.equipment?.weapon?.type||ally.weaponType||category).toLowerCase();
-      const passive=creaturePassiveModifiers(ally);
-      if(physical){initializeStamina(ally);const cost=Math.max(1,Math.ceil(2*passive.staminaCostMultiplier));if(ally.stamina<cost){b.log.unshift(ally.name+" conserved stamina rather than spend its last reserves.");return;}ally.stamina-=cost;}
-      else{initializeMana(ally);const cost=Math.max(1,Math.ceil(manaCostForSpell(ally,{strength:Math.max(1,base),duration:0})*passive.manaCostMultiplier));if(ally.mana<cost){b.log.unshift(ally.name+" did not have enough mana to cast.");return;}drainMana(ally,cost);}
-      const check=resolveCombatAttackCheck(ally,target,{category,distance:distance(ally.position,target.position),range:reach,clearShot:hasClearShot(s,b,ally.position,target.position),light:ambientLightAt(s,ally.position),incomingDamage:base,turn:b.turn,guardians:livingEnemies().filter(g=>g.id!==target.id&&g.position?.x===target.position?.x&&g.position?.y===target.position?.y)});
-      const formation=formationDamage(ally,target,ally.position,{ranged,protectors:livingEnemies()});
-      const stealthStrike=stealthEffectiveTier(ally)>0&&!stealthAware(target,ally);
-      if(stealthEffectiveTier(ally)>0)handleStealthAttack(s,b,ally,target);
-      const damage=base===0||formation.damage===0?0:rollDamage(base*creaturePassiveDamageMultiplier(ally,category)*formation.damage*check.damageMultiplier*combatOutgoingDamageMultiplier(ally,target,b.turn)*(physical?localizedInjuryEffects(ally).meleeDamageMultiplier:1)*(stealthStrike?1.25:1)*(hasStatus(ally,"inspired")?1.15:1)*consumeAttackPreparation(ally,category));
-      const priorStatus=target.status;if(damage>0||check.durabilityDamageBase>0){resolveHumanDamage(b,target,damage,category==="magic"?(ally.attackElement||"magic"):category,category,attackRatingFor(ally,category,base),check.durabilityDamageBase,ally,s);if(damage>0){ally.lastDamageDealtTurn=b.turn;target.lastDamagedTurn=b.turn;if(b.partyState)b.partyState.lastDamageDealtTurn=b.turn;triggerDefensiveEffects(target,ally,damage,b,false);}}
-      b.log.unshift(check.outcome==="dodged"?target.name+" dodged "+ally.name+"'s attack.":check.outcome==="perfect_block"?target.name+" perfectly blocked "+ally.name+"'s attack.":check.outcome==="blocked"?target.name+" partially blocked "+ally.name+"'s attack.":check.outcome==="block_failed"?target.name+" failed to block "+ally.name+"'s attack.":check.outcome==="parried"?target.name+" parried "+ally.name+"'s attack and countered.":check.outcome==="parry_failed"?target.name+" failed to parry "+ally.name+"'s attack.":check.outcome==="dodge_failed"?target.name+" attempted to dodge "+ally.name+"'s attack but failed.":check.outcome==="critical_miss"?ally.name+" critically missed "+target.name+".":formation.face==="backstab"?ally.name+" backstabbed "+target.name+" for "+damage+" damage ("+Math.round(check.hitChance)+"% hit).":ally.name+" "+(check.outcome==="glancing"?"landed a glancing blow on ":"dealt ")+damage+" damage to "+target.name+" ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge).");
-      if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for "+target.name+"; "+target.name+" spent no stamina.");
-      if(target.status==="defeated"&&priorStatus!=="defeated"){s.player.kills.players++;awardCombatKillXP(s,b,target,ally);}
+      const result=resolveBasicAttack(s,b,ally,target,{actorPosition:ally.position||b.playerPosition,
+        targetPosition:target.position,range:ownReach(ally),protectors:livingEnemies()});
+      return !!result.used;
     };
     const performCreatureSkill=(actor,defaultTarget,supportOnly=false)=>{
       const system=window.GameSkillSystem;
       const hasCreaturePools=actor?.creatureSkillPools===true;
       const hasClassProgression=!!(actor?.classProgression?.currentClassId||actor?.classId);
-      if((!hasCreaturePools&&!hasClassProgression)||!system?.getUnlockedSkills||!system?.chooseTacticalAction)return 0;
-      const unlockedSkills=system.getUnlockedSkills(actor,window.GameSkillCatalogue||{}).filter(skill=>skillWeaponAvailable(actor,skill));
+      if(!system?.getUnlockedSkills||!system?.chooseTacticalAction)return 0;
+      const unlockedSkills=(actor?.isDemonLord===true||actor?.id==="player"
+        ?demonLordRaceSkillsFor(actor)
+        :system.getUnlockedSkills(actor,window.GameSkillCatalogue||{})).filter(skill=>skillWeaponAvailable(actor,skill));
       if(hasCreaturePools&&actor.personality==="uncaring"&&supportOnly)return 0;
       const cannotAttack=Number(actor.arbiterCannotAttackUntilTurn)>=Number(b.turn);
       const skills=unlockedSkills.filter(skill=>hasCreaturePools&&actor.personality==="uncaring"?skill.actionType!=="support":!supportOnly||skill.actionType==="support")
         .filter(skill=>!cannotAttack||skill.actionType==="support");
-      if(!skills.length)return 0;
       const preferences=actor.playstyle?.skill_preferences||{},actionPreferences=actor.playstyle?.action_preferences||{};
       const useChance=clamp(Number(actionPreferences.use_skill??50),0,100);
-      if(useChance<=0||Math.random()*100>useChance)return 0;
+      const allowSkillUse=useChance>0&&Math.random()*100<=useChance;
       initializeStamina(actor);initializeMana(actor);
       const passives=creaturePassiveModifiers(actor),friends=livingAllies().filter(unit=>unit.status==="active"&&unit.hp>0);
       const hostiles=livingEnemies(),actions=[];
       const negativeStatuses=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended","hexed"];
-      for(const skill of skills){
+      for(const skill of (allowSkillUse?skills:[])){
         const actionType=skill.actionType||"physical",support=actionType==="support";
         const costs=system.resolveSkillCosts(skill,{
           hp:Number(actor.hp)||0,maxHp:Number(actor.maxHp)||Number(actor.hp)||1,
@@ -12036,12 +12106,32 @@ function blockRatingFor(unit,category="melee") {
           }
         }
       }
+      if(!supportOnly&&Number(actor.turnBP)>=BASIC_ATTACK_BP_COST){
+        const basic=basicAttackSkillFor(actor),profile=basicAttackProfile(actor,Math.max(1,Number(actor.count)||1));
+        if(Number(actor.stamina)>=BASIC_ATTACK_STAMINA_COST){
+          for(const target of hostiles){
+            const d=distance(actor.position||b.playerPosition,target.position);
+            if(d>profile.range||!hasClearShot(s,b,actor.position||b.playerPosition,target.position))continue;
+            if(!arbiterAttackAllowed(actor,target,b.turn,false))continue;
+            actions.push({skill:basic,target,situation:{
+              canUse:true,distance:d,bp:Number(actor.turnBP)||0,hp:Number(actor.hp)||0,maxHp:Number(actor.maxHp)||1,
+              stamina:Number(actor.stamina)||0,mana:Number(actor.mana)||0,targetIsSelf:false,targetPresent:true,
+              targetHealthRatio:clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1),
+              targetMaxHp:Number(target.maxHp)||100,targetPriority:Math.max(0,combatThreatScore(actor,target.id,b.turn)/10),
+              targetRankScore:({F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(target.rank||"F").toUpperCase()]||0),
+              weaponDamage:profile.baseDamage,baseDamage:profile.baseDamage,staffRating:0,
+              magicMultiplier:combatStatValue(actor,"magic",10).multiplier,resourceConservation:100
+            }});
+          }
+        }
+      }
       if(!actions.length)return 0;
       if(hasCreaturePools&&actor.personality==="uncaring"&&actions.some(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""))){const feedingActions=actions.filter(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""));actions.splice(0,actions.length,...feedingActions);}
       const selected=system.chooseTacticalAction(actions,preferences,actor.playstyle?.party_leadership||{},.12,system.hashSeed(actor.id+":"+b.turn+":"+String(defaultTarget?.id||"")));
       if(!selected?.skill||!selected.target)return 0;
       const skill=selected.skill,target=selected.target,actionType=skill.actionType||"physical";
       if(actionType!=="support"&&!arbiterAttackAllowed(actor,target,b.turn,true))return 0;
+      if(skill.isBasicAttack)return hitEnemy(actor,target)?BASIC_ATTACK_BP_COST:0;
       actor.lastVeterancyActionType=actionType;actor.lastVeterancySkillTags=Array.isArray(skill.tags)?skill.tags.slice():[];
       actor.lastVeterancyWeaponType=String(skill.weaponType||skill.tags?.find(tag=>/explosive|bomb|grenade/.test(String(tag)))||actor.weaponType||"").toLowerCase();
       const costs=system.resolveSkillCosts(skill,{
@@ -12250,8 +12340,9 @@ function blockRatingFor(unit,category="melee") {
         if(d<=reach&&order!=="spy"&&ambushReady&&!ally.holdFire){
           const skillBP=performCreatureSkill(ally,target);
           if(skillBP>0){ally.turnBP=Math.max(0,ally.turnBP-skillBP);continue;}
-          if(d>ownReach(commandStack||ally)||ally.turnBP<2)break;
-          hitEnemy(ally,target);ally.turnBP-=2;continue;
+          if(d>ownReach(commandStack||ally)||ally.turnBP<BASIC_ATTACK_BP_COST)break;
+          if(!hitEnemy(ally,target))break;
+          ally.turnBP-=BASIC_ATTACK_BP_COST;continue;
         }
         break;
       }
@@ -13338,7 +13429,9 @@ function blockRatingFor(unit,category="melee") {
           const unlockedSkillIds=[...(enemy.classProgression?.unlockedSkills||[]),...(enemy.classProgression?.unlockedUltimates||[])];
           const currentRoster=skillCatalogue?.classes?.[enemy.classProgression?.currentClassId];
           const passives=creaturePassiveModifiers(enemy);
-          const unlockedSkills=skillSystem.getUnlockedSkills?skillSystem.getUnlockedSkills(enemy,skillCatalogue):(currentRoster?[...currentRoster.active,...(currentRoster.ultimates||[])].filter(skill=>unlockedSkillIds.includes(skill.id)):[]);
+          const unlockedSkills=enemy?.isDemonLord===true
+            ?demonLordRaceSkillsFor(enemy)
+            :(skillSystem.getUnlockedSkills?skillSystem.getUnlockedSkills(enemy,skillCatalogue):(currentRoster?[...currentRoster.active,...(currentRoster.ultimates||[])].filter(skill=>unlockedSkillIds.includes(skill.id)):[]));
           const doctrine=party.leaderDoctrine||{};
           const relation=raidLeader&&enemy.id!==raidLeader.id?getRelationship(s,enemy.id,raidLeader.id):{trust:0,bond:0};
           const trustFactor=clamp((Number(relation.trust)-20)/65,0,1),bondFactor=clamp((Number(relation.bond)-15)/65,0,1);
@@ -13424,10 +13517,35 @@ function blockRatingFor(unit,category="melee") {
               }
             }
           }
+          const basicProfile=basicAttackProfile(enemy,1,reach);
+          if(enemy.turnBP>=BASIC_ATTACK_BP_COST&&Number(enemy.stamina??staminaCap)>=BASIC_ATTACK_STAMINA_COST){
+            const basic=basicAttackSkillFor(enemy);
+            for(const target of hostileTargets){
+              const d=distance(enemy.position,target.position);
+              if(d>basicProfile.range||!hasClearShot(s,b,enemy.position,target.position))continue;
+              if(!arbiterAttackAllowed(enemy,target,b.turn,false))continue;
+              skillActions.push({skill:basic,target,situation:{
+                canUse:true,distance:d,bp:Number(enemy.turnBP)||0,hp:Number(enemy.hp)||0,maxHp:Number(enemy.maxHp)||1,
+                stamina:Number(enemy.stamina??staminaCap)||0,mana:Number(enemy.mana??manaCap)||0,
+                targetIsSelf:false,targetPresent:true,targetHealthRatio:clamp(Number(target.hp||0)/Math.max(1,Number(target.maxHp)||1),0,1),
+                targetMaxHp:Number(target.maxHp)||100,targetPriority:targetPriority(target)/5,
+                targetRankScore:({F:0,E:1,D:2,C:3,B:4,A:5,S:6,SS:7,SSS:8}[String(target.rank||"F").toUpperCase()]||0)*2,
+                weaponDamage:basicProfile.baseDamage,baseDamage:basicProfile.baseDamage,staffRating:0,
+                magicMultiplier:combatStatValue(enemy,"magic",10).multiplier,resourceConservation:100,
+                staminaCostMultiplier:1,manaCostMultiplier:1
+              }});
+            }
+          }
           const chosenAction=skillSystem?.chooseTacticalAction&&skillActions.length
             ?skillSystem.chooseTacticalAction(skillActions,{...(currentRoster?.skillPreferences||{}),...(enemy.playstyle?.skill_preferences||{})},doctrine,leaderInfluence,skillSystem.hashSeed(String(enemy.id)+":"+b.turn+":"+enemy.turnBP))
             :null;
           const chosenSkill=chosenAction?.skill||null;
+          if(chosenSkill?.isBasicAttack){
+            const basicResult=resolveBasicAttack(s,b,enemy,chosenAction.target,{actorPosition:enemy.position,
+              targetPosition:chosenAction.target.position,range:basicProfile.range,protectors:hostileTargets});
+            if(basicResult.used){enemy.turnBP=Math.max(0,enemy.turnBP-BASIC_ATTACK_BP_COST);continue;}
+            enemy.turnBP=0;break;
+          }
           if(chosenSkill){
             enemy.lastVeterancyActionType=chosenSkill.actionType||"physical";
             enemy.lastVeterancySkillTags=Array.isArray(chosenSkill.tags)?chosenSkill.tags.slice():[];
@@ -13561,24 +13679,10 @@ function blockRatingFor(unit,category="melee") {
         if(!forcedTauntTarget&&objective==="questing"&&party.quest?.targetType==="demon_lord"&&party.quest.action!=="destroy"&&seesDemon&&!party.questCompleted){party.questCompleted=true;b.log.unshift("Quest objective completed: the Demon Lord was located.");enemy.turnBP=0;continue;}
         if(!enemy.cannotAttackUntilStanceEnds&&seesDemon&&demonDistance<=reach&&!tauntDrawsEnemyToAlly&&(forcedTauntTarget===player||(objective!=="rescue_captive"&&!(objective==="dungeon_snipe"&&party.snipeAssignments?.find(a=>a.id===enemy.id)?.role==="core")&&!(objective==="looting"&&party.lootTeamIds?.includes(enemy.id))))){
           enemy.facing=cardinalFacing(enemy.position,b.playerPosition);
-          if(enemy.turnBP<attackCost)break;
-          enemy.turnBP-=attackCost;
-          const category=enemy.role==="mage"?"magic":reach>1?"ranged":"melee";
-          const physical=category==="melee"||category==="ranged";
-          const base=physical?physicalAttackPower(enemy,style==="power"?1.5:style==="dexterity"?.75:1,1):spellAttackPower(enemy,Number(enemy.baseSpellDamage??enemy.damage??1),1);
-          enemy.lastVeterancyActionType=category==="melee"?"physical":category==="ranged"?"ranged":"spell";
-          enemy.lastVeterancyWeaponType=String(enemy.equipment?.weapon?.type||enemy.weaponType||category).toLowerCase();
-          if(physical){initializeStamina(enemy);if(enemy.stamina<2||resourceRatio(enemy,"stamina")<resourceLimit(enemy)){b.log.unshift(enemy.name+" conserved stamina rather than spend its reserves.");break;}enemy.stamina-=2;}
-          else{initializeMana(enemy);const cost=manaCostForSpell(enemy,{strength:base,duration:0});if(enemy.mana<cost||resourceRatio(enemy,"mana")<resourceLimit(enemy)){b.log.unshift(enemy.name+" held back its spell to conserve mana.");break;}drainMana(enemy,cost);}
-          const check=resolveCombatAttackCheck(enemy,player,{category,distance:demonDistance,range:reach,clearShot:hasClearShot(s,b,enemy.position,b.playerPosition),light:ambientLightAt(s,enemy.position),incomingDamage:base,turn:b.turn,guardians:livingAllies().filter(g=>g.position?.x===b.playerPosition.x&&g.position?.y===b.playerPosition.y)});
-          const stealthStrike=stealthEffectiveTier(enemy)>0&&!stealthAware(player,enemy);
-          if(stealthEffectiveTier(enemy)>0)handleStealthAttack(s,b,enemy,player);
-          const rawDamage=rollDamage(base*check.damageMultiplier*combatOutgoingDamageMultiplier(enemy,player,b.turn)*(physical?localizedInjuryEffects(enemy).meleeDamageMultiplier:1)*(stealthStrike?1.25:1));
-          const bodyParts=initializeBodyParts(player),bodyPartKeys=Object.keys(bodyParts).filter(k=>!bodyParts[k].obliterated),hitPart=bodyPartKeys[Math.floor(Math.random()*bodyPartKeys.length)]||"torso",armorHit=resolveArmorDamage(player,rawDamage,attackRatingFor(enemy,category,base),category,hitPart,null,check.durabilityDamageBase);
-          let damage=Math.max(0,Math.round(armorHit.damage*statusIncomingDamageMultiplier(player,category==="magic"?(enemy.attackElement||"magic"):"physical",category)*combatIncomingDamageMultiplier(player,enemy,b.turn)));
-          const survival=applySpecialSurvival(player,damage,category==="magic"?(enemy.attackElement||"magic"):category);damage=survival.damage;player.hp=Math.max(0,(Number.isFinite(player.hp)?player.hp:100)-damage);if(survival.saved)b.log.unshift("The Demon Lord survived a lethal blow due to "+survival.saved+".");if(damage>0){b.playerLastDamagedTurn=b.turn;enemy.lastDamageDealtTurn=b.turn;recordCombatThreat(player,enemy,damage,"damage",b.turn);recordCombatActionWitnessThreat(s,b,enemy,player,"damage",damage*.55,0,{excludeAffected:true});}staminaDamage(player,damage);triggerDefensiveEffects(player,enemy,damage,b,false);applyWound(player,damage,category==="magic"?(enemy.attackElement||"magic"):category==="ranged"?(enemy.weaponType||"bow"):(enemy.weaponType||category),hitPart);if(armorHit.armor)b.log.unshift("Your "+armorHit.armor+" "+(armorHit.pierced?"was pierced":"absorbed part of the hit")+" ("+Math.round(armorHit.multiplier*100)+"% damage; durability "+armorHit.durability+"/"+armorHit.maxDurability+").");
-          b.log.unshift(check.outcome==="dodged"?"The Demon Lord dodged "+enemy.name+"'s attack.":check.outcome==="perfect_block"?"You perfectly blocked "+enemy.name+"'s attack.":check.outcome==="blocked"?"You partially blocked "+enemy.name+"'s attack.":check.outcome==="block_failed"?"You failed to block "+enemy.name+"'s attack.":check.outcome==="parried"?"You parried "+enemy.name+"'s attack and countered.":check.outcome==="parry_failed"?"You failed to parry "+enemy.name+"'s attack.":check.outcome==="dodge_failed"?"You attempted to dodge "+enemy.name+"'s attack but failed.":check.outcome==="critical_miss"?enemy.name+" critically missed the Demon Lord.":enemy.name+" "+(check.outcome==="glancing"?"landed a glancing blow on the Demon Lord for ":"attacked the Demon Lord for ")+damage+" damage ("+Math.round(check.hitChance)+"% hit, "+Math.round(check.dodgeChance)+"% dodge) · "+attackCost+" BP. ("+player.hp+"/"+(player.maxHp||100)+" HP)");
-          if(check.guardianBlock)b.log.unshift(check.guardianName+" blocked for the Demon Lord; the Demon Lord spent no stamina.");
+          if(enemy.turnBP<BASIC_ATTACK_BP_COST)break;
+          const result=resolveBasicAttack(s,b,enemy,player,{actorPosition:enemy.position,targetPosition:b.playerPosition,range:reach,protectors:livingAllies()});
+          if(!result.used){enemy.turnBP=0;break;}
+          enemy.turnBP=Math.max(0,enemy.turnBP-BASIC_ATTACK_BP_COST);
           if(player.hp<=0){if(objective==="questing"&&party.quest?.targetType==="demon_lord")party.questCompleted=true;b.active=false;b.defeat=true;addEvent(s,"combat","The Demon Lord was defeated.");break;}
           continue;
         }
@@ -14327,15 +14431,15 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const baseDamage=Math.max(0,Number(member.baseDamage??member.damage??member.attack)||0);
       const equipment=member.equipment||member.equippedItems||member.gear||{};
       const weapon=equipment.weapon&&equipment.weapon.kind==="weapon"?equipment.weapon:null;
-      const staff=equipment.staff||(String(weapon?.weaponType||"").toLowerCase()==="wand"?weapon:null);
-      const weaponDamage=weapon&&String(weapon.weaponType||"").toLowerCase()!=="wand"&&member.canUseWeapons!==false
+      const staff=equipment.staff||(weapon?.kind==="staff"||["wand","staff"].includes(String(weapon?.weaponType||"").toLowerCase())?weapon:null);
+      const weaponDamage=weapon&&!["wand","staff"].includes(String(weapon.weaponType||"").toLowerCase())&&member.canUseWeapons!==false
         ?Math.max(0,Number(weapon.rating)||0)/100:0;
       const staffMultiplier=staff&&member.canUseWeapons!==false?1+Math.max(0,Number(staff.rating??staff.staffEffectRating)||0)/10000:1;
       const statsForAttack=worldStatPowerProfile(member);
       const statMultiplier=stat=>Math.max(.1,Number(statsForAttack.attributes.find(item=>item.stat.toLowerCase()===stat.toLowerCase())?.normalizedMultiplier)||1);
       const isDemonLord=member?.isDemonLord===true||member?.id==="player";
       const isMage=String(member.role||"").toLowerCase()==="mage";
-      const activeSkills=[...(Array.isArray(member.activeSkills)?member.activeSkills:[]),...(member.startingSkill?[member.startingSkill]:[])].filter(skill=>skill&&skill.kind!=="passive");
+      const activeSkills=isDemonLord?demonLordRaceSkillsFor(member):[...(Array.isArray(member.activeSkills)?member.activeSkills:[]),...(member.startingSkill?[member.startingSkill]:[])].filter(skill=>skill&&skill.kind!=="passive");
       const physicalSkill=activeSkills.filter(skill=>["physical","ranged"].includes(String(skill.actionType||"").toLowerCase()));
       const magicSkill=activeSkills.filter(skill=>["spell","control","debuff"].includes(String(skill.actionType||"").toLowerCase()));
       const skillPhysicalMultiplier=Math.max(1,...physicalSkill.map(skill=>Number(skill.damageMultiplier)||1));
@@ -14343,10 +14447,12 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const physicalAttack=(baseDamage+weaponDamage)*statMultiplier("Power")*skillPhysicalMultiplier;
       const spellBase=skillSpellBase||Math.max(0,Number(member.baseSpellDamage)||0);
       const spellAttack=spellBase*statMultiplier("Magic")*staffMultiplier;
-      const attack=isDemonLord
-        ?Math.max(0,physicalSkill.length?physicalAttack:0,magicSkill.length?spellAttack:0)
-        :Math.max(1,isMage?Math.max(spellAttack,physicalAttack):Math.max(physicalAttack,spellAttack));
-      const attackType=attack<=0?"none":magicSkill.length>0&&spellAttack>=physicalAttack?"magic":"physical";
+      const staffUser=!!staff||isMage;
+      const basicAttackFloor=staffUser
+        ?Math.max(0,Number(member.baseSpellDamage??member.baseDamage??member.damage??1))*statMultiplier("Magic")
+        :Math.max(0,(baseDamage+weaponDamage)*statMultiplier("Power"));
+      const attack=Math.max(isDemonLord?0:1,basicAttackFloor,physicalAttack,spellAttack);
+      const attackType=staffUser&&basicAttackFloor>=physicalAttack||magicSkill.length>0&&spellAttack>=physicalAttack?"magic":"physical";
       const defense=Math.max(0,Number(member.defense)||Number(member.armor)||Number(member.defence)||0);
       const size=Math.max(.1,Number(member.size)||Number(member.unitSize)||(count>1?Number(member.totalSize)/count:Number(member.totalSize))||1);
       const baseXP=Math.max(0,Number(member.baseXP)||0);
@@ -14379,7 +14485,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const total=baseTypePower*veterancyMultiplier*statPowerMultiplier*levelMultiplier*rankMultiplier*equipmentMultiplier*healthMultiplier*injuryMultiplier*skillMultiplier;
       return {
         id:String(member.id),name:String(member.name||member.unitKey||member.id),role:getRole(member),count,
-        baseTypePower:round(baseTypePower),effectiveAttackPower:round(attack),attackType,veterancyScore:round(vet),veterancyStars:vet,veterancyEligible,veterancyMultiplier:round(veterancyMultiplier),
+        baseTypePower:round(baseTypePower),effectiveAttackPower:round(attack),basicAttackFloor:round(basicAttackFloor),attackType,veterancyScore:round(vet),veterancyStars:vet,veterancyEligible,veterancyMultiplier:round(veterancyMultiplier),
         statPowerMultiplier:round(statPowerMultiplier),statBreakdown:statProfile.attributes,
         level,levelMultiplier:round(levelMultiplier),rank:rankKey,rankMultiplier:round(rankMultiplier),
         equipmentScore:round(equipmentScore),equipmentMultiplier:round(equipmentMultiplier),
@@ -15171,7 +15277,7 @@ XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,con
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,pruneDefaultDiplomacyFear,getDiplomacyRelation,adjustDiplomacyFear,recordWorldBattleIntelForPerspective,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,CURRENCY_VALUE_COPPER,convertCountryCurrency,convertGuildCurrency,convertWalletCurrency,processCountryEconomy,ensureCountryGuilds,assignPartyToCountryGuild,desiredCountryGuildCount,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,settleGuildDungeonEarnings,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,rightHandItem,leftHandItem,isDualWielding,effectiveHandRating,skillWeaponForHand,skillWeaponAvailable,arbiterAttackAllowed,applyArbiterSkillTerms,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
     placeRoom,moveDungeonRoom,moveDungeonMarker,processPrisonCellRescue,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,startUrbanAssault,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,COUNTER_INTEL_MISSION_TYPES,COUNTER_INTEL_OUTCOMES,vassalCanPassAsHuman,intelligenceFactSensitivity,applyIntelligenceProtectionToFacts,getCountryCounterIntelligenceProfile,getDemonLordCounterIntelligenceProfile,getCounterIntelligenceDashboard,startOrderCounterIntelligenceMission,startDemonLordCounterIntelligenceMission,startDemonLordMisinformationOperation,startOrderMisinformationOperation,resolveCounterIntelligenceDetection,resolveCounterIntelAgentAction,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE,RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS,RIVAL_VASSAL_RECRUITMENT_RACE_RULES,rivalVassalRecruitmentChance,rivalVassalRecruitmentCandidateScore,rivalVassalRecruitmentRandom,recruitRivalDemonLordVassals,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,generateRivalDemonLordRaidDungeon,applyRivalDemonLordDungeonConstruction,rivalDungeonAbstractTrapCount,RIVAL_DUNGEON_DEFENSE_BALANCE,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,COUNTER_INTEL_MISSION_TYPES,COUNTER_INTEL_OUTCOMES,vassalCanPassAsHuman,intelligenceFactSensitivity,applyIntelligenceProtectionToFacts,getCountryCounterIntelligenceProfile,getDemonLordCounterIntelligenceProfile,getCounterIntelligenceDashboard,startOrderCounterIntelligenceMission,startDemonLordCounterIntelligenceMission,startDemonLordMisinformationOperation,startOrderMisinformationOperation,resolveCounterIntelligenceDetection,resolveCounterIntelAgentAction,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE,RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS,RIVAL_VASSAL_RECRUITMENT_RACE_RULES,rivalVassalRecruitmentChance,rivalVassalRecruitmentCandidateScore,rivalVassalRecruitmentRandom,recruitRivalDemonLordVassals,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,generateRivalDemonLordRaidDungeon,applyRivalDemonLordDungeonConstruction,rivalDungeonAbstractTrapCount,RIVAL_DUNGEON_DEFENSE_BALANCE,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,basicAttackSkillFor,demonLordRaceSkillsFor,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,applySkillStatusEffect,applySkillSecondaryEffects,applySSRCombatStart,restoreSSRCombatForms,tickSSRClassCombatEffects,executeClassUltimate,captureShadowFromTarget,summonShadowFromPool,magicStatMultiplier,manaEffectDurationMultiplier,currentStatPartialProgress,statusIncomingDamageMultiplier,recordAdventurerEffectTurns,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,breedingRules:window.GameBreedingSystem||null,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
