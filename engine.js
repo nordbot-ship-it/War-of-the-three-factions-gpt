@@ -11773,12 +11773,12 @@ function blockRatingFor(unit,category="melee") {
         .filter(skill=>!cannotAttack||skill.actionType==="support");
       const preferences=actor.playstyle?.skill_preferences||{},actionPreferences=actor.playstyle?.action_preferences||{};
       const useChance=clamp(Number(actionPreferences.use_skill??50),0,100);
-      if(useChance<=0||Math.random()*100>useChance)return 0;
+      const allowSkillUse=useChance>0&&Math.random()*100<=useChance;
       initializeStamina(actor);initializeMana(actor);
       const passives=creaturePassiveModifiers(actor),friends=livingAllies().filter(unit=>unit.status==="active"&&unit.hp>0);
       const hostiles=livingEnemies(),actions=[];
       const negativeStatuses=["bleeding","poisoned","burning","weakened","disoriented","suppressed","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","rended","hexed"];
-      for(const skill of skills){
+      for(const skill of (allowSkillUse?skills:[])){
         const actionType=skill.actionType||"physical",support=actionType==="support";
         const costs=system.resolveSkillCosts(skill,{
           hp:Number(actor.hp)||0,maxHp:Number(actor.maxHp)||Number(actor.hp)||1,
@@ -11857,7 +11857,6 @@ function blockRatingFor(unit,category="melee") {
           }
         }
       }
-      if(!actions.length)return 0;
       if(!actions.length)return 0;
       if(hasCreaturePools&&actor.personality==="uncaring"&&actions.some(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""))){const feedingActions=actions.filter(entry=>/devour|consume|eat|feed|digest|engulf/i.test(entry.skill?.name||""));actions.splice(0,actions.length,...feedingActions);}
       const selected=system.chooseTacticalAction(actions,preferences,actor.playstyle?.party_leadership||{},.12,system.hashSeed(actor.id+":"+b.turn+":"+String(defaultTarget?.id||"")));
