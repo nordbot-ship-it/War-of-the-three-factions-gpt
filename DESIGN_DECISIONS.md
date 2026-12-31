@@ -514,3 +514,14 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Active, Passive, and Ultimate skill titles are concise names for the actual technique, trait, or signature effect. Do not mechanically prepend the owning class name or class theme to generic skill names; class ownership is already represented by the skill's class metadata.
 - Preserve individually authored, thematically meaningful titles. When an authored title redundantly starts with the full class name or its possessive form, rename it to a distinct thematic title rather than blindly truncating it.
 - This naming convention changes display/content strings only. It does not change skill IDs, mechanics, costs, descriptions, targets, unlocks, Veterancy replacements, AI preferences, or save records.
+
+
+## Rival Demon Lord autonomous Vassal recruitment (2026-12-30)
+
+- Rival Demon Lords pursue Vassal-capacity growth as a scheduled part of their existing simulation. They check every 18 in-game days, and each currently open slot receives its own deterministic success roll. A failed slot stays vacant for a later check; recruitment is not a one-Vassal guarantee and does not use a single roll for the whole roster.
+- The first recruited Vassal should be a living, weapon-capable humanoid whenever one is available. One open slot is reserved for that infiltrator capability until the Lord has one.
+- Vassal candidates come only from the Lord's own active summoned forces and qualifying prisoners. Rank is the leading strength signal, followed by level and Veterancy; playstyle preferences influence role selection without overriding a materially higher rank. Zerger Lords prefer mages and ranged/backline support behind their frontline.
+- Eligible rival personalities can recruit suitable human/humanoid prisoners through a distinct NPC-only path without Will-breaking. The player-facing Will system and racial recruitment rituals remain unchanged.
+- Any successful recruitment commits the whole current cohort AP budget and suppresses the Lord's other strategic actions for that cycle, including breeding AP reservation and construction skips.
+- The system reuses the existing Vassal roster, unit proxies, prisoner history and world-raid projection. It does not add a Vassal database, continuous world search, save migration or save-version change.
+- Race-specific chance modifiers are small balance constants in the engine and are deliberately tunable; the 20% base chance and current modifiers are initial tuning values, not a reason to change the core cadence or per-slot decision model.
