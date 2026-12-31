@@ -537,12 +537,16 @@ test("world battle kill and XP pools favor power, Vassals, and the Demon Lord an
     hp: 1000,
     maxHp: 1000,
     damage: 3000,
-    level: 1,
+    baseDamage: 3000,
+    raceChosen: true,
+    demonLordRace: "human",
+    stats: { ...(game.state.player.stats || {}), Body: "S", Magic: "S" },
+    statRanks: { ...(game.state.player.statRanks || {}), Body: "S", Magic: "S" },
+    level: 3,
     xp: beforeLordXP,
     totalXP: Number(game.state.player.totalXP) || beforeLordXP,
     rank: "S",
     overallRank: "S",
-    activeSkills: [{ id: "reward-lord-spell", kind: "active", actionType: "spell", baseDamage: 3000, range: 5 }]
   };
 
   const vassalState = {

@@ -11473,8 +11473,7 @@ function blockRatingFor(unit,category="melee") {
     }
     const skillPool=demonLordRaceSkillsFor(s.player);
     const savedSkill=skillPool.find(entry=>entry&&entry.id===String(skillId||"")&&entry.kind!=="passive");
-    const catalogueSkill=window.GameSkillSystem?.findSkill?.(window.GameSkillCatalogue||{},String(skillId||""));
-    const skill=catalogueSkill&&(!savedSkill?.classId||catalogueSkill.classId===savedSkill.classId)?catalogueSkill:savedSkill;
+    const skill=savedSkill;
     if(!skill)throw new Error("That skill is not currently unlocked.");
     const actionType=String(skill.actionType||"physical").toLowerCase();
     const physical=actionType==="physical"||actionType==="ranged";
@@ -11487,9 +11486,9 @@ function blockRatingFor(unit,category="melee") {
     const targetPosition=target===s.player?b.playerPosition:target.position;
     if(!targetPosition)throw new Error("The selected target has no battle position.");
     const origin=targetEnemy?b.playerPosition:(s.player.position||b.playerPosition);
-    const distance=Math.max(Math.abs((targetPosition.x||0)-(origin.x||0)),Math.abs((targetPosition.y||0)-(origin.y||0)));
+    const skillDistance=Math.max(Math.abs((targetPosition.x||0)-(origin.x||0)),Math.abs((targetPosition.y||0)-(origin.y||0)));
     const range=Math.max(1,Number(skill.range)|| (support?3:1));
-    if(distance>range)throw new Error("Target is "+distance+" tiles away; "+skill.name+" reaches only "+range+".");
+    if(skillDistance>range)throw new Error("Target is "+skillDistance+" tiles away; "+skill.name+" reaches only "+range+".");
     if(targetEnemy&&stealthTargetHidden(s.player,targetEnemy))throw new Error("You have not detected that hidden target.");
     if(targetEnemy&&isBehindFacing(b.playerPosition,b.playerFacing||"N",targetPosition))throw new Error("You cannot attack directly behind your current facing. Move or turn toward that direction first.");
     if(skill.targetMode==="self"&&target!==s.player)throw new Error(skill.name+" can only target its user.");

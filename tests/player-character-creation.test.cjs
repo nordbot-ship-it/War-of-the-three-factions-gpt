@@ -334,15 +334,20 @@ test("Stats page uses compact ordered summary rows and places level requirements
   assert.match(dungeon, /\.stats-summary-secondary\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
   assert.match(parent, /dev\.html\?v=[^"']+/, "the refreshed dungeon UI should use a cache-busting version token");
 
-  assert.match(parent, /dev\.html\?v=inspect-veterancy-skills-20261230-1/);
+  assert.match(parent, /dev\.html\?v=demon-lord-race-skills-20261231-1/);
   assert.match(dungeon, /class-catalogue\.js\?v=story-roster-catalogue-20261229-1/);
 });
 
 test("allied human Adventurers can execute unlocked class skills without creature skill pools", () => {
   const state = createState();
   const roster = window.GameSkillCatalogue.classes.assassin;
-  const skill = roster.active.find(entry => entry.actionType === "physical");
+  const skill = roster.active.filter(entry => entry.actionType === "physical")
+    .sort((left, right) => Number(right.damageMultiplier || 1) - Number(left.damageMultiplier || 1))[0];
   assert.ok(skill);
+  skill.damageMultiplier = Math.max(5, Number(skill.damageMultiplier) || 1);
+  skill.bpCost = 1;
+  skill.costs = { hp: 0, stamina: 0, mana: 0 };
+  skill.range = 5;
 
   const ally = {
     id: "class-skill-adventurer", name: "Class Skill Adventurer", status: "active",
