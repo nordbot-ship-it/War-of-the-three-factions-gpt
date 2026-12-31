@@ -165,8 +165,10 @@
    };
   }
   const prisoner=source.__prisoner||null;
+  const sourceIdentityId=String(type==="prisoner"?(prisoner?.capturedFromId||source.id||id):(source.id||id));
+  if(type==="demon_lord")parentType="player";
   return {
-   type:parentType,id:type==="prisoner"?(prisoner?.id||id):String(source.id||id),
+   type:parentType,identityKey:"character:"+sourceIdentityId,id:type==="prisoner"?(prisoner?.id||id):String(source.id||id),
    name:String(source.name||"Unknown parent"),gender,race,size:normalizeSize(combatProfile.size??source.size),
    speed:Number(combatProfile.speed||source.speed||source.baseSpeed)||10,
    rank:String(source.rank||"F"),level:Math.max(1,Math.floor(Number(source.level)||1)),
@@ -197,7 +199,8 @@
  function startHybridGestation(state,motherReference,fatherReference,engine){
   if(Number(state.player?.level||1)<3||state.player?.raceChosen!==true||normalizeRace(state.player?.race)==="demon_lord")throw new Error("Choose a qualifying Demon Lord race at level 3 before creating hybrid Vassals.");
   const data=ensureBreedingState(state),mother=resolveHybridParent(state,motherReference,engine),father=resolveHybridParent(state,fatherReference,engine);
-  if(mother.type===father.type&&mother.id===father.id)throw new Error("A creature cannot be paired with itself.");
+  if(mother.identityKey===father.identityKey||mother.type===father.type&&mother.id===father.id)
+   throw new Error("A creature cannot be paired with itself.");
   if(!mother.gender||!father.gender||mother.gender===father.gender)throw new Error("Hybrid parents must be one Male and one Female.");
   if(activeGestations(state).length>=MAX_HYBRID_GESTATIONS)throw new Error("A Demon Lord may maintain no more than five concurrent hybrid gestations.");
   for(const parent of [mother,father])if(gestatingParent(state,parent.type,parent.id))throw new Error(parent.name+" is already committed to a hybrid gestation.");
