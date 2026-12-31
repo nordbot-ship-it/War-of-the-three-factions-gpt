@@ -131,6 +131,11 @@
  .stats-summary-row .stat b{font-size:clamp(10px,3.1vw,13px)}
  .stats-points-balance{padding:6px 8px}
 }
+.adventurer-character-profile{margin-top:12px;padding-top:9px;border-top:1px solid var(--line)}
+.adventurer-character-profile>h4,.adventurer-character-skill-grid h4{margin:10px 0 6px;color:#ddd;font-size:13px}
+.adventurer-character-skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.adventurer-character-skill-grid .listitem{padding:8px 0}
+@media(max-width:520px){.adventurer-character-skill-grid{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="condition-panel.css?v=2">
 </head>
