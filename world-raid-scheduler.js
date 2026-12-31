@@ -3248,6 +3248,18 @@
         ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
     const dungeonWiped=outcome.dungeonWiped===true||report.dungeonWiped===true||
       (outcome.success===true&&String(operation.mission||"")==="dungeon_clear");
+    const ownerStock=list(owner?.resources?.inventoryItems);
+    let objectiveBonus=0;
+    if(outcome.success===true&&String(operation.mission||"")==="dungeon_clear"&&ownerStock.length){
+      const eligible=ownerStock.filter(equipmentLootItem);
+      if(eligible.length){
+        const selected=eligible[Math.floor(roll(world,"dungeon-clear-bonus|"+operation.id,day)*eligible.length)];
+        const bonus=equipmentInstance(selected);
+        bonus.instanceId="world-loot-bonus-"+hash(String(operation.id)+"|bonus|"+String(selected.instanceId||selected.catalogId||selected.key||selected.id)).toString(36);
+        if(!selected.instanceId&&!bonus.conditionRollApplied&&!bonus.condition)conditionWorldLoot(bonus,world,"objective-bonus|"+operation.id,day);
+        if(bonus.conditionBand!=="broken"&&number(bonus.durability,1)>0&&appendEquipmentOnce(party,bonus))objectiveBonus=1;
+      }
+    }
     if(owner&&(lordDeath||dungeonWiped)){
       for(const item of Object.values(object(owner.equipment))){
         if(equipmentLootItem(item))transfer(item,"owner-equipped|"+String(item.instanceId||item.id||item.name));
@@ -3274,21 +3286,7 @@
       }
       resources.inventoryItems=kept;
     }
-    // Dungeon-clear objective bonus: exactly one item, in addition to casualty
-    // salvage and any complete Demon Lord gear inheritance.
-    let objectiveBonus=0;
-    if(outcome.success===true&&String(operation.mission||"")==="dungeon_clear"&&owner){
-      const stock=list(owner.resources?.inventoryItems).filter(equipmentLootItem);
-      if(stock.length){
-        const selected=stock[Math.floor(roll(world,"dungeon-clear-bonus|"+operation.id,day)*stock.length)];
-        if(selected){
-          const bonus=equipmentInstance(selected);
-          if(!bonus.instanceId)bonus.instanceId="world-loot-"+hash(operation.id+"|objective-bonus").toString(36);
-          if(!bonus.conditionRollApplied&&!bonus.condition)conditionWorldLoot(bonus,world,"objective-bonus|"+operation.id,day);
-          if(bonus.conditionBand!=="broken"&&number(bonus.durability,1)>0&&appendEquipmentOnce(party,bonus))objectiveBonus=1;
-        }
-      }
-    }
+    // The one objective bonus is a distinct item instance, separate from casualty salvage.
     operation.equipmentSettlement={settled:true,day,transferred:transferred.length,destroyed:destroyed.length,objectiveBonus};
     return operation.equipmentSettlement;
   }
