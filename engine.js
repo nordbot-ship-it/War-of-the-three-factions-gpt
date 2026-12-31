@@ -4277,6 +4277,40 @@
   function assignPreferredWeaponLoadout(unit,force=false) {
     if(!unit||unit.id==="player")return null;
     unit.equipment=unit.equipment&&typeof unit.equipment==="object"?unit.equipment:{};
+    // ORDER Adventurer starter weapons are issued once at character creation.
+    // Later class refreshes, story policies, and broken/missing items never refill them.
+    if(unit.isAdventurer===true&&String(unit.factionAlignment||"").toLowerCase()==="order"){
+      if(unit.orderStarterEquipmentIssued===true)return rightHandItem(unit);
+      if(!unitCanUseWeapons(unit)){unit.orderStarterEquipmentIssued=true;return null;}
+      const roster=window.GameSkillCatalogue?.classes?.[unit?.classProgression?.currentClassId||unit?.classId];
+      const preferences=preferredWeaponTypesForUnit(unit);
+      const dualTypes=Array.isArray(unit.storyDualWieldWeaponTypes)&&unit.storyDualWieldWeaponTypes.length>1
+        ?unit.storyDualWieldWeaponTypes:(Array.isArray(roster?.dualWieldWeaponTypes)?roster.dualWieldWeaponTypes:[]);
+      const desiredTypes=[dualTypes[0]||preferences[0],...(dualTypes.length>1?[dualTypes[1]]:[])].filter(Boolean);
+      const catalogue=[...(window.GameItemCatalog?.list?.({kind:"weapon",rank:"F"})||[]),
+        ...(window.GameItemCatalog?.list?.({kind:"staff",rank:"F"})||[])];
+      const findBronze=type=>catalogue.filter(item=>String(item.material||"").toLowerCase()==="bronze"&&
+        String(item.rank||"").toUpperCase()==="F"&&String(item.weaponType||"")===String(type||""))
+        .sort((a,b)=>(Number(b.rating??b.staffEffectRating)||0)-(Number(a.rating??a.staffEffectRating)||0))[0]||null;
+      unit.equipment.weapon=null;unit.equipment.staff=null;unit.equipment.mainHand=null;
+      if(unit.equipment.autoOffHandClassId)unit.equipment.offHand=null;
+      const mainDefinition=findBronze(desiredTypes[0]);
+      let mainInstance=null;
+      if(mainDefinition){
+        mainInstance=window.GameItemCatalog.createInstance(mainDefinition.id);
+        if(mainDefinition.kind==="staff")unit.equipment.staff=mainInstance;
+        else unit.equipment.weapon=mainInstance;
+      }
+      if(desiredTypes.length>1){
+        const offDefinition=findBronze(desiredTypes[1]);
+        if(offDefinition){
+          unit.equipment.offHand=window.GameItemCatalog.createInstance(offDefinition.id);
+          unit.equipment.autoOffHandClassId=String(unit.classProgression?.currentClassId||unit.classId||unit.className||"");
+        }
+      }
+      unit.orderStarterEquipmentIssued=true;
+      return mainInstance;
+    }
     if(!unitCanUseWeapons(unit)){
       for(const slot of ["weapon","staff","mainHand","offHand","leftHand"]){
         const item=unit.equipment[slot];
@@ -6245,8 +6279,10 @@ function blockRatingFor(unit,category="melee") {
       race:"Human",species:HUMAN_BASE_DEFINITION.species,isHumanoid:true,canUseWeapons:true,size:Number(HUMAN_BASE_DEFINITION.size)||1,totalSize:Number(HUMAN_BASE_DEFINITION.size)||1,
       speed:Number(HUMAN_BASE_DEFINITION.speed)||25,baseSpeed:Number(HUMAN_BASE_DEFINITION.speed)||25,range:Number(HUMAN_BASE_DEFINITION.range)||1,
       name:name.name,firstName:name.firstName,lastName:name.lastName,sex:options.sex|| (Math.random()<.5?"Female":"Male"),age:Number(options.age)||18+Math.floor(Math.random()*35),
-      country:country.name,countryId:country.id,origin:country.origin||null,status:options.governmentHead?"government":"active",
+      country:country.name,countryId:country.id,origin:country.origin||null,
+      factionAlignment:String(country.factionAlignment||"").toLowerCase(),status:options.governmentHead?"government":"active",
       isAdventurer:true,isNamedAdventurer:true,governmentHead:!!options.governmentHead,availableFromDay:options.governmentHead?366:1,
+      ...(String(country.factionAlignment||"").toLowerCase()==="order"?{orderStarterEquipmentIssued:false}:{}),
        ...(options.storyCharacterKey?{storyCharacterKey:String(options.storyCharacterKey),storyProgression:{}}:{}),
       classId,className,classCategory:cls?.category||"Physical Fighter",role:adventurerRoleForClass(cls),classRank:String(classRank).toUpperCase(),
       level:1,characterLevel:1,statRanks,rank:"F",overallRank:"F",morality:50,partyId:null,
