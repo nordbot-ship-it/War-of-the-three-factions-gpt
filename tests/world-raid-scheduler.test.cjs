@@ -2627,3 +2627,46 @@ test("idle tracked human Adventurers and government heads recover but stale/non-
   assert.equal(game.registry.governmentHeads["head-c1"].hp, 50);
   assert.equal(game.registry.governmentHeads["head-c2"].hp, undefined);
 });
+
+
+test("successful Dungeon Clear transfers actual owner gear, casualty salvage, one bonus, and bounded treasury currency once",()=>{
+  const game=fixture({partyNextDecisionDay:999});
+  const site={id:"equipment-dungeon",tileId:"C",ownerDemonLordId:"equipment-lord",rank:"B",threat:100};
+  game.world.dungeonSites.push(site);
+  const state=Scheduler.ensure(game.world,1);
+  const ownerWeapon={instanceId:"owner-equipped-weapon",kind:"weapon",catalogId:"f-bronze-long-sword",rank:"F",apCost:12,durability:700,maxDurability:1000};
+  const stockWeapon={instanceId:"owner-stock-weapon",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",apCost:10,durability:800,maxDurability:1000,count:1};
+  const casualtyWeapon={instanceId:"casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:600,maxDurability:1000};
+  const owner={
+    id:"equipment-lord",playstyle:{id:"trickster"},equipment:{weapon:ownerWeapon},
+    resources:{gold:10,silver:100,copper:100000,inventoryItems:[stockWeapon],offerPool:[]}
+  };
+  state.rivalDemonLords.push(owner);
+  const operation={
+    id:"equipment-operation",status:"active",operationType:"dungeon_raid",mission:"dungeon_clear",
+    partyId:"p1",targetSiteId:site.id,targetDemonLordId:owner.id
+  };
+  state.pendingOperations[operation.id]=operation;
+  const result=Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:3,
+    battleReport:{attackerOutcome:"Domination",defenderOutcome:"Wipe"},
+    attackerRoster:[{id:"m1",status:"active",hp:100},{id:"m2",status:"active",hp:100}],
+    defenderRoster:[{id:"dead-defender",status:"dead",hp:0,equipment:{weapon:casualtyWeapon}}]
+  });
+  assert.equal(result.status,"resolved");
+  assert.equal(owner.equipment.weapon,null,"transferred owner equipment is removed from the source");
+  assert.equal(owner.resources.inventoryItems.length,0,"transferred stock is removed from the source");
+  const ids=game.party.equipmentInventory.map(item=>item.instanceId);
+  assert.ok(ids.includes("owner-equipped-weapon"));
+  assert.ok(ids.includes("owner-stock-weapon"));
+  assert.ok(ids.includes("casualty-weapon"));
+  assert.equal(result.equipmentSettlement.objectiveBonus,1,"Dungeon Clear receives exactly one distinct bonus item");
+  assert.ok(game.party.equipmentInventory.length>=4);
+  assert.ok(game.party.rewardBalanceZenny>0||game.party.rewardBalanceSilver>0||game.party.rewardBalanceCopper>0);
+  assert.ok(owner.resources.gold>=0&&owner.resources.silver>=0&&owner.resources.copper>=0);
+  const count=game.party.equipmentInventory.length;
+  Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:3,battleReport:{attackerOutcome:"Domination"}
+  });
+  assert.equal(game.party.equipmentInventory.length,count,"repeat settlement cannot duplicate equipment");
+});
