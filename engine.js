@@ -5447,14 +5447,27 @@ function blockRatingFor(unit,category="melee") {
       v.veterancyRecord=target.veterancyRecord?clone(target.veterancyRecord):v.veterancyRecord;
       v.veterancyStars=target.veterancyStars??v.veterancyStars;v.veterancyLevel=target.veterancyLevel??v.veterancyLevel;
       v.veterancyXP=target.veterancyXP??v.veterancyXP;v.veterancySP=target.veterancySP??v.veterancySP;
+      v.veterancyRank=target.veterancyRank??v.veterancyRank;
+      v.veterancyTitle=target.veterancyTitle??v.veterancyTitle;
+      v.veterancyBadge=target.veterancyBadge??v.veterancyBadge;
+      v.veterancyPersonality=target.veterancyPersonality?clone(target.veterancyPersonality):v.veterancyPersonality;
       v.veterancySkillState=target.veterancySkillState?clone(target.veterancySkillState):v.veterancySkillState;
+      const promotedStats=vassalCombatStats(v);
+      v.maxHp=promotedStats.hp;v.damage=promotedStats.damage;v.speed=promotedStats.speed;
       v.hp=Math.max(1,Math.min(v.maxHp,Math.round(v.maxHp*sourceHealthRatio)));
       const promotedProxy=s.units.find(unit=>unit.vassalId===v.id);
       if(promotedProxy){promotedProxy.isHumanoid=sourceIsHumanoid;promotedProxy.canUseWeapons=sourceCanUseWeapons;
         promotedProxy.creatureDefinitionId=v.creatureDefinitionId;promotedProxy.unitKey=v.unitKey;promotedProxy.overallRank=v.overallRank;
         promotedProxy.xp=v.xp;promotedProxy.totalXP=v.totalXP;promotedProxy.baseXP=v.baseXP;
-        promotedProxy.hp=v.hp;promotedProxy.maxHp=v.maxHp;promotedProxy.statRanks=clone(v.statRanks);
+        promotedProxy.hp=v.hp;promotedProxy.maxHp=v.maxHp;promotedProxy.unitMaxHp=v.maxHp;
+        promotedProxy.damage=promotedStats.damage;promotedProxy.speed=promotedStats.speed;promotedProxy.baseSpeed=promotedStats.speed;
+        promotedProxy.range=promotedStats.range;promotedProxy.size=promotedStats.size;promotedProxy.totalSize=promotedStats.size;
+        promotedProxy.role=promotedStats.role;promotedProxy.className=promotedStats.role;
+        promotedProxy.rank=v.rank;promotedProxy.level=v.level;promotedProxy.statRanks=clone(v.statRanks);
         promotedProxy.statInvestment=clone(v.statInvestment);promotedProxy.statProgress=clone(v.statProgress);
+        promotedProxy.veterancyRank=v.veterancyRank;promotedProxy.veterancyTitle=v.veterancyTitle;
+        promotedProxy.veterancyBadge=v.veterancyBadge;
+        promotedProxy.veterancyPersonality=v.veterancyPersonality?clone(v.veterancyPersonality):undefined;
         promotedProxy.evolution=clone(v.evolution);}
     }
     if(isFriendly&&target.unitKey){
