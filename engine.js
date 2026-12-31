@@ -4928,7 +4928,8 @@ function blockRatingFor(unit,category="melee") {
     const player=s?.player;
     if(!player?.isRivalDemonLord)return {eligible:false,recruitedCount:0,reason:"not_a_rival_demon_lord"};
     const lordStatus=String(options.lordStatus||"active").toLowerCase();
-    if(lordStatus!=="active")return {eligible:false,recruitedCount:0,reason:"lord_inactive"};
+    if(lordStatus!=="active"||["dead","defeated","surrendered","vassalized","absorbed","retired","inactive"].includes(String(player.status||"active").toLowerCase())||Number(player.hp??player.maxHp??1)<=0)
+      return {eligible:false,recruitedCount:0,reason:"lord_inactive"};
     const level=Math.max(1,Math.floor(Number(player.level)||1));
     const race=normalizeRivalRecruitmentRace(player.race);
     if(level<3||player.raceChosen!==true||!RIVAL_VASSAL_RECRUITMENT_RACE_RULES[race])
@@ -5356,7 +5357,11 @@ function blockRatingFor(unit,category="melee") {
     const sourceUnitMaxHp=Math.max(1,Number(target.unitMaxHp)||((Number(target.maxHp)||0)/sourceCount)||Number(target.maxHp)||100);
     const sourceStackMaxHp=Math.max(1,Number(target.maxHp)||sourceUnitMaxHp*sourceCount);
     const sourceHealthRatio=target.hp===undefined?1:Math.max(0,Math.min(1,(Number(target.hp)||0)/sourceStackMaxHp));
-    const sourceVassalRank=RANKS.includes(String(target.overallRank||target.rank||"").toUpperCase())?String(target.overallRank||target.rank).toUpperCase():"E";
+    const targetOverallRank=String(target.overallRank||target.rank||"E").toUpperCase();
+    const targetCombatRank=String(target.rank||"").toUpperCase();
+    const sourceVassalRank=RANKS.includes(targetCombatRank)?targetCombatRank:
+      RANKS.includes(targetOverallRank)?targetOverallRank:
+      ["S+","SS","SSR"].includes(targetOverallRank)?"S":"E";
     const sourceVassalLevel=Math.min(100,Math.max(1,Math.floor(Number(target.level)||1)));
     const sourceRankScale=VASSAL_RANK_MULTIPLIER[sourceVassalRank]||1;
     const sourceLevelScale=1+(sourceVassalLevel-1)*.06;
@@ -5465,9 +5470,13 @@ function blockRatingFor(unit,category="melee") {
         promotedProxy.role=promotedStats.role;promotedProxy.className=promotedStats.role;
         promotedProxy.rank=v.rank;promotedProxy.level=v.level;promotedProxy.statRanks=clone(v.statRanks);
         promotedProxy.statInvestment=clone(v.statInvestment);promotedProxy.statProgress=clone(v.statProgress);
+        promotedProxy.veterancyRecord=v.veterancyRecord?clone(v.veterancyRecord):undefined;
+        promotedProxy.veterancyStars=v.veterancyStars;promotedProxy.veterancyLevel=v.veterancyLevel;
+        promotedProxy.veterancyXP=v.veterancyXP;promotedProxy.veterancySP=v.veterancySP;
         promotedProxy.veterancyRank=v.veterancyRank;promotedProxy.veterancyTitle=v.veterancyTitle;
         promotedProxy.veterancyBadge=v.veterancyBadge;
         promotedProxy.veterancyPersonality=v.veterancyPersonality?clone(v.veterancyPersonality):undefined;
+        promotedProxy.veterancySkillState=v.veterancySkillState?clone(v.veterancySkillState):undefined;
         promotedProxy.evolution=clone(v.evolution);}
     }
     if(isFriendly&&target.unitKey){
