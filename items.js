@@ -32,8 +32,12 @@
     iron_blade:{name:"Iron Blade",ap:20,materials:{},kind:"weapon",rank:"E"},
     leather_armor:{name:"Leather Armor",ap:18,materials:{},kind:"armor",rank:"E"},
     basic_trap:{name:"Basic Snare",ap:15,materials:{},kind:"trap",rank:"F"},
-    gold_bundle:{name:"Zenny",ap:25,materials:{},kind:"currency",amount:100,description:"Create 100 Zenny using 25 AP."},
-    gold_bundle_200:{name:"Zenny (200)",ap:35,materials:{},kind:"currency",amount:200,description:"Create 200 Zenny using 35 AP."}
+    gold_bundle:{name:"Gold",ap:350,materials:{},kind:"currency",currency:"gold",amount:1,rank:"F",description:"Craft 1 Gold for 350 AP."},
+    silver_bundle:{name:"Silver",ap:350,materials:{},kind:"currency",currency:"silver",amount:100,rank:"F",description:"Craft 100 Silver for 350 AP."},
+    copper_bundle:{name:"Copper",ap:350,materials:{},kind:"currency",currency:"copper",amount:100000,rank:"F",description:"Craft 100,000 Copper for 350 AP."},
+    gold_bundle_200:{name:"Gold (200)",ap:70000,materials:{},kind:"currency",currency:"gold",amount:200,rank:"E",description:"Craft 200 Gold for 70,000 AP."},
+    silver_bundle_20000:{name:"Silver (20,000)",ap:70000,materials:{},kind:"currency",currency:"silver",amount:20000,rank:"E",description:"Craft 20,000 Silver for 70,000 AP."},
+    copper_bundle_20000000:{name:"Copper (20,000,000)",ap:70000,materials:{},kind:"currency",currency:"copper",amount:20000000,rank:"E",description:"Craft 20,000,000 Copper for 70,000 AP."}
   };
 
   // Gear definitions are keyed by stable IDs. Add permanent equipment records here.
@@ -921,6 +925,24 @@
   }
 
   const runtimeItems = Object.create(null);
+  // Currency catalogue presentation is derived from the recipe table so
+  // displayed amounts, denominations, and AP costs cannot drift from crafting.
+  for (const [id, recipe] of Object.entries(recipes)) {
+    if (recipe?.kind !== "currency") continue;
+    items[id] = {
+      id,
+      name: String(recipe.name || id),
+      kind: "currency",
+      category: "Resource",
+      rank: String(recipe.rank || "F").toUpperCase(),
+      apCost: Math.max(0, Number(recipe.ap) || 0),
+      recipeId: id,
+      currency: String(recipe.currency || "gold"),
+      amount: Math.max(0, Number(recipe.amount) || 0),
+      description: String(recipe.description || "")
+    };
+  }
+
   try {
     const saved = JSON.parse(localStorage.getItem("wotf.runtimeItems.v1") || "{}");
     if (saved && typeof saved === "object" && !Array.isArray(saved)) {
@@ -984,6 +1006,12 @@
     const instance = clone(definition);
     instance.instanceId = "item-" + Math.random().toString(36).slice(2,10) + "-" + Date.now().toString(36);
     if (instance.kind === "staff" && Number(instance.staffEffectRating) > 0) instance.rating = Number(instance.staffEffectRating);
+    if (instance.kind === "weapon" || instance.kind === "staff") {
+      const rankMultiplier = Number(RANK_MULTIPLIERS[String(instance.rank || "F").toUpperCase()]) || 1;
+      const maxDurability = Math.max(1, Math.round(1000 * rankMultiplier));
+      instance.maxDurability = maxDurability;
+      instance.durability = maxDurability;
+    }
     if (instance.kind === "armor" || instance.kind === "armor-set") {
       const durability = Number(instance.durability) || Math.round((instance.physicalRating + instance.magicRating * .5) * (RANK_MULTIPLIERS[instance.rank] || 1) * 2);
       instance.maxDurability = durability;
@@ -993,7 +1021,7 @@
   }
   window.GameItemCatalog = Object.freeze({
     schemaVersion:1,
-    catalogueVersion:"2026-12-22",
+    catalogueVersion:"2026-12-31",
     rankMaterials:RANK_MATERIALS,
     ranks:RANKS,
     rankMultipliers:RANK_MULTIPLIERS,
