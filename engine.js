@@ -5359,9 +5359,9 @@ function blockRatingFor(unit,category="melee") {
     const sourceHealthRatio=target.hp===undefined?1:Math.max(0,Math.min(1,(Number(target.hp)||0)/sourceStackMaxHp));
     const targetOverallRank=String(target.overallRank||target.rank||"E").toUpperCase();
     const targetCombatRank=String(target.rank||"").toUpperCase();
-    const sourceVassalRank=RANKS.includes(targetCombatRank)?targetCombatRank:
-      RANKS.includes(targetOverallRank)?targetOverallRank:
-      ["S+","SS","SSR"].includes(targetOverallRank)?"S":"E";
+    const sourceVassalRank=RANKS.includes(targetOverallRank)?targetOverallRank:
+      ["S+","SS","SSR"].includes(targetOverallRank)?"S":
+      RANKS.includes(targetCombatRank)?targetCombatRank:"E";
     const sourceVassalLevel=Math.min(100,Math.max(1,Math.floor(Number(target.level)||1)));
     const sourceRankScale=VASSAL_RANK_MULTIPLIER[sourceVassalRank]||1;
     const sourceLevelScale=1+(sourceVassalLevel-1)*.06;
