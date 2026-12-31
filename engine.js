@@ -4859,7 +4859,8 @@ function blockRatingFor(unit,category="melee") {
   }
   function rivalVassalRecruitmentCandidateScore(target,playstyleId,kind="unit"){
     const rank=String(target?.overallRank||target?.rank||"F").toUpperCase();
-    const rankIndex=Math.max(0,CHARACTER_STAT_RANKS.indexOf(rank));
+    const rankOrder=["F","E","D","C","B","A","S","S+","SS","SSR"];
+    const rankIndex=Math.max(0,rankOrder.indexOf(rank));
     const level=Math.min(100,Math.max(1,Math.floor(Number(target?.level??target?.characterLevel)||1)));
     const stars=Math.max(0,Number(target?.veterancyStars??target?.veterancyRecord?.stars??target?.veterancyRecord?.starCount)||0);
     const veterancyXP=Math.max(0,Number(target?.veterancyXP??target?.veterancyRecord?.xp??target?.veterancyRecord?.experience)||0);
@@ -4871,7 +4872,7 @@ function blockRatingFor(unit,category="melee") {
     const definition=UNIT_CATALOG[target?.unitKey]||BASE_CHARACTER_CATALOG[target?.creatureDefinitionId]||
       BASE_CHARACTER_CATALOG[String(target?.race||"").toLowerCase().replace(/[ -]/g,"_")]||{};
     const isHumanoid=target?.isHumanoid!==undefined?target.isHumanoid===true:
-      (target?.baseCombatProfile?.isHumanoid===true||definition.isHumanoid===true);
+      (target?.baseCombatProfile?.isHumanoid===true||definition.isHumanoid===true||normalizeRivalRecruitmentRace(target?.race||target?.species)==="human");
     const canUseWeapons=target?.canUseWeapons!==undefined?target.canUseWeapons===true:
       (target?.baseCombatProfile?.canUseWeapons===true||unitCanUseWeapons(target));
     return {isHumanoid,canUseWeapons,qualifiesAsInfiltrator:isHumanoid&&canUseWeapons};
@@ -4906,7 +4907,7 @@ function blockRatingFor(unit,category="melee") {
     };
     for(const unit of s.units||[]){
       if(!unit||unit.vassal||unit.vassalId||unit.status!=="active"||!unit.unitKey||
-        Number(unit.count??1)<=0||unit.expeditionId||unit.intelMissionId||unit.gestationId)continue;
+        Number(unit.count??1)<=0||Number(unit.hp??1)<=0||unit.expeditionId||unit.intelMissionId||unit.gestationId)continue;
       add(unit,"unit");
     }
     if(rivalVassalPrisonerRecruitmentAllowed(s,playstyleId)){
@@ -5354,16 +5355,23 @@ function blockRatingFor(unit,category="melee") {
     const sourceCount=isFriendly?Math.max(1,Number(target.count)||1):1;
     const sourceUnitMaxHp=Math.max(1,Number(target.unitMaxHp)||((Number(target.maxHp)||0)/sourceCount)||Number(target.maxHp)||100);
     const sourceStackMaxHp=Math.max(1,Number(target.maxHp)||sourceUnitMaxHp*sourceCount);
-    const sourceHealthRatio=Math.max(0,Math.min(1,(Number(target.hp)||0)/sourceStackMaxHp));
+    const sourceHealthRatio=target.hp===undefined?1:Math.max(0,Math.min(1,(Number(target.hp)||0)/sourceStackMaxHp));
+    const sourceVassalRank=CHARACTER_STAT_RANKS.includes(String(target.overallRank||target.rank||"").toUpperCase())?String(target.overallRank||target.rank).toUpperCase():"E";
+    const sourceVassalLevel=Math.min(100,Math.max(1,Math.floor(Number(target.level)||1)));
+    const sourceRankScale=VASSAL_RANK_MULTIPLIER[sourceVassalRank]||1;
+    const sourceLevelScale=1+(sourceVassalLevel-1)*.06;
+    const sourceCombinedScale=sourceRankScale*sourceLevelScale;
+    const sourceRankSpeedBonus=Math.max(0,RANKS.indexOf(sourceVassalRank)-1)*3;
+    const sourceLevelSpeedBonus=(sourceVassalLevel-1)*.35;
     const sourceIsHumanoid=target.isHumanoid!==undefined?target.isHumanoid===true:
       (target.baseCombatProfile?.isHumanoid===true||definition.isHumanoid===true);
     const sourceCanUseWeapons=target.canUseWeapons!==undefined?target.canUseWeapons===true:
       (target.baseCombatProfile?.canUseWeapons===true||unitCanUseWeapons(target));
     const rivalCombatProfile=rivalRecruitment?{
       ...(target.baseCombatProfile?clone(target.baseCombatProfile):{}),
-      hp:sourceUnitMaxHp,
-      damage:Math.max(1,Number(target.damage)||Number(definition.damage)||sourceBaseline.damage),
-      speed:Math.max(1,Number(target.speed)||Number(definition.speed)||sourceBaseline.speed),
+      hp:sourceUnitMaxHp/sourceCombinedScale,
+      damage:Math.max(1,Number(target.damage)||Number(definition.damage)||sourceBaseline.damage)/sourceCombinedScale,
+      speed:Math.max(1,(Number(target.speed)||Number(definition.speed)||sourceBaseline.speed)-sourceLevelSpeedBonus-sourceRankSpeedBonus),
       range:Math.max(1,Number(target.range)||Number(definition.range)||sourceBaseline.range),
       size:Math.max(.1,Number(target.size)||Number(definition.size)||sourceBaseline.size),
       role:String(target.role||definition.role||sourceBaseline.role),
@@ -5439,7 +5447,7 @@ function blockRatingFor(unit,category="melee") {
       v.veterancyStars=target.veterancyStars??v.veterancyStars;v.veterancyLevel=target.veterancyLevel??v.veterancyLevel;
       v.veterancyXP=target.veterancyXP??v.veterancyXP;v.veterancySP=target.veterancySP??v.veterancySP;
       v.veterancySkillState=target.veterancySkillState?clone(target.veterancySkillState):v.veterancySkillState;
-      v.hp=Math.max(0,Math.min(v.maxHp,Math.round(v.maxHp*sourceHealthRatio)));
+      v.hp=Math.max(1,Math.min(v.maxHp,Math.round(v.maxHp*sourceHealthRatio)));
       const promotedProxy=s.units.find(unit=>unit.vassalId===v.id);
       if(promotedProxy){promotedProxy.isHumanoid=sourceIsHumanoid;promotedProxy.canUseWeapons=sourceCanUseWeapons;
         promotedProxy.creatureDefinitionId=v.creatureDefinitionId;promotedProxy.unitKey=v.unitKey;promotedProxy.overallRank=v.overallRank;
