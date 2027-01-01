@@ -53,7 +53,7 @@ Additive world-payload namespaces only. No format/version changes, migrations, s
 
 ### Implementation progress — 2027-01-01
 
-**Code integration status:** Implemented on `feat/dungeon-master-convergence-battle-20270101`; based on current `main` SHA `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`. Latest comparison at this update: 58 commits ahead, 0 behind. Not merged.
+**Code integration status:** Implemented on `feat/dungeon-master-convergence-battle-20270101`; based on current `main` SHA `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`. Latest comparison at this update: 65 commits ahead, 0 behind. Not merged.
 
 - **Phases A/B:** persistent world-director state and review lifecycle, immutable lore on every stateless request, deterministic fallback, bounded events, discovery, population/economy/territory effects, supernatural fields, divine dungeon mutations, and world-route modifiers are integrated.
 - **Phase C:** staged quest and exactly-once reward module, public/private quest projections, character destiny records, canonical relationship updates, temporary vendettas/protection pairs, and bounded story arcs are integrated.
