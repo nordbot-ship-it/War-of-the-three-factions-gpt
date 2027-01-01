@@ -4963,11 +4963,11 @@
     let operationsCancelled=0,membersReleased=0;
     for(const group of groups){
       const groupId=String(group.id||"");if(!groupId)continue;
-      const related=[];
-      for(const operation of Object.values(state.pendingOperations||{})){
-        if(!operation||operation.operationType!=="story_convergence_rendezvous"||
-          String(operation.groupId||"")!==groupId||["completed","resolved","cancelled"].includes(String(operation.status||"")))continue;
-        related.push(operation);
+      const related=list(Object.values(state.pendingOperations||{})).filter(operation=>
+        operation&&operation.operationType==="story_convergence_rendezvous"&&String(operation.groupId||"")===groupId);
+      let groupMembersReleased=0;
+      for(const operation of related){
+        if(["completed","resolved","cancelled"].includes(String(operation.status||"")))continue;
         const expedition=world?.expeditions?.parties?.[String(operation.expeditionId||"")];
         if(expedition){
           try{root.WorldExpeditions?.cancelExpedition?.(world,expedition.id,day,
@@ -4985,11 +4985,9 @@
         const expeditionId=String(party?.worldRaidExpeditionId||"");
         if(!operationIds.has(operationId)&&!partyIds.has(String(party?.id||""))&&
           !operationId.startsWith("convergence-rally:"+groupId)&&!expeditionIds.has(expeditionId))continue;
-        if(operationIds.has(operationId)||operationId.startsWith("convergence-rally:"+groupId)||expeditionIds.has(expeditionId)){
-          party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
-          party.dungeonAssaultCommitted=false;delete party.dungeonAssaultCompletionDay;
-          party.nextWorldDecisionDay=day+3;schedulePartyDecision(state,party,party.nextWorldDecisionDay);
-        }
+        party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
+        party.dungeonAssaultCommitted=false;delete party.dungeonAssaultCompletionDay;
+        party.nextWorldDecisionDay=day+3;schedulePartyDecision(state,party,party.nextWorldDecisionDay);
       }
       for(const member of [...Object.values(adventurers),...Object.values(heads)]){
         if(!member)continue;
@@ -4997,10 +4995,11 @@
         for(const marker of ["convergenceGroupId","convergenceRallyGroupId","convergenceSupportGroupId"]){
           if(String(member[marker]||"")===groupId){delete member[marker];changed=true;}
         }
-        if(changed){member.availableForAdventure=livingTargetRecord(member);membersReleased++;}
+        if(changed){member.availableForAdventure=livingTargetRecord(member);membersReleased++;groupMembersReleased++;}
       }
       appendHistory(state,{day,type:"story_convergence_abandoned_cleanup",groupId,
-        cancelledOperations:related.length,membersReleased});
+        cancelledOperations:related.filter(operation=>operation.status==="cancelled").length,
+        membersReleased:groupMembersReleased});
     }
     return {groups:groups.length,operations:operationsCancelled,members:membersReleased};
   }
