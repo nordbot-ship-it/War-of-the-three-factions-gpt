@@ -945,3 +945,22 @@ Training resolves once at the daily boundary (three 8-hour global turns). Both m
 A character does not passively recover for a day in which they were deployed on a world raid/expedition or participated in a world autoresolve. The player's entire owned roster receives no passive HP recovery on a daily boundary while an active tactical battle is taking place in the Combat screen. This same-day lockout also applies after a tactical battle started and finished within that day. Recovery requires an existing finite HP and max-HP record; it never invents missing health values or a parallel health database.
 
 Training pairs, per-member deployment-day markers and battle-day markers are additive fields in existing state/character records. No save-format/schema version, IndexedDB version, cloud-save protocol or destructive migration is introduced.
+
+
+## Dungeon Master world director, quests and divine agents
+
+The current implementation is in the open draft PR #89 and is not yet merged into `main`.
+
+- The world director runs at the existing 30-game-day review cadence through the separate `/api/world-director` endpoint. The tactical `/api/dungeon-master` endpoint remains unchanged.
+- Persistent director data lives in additive `world.dungeonMaster` namespaces. World proposals are passed through engine-side action allowlists and per-system validators; deterministic fallback uses the same validation route.
+- Quests use stable IDs, bounded stages, engine-verified arrival/event/objective/level/day conditions, deadlines, branch validation, public/private text projections and one-time rewards from the existing item/currency/XP systems.
+- Character destinies are restricted to the player, canonical living named story characters and explicitly marked living interests. Relationship changes reuse existing directional Trust/Bond helpers; story rivalry records create party vendetta targets that use the existing Vengeance/Demon Party Hunt scheduler, while protection bonds constrain party reorganization.
+- Convergence records contain only living/available canonical story identities and do not change ordinary party membership limits. A fully playable shared coalition battle is still pending.
+- Divine effects use fixed bounded profiles, source-event ownership, explicit expiry and centralized stacking. Temporary messengers, merchants, champions, avatars and raiding parties have bounded lifetimes. Temporary raiding parties use existing expedition routes and world battle settlement and never become permanent Adventurer parties or population.
+- Temporary champion/avatar combatants and fixed divine battle modifiers are inputs to the existing world autoresolver. The existing resolver still determines the seven outcomes and casualty/progression results. Temporary divine agents do not receive persistent XP/Veterancy.
+- Strategic direction nudges existing party/country/rival decision weights; it does not bypass diplomacy, war requirements, party movement restrictions, population rules or core progression/victory formulas.
+- Public event/quest/story/agent/prophecy text is checked against direct disclosures of protected meta-lore; hidden truth remains private to the world-director records.
+- The current draft PR implements most Phase C/D foundations. A full convergence assembly/coalition battle, complete belief/religion simulation and special recipe/material Alchemy opportunities remain incomplete. Remote battle AI intervention belongs to Phase E and has not been enabled.
+
+### Save and compatibility
+All Dungeon Master records are additive below the existing world payload. No save format/version, IndexedDB version, cloud protocol, migration or save wipe is changed. Older saves receive defaults through the system ensure functions.
