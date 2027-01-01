@@ -22,7 +22,8 @@
 **Current main:** 933652065b29bcce9670ce125b557393bafa9e22 (PR #92 mandatory documentation-workflow merge).  
 **Feature branch:** feat/dungeon-master-convergence-battle-20270101.  
 **Latest tested implementation head:** 8994dac548045c9150121271e7d16d204860de60.  
-**PR #91:** open draft, unmerged, based on current main; 103 commits, 36 changed files; GitHub reports mergeable.  
+**Current branch head:** 5a58820eb37795f39ae76fb1c9a34c6e8956e586 (documentation-only validation checkpoint after the tested source head).  
+**PR #91:** open draft, unmerged, based on current main; 104 commits, 36 changed files; GitHub reports mergeable.  
 **Working-tree source changes in this session:** none. The only commits made in this session so far are documentation sync/checkpoint commits.
 
 ### Current Dungeon Master integration PR
