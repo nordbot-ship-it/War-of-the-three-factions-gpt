@@ -53,6 +53,7 @@
    "objective_update fields: {type, objectiveId, status:'active'|'completed'|'cancelled', progress?, reason?}.",
    "memory_add fields: {type, text, kind:'observation'|'promise'|'grievance'|'insight'|'secret'|'preference', importance:1|2|3, targetType?, targetId?}. Store concise, useful memories, not raw world dumps.",
    "story_record fields: {type, title, summary, status:'planning'|'active'|'paused'|'completed'|'abandoned', targetIds: array of context.allowedTargets IDs, objectiveId?}. This is a compact director record, not a gameplay event.",
+   "Use the supplied personality weights as real selection preferences, not as decorative biography. Favor remains individual and faction-neutral; personality can change event/story selection but never overrides hard rules or engine validation.",
    "If there is no meaningful foundation-state change, return actions: []. Never pad the action array. Do not make a faction the target of favor."
   ].join("\n\n");
   const battleContract=[
