@@ -15108,7 +15108,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     };
     let appliedIntervention=null;
     const requestedOutcome=String(options.dungeonMasterIntervention?.targetOutcome||"");
-    if(options.dungeonMasterIntervention?.validated===true&&
+    if(options.dungeonMasterEligibility?.eligible===true&&options.dungeonMasterIntervention?.validated===true&&
       Object.prototype.hasOwnProperty.call(allowedInterventionOutcomes,requestedOutcome)){
       adjustedEdge=allowedInterventionOutcomes[requestedOutcome];
       outcome=requestedOutcome;
@@ -15717,6 +15717,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     const report={
       type:"world_autoresolve",method:"power_roll",mission,success:winner==="attacker",winner,
       outcome,attackerOutcome,defenderOutcome,battleRoles,
+      baselineOutcome,baselineAdjustedEdge,divineIntervention:appliedIntervention?clone(appliedIntervention):null,
       worldBattleId,
       attackerCountryId,defenderCountryId,
       attackerCountryName:options.attackerCountryName||null,defenderCountryName:options.defenderCountryName||null,
