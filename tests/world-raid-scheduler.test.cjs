@@ -3067,3 +3067,64 @@ test("a committed convergence assault settles its saved outcome even when every 
   assert.equal(game.party.worldRaidExpeditionId,null);
   assert.equal(game.party.worldRaidStatus,"idle");
 });
+
+
+test("a blocked ORDER convergence rendezvous rolls back earlier neutral-party dispatches and restores prior availability",()=>{
+  const game=fixture({partyNextDecisionDay:80});
+  const day=30,groupId="mixed-faction-rally-rollback";
+  const orderCountry=makeCountry("order-country","Order", "D",{
+    factionAlignment:"order",partyIds:["p2"],adventurerIds:["m3","m4"]
+  });
+  const orderMember=makeMember("m3","order-country","p2");
+  const orderCompanion=makeMember("m4","order-country","p2");
+  game.registry.countries[orderCountry.id]=orderCountry;
+  game.registry.adventurers.m3=orderMember;
+  game.registry.adventurers.m4=orderCompanion;
+  const orderParty=makeParty("p2","order-country",["m3","m4"],{
+    worldTileId:"B",lastWorldTileId:"B",nextWorldDecisionDay:91
+  });
+  game.registry.parties.p2=orderParty;
+  game.registry.storyCharacters={neutral_hero:"m1",order_hero:"m3"};
+  game.registry.adventurers.m1.storyCharacterKey="neutral_hero";
+  orderMember.storyCharacterKey="order_hero";
+  game.world.territoryDemonLordOwners={D:"rival-lord"};
+  game.world.owners.D={ownerType:"demon_lord",demonLordId:"rival-lord"};
+  game.setDay(day);
+  const original={
+    neutralMemberAvailable:game.registry.adventurers.m1.availableForAdventure,
+    neutralPartyNextDay:game.party.nextWorldDecisionDay,
+    neutralPartyExpedition:game.party.worldRaidExpeditionId,
+    neutralPartyOperation:game.party.worldRaidOperationId,
+    orderMemberAvailable:orderMember.availableForAdventure,
+    orderPartyNextDay:orderParty.nextWorldDecisionDay
+  };
+  const begin=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_begin",idempotencyKey:"mixed-faction-rollback-begin",
+    groupId,title:"The Fractured Alliance",purpose:"All surviving heroes must gather."
+  },day,{});
+  assert.equal(begin.accepted,true);
+  const result=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_rally",idempotencyKey:"mixed-faction-rollback-rally",
+    groupId,rallyTileId:"D"
+  },day,{
+    dispatchConvergenceRendezvous:request=>Scheduler.dispatchStoryConvergenceRendezvous(
+      game.world,game.engineState,game.tiles,day,{
+        groupId,rallyTileId:"D",countryAnchor:countryId=>countryId==="c1"?"A":"B"
+      })
+  });
+  assert.equal(result.accepted,false);
+  assert.equal(result.reason,"order_party_cannot_enter_demon_lord_owned_rally_tile_before_day_31");
+  assert.equal(game.party.worldRaidExpeditionId,original.neutralPartyExpedition);
+  assert.equal(game.party.worldRaidOperationId,original.neutralPartyOperation);
+  assert.equal(game.party.nextWorldDecisionDay,original.neutralPartyNextDay);
+  assert.equal(game.registry.adventurers.m1.availableForAdventure,original.neutralMemberAvailable);
+  assert.equal(game.registry.adventurers.m1.convergenceRallyGroupId,undefined);
+  assert.equal(orderMember.availableForAdventure,original.orderMemberAvailable);
+  assert.equal(orderParty.nextWorldDecisionDay,original.orderPartyNextDay);
+  const operations=Object.values(Scheduler.ensure(game.world,day).pendingOperations)
+    .filter(operation=>operation.operationType==="story_convergence_rendezvous");
+  assert.equal(operations.length,0);
+  const rallyExpeditions=Object.values(game.world.expeditions.parties)
+    .filter(expedition=>expedition.kind==="dungeon_master_story_rally");
+  assert.ok(rallyExpeditions.every(expedition=>["cancelled","archived"].includes(expedition.status)));
+});
