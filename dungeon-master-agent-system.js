@@ -186,7 +186,7 @@
         return {accepted:false,reason:"political_target_country_not_found"};
       if(direction==="rival_objective"&&!arr(world?.expeditions?.scheduler?.rivalDemonLords).some(l=>String(l.id)===targetId&&l.status==="active"))
         return {accepted:false,reason:"rival_demon_lord_target_not_found"};
-      if(direction==="rival_objective"&&!new Set(["divine_war","expand_territory","raid_dungeon","gather_intelligence","defend_home"]).has(txt(action.mission,40)))
+      if(direction==="rival_objective"&&!new Set(["divine_war"]).has(txt(action.mission,40)))
         return {accepted:false,reason:"unsupported_rival_objective"};
       if(direction==="world_pacing"&&(targetType!=="world"||targetId!=="world"))
         return {accepted:false,reason:"world_pacing_requires_world_target"};
@@ -326,7 +326,7 @@
     let multiplier=1;
     for(const directive of state.directives){
       if(directive.status!=="active"||now<directive.startDay||now>directive.endDay)continue;
-      if(targetType!=="world"&&String(directive.targetId)!==String(targetId))continue;
+      if(directive.direction!=="world_pacing"&&targetType!=="world"&&String(directive.targetId)!==String(targetId))continue;
       const strength=clamp(Number(directive.strength)||20,1,30)/100;
       if(directive.direction==="adventurer_motivation"&&targetType==="party"&&directive.mission===mission)multiplier*=1+strength;
       else if(directive.direction==="political_pressure"&&targetType==="country"){
