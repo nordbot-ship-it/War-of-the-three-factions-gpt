@@ -83,6 +83,14 @@ test("failed canonical Trust/Bond update rejects the story relationship instead 
  assert.equal(result.accepted,false);
  assert.equal(Story.getRelationship(world,"vlad","holo",1),null);
 });
+test("story arcs reject protected lore in public summaries",()=>{
+ const {world,engineState}=fixture();
+ const rejected=Story.applyAction(world,engineState,{type:"story_arc_create",idempotencyKey:"secret-arc",
+  arcId:"secret-arc",title:"The Truth",summary:"The Demon Lords were once human.",
+  participantIds:["vlad"],status:"active",expiresDay:4},1,{});
+ assert.equal(rejected.accepted,false);
+ assert.match(rejected.reason,/protected_human_lore/);
+});
 test("one-way story rivalry influences only its authored direction",()=>{
  const {world,engineState,parties}=fixture();
  const roster=engineState.world.order.namedAdventurers;
