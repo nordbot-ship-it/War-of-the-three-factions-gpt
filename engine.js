@@ -687,11 +687,11 @@
     if(!firstId||!secondId||firstId===secondId)throw new Error("Choose two different units to train together.");
     const first=playerTrainingMember(s,firstId),second=playerTrainingMember(s,secondId);
     if(!first||!second)throw new Error("Both training partners must be your summoned units or Vassals.");
-    if(!playerTrainingMemberAvailable(s,first)||!playerTrainingMemberAvailable(s,second))
-      throw new Error("Both units must be alive, available at home, and free of other deployments or training.");
     const training=ensureUnitTrainingState(s);
     const occupied=new Set(training.pairs.flatMap(pair=>pair.memberIds.map(String)));
     if(occupied.has(firstId)||occupied.has(secondId))throw new Error("A unit can belong to only one training pair at a time.");
+    if(!playerTrainingMemberAvailable(s,first)||!playerTrainingMemberAvailable(s,second))
+      throw new Error("Both units must be alive, available at home, and free of other deployments or training.");
     const pair={id:uid("training"),memberIds:[firstId,secondId],createdDay:Math.max(1,Number(s.meta?.day)||1),lastProcessedDay:0};
     training.pairs.push(pair);
     addEvent(s,"training",(first.member.name||firstId)+" and "+(second.member.name||secondId)+" began training together.");
