@@ -1,3 +1,30 @@
+## 2027-01-01 — Center the purple starting-territory marker pointer
+
+**Status:** Implemented directly on `main`; no feature branch or pull request.
+**Baseline:** `8cd770e1ee417db4cba94847345846ecd53d2ca5`.
+**Relevant commits:**
+- Requirements/spec: `ef7e9a88d2c55c28c6b99cc26ff1bd4838b0a63d`.
+- Inline SVG update in `index.html`: final geometry commit `7d8277c0736dfff5bb8de2e02adb17c4e66c2f28`.
+- Regression test update in `tests/world-map-mobile-layout.test.cjs`: final test commit `19b94d6f440296607b5634e4f92995485ae7e5e5`.
+
+### Implemented
+
+- `index.html`: changed only the outer SVG silhouette for the purple `claimTerritoryBtn` starting-territory demon marker. The point now ends at the horizontal center of the icon; the left and right outline curves are mirrored.
+- Preserved the purple outer fill, dark-purple demon face, facial features, SVG viewBox, 68×76 marker dimensions, CSS, position, drop shadow and pulsing animation.
+- Left the separate country-polity rank marker PNGs under `assets/world/markers/` and the country-information emblem unchanged.
+- `tests/world-map-mobile-layout.test.cjs`: added a regression checking the centered bottom tip, removal of the old left-offset tip, and retention of the original purple demon design.
+
+### Validation
+
+- Direct source assertions on the latest `main` content: passed for marker existence, centered symmetric bottom-point geometry, removed old point, retained purple fills, and retained face detail.
+- GitHub Actions run [#53069162450](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53069162450) is associated with the final source-and-test head `19b94d6f440296607b5634e4f92995485ae7e5e5`; it was still in progress when this log entry was written. Full syntax and configured Node-suite results are therefore pending, not reported as passed.
+
+### Compatibility
+
+- Presentation-only SVG geometry adjustment. No gameplay rules, world-map selection behavior, persistent state, save fields/schema/version, or migration changed.
+
+---
+
 ## 2027-01-01 — Rename Primordial Dragon final evolution to Creator Dragon
 
 **Status:** Implemented directly on `main`; no feature branch or pull request.
