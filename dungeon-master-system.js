@@ -7,6 +7,10 @@
 
   const VERSION=1;
   const LORE_PRIMER_VERSION="2026-12-31-v1";
+  // Read-only mirror of the current engine economy constants; a regression test keeps these aligned.
+  const COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER=0.75;
+  const COUNTRY_GUILD_INCOME_SHARE=0.05;
+  const COUNTRY_GUILD_INCOME_INTERVAL_DAYS=30;
   const CONFIG=Object.freeze({
     favorMinimum:0,favorMaximum:100,neutralFavor:50,maxFavorDeltaPerAction:15,
     maxActionsPerReview:30,maxActiveInterests:100,maxInterestDurationDays:365,
@@ -238,11 +242,20 @@
       status:cleanText(party.status||"active",24)
     }));
     const countryRecords=Object.values(registry.countries||{}).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-    const countries=countryRecords.slice(0,CONFIG.maxCountryCandidates).map(country=>({
+    const countries=countryRecords.slice(0,CONFIG.maxCountryCandidates).map(country=>{
+      const population=Math.max(0,integer(country.currentPopulation??country.population));
+      const incomeCopperValue=Math.floor(population*COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER);
+      const guildShareCopper=Math.floor(incomeCopperValue*COUNTRY_GUILD_INCOME_SHARE);
+      return {
         id:String(country.id),name:cleanText(country.name||country.id,100),
         faction:cleanText(country.factionAlignment||country.faction||"unknown",24),
-        population:Math.max(0,integer(country.currentPopulation??country.population)),
+        population,
         territoryCount:Math.max(0,integer(country.territoryCount)),
+        monthlyIncomeCopperValue:incomeCopperValue,
+        monthlyIncomeGoldEquivalent:Math.round(incomeCopperValue/100000*100)/100,
+        guildIncomeShareCopper:guildShareCopper,
+        countryIncomeShareCopper:incomeCopperValue-guildShareCopper,
+        incomeIntervalDays:COUNTRY_GUILD_INCOME_INTERVAL_DAYS,
         treasury:{
           gold:Math.max(0,integer(country.intelTreasury)),
           silver:Math.max(0,integer(country.intelSilver)),
@@ -251,7 +264,8 @@
         guildCount:Math.max(0,integer(country.guildCount||array(country.guildIds).length)),
         lastGuildIncomeDay:Math.max(0,integer(country.lastGuildIncomeDay)),
         leaderId:cleanText(country.leaderId,100)||null
-      }));
+      };
+    });
     const factionPopulation={order:0,neutral:0,chaos:0,other:0};
     let totalPopulation=0;
     for(const country of countryRecords){
@@ -669,7 +683,7 @@
     };
   }
   return Object.freeze({
-    VERSION,LORE_PRIMER_VERSION,CONFIG,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
+    VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
     buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });
