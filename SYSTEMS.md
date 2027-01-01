@@ -964,3 +964,36 @@ The current implementation is in the open draft PR #89 and is not yet merged int
 
 ### Save and compatibility
 All Dungeon Master records are additive below the existing world payload. No save format/version, IndexedDB version, cloud protocol, migration or save wipe is changed. Older saves receive defaults through the system ensure functions.
+
+
+---
+
+## Dungeon Master world director — Phase C/D implementation on PR #89
+
+The Dungeon Master core, event lifecycle and supernatural Phase A/4/5 adapters are implemented on draft PR #89. The code is not on `main` until that PR is reviewed and merged.
+
+### Quests and story destiny
+
+- `world.dungeonMaster.quests` stores bounded quest chains with stable IDs, public descriptions and separate hidden actual truth, explicit stages, exact conditions, deadlines and one-time reward receipts.
+- A stage only advances after the engine verifies its configured condition (legal party arrival, event resolution, objective completion, character level or day threshold). AI proposals do not directly mark a quest complete.
+- Character-destiny actions are limited to the player, living canonical named story characters and living characters/parties explicitly marked as Dungeon Master interests. Faction membership alone does not grant eligibility.
+- Story relationships are stored separately from the canonical Trust/Bond ledger but every relationship proposal applies through `GameEngine.adjustRelationship`; existing relationship values and floors remain authoritative. Rivalry and obsession create vendetta targets consumed by existing party decision logic. Friendship/protection records can stop forced party reorganization from splitting the protected pair.
+- Story relationship and temporary effects expire and are cleaned when their source interest/participant is no longer valid.
+- The convergence record contains only existing canonical living/available named characters. Its current API exposes a roster for further event integration; it is not yet a deployed nine-character world party, and normal party/deployment limits are unchanged.
+
+### Temporary divine agents and direction
+
+- `world.dungeonMaster.agents` holds fixed-profile temporary battle effects, event-owned agents, bounded strategic directives, public prophecies and idempotency history.
+- Effects/agents/directives require an active source event, have bounded explicit lifetimes and are cleaned on expiry or source-event end. Temporary parties are cancelled through the existing expedition/scheduler path; cleanup is deferred while authoritative battle settlement is in progress.
+- Temporary champions and avatars use existing character templates and join only eligible existing world battles. They are not inserted into permanent character/Adventurer/Demon Lord rosters and do not receive progression credit.
+- Divine merchants may offer only existing catalogue items at bounded prices; purchases use the existing player wallet and item-instantiation path.
+- Temporary raiding parties use event-owned snapshots routed by `WorldExpeditions` and `WorldRaidScheduler`, without consuming ordinary Demon Lord party slots.
+- Strategic directions only influence bounded existing party/country/rival decisions. Rival objective currently supports the existing Divine War target-scoring choice only; it does not declare a war. World pacing and political pressure do not override war, movement, population, ownership or victory rules.
+- Alchemy opportunities must reference a recipe already present in the current catalogue and use the existing crafting function; ordinary AP and material costs still apply.
+- Prophecy output is public text only and is validated against protected secrets. There is no separate religion-belief simulation.
+
+### Battle integration boundary
+
+The normal world battle resolver remains authoritative. Fixed divine profile multipliers and one-time event-owned champions can influence its inputs, while the existing engine determines the outcome and consequences. The remote world-director battle-review contract is not yet called in live eligible battles; the asynchronous scheduler/resolver boundary is Phase E work.
+
+All new Dungeon Master state is additive under `world.dungeonMaster`; no save migration or version change is required.
