@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 
 global.window = { GameItemCatalog: { get: () => null, list: () => [], register: () => null, createInstance: () => null } };
 require("../items.js");
@@ -30,6 +32,14 @@ function setup() {
     vassal: state.vassals.find(member => member.id === vassalCopy.id)
   };
 }
+
+
+test("Units screen loads a fresh engine build that exposes the player training read APIs", () => {
+  const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
+  assert.match(devHtml, /engine\\.js\\?v=unit-training-api-20261231-1/);
+  assert.equal(typeof E.getPlayerUnitTrainingPairs, "function");
+  assert.equal(typeof E.getPlayerUnitTrainingMemberIds, "function");
+});
 
 test("training pairs persist and award 2 XP plus 5% nonlethal HP strain to each member for 15 AP", () => {
   const { state, unit, vassal } = setup();
