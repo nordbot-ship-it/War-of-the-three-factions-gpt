@@ -69,12 +69,13 @@ test("eligible battle reviews preview before the asynchronous world director and
   assert.match(resolverBlock,/settlementRandom/);
   assert.match(resolverBlock,/dungeonMasterEligibility:eligibility/);
   assert.match(resolverBlock,/consumeCombatants/);
+  assert.match(resolverBlock,/id:String\(member\.id\|\|""\)/);
   assert.match(resolverBlock,/storyCharacterKey:String\(member\.storyCharacterKey\|\|""\)/);
+  assert.match(resolverBlock,/partyId:String\(member\.partyId\|\|""\)/);
   assert.match(resolverBlock,/eligibleTargets:/);
   assert.match(resolverBlock,/activeInterests:/);
   assert.match(resolverBlock,/favorSnapshot:started\.record\.favorSnapshot/);
   assert.match(resolverBlock,/storyContext/);
-  assert.match(resolverBlock,/participantIds/);
   assert.doesNotMatch(resolverBlock,/hiddenTruth|compactMemory|activeQuestChains/,
     "battle review receives only relationship/event identity metadata, not hidden narrative text or private memories");
 });
