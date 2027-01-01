@@ -10,7 +10,7 @@
   const clone=value=>value==null?value:JSON.parse(JSON.stringify(value));
   const arr=value=>Array.isArray(value)?value:[];
   const obj=value=>value&&typeof value==="object"&&!Array.isArray(value)?value:{};
-  const txt=(value,max=240)=>String(value??"").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,max);
+  const txt=(value,max=240)=>String(value??"").replace(/[\x00-\x1f\x7f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
   const id=value=>/^[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/.test(String(value??""))?String(value):"";
   const int=(value,fallback=0)=>Number.isFinite(Number(value))?Math.floor(Number(value)):fallback;
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
