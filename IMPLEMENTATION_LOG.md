@@ -3550,3 +3550,5 @@ GitHub Actions [run #53065550388](https://github.com/nordbot-ship-it/War-of-the-
 - `tests/dungeon-master-events.test.cjs`: initial manifestation ownership/expiry and catalogue-derived combatant coverage.
 **Not yet complete:** current-main reconciliation, remaining dungeon mutation/field tests, local/CI validation, final implementation log, draft PR creation. No PR has been merged and no save schema/protocol change was made.
 **Validation:** Not yet run for this Phase 5 branch. Do not infer test success from earlier PR #85/#86 runs.
+
+**Delivery checkpoint:** Draft PR [#87](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/87) is open, stacked on draft PR #86 (not merged). CI run [#53088771154](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53088771154) is in progress. The latest `main` has advanced 16 commits since the shared base; PR #87 is intentionally kept stacked on #86 and is not merge-ready until the stack is reconciled with latest main. No PR has been merged.
