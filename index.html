@@ -2561,7 +2561,8 @@ async function runDungeonMasterWorldReview(day,globalTurn){
  start.context.world.dungeonSiteMutationCandidates=(start.context.world.dungeonSites||[])
   .filter(site=>site.isDemonLordLair===true&&site.dungeonLayoutGenerated===true&&String(site.territoryGroupId||"main")==="main")
   .slice(0,20).map(site=>({id:site.id,tileId:site.tileId,ownerDemonLordId:site.ownerDemonLordId,
-   territoryGroupId:"main",floorIds:site.floorIds||[],roomCandidates:site.roomCandidates||[]}));
+   territoryGroupId:"main",floorIds:site.floorIds||[],hiddenFloorIds:site.hiddenFloorIds||[],
+    hiddenEntranceCandidates:site.hiddenEntranceCandidates||[],roomCandidates:site.roomCandidates||[]}));
  if(dungeonMasterReviewPromise)return {status:"in_flight",requestId:start.requestId};
  dungeonMasterReviewPromise=(async()=>{
   try{
