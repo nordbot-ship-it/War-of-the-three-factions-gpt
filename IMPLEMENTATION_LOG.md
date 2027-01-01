@@ -1,6 +1,6 @@
 ## 2027-01-01 — Bronze Adventurer starter weapons and independent F-rank party progression
 
-**Status:** Implemented on `fix/adventurer-bronze-starters-f-rank-20270101`; PR [#90](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/90) is open and not merged.
+**Status:** Merged into `main` by PR [#90](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/90) on 2027-01-01. Merge commit: [`0db1bdb`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/0db1bdb42cb5bfbfc89d97745a3d9e4fdaead5de).
 **Baseline:** latest inspected `main` commit `466c8d7c3892d5f55ad2da13e4adf8dbead9d98a`.
 **Requirements-first specification:** Added to the top of `IMPLEMENTATION_SPEC.md` before gameplay changes.
 
@@ -33,6 +33,7 @@
   3. `tests/demon-lord-races.test.cjs:174` — existing Demon Lord HP test expects 125 while the engine calculates 126.
   4. `tests/unit-training.test.cjs:46` — existing Unit Training test fixture fails the engine's alive/available-at-home eligibility check before reaching its duplicate-training assertion.
 - No task-specific failures remain. The configured full workflow is not green because of those four unrelated existing checks; no claim of a fully green suite is made.
+- After PR #90 was merged, GitHub Actions started a fresh `main` push test run and a GitHub Pages deployment for merge commit `0db1bdb42cb5bfbfc89d97745a3d9e4fdaead5de`; their final states are tracked separately from the PR-head validation above.
 
 
 ### Save impact
