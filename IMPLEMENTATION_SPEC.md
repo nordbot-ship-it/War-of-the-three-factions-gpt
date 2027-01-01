@@ -10511,3 +10511,7 @@ GitHub Actions run [#53214777996](https://github.com/nordbot-ship-it/War-of-the-
 - Full configured Node suite: **981 passed / 981 total; 0 failed**.
 - The earlier seven failures and two additional issues exposed during the first final-gate run are cleared.
 - PR #91 remains open, draft and unmerged. No merge or main-branch write was performed.
+
+## Final validation after deterministic creature-skill fixture repair (2027-01-01)
+
+GitHub Actions run [#53215674461](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53215674461) passed on the completed source/test head: both JavaScript syntax stages passed and the full suite passed **981/981 tests with 0 failures**. The creature active-skill regression now isolates real skill execution by using Chase, checking the unlocked skill pool, and making only the 1-BP skill affordable. This is test-only stabilization; no production combat logic changed. The remaining-bug implementation is complete. PR #91 stays unmerged pending the user's explicit merge authorization.
