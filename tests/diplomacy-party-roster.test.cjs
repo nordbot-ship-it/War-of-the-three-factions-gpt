@@ -157,6 +157,9 @@ test("Known Parties cards match the supplied party layout and open a separate ch
   vlad.veterancyRecord = vlad.veterancyRecord || {};
   vlad.veterancyRecord.stars = 3;
   vlad.veterancyStars = 3;
+  vlad.morality = 90;
+  vlad.equipment = vlad.equipment || {};
+  vlad.equipment.autoOffHandClassId = "swordsman";
   const reveal = E.debugRevealAllWorldIntel(state);
   assert.ok(reveal.partyCount > 0);
   const dossier = state.world.intelligence.demonLord.dossiers.parties[party.id];
@@ -198,7 +201,7 @@ test("Known Parties cards match the supplied party layout and open a separate ch
   assert.match(modalHtml, /Adventurer Registry/);
   assert.match(modalHtml, /Head of Government/);
   assert.match(modalHtml, /National Registry/);
-  assert.match(modalHtml, /Guild Name/);
+  assert.doesNotMatch(modalHtml, /Guild Name/);
   assert.match(modalHtml, /Known Party Members/);
   assert.match(modalHtml, /Vlad Soara/);
   assert.match(modalHtml, /Members/);
@@ -218,8 +221,8 @@ test("Known Parties cards match the supplied party layout and open a separate ch
   assert.match(memberHtml, /data-dip-member-profile-backdrop/);
   assert.match(memberHtml, /dip-member-profile-modal/);
   assert.match(memberHtml, /Vlad Soara/);
-  assert.match(memberHtml, /Morality:/);
-  assert.match(memberHtml, /STATUS/);
+  assert.match(memberHtml, /Morality: <strong>GOOD<\/strong>/);
+  assert.doesNotMatch(memberHtml, /STATUS|Race ·|Condition · active|Morality: 90/);
   assert.match(memberHtml, /Power/);
   assert.match(memberHtml, /Body/);
   assert.match(memberHtml, /Magic/);
@@ -229,8 +232,15 @@ test("Known Parties cards match the supplied party layout and open a separate ch
   assert.match(memberHtml, /ULTIMATE SKILLS/);
   assert.match(memberHtml, /EQUIPMENT/);
   assert.match(memberHtml, /PASSIVE SKILLS/);
-  assert.match(memberHtml, /Swordsman/);
-  assert.match(memberHtml, /3\/10/);
+  assert.match(memberHtml, /E Rank · Swordsman/);
+  assert.doesNotMatch(memberHtml, / Rank \* |3\/10|AutoOffHandClassId/);
+  assert.match(memberHtml, /★★★☆☆☆☆☆☆☆/);
+  assert.ok(diplomacyCss.includes(".dip-member-profile-main h2{margin:0 0 4px;color:#fff;font-size:26px;line-height:1.18;text-align:center}"));
+  assert.ok(diplomacyCss.includes("font-size:32px;line-height:1.2;letter-spacing:3px"));
+  assert.ok(diplomacyCss.includes(".dip-party-government-head{box-sizing:border-box;min-width:0;margin:0;padding:10px 0;border:0;background:transparent;text-align:right}"));
+  assert.ok(diplomacyCss.includes(".dip-party-government-head h3{margin:0 0 4px;color:#d4c17d"));
+  assert.ok(diplomacyCss.includes(".dip-party-government-head strong{display:block;color:#fff"));
+  assert.ok(diplomacyCss.includes(".dip-party-government-head p{margin:3px 0 0;color:#fff"));
   assert.match(memberHtml, /data-dip-party-member-close/);
 
   view.content.onclick({
