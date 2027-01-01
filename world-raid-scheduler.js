@@ -4965,7 +4965,7 @@
       const groupId=String(group.id||"");if(!groupId)continue;
       const related=list(Object.values(state.pendingOperations||{})).filter(operation=>
         operation&&operation.operationType==="story_convergence_rendezvous"&&String(operation.groupId||"")===groupId);
-      let groupMembersReleased=0;
+      let groupMembersReleased=0,groupOperationsCancelled=0,groupPartiesReleased=0;
       for(const operation of related){
         if(["completed","resolved","cancelled"].includes(String(operation.status||"")))continue;
         const expedition=world?.expeditions?.parties?.[String(operation.expeditionId||"")];
@@ -4975,7 +4975,7 @@
         }
         operation.status="cancelled";operation.completedDay=day;
         operation.cancelReason="The convergence group has no living canonical participants.";
-        operationsCancelled++;
+        operationsCancelled++;groupOperationsCancelled++;
       }
       const operationIds=new Set(related.map(operation=>String(operation.id)));
       const expeditionIds=new Set(related.map(operation=>String(operation.expeditionId)));
@@ -4990,6 +4990,7 @@
         party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
         party.dungeonAssaultCommitted=false;delete party.dungeonAssaultCompletionDay;
         party.nextWorldDecisionDay=day+3;schedulePartyDecision(state,party,party.nextWorldDecisionDay);
+        groupPartiesReleased++;
       }
       for(const member of [...Object.values(adventurers),...Object.values(heads)]){
         if(!member)continue;
@@ -4999,9 +5000,10 @@
         }
         if(changed){member.availableForAdventure=livingTargetRecord(member);membersReleased++;groupMembersReleased++;}
       }
-      appendHistory(state,{day,type:"story_convergence_abandoned_cleanup",groupId,
-        cancelledOperations:related.filter(operation=>operation.status==="cancelled").length,
-        membersReleased:groupMembersReleased});
+      if(groupOperationsCancelled||groupPartiesReleased||groupMembersReleased)
+        appendHistory(state,{day,type:"story_convergence_abandoned_cleanup",groupId,
+          cancelledOperations:groupOperationsCancelled,membersReleased:groupMembersReleased,
+          partiesReleased:groupPartiesReleased});
     }
     return {groups:groups.length,operations:operationsCancelled,members:membersReleased};
   }
