@@ -4475,3 +4475,27 @@ Make the ORDER intelligence-report integration test deterministic by preventing 
 ### Next action
 
 Reorder Unit Training duplicate-membership validation ahead of generic availability validation, preserve the remaining checks, then checkpoint before final testing.
+
+## PR #91 follow-up bug repairs — Group 4 and implementation-complete checkpoint (2027-01-01)
+
+### Completed in this group
+
+- `engine.js` — `assignUnitTraining` now checks the selected valid member IDs against existing training pairs before checking the broader availability/deployment predicate. Already-paired members receive the specific one-pair error; unrelated availability, home, status, battle and record checks remain in place.
+- `tests/unit-training.test.cjs` — the duplicate-pair regression now checks both selected-member orders.
+- Commit: `cace6dc0f6a6733a7d456ceb1f24bf6bc6eeda1d`, with regression test in `d2256ff31d9ab2b392822f5c05d39605a5872706`.
+
+### All approved repair groups implemented
+
+1. Live creature art / named-character portrait assertion correction and Demon Lord HP formula expectation correction.
+2. Parent/iframe world End Turn error reporting and shared page/Worker cache key.
+3. Deterministic ORDER intelligence-report dispatch fixture.
+4. Unit Training duplicate-pair validation order.
+5. Documentation/spec/handoff checkpoints for each group and final validation readiness.
+
+### Final validation gate
+
+- Implementation scope is complete at source/test level.
+- **Tests have remained NOT RUN throughout implementation, as instructed.**
+- Next action is to run the final affected syntax and focused tests, then the configured full repository workflow. Record exact tested head and all results before making any merge recommendation.
+- No save schema/version, IndexedDB, cloud-save protocol, persistence format or migration changes were made.
+
