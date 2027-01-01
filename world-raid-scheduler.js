@@ -5018,7 +5018,7 @@
   async function processDayInternal(world,engineState,tiles,day,options={}){
     const target=Math.max(1,Math.floor(number(day,1))),state=ensure(world,target);
     world.schedulerSeed=Math.max(1,Math.floor(number(options.seed,number(world.seed,1))));
-    if(target<=state.lastProcessedDay)return {processed:false,day:target,dispatches:[],events:[]};
+    if(target<=state.lastProcessedDay)return {processed:false,skipped:true,day:target,dispatches:[],events:[]};
     const registry=registryOf(engineState);
     if(!registry?.initialized){state.lastProcessedDay=target;return {processed:false,day:target,reason:"The persistent adventurer registry is not initialized.",dispatches:[],events:[]};}
     initializePartyDecisionSchedule(state,registry,state.lastProcessedDay+1);
@@ -5243,7 +5243,15 @@
     const currentDay=Math.max(1,Math.floor(number(day,1))),state=ensure(world,currentDay);
     const groupId=String(options.groupId||options.group?.id||"");
     const group=root.DungeonMasterStorySystem?.getConvergenceGroup?.(world,groupId);
-    const roster=root.DungeonMasterStorySystem?.getConvergenceRoster?.(world,engineState,groupId)||[];
+    const rosterSnapshots=root.DungeonMasterStorySystem?.getConvergenceRoster?.(world,engineState,groupId)||[];
+    const registry=registryOf(engineState);
+    // The story module returns safe snapshots. Resolve those IDs back to the
+    // canonical registry so locks, marker changes and battle writeback affect
+    // the real saved characters rather than detached clones.
+    const roster=rosterSnapshots.map(snapshot=>{
+      const memberId=String(snapshot?.id||"");
+      return registry?.adventurers?.[memberId]||registry?.governmentHeads?.[memberId]||null;
+    });
     const site=state.dungeonSites.find(item=>String(item.id)===String(options.targetSiteId||options.site?.id||""));
     const origin=String(options.originTileId||group?.assembledAtTileId||"");
     if(!group||group.status!=="ready"||!site?.tileId||site.isDemonLordLair!==true||
@@ -5264,7 +5272,7 @@
 
     // Move each named character's entire existing party as event-owned support.
     // This preserves physical party co-location without changing ordinary party slots.
-    const registry=registryOf(engineState),travelRosterById=new Map(roster.map(member=>[String(member.id),member]));
+    const travelRosterById=new Map(roster.map(member=>[String(member.id),member]));
     const representedParties=new Map();
     for(const canonical of roster){
       const party=registry?.parties?.[String(canonical.partyId||"")];
