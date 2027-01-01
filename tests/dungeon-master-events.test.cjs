@@ -346,6 +346,7 @@ test("scouting discovery is synchronized before arrival so the same country rece
   const event=f.world.dungeonMaster.events[0];
   const signal=f.engineState.world.intelligence.hiddenSignals.find(item=>item.eventId===event.id);
   assert.ok(signal);
+  assert.deepEqual(signal.discoveredByOwners,{});
   const prior=E.recordDungeonMasterEventDiscovery(f.engineState,{
     event:{id:event.id,title:event.title,category:event.category,summary:event.summary,
       targetTileIds:event.targetTileIds,startDay:event.startDay,endDay:event.endDay,discoveryRules:event.discoveryRules},
