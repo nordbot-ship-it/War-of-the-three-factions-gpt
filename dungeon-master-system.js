@@ -20,6 +20,7 @@
     maxCharacterCandidates:36,maxPartyCandidates:24,maxCountryCandidates:30,maxVassalCandidates:18,maxDungeonSiteCandidates:40,
     maxSummaryLength:1200,maxEventDurationDays:365,maxEventTargetCount:40,maxEventStateCount:20,
     maxTreasureItemCount:10,maxTreasureCurrency:1000000,
+    fallbackEventCategoryWeights:Object.freeze({prosperity:1}),
     disasterSeverityRates:Object.freeze({minor:Object.freeze([0.005,0.01]),moderate:Object.freeze([0.01,0.03]),severe:Object.freeze([0.03,0.06]),catastrophic:Object.freeze([0.06,0.10])}),
     personality:Object.freeze({
       sadistic:70,manipulative:82,chaotic:55,strategic:65,greedy:45,
@@ -1003,7 +1004,8 @@
       if(hasMemoryTarget&&(!targetType||!targetId||!isLiveEligibleTarget(state,pending,engineState,world,targetType,targetId,day)))
         return {accepted:false,reason:"memory_target_not_eligible"};
       const memory={id:"dm-memory-"+requestId+"-"+index,kind,text,importance,createdDay:day,
-        targetType:hasMemoryTarget?targetType:null,targetId:hasMemoryTarget?targetId:null,sourceRequestId:requestId};
+        targetType:hasMemoryTarget?targetType:null,targetId:hasMemoryTarget?targetId:null,
+        source:cleanText(action.provenance?.source||"world_director",32),sourceRequestId:requestId};
       listPushBounded(state.memory,memory,CONFIG.maxMemoryEntries);
       markApplied();audit(state,{day,requestId,type,status:"applied",targetType:memory.targetType,targetId:memory.targetId,reason:text});
       return {accepted:true,type,memoryId:memory.id};
@@ -1222,7 +1224,7 @@
     finishInFlight(requestId);
     return {applied:true,requestId,status:request.status,accepted,rejected,results,summary,divineEffects};
   }
-  function scriptedFallbackActions(world,day){
+  function scriptedFallbackActions(world,day,engineState=null){
     const state=ensure(world,{day}),expeditions=object(world.expeditions),scheduler=object(expeditions.scheduler);
     const currentDay=Math.max(1,integer(day,1));
     const recent=[
@@ -1247,12 +1249,63 @@
       indifferent:"The god is bored and allows the world to continue without interference."
     };
     const observation=latest
-      ?("Day "+Math.max(1,integer(day,1))+": the god observed "+cleanText(latest.title||latest.name||latest.type||"a world event",100)+". "+(flavor[trait]||flavor.indifferent))
-      :("Day "+Math.max(1,integer(day,1))+": no suitable new spectacle required intervention. "+(flavor[trait]||flavor.indifferent));
-    return [{type:"memory_add",kind:"observation",importance:1,text:observation.slice(0,CONFIG.maxMemoryTextLength)}];
+      ?("Day "+currentDay+": the god observed "+cleanText(latest.title||latest.name||latest.type||"a world event",100)+". "+(flavor[trait]||flavor.indifferent))
+      :("Day "+currentDay+": no suitable new spectacle required intervention. "+(flavor[trait]||flavor.indifferent));
+    const actions=[{
+      type:"memory_add",kind:"observation",importance:1,
+      text:observation.slice(0,CONFIG.maxMemoryTextLength),
+      provenance:{source:"scripted_fallback"}
+    }];
+
+    // One conservative authored event template: a modest, temporary prosperity bonus
+    // for an existing Neutral country. It uses the normal event validator and remains
+    // ineligible for ORDER or Chaos recipients. No state is changed here.
+    const categoryWeight=Number(CONFIG.fallbackEventCategoryWeights.prosperity)||0;
+    const personalityScore=clamp(
+      (Number(state.personality.greedy||0)*0.30+
+       Number(state.personality.strategic||0)*0.30+
+       Number(state.personality.favoritist||0)*0.20+
+       Number(state.personality.theatrical||0)*0.10+
+       Number(state.personality.manipulative||0)*0.10)/100,0,1);
+    const selectionChance=clamp((0.06+personalityScore*0.22)*categoryWeight,0,0.28);
+    const selectionRoll=stableUnit(String(world.seed||1)+"|dungeon-master-fallback|"+currentDay);
+    const innerCountries=engineState?.world?.order?.namedAdventurers?.countries||{};
+    const neutralCountries=array(world?.countries?.countries).filter(country=>
+      country&&String(country.factionAlignment||"").toLowerCase()==="neutral"&&
+      !!innerCountries[String(country.id||"")]&&safeId(country.id)
+    ).filter(country=>!array(state.events).some(event=>
+      ["active","scheduled","pending_resolution"].includes(String(event?.status||""))&&
+      ["income_modifier"].includes(String(event?.effects?.type||""))&&
+      array(event.effects?.modifiers).some(modifier=>String(modifier?.countryId||"")===String(country.id))
+    )).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    if(selectionRoll<selectionChance&&neutralCountries.length){
+      const target=neutralCountries[stableIndex(neutralCountries.length,
+        String(world.seed||1)+"|dungeon-master-fallback-country|"+currentDay)];
+      const targetId=String(target.id);
+      const eventId="dm-fallback-prosperity-day-"+currentDay;
+      actions.push({
+        type:"event_create",eventId,idempotencyKey:"dm-fallback-prosperity-"+currentDay,
+        category:"prosperity",title:"A modest turn of fortune",
+        summary:"A small wave of prosperity reaches a Neutral country.",
+        publicDescription:"Trade and harvests improve modestly for a short time.",
+        hiddenTruth:"A limited scripted fallback blessing was selected because the world director provider was unavailable.",
+        targetCountryIds:[targetId],targetTileIds:[],startDay:currentDay,endDay:currentDay+29,
+        discoveryRules:{visibility:"public",visibleToCountryIds:[]},
+        effects:{type:"income_modifier",modifiers:[{countryId:targetId,modifierPercent:5}]},
+        provenance:{source:"scripted_fallback"},
+        reason:"Deterministic low-risk prosperity template selected by scripted fallback."
+      });
+    }
+    return actions;
+  }
+  function stableIndex(length,key){
+    const count=Math.max(0,Math.floor(Number(length)||0));
+    if(!count)return 0;
+    const value=stableUnit(key);
+    return Math.min(count-1,Math.floor(value*count));
   }
   function fallbackReview(world,engineState,requestId,day,reason){
-    const actions=scriptedFallbackActions(world,day);
+    const actions=scriptedFallbackActions(world,day,engineState);
     return applyReview(world,engineState,requestId,{actions},{fallback:true,day,fallbackReason:reason});
   }
 

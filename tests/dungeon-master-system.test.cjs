@@ -147,16 +147,72 @@ test("an interrupted pending review recovers through fallback instead of resubmi
   assert.equal(DM.beginReview(world,engineState,60,178).status,"already_resolved");
 });
 
-test("scripted fallback is deterministic, personality-weighted and uses only the memory action template",()=>{
-  const {world}=fixture();
-  const first=DM.scriptedFallbackActions(world,30);
-  const second=DM.scriptedFallbackActions(world,30);
+test("scripted fallback remains deterministic and uses the memory action when no safe event target exists",()=>{
+  const {world,engineState}=fixture();
+  const first=DM.scriptedFallbackActions(world,30,engineState);
+  const second=DM.scriptedFallbackActions(world,30,engineState);
   assert.deepEqual(first,second);
   assert.equal(first.length,1);
   assert.equal(first[0].type,"memory_add");
   assert.equal(first[0].kind,"observation");
+  assert.equal(first[0].provenance.source,"scripted_fallback");
   assert.ok(first[0].text.length<=DM.CONFIG.maxMemoryTextLength);
   assert.match(first[0].text,/the god observed/i);
+});
+
+test("scripted fallback occasionally creates only a small validator-routed Neutral prosperity event",()=>{
+  const {world,engineState}=fixture();
+  world.seed=14;
+  world.countries={countries:[
+    {id:"neutral-safe-country",name:"Neutral Safe Country",factionAlignment:"neutral",population:{neutral:1000}}
+  ]};
+  engineState.world.order.namedAdventurers.countries["neutral-safe-country"]={
+    id:"neutral-safe-country",name:"Neutral Safe Country",currentPopulation:1000
+  };
+  const first=DM.scriptedFallbackActions(world,30,engineState);
+  const second=DM.scriptedFallbackActions(world,30,engineState);
+  assert.deepEqual(first,second);
+  assert.equal(first.length,2);
+  assert.equal(first[1].type,"event_create");
+  assert.equal(first[1].category,"prosperity");
+  assert.equal(first[1].provenance.source,"scripted_fallback");
+  assert.equal(first[1].effects.type,"income_modifier");
+  assert.equal(first[1].effects.modifiers[0].countryId,"neutral-safe-country");
+  assert.equal(first[1].effects.modifiers[0].modifierPercent,5);
+  assert.equal(first[1].endDay,59);
+
+  const started=DM.beginReview(world,engineState,30,88);
+  const completed=DM.fallbackReview(world,engineState,started.requestId,30,"Provider offline.");
+  assert.equal(completed.status,"completed_fallback");
+  assert.equal(completed.accepted,2);
+  const event=world.dungeonMaster.events.find(item=>item.id==="dm-fallback-prosperity-day-30");
+  assert.equal(event.provenance.source,"scripted_fallback");
+  assert.equal(event.effects.modifiers[0].modifierPercent,5);
+  assert.equal(world.dungeonMaster.review.lastSuccessfulDay,0);
+});
+
+test("scripted fallback never targets ORDER or Chaos and suppresses overlapping income templates",()=>{
+  const {world,engineState}=fixture();
+  world.seed=14;
+  world.countries={countries:[
+    {id:"order-safe-country",name:"Order Country",factionAlignment:"order"},
+    {id:"chaos-safe-country",name:"Chaos Country",factionAlignment:"chaos"}
+  ]};
+  engineState.world.order.namedAdventurers.countries["order-safe-country"]={id:"order-safe-country"};
+  engineState.world.order.namedAdventurers.countries["chaos-safe-country"]={id:"chaos-safe-country"};
+  const actions=DM.scriptedFallbackActions(world,30,engineState);
+  assert.equal(actions.length,1);
+  assert.equal(actions.some(action=>action.type==="event_create"),false);
+
+  world.countries.countries.push({id:"neutral-safe-country",name:"Neutral Country",factionAlignment:"neutral"});
+  engineState.world.order.namedAdventurers.countries["neutral-safe-country"]={id:"neutral-safe-country"};
+  world.dungeonMaster.events=[{
+    id:"existing-income-event",status:"active",startDay:1,endDay:60,
+    effects:{type:"income_modifier",modifiers:[{countryId:"neutral-safe-country",modifierPercent:8}]}
+  }];
+  const suppressed=DM.scriptedFallbackActions(world,30,engineState);
+  assert.equal(suppressed.length,1);
+  assert.equal(suppressed.some(action=>action.type==="event_create"),false);
 });
 
 test("valid review actions update individual favor, explicit interests, objectives, memory and story records",()=>{
