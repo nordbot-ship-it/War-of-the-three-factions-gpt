@@ -2641,3 +2641,43 @@ test("world raid scheduler uses stored earned party rank rather than member stre
   assert.equal(Scheduler.partyRank({ rank: "B", memberIds: ["strongest"] }, registry), "B");
   assert.equal(Scheduler.partyRank({ rank: "invalid", memberIds: ["strongest"] }, registry), "F");
 });
+
+
+test("autonomous Adventurer raid completion promotes only on a successful current-rank dungeon clear", () => {
+  const game = fixture({
+    partyOverrides: { rank: "F" },
+    dungeonSites: [{ id: "site-f", tileId: "B", name: "F-rank dungeon", rank: "F", resourceImpact: 50, ownerCountryId: "c1" }]
+  });
+  const state = Scheduler.ensure(game.world, 1);
+  state.pendingOperations["op-match"] = {
+    id: "op-match", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
+    mission: "dungeon_clear", targetSiteId: "site-f", destinationTileId: "B", status: "awaiting_tactical_resolution"
+  };
+  Scheduler.resolveOperation(game.world, game.engineState, "op-match", { day: 1, success: false });
+  assert.equal(game.party.rank, "F", "a failed raid never promotes");
+
+  state.pendingOperations["op-mismatch"] = {
+    id: "op-mismatch", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
+    mission: "dungeon_clear", targetSiteId: "site-e", targetSiteSnapshot: { id: "site-e", tileId: "B", rank: "E" },
+    destinationTileId: "B", status: "awaiting_tactical_resolution"
+  };
+  Scheduler.resolveOperation(game.world, game.engineState, "op-mismatch", { day: 2, success: true });
+  assert.equal(game.party.rank, "F", "a successful raid at a different rank does not promote");
+
+  state.pendingOperations["op-success"] = {
+    id: "op-success", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
+    mission: "dungeon_clear", targetSiteId: "site-f", destinationTileId: "B", status: "awaiting_tactical_resolution"
+  };
+  Scheduler.resolveOperation(game.world, game.engineState, "op-success", { day: 3, success: true });
+  assert.equal(game.party.rank, "E");
+  assert.equal(game.party.records.rankPromotions, 1);
+
+  state.pendingOperations["op-already-credited"] = {
+    id: "op-already-credited", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
+    mission: "dungeon_clear", targetSiteId: "site-e", targetSiteSnapshot: { id: "site-e", tileId: "B", rank: "E" },
+    destinationTileId: "B", status: "awaiting_tactical_resolution"
+  };
+  Scheduler.resolveOperation(game.world, game.engineState, "op-already-credited", { day: 4, success: true, combatRecordsApplied: true });
+  assert.equal(game.party.rank, "E", "a result already credited by the engine cannot promote a second time");
+  assert.equal(game.party.records.rankPromotions, 1);
+});
