@@ -1,3 +1,42 @@
+## 2027-01-01 — Rename Primordial Dragon final evolution to Creator Dragon
+
+**Status:** Implemented directly on `main`; no feature branch or pull request.
+**Baseline:** Latest inspected `main` commit `d898d290bdd2d843ae11f320e6be97ead51ecca3`.
+**Gameplay commit:** `f2c4f7fdd22df653b582cb4a330011c9b1ee9454`.
+**Regression-test commit:** `50fb6db350c496d72780dccdbedf88fdabb67f10`.
+
+### Implemented changes
+
+- `data/race_monster_catalogue.js`: renamed the stage-3 `dragon_primordial` evolution from **Creator Wyrm** to **Creator Dragon**. Cosmic Dragon and Dragon God remain stages 1 and 2.
+- The stable generated form identity, root/parent links, evolution stage, Draconic race, Dragon summon requirement, anatomy, equipment capability, stats, and skills are unchanged.
+- `tests/creature-base-data.test.cjs`: added a regression for the Creator Dragon name, stage 3, root ID, parent link, Draconic race, Dragon summon requirement, and existing non-humanoid/weapon flags.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: documented the apex name and current Dragon summon roster.
+- `IMPLEMENTATION_SPEC.md`: recorded the current request and acceptance criteria before the gameplay edit.
+- No new summon family was added. The current roster has 12 race-specific roots plus eight universal roots per Demon Lord race (20 choices at S Creation); Creation rank gates availability, and evolutions are progression outcomes rather than direct summon choices.
+- No save schema/version, migration, or save-state shape change.
+
+### Validation
+
+GitHub Actions run [#53068320006](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53068320006) on code/test head `50fb6db350c496d72780dccdbedf88fdabb67f10` completed with one unrelated pre-existing asset-test failure:
+
+- JavaScript syntax checks: passed.
+- Embedded dungeon UI script syntax check: passed.
+- Creator Dragon regression: **passed** (test 100).
+- Full configured Node suite: **808 passed / 809 total, 1 failed, 0 skipped**.
+- The lone failure is `tests/body-part-inspection-removal.test.cjs` test 3, which still asserts that `assets/creatures/` contains no non-named images. The latest pre-task `main` commit `d898d290bdd2d843ae11f320e6be97ead51ecca3` is titled "Creature Icon Update v1"; the failing assertion lists the newly present creature icon PNGs. The failure is not in the Dragon catalogue/name regression and was not modified as part of this task.
+- Save schema/version unchanged; no migration.
+
+### Files changed for this task
+
+- `IMPLEMENTATION_SPEC.md`
+- `data/race_monster_catalogue.js`
+- `tests/creature-base-data.test.cjs`
+- `SYSTEMS.md`
+- `DESIGN_DECISIONS.md`
+- `IMPLEMENTATION_LOG.md`
+
+---
+
 ## 2026-12-31 — Creature race, anatomy, and equipment classification corrections
 
 **Status:** Implemented directly on `main`; no feature branch or pull request.
