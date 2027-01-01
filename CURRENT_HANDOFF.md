@@ -212,14 +212,14 @@ These are active constraints, not optional suggestions:
 
 **Last verified:** 2027-01-01.  
 **Latest main/base:** `933652065b29bcce9670ce125b557393bafa9e22`.  
-**Feature branch:** `feat/dungeon-master-convergence-battle-20270101`; latest source/test head after Group 2 is `fb24828f82025d7fbd3aa7cabbc0816c46216ae8`.  
+**Feature branch:** `feat/dungeon-master-convergence-battle-20270101`; latest branch head after Group 3 and its log checkpoint is `5cf4a38a26ed3c0ca067a426b0e01386b30eb6d5`.  
 **PR:** [#91](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91), open draft, unmerged, base remains latest main.  
-**Active task:** user approved repairs for the seven remaining failures from historical Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137); criteria are in the latest section of `IMPLEMENTATION_SPEC.md`.  
-**Verified complete in this follow-up:** Group 1 corrected the active creature asset and canonical Leon portrait expectations, plus the Demon Lord HP expectation. Group 2 added iframe-to-parent End Turn error reporting, refreshed the Worker cache query and extended source-contract coverage. Commits in Groups 1–2 are recorded in `IMPLEMENTATION_LOG.md`. Source inspection confirms the parent/child error path exists and all three Worker/runner cache keys match.  
-**Remaining follow-up work:** deterministic ORDER report-to-dispatch fixture isolation; Unit Training duplicate-pair validation order; then deferred final syntax, focused and full-suite CI validation.  
-**Testing:** Follow-up tests NOT RUN. The user explicitly requires deferring all execution until implementation groups and documentation checkpoints are finished. Historical result remains 974/981 passing with 7 failures at the older tested source head; not current validation.  
+**Active task:** user-approved repair of the seven validation failures recorded in historical Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137); acceptance criteria are in the latest section of `IMPLEMENTATION_SPEC.md`.  
+**Verified complete in this follow-up:** Group 1 corrected the live creature-asset and canonical portrait expectations plus Demon Lord HP expectations; Group 2 added parent/iframe End Turn error propagation and synchronized all Worker/runner cache keys; Group 3 isolated the ORDER-report dispatch integration scenario from unrelated parties while preserving production scheduler rules. Commits and file-level details are in `IMPLEMENTATION_LOG.md`.  
+**Remaining follow-up work:** Unit Training duplicate-pair validation order; then execute the deferred syntax, focused, and full-suite validations.  
+**Testing:** Follow-up tests NOT RUN. The user explicitly requires deferring all test execution until implementation groups and documentation checkpoints are complete. Historical 974/981 result is for older source, not current validation.  
 **Save impact:** None. No save schema/version, IndexedDB, cloud-save protocol, persistent data format or migration changes.  
-**Exact next action:** Isolate the ORDER intelligence-report integration fixture from unrelated parties while preserving the actual country-owned report/dossier visibility and dispatch path; checkpoint afterwards.
+**Exact next action:** Implement the specific duplicate-training-pair error before generic unavailable/deployed validation in `engine.js`; checkpoint afterwards.
 
 ## Mandatory checkpoint rule for every future agent
 
