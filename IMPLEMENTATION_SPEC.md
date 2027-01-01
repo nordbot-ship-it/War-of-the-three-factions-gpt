@@ -1,3 +1,42 @@
+## Current task — Remove body-part inspection UI and non-named creature art (2026-12-31)
+
+**Status:** Scope mapped; source changes pending explicit user approval.
+**Baseline:** Latest inspected `main` commit `195cc3655e03bc2a36743e119893b90991a294aa`.
+**Working branch:** `chore/remove-body-part-inspection-20261231`.
+
+### Confirmed request
+
+1. Remove every image file in the active `assets/creatures/` directory except files within `assets/creatures/named_characters/`. Preserve all named-character portraits and the directory's `.gitkeep`.
+2. Remove the shared body-part inspection interface from both places where it is currently used:
+   - the development `TEST` tab's Character Condition panel;
+   - the combat character-inspection panel's `Body` tab.
+3. Remove the old standalone creature-body inspection demo and its viewer/mask support so the obsolete inspector is not left in the active repository.
+4. Leave `archive/pre-intel-diplomacy/` unchanged.
+
+### Proposed source change set
+
+- `dev.html`: remove the `condition-panel.js` and `condition-panel.css` includes; remove the TEST-tab condition-panel mount and container while retaining the unrelated development controls; remove the combat-inspection `Body` tab/content and its mount, while preserving Gear, Stats, and Skills.
+- Delete the shared active inspector files: `condition-panel.js` and `condition-panel.css`.
+- Delete the obsolete standalone inspector files: `creature_test.html`, `creature_inspect.js`, `creature-inspector.js`, `creature-inspector.css`, and `assets/creatures/creature_zones.js`.
+- Delete all 22 non-named PNGs directly under `assets/creatures/`: `bat.png`, `catboy.png`, `catgirl.png`, `cerberus.png`, `dark_elf_female.png`, `dark_elf_male.png`, `demon_king.png`, `draconid.png`, `dragon.png`, `dullahan.png`, `dwarf_female.png`, `fairy.png`, `fallen_angel.png`, `fallen_angel_female.png`, `foxgirl.png`, `foxguy.png`, `gnome.png`, `ogre.png`, `orc.png`, `rat.png`, `slime.png`, and `wolf.png`.
+- Add `tests/body-part-inspection-removal.test.cjs` to guard the remaining TEST controls, Gear/Stats/Skills character-inspection tabs, removal of the obsolete UI references, deletion of the non-named images, and preservation of every `named_characters/` asset.
+- Update `IMPLEMENTATION_LOG.md` after implementation with changed files, test results, and commit/CI information.
+
+### Scope boundary awaiting confirmation
+
+The current engine also models localized wounds and limb injuries through `bodyParts`, `applyWound`, and `localizedInjuryEffects`; these affect combat outcomes and are not just inspection UI. The proposed change removes the inspection/test interface and its support assets, but **does not change those underlying combat mechanics or save data**. No save migration or schema/version change is planned.
+
+### Acceptance criteria
+
+- The TEST tab retains its other development shortcuts but no longer displays or mounts a body-part/condition inspector.
+- Combat character inspection retains Gear, Stats, and Skills, with no Body tab or condition-panel content.
+- Neither active UI nor the standalone test page references the removed inspector.
+- No image files remain directly in `assets/creatures/`; all contents of `assets/creatures/named_characters/` remain byte-for-byte unchanged.
+- The archived pre-intelligence copy remains untouched.
+- The complete configured test suite and GitHub Actions validation pass.
+
+---
+
 ## Current task — Known Adventurer details, Demon Lord HP growth, Summon atlas, and hybrid parent validation (2026-12-31)
 
 **Status:** User authorized implementation of the four non-banner fixes from the current conversation. Party banner artwork and its existing UI borders are explicitly out of scope because the user is preparing four image variants separately.
