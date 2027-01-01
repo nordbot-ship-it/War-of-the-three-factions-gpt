@@ -1,26 +1,142 @@
-## 2026-12-31 — Dungeon Master / Evil God Phase A foundations
+## 2027-01-01 — Center the purple starting-territory marker pointer
 
-**Status:** Implemented on the feature branch. Draft PR [#85](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/85) is open and not merged.
-**Baseline:** main at 195cc3655e03bc2a36743e119893b90991a294aa.
-**Branch:** feat/dungeon-master-phase-a-20261231.
-**Final validated head:** e17e19b84216abc7495301cdf58d19192f08ad67 (GitHub Actions retry attempt 2).
-**Scope:** User-approved Phase A foundations only. Later world events, consequential quests, population/economy changes, agents, and actual AI battle intervention are not implemented.
+**Status:** Implemented directly on `main`; no feature branch or pull request.
+**Baseline:** `8cd770e1ee417db4cba94847345846ecd53d2ca5`.
+**Relevant commits:**
+- Requirements/spec: `ef7e9a88d2c55c28c6b99cc26ff1bd4838b0a63d`.
+- Inline SVG update in `index.html`: final geometry commit `7d8277c0736dfff5bb8de2e02adb17c4e66c2f28`.
+- Regression test update in `tests/world-map-mobile-layout.test.cjs`: final test commit `19b94d6f440296607b5634e4f92995485ae7e5e5`.
 
-### Implemented changes
+### Implemented
 
-- Added dungeon-master-system.js: additive state at state.world.dungeonMaster; bounded god personality, compact memory, individual faction-neutral favor, explicit character/party interests, objectives, story records, review/request idempotency, audit history, expiry, action validation, deterministic fallback and live-identity battle eligibility.
-- Added api/world-director.js: separate world/story endpoint with server-side credentials, immutable lore and hard-rule primer on every stateless request, bounded structured world/battle review contracts, provider timeout/error handling and no credential disclosure. The existing tactical api/dungeon-master.js endpoint and dialogue contract were not changed.
-- Updated index.html: load the new module; run the day-30/60/90 review after existing expedition/raid processing and the due rival Demon Lord cohort cycle; resume an unprocessed review when a save loads on a review day; apply validated output or a deterministic fallback; and pass a battle-eligibility predicate to the existing resolver callback without invoking AI or changing the battle.
-- The bounded request snapshot separates allowedTargets from interestCandidates. It includes current player/story/interest profiles, visible candidate Adventurers/country leaders/Vassals/rival Lords/parties, country/faction population and treasury, read-only 30-day income projections, selected registered dungeons, active expeditions/wars and recent activity.
-- Added tests/dungeon-master-system.test.cjs, tests/world-director-api.test.cjs and tests/dungeon-master-world-integration.test.cjs. Updated .github/workflows/tactical-skill-ai.yml and api/README.md.
-- Save schema/version, IndexedDB, cloud-save protocol and migration behavior remain unchanged. No engine.js or tactical dialogue gameplay changes were made.
+- `index.html`: changed only the outer SVG silhouette for the purple `claimTerritoryBtn` starting-territory demon marker. The point now ends at the horizontal center of the icon; the left and right outline curves are mirrored.
+- Preserved the purple outer fill, dark-purple demon face, facial features, SVG viewBox, 68×76 marker dimensions, CSS, position, drop shadow and pulsing animation.
+- Left the separate country-polity rank marker PNGs under `assets/world/markers/` and the country-information emblem unchanged.
+- `tests/world-map-mobile-layout.test.cjs`: added a regression checking the centered bottom tip, removal of the old left-offset tip, and retention of the original purple demon design.
 
 ### Validation
 
-GitHub Actions [run #53065550388](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53065550388), retry attempt 2 on final head e17e19b84216abc7495301cdf58d19192f08ad67:
+- Direct source assertions on the latest `main` content: passed for marker existence, centered symmetric bottom-point geometry, removed old point, retained purple fills, and retained face detail.
+- GitHub Actions run [#53069162450](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53069162450) is associated with the final source-and-test head `19b94d6f440296607b5634e4f92995485ae7e5e5`; it was still in progress when this log entry was written. Full syntax and configured Node-suite results are therefore pending, not reported as passed.
+
+### Compatibility
+
+- Presentation-only SVG geometry adjustment. No gameplay rules, world-map selection behavior, persistent state, save fields/schema/version, or migration changed.
+
+---
+
+## 2027-01-01 — Rename Primordial Dragon final evolution to Creator Dragon
+
+**Status:** Implemented directly on `main`; no feature branch or pull request.
+**Baseline:** Latest inspected `main` commit `d898d290bdd2d843ae11f320e6be97ead51ecca3`.
+**Gameplay commit:** `f2c4f7fdd22df653b582cb4a330011c9b1ee9454`.
+**Regression-test commit:** `50fb6db350c496d72780dccdbedf88fdabb67f10`.
+
+### Implemented changes
+
+- `data/race_monster_catalogue.js`: renamed the stage-3 `dragon_primordial` evolution from **Creator Wyrm** to **Creator Dragon**. Cosmic Dragon and Dragon God remain stages 1 and 2.
+- The stable generated form identity, root/parent links, evolution stage, Draconic race, Dragon summon requirement, anatomy, equipment capability, stats, and skills are unchanged.
+- `tests/creature-base-data.test.cjs`: added a regression for the Creator Dragon name, stage 3, root ID, parent link, Draconic race, Dragon summon requirement, and existing non-humanoid/weapon flags.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: documented the apex name and current Dragon summon roster.
+- `IMPLEMENTATION_SPEC.md`: recorded the current request and acceptance criteria before the gameplay edit.
+- No new summon family was added. The current roster has 12 race-specific roots plus eight universal roots per Demon Lord race (20 choices at S Creation); Creation rank gates availability, and evolutions are progression outcomes rather than direct summon choices.
+- No save schema/version, migration, or save-state shape change.
+
+### Validation
+
+GitHub Actions run [#53068320006](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53068320006) on code/test head `50fb6db350c496d72780dccdbedf88fdabb67f10` completed with one unrelated pre-existing asset-test failure:
+
 - JavaScript syntax checks: passed.
-- Embedded dev.html inline script syntax check: passed.
-- Full configured Node integration suite: **827 passed / 827 total, 0 failures**.
+- Embedded dungeon UI script syntax check: passed.
+- Creator Dragon regression: **passed** (test 100).
+- Full configured Node suite: **808 passed / 809 total, 1 failed, 0 skipped**.
+- The lone failure is `tests/body-part-inspection-removal.test.cjs` test 3, which still asserts that `assets/creatures/` contains no non-named images. The latest pre-task `main` commit `d898d290bdd2d843ae11f320e6be97ead51ecca3` is titled "Creature Icon Update v1" and added 300 PNGs under `assets/creatures/`; the failing assertion still expects that directory to contain only `named_characters/`. The failure is not in the Dragon catalogue/name regression and was not modified as part of this task.
+- Save schema/version unchanged; no migration.
+
+### Files changed for this task
+
+- `IMPLEMENTATION_SPEC.md`
+- `data/race_monster_catalogue.js`
+- `tests/creature-base-data.test.cjs`
+- `SYSTEMS.md`
+- `DESIGN_DECISIONS.md`
+- `IMPLEMENTATION_LOG.md`
+
+---
+
+## 2026-12-31 — Creature race, anatomy, and equipment classification corrections
+
+**Status:** Implemented directly on `main`; no feature branch or pull request.
+**Baseline:** Latest inspected `main` before this task; most recent observed baseline commit `43077f6d42fac1e97fb7a1d8db4abe45684e4ac1`.
+**Target:** `main`.
+**Code/test head:** `ecb420fe6766af18d5e498aad50f8e5a4971eaec`.
+**Documentation commits before this result record:** `b1bc88040d3b766ff80f81de25207061c7b11f75` (`DESIGN_DECISIONS.md`) and `32ee771728366a0c5faaa4678e0bf5a41ce1fe23` (`SYSTEMS.md`).
+
+### Implemented changes
+
+- `data/race_monster_catalogue.js`: added `dwarf_titan` (Earth Golem) and `dragon_flameknight` (Lava Golem) to the existing `humanoidBaseSummons` set. They now use the same existing humanoid, weapon-capable, and natural-damage behavior as Kobolds; the existing armor slots remain available. Their six generated evolution forms inherit the flags.
+- `data/race_monster_catalogue.js`: introduced explicit race overrides for exactly three generated forms: Verdant Colossus (`elf_grovewarden_evo3`), Storm Titan (`elf_stormlord_evo2`), and Forge Colossus (`dwarf_ironbreaker_evo3`). Each has `race: "construct"`; its original `raceFamily`, `raceSummonRequirement`, evolution root, and parent link remain unchanged.
+- Preserved existing Construct status for Earth Golem / Granite Titan / Adamant Colossus / Worldforge Titan and Lava Golem / Molten Golem / Volcanic Colossus / Magma Titan.
+- Preserved exceptions: Titanbreaker remains Dwarf; Slime Colossus, Slime Titan, and Primordial Colossus remain Slime; Titan of the Deep remains Beast.
+- Draconid Scout/Stalker/Skyguard/Starcaller, Draconid Guardian/Drake Guardian/Wyrm Guardian/Ancient Draconic Warden, and Draconic Warden/Dragonlord Warden/Elder Dragon Sentinel/Primordial Dragon Warden remain Draconic race, Dragon-lineage summonables, and humanoid/weapon-capable. Animal-bodied Dragon-lineage branches remain non-humanoid.
+- No engine equipment subsystem, save schema/version, migration, or unrelated combat behavior was added or changed.
+
+### Regression coverage
+
+- `tests/creature-base-data.test.cjs`: added three regressions covering Construct root/evolution race and equipment capability; actual weapon and armor equip operations using the existing `equipGear` path; all approved named-race exceptions and preserved source lineages; and Draconid branch anatomy versus animal-bodied Dragon branches.
+
+### Validation
+
+GitHub Actions run [#53066683915](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53066683915) on code/test head `ecb420fe6766af18d5e498aad50f8e5a4971eaec` completed successfully:
+
+- JavaScript syntax checks: passed.
+- Embedded dungeon UI script syntax check: passed.
+- Full configured Node integration suite: **808 passed / 808 total, 0 failed, 0 skipped**.
+- All three new creature-classification regressions passed.
+- Save schema/version unchanged; no migration.
+
+### Files changed for this task
+
+- `IMPLEMENTATION_SPEC.md` — requirements and acceptance criteria recorded before gameplay edits.
+- `data/race_monster_catalogue.js` — existing anatomy set and explicit evolution race overrides.
+- `tests/creature-base-data.test.cjs` — classification, lineage, and gear regressions.
+- `DESIGN_DECISIONS.md` — confirmed lasting classification decisions.
+- `SYSTEMS.md` — current system behavior documented.
+- `IMPLEMENTATION_LOG.md` — this result record.
+
+---
+
+## 2026-12-31 — Remove body-part inspection UI and non-named creature art
+
+**Status:** Implemented directly on `main`; no pull request opened. Implementation commit `37c6e269f98d3063fadf851ecc554b9e59de1e77`; cache-expectation test correction commit `43077f6d42fac1e97fb7a1d8db4abe45684e4ac1`. Specification recorded in commit `4deeec93ad623dc012fe3ec4a94f6a4284a076c4`.
+
+### Implemented
+
+- `dev.html`: removed the shared Character Condition panel from the TEST page, its script/CSS references, and its mount. Removed the combat character-inspection Body tab, its panel content, and its mount. Gear, Stats, Skills, and all unrelated TEST controls remain.
+- Deleted the shared body-part inspection UI files: `condition-panel.js` and `condition-panel.css`.
+- Deleted the obsolete standalone creature inspector/test and its support files: `creature_test.html`, `creature_inspect.js`, `creature-inspector.js`, `creature-inspector.css`, and `assets/creatures/creature_zones.js`.
+- Deleted all 22 non-named creature PNGs directly under `assets/creatures/`.
+- Preserved the entire `assets/creatures/named_characters/` directory, including all nine existing portrait images. The active parent folder now contains only `.gitkeep` and `named_characters/`.
+- `index.html`: changed the embedded `dev.html` cache token to `remove-body-part-inspection-20261231-1`.
+- Added `tests/body-part-inspection-removal.test.cjs` and registered it in `.github/workflows/tactical-skill-ai.yml`.
+- Updated the three existing tests that asserted the previous `dev.html` cache token: `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/player-character-creation.test.cjs`.
+
+### Preserved scope
+
+- `engine.js` was not changed. Localized wounds, body-part health, and limb injury effects remain combat mechanics; only their inspection/test UI was removed.
+- No save fields, save schema/version, migration, or persistence behavior changed.
+- `archive/pre-intel-diplomacy/` and all nine named-character portrait files were untouched.
+
+### Validation
+
+- Post-change tree verification confirms no non-named image files remain directly under active `assets/creatures/`; all nine named-character portraits remain; all seven obsolete inspector/support files are absent; there are no remaining condition-panel/body-tab references in active `dev.html`.
+- Both JavaScript syntax-check workflow steps passed on the validation runs.
+- The six new body-part-inspection removal regression tests passed **6/6** on GitHub Actions run [#53065936255](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53065936255).
+- Initial full-suite run #2556 passed 802/805; its three failures were existing hard-coded expectations for the prior `dev.html` cache token. Those three tests were corrected in commit `43077f6`.
+- The next full-suite run #2557 attempt 1 passed 803/805, with two unrelated existing creature combat-action failures in `tests/creature-evolution.test.cjs`. Attempt 2 passed 804/805, with a different unrelated existing allied Adventurer skill-execution failure in `tests/player-character-creation.test.cjs`. The failures differed between attempts, so they were not changed as part of this UI/assets cleanup.
+- GitHub Actions run [#53066211711](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53066211711) attempt 3 was queued when this log entry was written; a full-suite green result has not yet been confirmed.
+
+---
 
 ## 2026-12-31 — Known Party details, Demon Lord HP progression, Summon atlas, and hybrid parent validation
 
@@ -3367,3 +3483,27 @@ GitHub Actions run [#53059352066](https://github.com/nordbot-ship-it/War-of-the-
 - No save schema/version, migration, database, IndexedDB version, cloud-save protocol or new persistent table was added. Leon uses existing named Adventurer, `storyCharacters`, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields.
 - The existing supplied Leon portrait was reused.
 - Changes were pushed directly to `main`; no PR was opened.
+
+## 2026-12-31 — Dungeon Master / Evil God Phase A foundations
+
+**Status:** Implemented on the feature branch. Draft PR [#85](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/85) is open and not merged.
+**Baseline:** main at 195cc3655e03bc2a36743e119893b90991a294aa.
+**Branch:** feat/dungeon-master-phase-a-20261231.
+**Final validated head:** e17e19b84216abc7495301cdf58d19192f08ad67 (GitHub Actions retry attempt 2).
+**Scope:** User-approved Phase A foundations only. Later world events, consequential quests, population/economy changes, agents, and actual AI battle intervention are not implemented.
+
+### Implemented changes
+
+- Added dungeon-master-system.js: additive state at state.world.dungeonMaster; bounded god personality, compact memory, individual faction-neutral favor, explicit character/party interests, objectives, story records, review/request idempotency, audit history, expiry, action validation, deterministic fallback and live-identity battle eligibility.
+- Added api/world-director.js: separate world/story endpoint with server-side credentials, immutable lore and hard-rule primer on every stateless request, bounded structured world/battle review contracts, provider timeout/error handling and no credential disclosure. The existing tactical api/dungeon-master.js endpoint and dialogue contract were not changed.
+- Updated index.html: load the new module; run the day-30/60/90 review after existing expedition/raid processing and the due rival Demon Lord cohort cycle; resume an unprocessed review when a save loads on a review day; apply validated output or a deterministic fallback; and pass a battle-eligibility predicate to the existing resolver callback without invoking AI or changing the battle.
+- The bounded request snapshot separates allowedTargets from interestCandidates. It includes current player/story/interest profiles, visible candidate Adventurers/country leaders/Vassals/rival Lords/parties, country/faction population and treasury, read-only 30-day income projections, selected registered dungeons, active expeditions/wars and recent activity.
+- Added tests/dungeon-master-system.test.cjs, tests/world-director-api.test.cjs and tests/dungeon-master-world-integration.test.cjs. Updated .github/workflows/tactical-skill-ai.yml and api/README.md.
+- Save schema/version, IndexedDB, cloud-save protocol and migration behavior remain unchanged. No engine.js or tactical dialogue gameplay changes were made.
+
+### Validation
+
+GitHub Actions [run #53065550388](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53065550388), retry attempt 2 on final head e17e19b84216abc7495301cdf58d19192f08ad67:
+- JavaScript syntax checks: passed.
+- Embedded dev.html inline script syntax check: passed.
+- Full configured Node integration suite: **827 passed / 827 total, 0 failures**.

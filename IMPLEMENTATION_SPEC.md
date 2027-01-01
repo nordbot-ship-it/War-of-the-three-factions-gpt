@@ -98,6 +98,112 @@
 
 ---
 
+## Current task — Center the purple starting-territory marker's pointer (2027-01-01)
+
+**Status:** User requested the visual correction directly; implement on `main` without a feature branch.
+**Baseline:** Latest inspected `main` commit `8cd770e1ee417db4cba94847345846ecd53d2ca5`.
+**Target:** `main`.
+**Save impact:** Presentation-only SVG geometry change. No gameplay state, save fields/schema/version, or migration changes.
+
+### Confirmed requirements
+
+- Keep the existing purple demon face, facial details, colors, border, SVG viewBox, marker dimensions, CSS, positioning, and pulsing behavior.
+- Change only the outer marker silhouette so its pointer is centered at the bottom, matching the supplied bottom-pointed badge reference. The current outline places its tip off-center toward the left.
+- Do not replace the inline SVG with a new image asset or alter the separate country-polity marker PNGs under `assets/world/markers/`.
+
+### Implementation and acceptance
+
+- `index.html`: adjust only the outer silhouette path of the inline `#claimTerritoryBtn` SVG, making the lower point symmetrical and centered beneath the round emblem.
+- `tests/world-map-mobile-layout.test.cjs`: add a regression asserting that the starting-territory SVG retains the purple demon face and uses a centered bottom point.
+- `IMPLEMENTATION_LOG.md`: record the change, validation, commit SHA, and no-save-impact statement.
+- Run the targeted world-map test and the repository's configured syntax/test validation. No change to unrelated world-map interactions or country-rank marker assets.
+
+---
+
+## Current task — Rename final Primordial Dragon evolution to Creator Dragon (2027-01-01)
+
+**Status:** User directed the name correction; implement directly on `main`, continuing the current direct-to-main workflow.
+**Baseline:** Latest inspected `main` commit `d898d290bdd2d843ae11f320e6be97ead51ecca3`.
+**Target:** `main`.
+**Save impact:** Display/name correction only. Keep the existing generated evolution ID, root/parent links, race, summon lineage, stats, abilities, and save schema/version unchanged. No migration or version bump.
+
+### Confirmed requirement
+
+- Rename the final evolution of the `dragon_primordial` summon family from **Creator Wyrm** to **Creator Dragon**. This is the final form after Cosmic Dragon and Dragon God.
+- The final form must remain stage 3 of `dragon_primordial`, with the same stable generated evolution key and inherited Draconic race / Dragon summon lineage. Only its display name changes.
+- Dragon is the higher final-form identity; Wyrm is not used as the title of the apex evolution.
+
+### Summon roster audit (no roster expansion authorized in this task)
+
+- The current Dragon-race Demon Lord summon filter exposes 12 Dragon-restricted base roots plus eight universal base roots, for 20 total base summon choices at Creation S.
+- The current race catalogue has 12 race-restricted roots for each of the eleven Demon Lord races. The eight universal starter roots are available to every race.
+- The Summon screen displays base forms only; evolution forms are obtained through the existing evolution progression rather than summoned directly.
+- Creation rank gates each root by its catalogue rank. At Creation E, five universal roots and the E-rank Draconid Scout are available (six total); the full set unlocks progressively through S.
+- Do not add or remove summon families, alter Creation rank gates, or change the other Dragon/Draconid names as part of this rename.
+
+### Implementation and acceptance
+
+- `data/race_monster_catalogue.js`: replace the final `dragon_primordial` evolution display string with `Creator Dragon`.
+- `tests/creature-base-data.test.cjs`: assert the final evolution is named Creator Dragon and remains stage 3 of the Primordial Dragon root with Dragon summon lineage and Draconic race.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: record the confirmed apex-form name and preserve the existing summon roster count/availability description.
+- `IMPLEMENTATION_LOG.md`: record direct-to-main commits, changed files, tests/CI, and no-save-impact statement.
+- The targeted creature regression, JavaScript syntax checks, and full configured Node suite must pass.
+
+---
+
+## Current task — Creature race, anatomy, and equipment classification corrections (2026-12-31)
+
+**Status:** Approved for direct implementation on `main`; the user explicitly requested no feature branch.
+**Baseline:** Latest inspected `main` files; repository's most recent observed commit is `43077f6d42fac1e97fb7a1d8db4abe45684e4ac1`.
+**Target:** `main`.
+**Save rule:** Keep the existing save schema/version and state shape. No migration or version bump.
+
+### Confirmed requirements
+
+1. **Construct race classification**
+   - Reclassify exactly these generated evolution forms to `race: "construct"`: Verdant Colossus (`elf_grovewarden_evo3`), Storm Titan (`elf_stormlord_evo2`), and Forge Colossus (`dwarf_ironbreaker_evo3`).
+   - Preserve their existing source `raceFamily`, `raceSummonRequirement`, and evolution parent/root linkage so their existing lineage, summon access, and progression remain unchanged.
+   - Earth Golem and its Granite Titan / Adamant Colossus / Worldforge Titan evolution chain, plus Lava Golem and its Molten Golem / Volcanic Colossus / Magma Titan chain, already have Construct race and remain Construct.
+   - Explicit non-Construct exceptions remain unchanged: Slime Colossus, Slime Titan, Primordial Colossus, and Titan of the Deep.
+   - Titanbreaker remains Dwarf.
+
+2. **Construct equipment capability**
+   - Use the existing `humanoidBaseSummons` mechanism, not a new anatomy or equipment subsystem.
+   - Add `dwarf_titan` (Earth Golem) and `dragon_flameknight` (Lava Golem) to that existing set. This gives each the same existing `isHumanoid: true` and `canUseWeapons: true` treatment as Kobold, including normal humanoid base-damage behavior.
+   - Existing armor-slot equipment behavior remains unchanged; generated evolution forms inherit the root's anatomy and weapon capability.
+
+3. **Draconid naming and Dragon lineage**
+   - Draconid Scout/Stalker/Skyguard/Starcaller, Draconid Guardian/Drake Guardian/Wyrm Guardian/Ancient Draconic Warden, and Draconic Warden/Dragonlord Warden/Elder Dragon Sentinel/Primordial Dragon Warden remain in their existing Dragon summon lineage and Draconic race classification.
+   - Preserve their existing humanoid and weapon-capable flags inherited from the current Draconid/Warden roots.
+   - Do not generalize this treatment to animal-bodied Dragons, Wyrms, Wyverns, Serpents, or Basilisks merely because their names are draconic.
+
+### Implementation change set
+
+- `data/race_monster_catalogue.js`:
+  - Add the two Construct roots to the existing humanoid-base-summon set.
+  - Add explicit evolution race overrides for the three approved Construct evolutions, changing only their `race` classification and retaining the original source-lineage fields.
+  - Leave all other flagged-name exceptions and Dragon/Draconid lineages intact.
+- `tests/creature-base-data.test.cjs`:
+  - Assert Construct roots and their complete evolution chains are humanoid, weapon-capable, and retain Construct race.
+  - Assert the three race-overridden forms report Construct while retaining their original lineage/summon requirement and valid evolution links.
+  - Assert Titanbreaker, all Slime exceptions, Titan of the Deep, and the named Draconid/Warden forms retain their intended classifications and equipment flags.
+  - Exercise the existing equipment helper for a Construct weapon and armor loadout using the same path as other humanoid summons.
+- `SYSTEMS.md`: document the confirmed Construct, Kobold, and Draconid classification behavior without changing unrelated system rules.
+- `DESIGN_DECISIONS.md`: record only these confirmed lasting catalogue decisions.
+- `IMPLEMENTATION_LOG.md`: record the final direct-to-main commits, changed files, regression results, CI results, and save impact after validation.
+
+### Acceptance criteria
+
+- Only Verdant Colossus, Storm Titan, and Forge Colossus receive the three new Construct race overrides among the flagged non-Construct names.
+- Titanbreaker remains Dwarf; Slime Colossus, Slime Titan, Primordial Colossus, and Titan of the Deep retain Slime/Beast races.
+- Earth Golem and Lava Golem, plus every generated evolution of each, use the existing humanoid/weapon-capable equipment path. Armor remains equippable through the existing armor slots.
+- Existing Draconid and Warden humanoid branches remain humanoid/weapon-capable; animal-bodied Dragon-lineage creatures remain unchanged.
+- Dragon-lineage summon requirements and all evolution links remain intact.
+- Targeted creature tests, JavaScript syntax checks, and the full configured Node suite pass.
+- No save schema/version, migration, or unrelated combat/equipment behavior changes.
+
+---
+
 ## Current task — Remove body-part inspection UI and non-named creature art (2026-12-31)
 
 **Status:** Approved for direct implementation on `main`; no pull request.
@@ -132,7 +238,6 @@
 - `archive/pre-intel-diplomacy/` is untouched.
 - Engine combat wound/localized injury behavior and save schema/version remain unchanged.
 - The full configured Node test suite and GitHub Actions validation pass.
-
 
 ---
 

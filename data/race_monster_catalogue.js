@@ -21357,13 +21357,13 @@
     "elf_glimmer","elf_woodguard","elf_moonbow","elf_dryad","elf_spellweaver","elf_grovewarden",
     "elf_silverknight","elf_starseer","elf_eldersentinel","elf_windcaller","elf_everqueen","elf_stormlord",
     "dwarf_prospector","dwarf_miner","dwarf_crossbow","dwarf_shieldbearer","dwarf_runesmith",
-    "dwarf_berserker","dwarf_ironbreaker","dwarf_artillerist","dwarf_thane","dwarf_forgepriest","dwarf_ancientking",
+    "dwarf_berserker","dwarf_ironbreaker","dwarf_titan","dwarf_artillerist","dwarf_thane","dwarf_forgepriest","dwarf_ancientking",
     "beast_ancientwyrm",
     "fairy_sprite","fairy_thornling","fairy_nymph","fairy_gladeblade","fairy_pixiearcher","fairy_guardian",
     "fairy_hexer","fairy_queenknight","fairy_archdruid","fairy_highqueen","fairy_wildhunt",
     "vampiric_ghoul","vampiric_lycanthrope","vampiric_lilim","vampiric_dhampir","vampiric_bloodknight",
     "vampiric_nosferatu","vampiric_bloodlord","vampiric_ancient","vampiric_firstborn",
-    "dragon_glider","dragon_guard","dragon_warden",
+    "dragon_flameknight","dragon_glider","dragon_guard","dragon_warden",
     "fallen_angel_watcher","fallen_angel_penitent","fallen_angel_cherub","fallen_angel_justicar",
     "fallen_angel_oracle","fallen_angel_serapharcher","fallen_angel_vengeance","fallen_angel_reaper",
     "fallen_angel_inquisitor","fallen_angel_harbinger","fallen_angel_archseraph","fallen_angel_abyssal"
@@ -21689,7 +21689,7 @@
     dragon_eldersage: ["Ancient Wyrm", "Celestial Wyrm", "World Serpent"],
     dragon_skyterror: ["Tempest Wyvern", "Skybreaker Dragon", "Sky Tyrant"],
     dragon_ancient: ["Dragon Monarch", "Dragon Emperor", "World Dragon"],
-    dragon_primordial: ["Cosmic Dragon", "Dragon God", "Creator Wyrm"],
+    dragon_primordial: ["Cosmic Dragon", "Dragon God", "Creator Dragon"],
 
     fallen_angel_watcher: ["Fallen Sentinel", "Ashen Vanguard", "Harbinger of Ruin"],
     fallen_angel_penitent: ["Fallen Zealot", "Vengeful Justicar", "Ashen Executioner"],
@@ -21791,6 +21791,13 @@
     rankEquipmentRatings
   });
 
+  // Explicit race identities for named evolved forms. Their original summon
+  // lineage fields remain inherited from the root creature.
+  const evolutionRaceOverrides = Object.freeze({
+    elf_grovewarden_evo3: "construct",
+    elf_stormlord_evo2: "construct",
+    dwarf_ironbreaker_evo3: "construct"
+  });
   const rankProgression = ["F", "E", "D", "C", "B", "A", "S"];
   const stageMultipliers = [1, 1.35, 1.8, 2.4];
   const generatedEvolutionIds = [];
@@ -21829,6 +21836,7 @@
       evolved.evolvesFrom = previousId;
       evolved.evolvesTo = stage < 3 ? `${baseId}_evo${stage + 1}` : null;
       evolved.evolutionRootId = baseId;
+      if (evolutionRaceOverrides[id]) evolved.race = evolutionRaceOverrides[id];
       evolved.hp = Math.max(1, Math.round((Number(base.hp) || 1) * multiplier));
       evolved.damage = Number(base.damage) === 0 ? 0 : Math.max(1, Math.round(Number(base.damage) * multiplier));
       evolved.baseXP = Math.max(1, Math.round((Number(base.baseXP) || 1) * Math.pow(1.18, stage)));

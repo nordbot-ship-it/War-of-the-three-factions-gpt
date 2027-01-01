@@ -1,3 +1,5 @@
+## Dragon summon roster and Primordial Dragon apex — 2027-01-01
+
 ## Dungeon Master additive world-director foundations — 2026-12-31
 
 - The Dungeon Master state has one additive owner: state.world.dungeonMaster. It reuses the existing world save snapshot; do not add a save schema/version, migration, parallel map, character/party database or duplicate intelligence store.
@@ -9,6 +11,19 @@
 - Bounded country income/treasury values and site/expedition/war metadata are observational context only. Income projections mirror the existing engine's 30-day 0.75-Copper-per-resident rule and 5% guild share; Phase A does not mutate the economy.
 - Phase A battle eligibility is a filter only. Do not make an asynchronous model request inside the current synchronous world autoresolver or change the existing outcome/casualty/progression settlement. Later intervention needs a promise-aware scheduler or staged preview/settlement design.
 - The existing save schema/version, IndexedDB/cloud-save protocol and tactical api/dungeon-master.js contract remain unchanged. PR #85 is intentionally open as a draft; do not merge without user instruction.
+
+- Each of the eleven Demon Lord race summon groups has twelve race-restricted base summon roots; eight universal starter roots are shared by all races. Thus every race has twenty base summon choices at full S-rank Creation, with each root gated by its catalogue Creation rank. Evolution forms are progression outcomes, not additional summon selections.
+- The Dragon-specific twelve include the Draconid, serpent, basilisk, wyvern, salamander, Golem/Construct, Warden, Ancient Dragon, and Primordial Dragon branches. The Dragon-race Demon Lord also retains the eight universal summons.
+- The final stage of the Primordial Dragon line is **Creator Dragon** (Cosmic Dragon → Dragon God → Creator Dragon). The existing generated ID, evolution chain, race and summon requirement remain unchanged by the display-name correction.
+
+## Creature race identity, Draconid anatomy, and Construct equipment — 2026-12-31
+
+- Creature race classification is distinct from its summon lineage: `race` identifies the creature's race, while `raceFamily` and `raceSummonRequirement` continue to preserve the source family/lineage used by the existing summon and progression pipeline.
+- Earth Golem (`dwarf_titan`) and Lava Golem (`dragon_flameknight`) are Construct-race creatures but are included in the existing `humanoidBaseSummons` set. They use the same existing `isHumanoid` / `canUseWeapons` gear permissions as Kobolds; no second equipment or anatomy system is introduced. Their generated evolutions inherit those capabilities.
+- Verdant Colossus (`elf_grovewarden_evo3`), Storm Titan (`elf_stormlord_evo2`), and Forge Colossus (`dwarf_ironbreaker_evo3`) use Construct race while retaining their original source `raceFamily`, `raceSummonRequirement`, and evolution chain.
+- Titanbreaker remains Dwarf. Slime Colossus, Slime Titan, and Primordial Colossus remain Slime. Titan of the Deep remains Beast.
+- Draconid-named Scout, Guardian, Starcaller, and Warden branches remain Draconic race and Dragon-lineage summonables with humanoid/weapon-capable anatomy inherited from their existing roots. This does not make animal-bodied Dragon, Wyrm, Wyvern, Serpent, or Basilisk branches humanoid.
+- The classification changes refresh from the current catalogue under the existing save state shape; no save migration or version change is introduced.
 
 ## Demon Lord additive HP progression and identity-safe hybrid parents — 2026-12-31
 
