@@ -1090,6 +1090,9 @@
       if(mission==="looting")score+=Number(site.lootPotential||0)*0.6;
       if(mission==="exploration")score+=list(party.exploredDungeonIds).includes(site.id)?-100:12;
       if(mission==="vengeance"&&partyHasVendetta(party,site,registry))score+=40;
+      score+=Number(root.DungeonMasterAgentSystem?.getTargetBias?.(
+        world,"party",party.id,mission,site.id,site.ownerDemonLordId,day
+      )||0)*48;
       score+=roll(world,party.id+"|"+mission+"|"+site.id,day)*2;
       if(score>bestScore){bestScore=score;best=site;}
     }
@@ -2695,9 +2698,14 @@
           excludedTargets.delete(ownTarget);
         }
         const knownDungeonIds=new Set(list(rival.knownDungeonIds).map(String));
+        const objective=rival.dungeonMasterObjective;
+        const objectiveTargetLordId=objective&&objective.source==="dungeon_master"&&
+          objective.mission==="divine_war"&&day>=number(objective.startDay,1)&&day<=number(objective.endDay,0)
+          ?String(objective.targetDemonLordId||objective.targetId||""):"";
         const targets=knownDungeonIds.size?state.dungeonSites.filter(site=>
           String(site.ownerDemonLordId||"")!==String(rival.id)&&site.tileId&&
           knownDungeonIds.has(String(site.id))&&
+          (!objectiveTargetLordId||String(site.ownerDemonLordId||"")===objectiveTargetLordId)&&
           !excludedTargets.has(String(site.id))&&!excludedTargets.has(String(site.tileId))
         ).sort((a,b)=>number(b.lootPotential)-number(a.lootPotential)):[];
         const target=targets[0];
@@ -3852,10 +3860,17 @@
         preferred.includes("opportunistic_expansion")||preferred.includes("war_opportunity_analysis");
       const rivalTargetChance=opportunityFocused?Math.max(.24,.2+ambition*.0015):
         (aggression>=82?.35:ambition>=85?.12:.06);
-      const preferDemonLord=rivalTargets.length>0&&
-        (humanTargets.length===0||roll(world,String(lord.id)+"|war-target-kind",day)<rivalTargetChance);
+      const objective=lord.dungeonMasterObjective;
+      const objectiveTargetId=objective&&objective.source==="dungeon_master"&&objective.mission==="divine_war"&&
+        day>=number(objective.startDay,1)&&day<=number(objective.endDay,0)
+        ?String(objective.targetDemonLordId||objective.targetId||""):"";
+      const objectiveTarget=objectiveTargetId?rivalTargets.find(target=>String(target.id)===objectiveTargetId):null;
+      const preferDemonLord=!!objectiveTarget||(rivalTargets.length>0&&
+        (humanTargets.length===0||roll(world,String(lord.id)+"|war-target-kind",day)<rivalTargetChance));
       let selected=null,targetType=null;
-      if(preferDemonLord){
+      if(objectiveTarget){
+        selected=objectiveTarget;targetType="demon_lord";
+      }else if(preferDemonLord){
         const scored=rivalTargets.map(target=>({target,score:rivalDemonLordWarOpportunityScore(world,tiles,lord,target,day)}));
         const total=scored.reduce((sum,item)=>sum+item.score,0);
         let pick=roll(world,String(lord.id)+"|war-target",day)*total;

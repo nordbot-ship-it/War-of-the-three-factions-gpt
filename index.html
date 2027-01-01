@@ -2788,6 +2788,18 @@ async function runDungeonMasterWorldReview(day,globalTurn){
      getItem:itemId=>frameEngine?.getCatalogItem?.(itemId)||null,
      getRecipe:recipeId=>frameEngine?.catalogs?.recipes?.[String(recipeId)]||null,
      getUnit:templateId=>frameEngine?.catalogs?.characterTemplates?.[String(templateId)]||null,
+     getKnownDungeon:(siteId,countryId)=> {
+      const site=(state.world?.expeditions?.scheduler?.dungeonSites||[]).find(item=>String(item.id)===String(siteId));
+      return site&&window.WorldRaidScheduler?.siteKnownToCountry?.(site,countryId,state.dungeonState,day)?site:null;
+     },
+     getKnownDemonLord:(lordId,countryId)=>{
+      const site=(state.world?.expeditions?.scheduler?.dungeonSites||[]).find(item=>
+       String(item.ownerDemonLordId||"")===String(lordId)&&
+       window.WorldRaidScheduler?.siteKnownToCountry?.(item,countryId,state.dungeonState,day));
+      return site?{id:String(lordId),siteId:String(site.id)}:null;
+     },
+     getDemonLordById:lordId=>String(lordId)==="player"?state.dungeonState?.player:
+      (state.world?.expeditions?.scheduler?.rivalDemonLords||[]).find(item=>String(item.id)===String(lordId))||null,
      dispatchRaid:(agent,roster,sourceAction)=>window.WorldRaidScheduler?.dispatchDivineAgentRaid?.(
       state.world,state.dungeonState,tiles,day,{agentId:agent.id,sourceEventId:agent.sourceEventId,
        targetSiteId:sourceAction?.targetSiteId,originTileId:agent.tileId,name:agent.publicTitle,members:roster})||{ok:false,reason:"world_scheduler_unavailable"},
