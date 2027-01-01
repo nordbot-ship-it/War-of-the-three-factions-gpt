@@ -1,3 +1,129 @@
+## Current task — Dungeon Master Phase 5: supernatural phenomena and dungeon mutations
+
+**Status:** Architecture review and implementation proposal prepared. This is a documentation-only checkpoint. Do not edit gameplay code until the user approves the exact Phase 5 change set below.
+
+**Inspection baseline:** Latest inspected `main` is `8351d458f95d80e9b9fcd80986088a9ba323859e`. The latest main commit adds 30 creature-sheet image assets under `assets/creatures/creaturesheets/`; it does not change the Dungeon Master integration architecture.
+
+**Dependency state:** PR #84 (authoritative implementation guide), PR #85 (Phase A foundations) and PR #86 (Phase 4 event lifecycle/world effects) are all open and unmerged. PR #86 is stacked on PR #85. The Phase A/B gameplay files therefore exist only in those proposal branches and are not part of live `main`. Any Phase 5 implementation must build on the PR #86 implementation while bringing the latest `main` commit into the new work branch. Do not merge any PR without explicit authorization.
+
+**Phase naming:** This checkpoint follows the authoritative guide's own numbering. The preceding agent called the Phase 4 event implementation complete; the next guide phase is **Phase 5 — supernatural phenomena and dungeon effects**. Quests, character destinies and divine agents are later phases and are out of scope here.
+
+### 1. Phase 5 scope
+
+Implement only the guide's Phase 5 requirements:
+
+1. Four explicit, bounded supernatural event profiles:
+   - Mana Surge.
+   - Cursed Land.
+   - Demonic Corruption.
+   - Magical Anomaly.
+2. Divine manipulation of an existing Demon Lord-owned dungeon:
+   - Add, remove, move or alter existing rooms and traps using the current room catalogue.
+   - Change existing lighting/environment settings.
+   - Add a hidden floor/area or a hidden entrance, and conceal an existing floor/entrance from ordinary intelligence.
+   - Use existing room types, including the existing Vault / Treasury room. Do not create unsupported room types, tile types, statuses, stats or resources.
+3. The one permitted wild-monster exception:
+   - A single extraordinarily powerful, event-owned temporary divine manifestation.
+   - Use a supported existing creature template, rank, statistics, skills and the existing world battle resolver.
+   - Give it an explicit event ID, target/location, lifetime and cleanup policy.
+   - It is not an ordinary wild spawn, does not become Demon Lord property, and cannot migrate between territories or dungeons.
+
+Do not implement quests, relationship/destiny control, named-character story arcs, champions/merchants/avatars, general party manipulation, or AI battle intervention in this phase.
+
+### 2. Immutable boundaries
+
+- Retain all immutable world lore and engine rules supplied to the existing world-director endpoint on every stateless request.
+- Do not reveal protected secrets to human characters.
+- Do not change Demon Lord marching restrictions, ORDER day-1-to-30 entry restrictions, canonical story-character protection, faction-neutral individual favor, or character-destiny eligibility.
+- Preserve Demon Lord ownership of ordinary monsters and all existing roster ownership.
+- Do not create ordinary wild monsters or move monsters between Demon Lords/dungeons. Only the explicitly allowlisted divine-monster event may create a temporary world manifestation.
+- Do not resurrect dead characters or populations.
+- Do not let the AI write saved state, arbitrary room layouts, arbitrary member objects, arbitrary status names, arbitrary formulas, or executable code. Each proposal is validated independently and applied through deterministic engine APIs.
+- Keep `api/dungeon-master.js` and its tactical dialogue contract unchanged.
+
+### 3. Integration architecture
+
+- **AI review:** Continue the existing once-per-30-game-day world-review request. The AI may choose among fixed profile IDs, existing room templates, supported target IDs and bounded durations; it must not supply free-form numerical gameplay effects.
+- **Validation and persistence:** Extend `DungeonMasterSystem` event/action validation and event lifecycle state. Store effect provenance, affected IDs, expiry, resolution and idempotency in the existing `state.world.dungeonMaster` record.
+- **World-field effects:** Use existing country/tile ownership and location data. Route hazards continue through `WorldExpeditions`' existing territory-state route-cost/blocked calculation. Character effects use existing engine status/resource hooks and are source-tagged so only the originating event can expire or remove them. Daily expiry must not wait for an AI call.
+- **Player dungeon:** The authoritative live dungeon is `state.dungeonState.dungeon` inside the embedded dungeon engine. The parent world controller must call a narrow exported engine adapter rather than mutating arbitrary iframe state.
+- **Rival dungeon:** The canonical persistent rival layout is `lord.playerRaidDungeon.layout`; progression/summary fields live in `lord.dungeon`. The existing rival simulation hydration/synchronization path in `rival-runner.js` must be used so layout changes survive IndexedDB save/reload and do not overwrite unrelated record fields. Never mutate only the compact scheduler actor cache.
+- **Hidden content:** Store visibility metadata with the owning dungeon/event and connect it to existing dungeon-site intelligence/known-to-country records. Hidden floors and entrances must not be exposed to ordinary country intelligence or UI before the normal discovery rule is met.
+- **Divine manifestation:** Represent the temporary monster as an event-owned world expedition/actor using existing movement, encounter, and `GameEngine.resolveWorldRaidBattle` settlement. The world raid scheduler/parent controller must route its combatants through the current resolver and prevent normal Demon Lord roster persistence. Cleanup is tied to event expiry, battle completion, or event cancellation.
+- **No new save protocol:** Continue using the current outer world snapshot, embedded dungeon state, and existing LordRecords/IndexedDB persistence. No schema version, IndexedDB version, cloud-save protocol, or migration changes.
+
+### 4. Exact proposed gameplay file change set
+
+| File | Proposed change |
+| --- | --- |
+| `dungeon-master-system.js` | Extend the event/action allowlist with the four supernatural profiles, bounded dungeon-mutation actions, and the dedicated divine-manifestation lifecycle. Validate every target against live tile/site/owner/room/member records; validate duration/profile/operation bounds; record event provenance, affected targets and idempotency; expire effects deterministically. |
+| `api/world-director.js` | Extend only the world-review JSON contract and immutable prompt with Phase 5 proposal types. Supply explicit allowed profile IDs, room-template IDs, site/owner IDs and manifestation constraints. Keep the battle-review output separate and keep the tactical endpoint untouched. |
+| `index.html` | Orchestrate application after a validated review; pass narrowly scoped `GameEngine`/rival-record adapters into `applyReview`; persist player and rival dungeon changes through their authoritative save paths; dispatch/clean up event-owned manifestations through the existing world scheduler; never let an asynchronous provider call execute inside the battle resolver. |
+| `engine.js` | Add deterministic, narrow APIs for source-tagged temporary field effects and validated dungeon mutations. Reuse current status effects, Mana APIs, `ROOM_CATALOG`, floor/cell structure and the existing world battle resolver. Validate owner identity, path/entrance connectivity, room bounds, hidden-state rules and supported creature templates. Do not spend player AP/DP or alter player progression as a side effect of divine actions. |
+| `world-expeditions.js` | Add only the event-owned manifestation support needed to move a temporary monster to its declared target and create explicitly hostile encounters. Preserve ordinary NPC/player dispatch, party caps and route restrictions. Snapshot the approved manifestation combatant safely so it can reach the existing resolver without pretending it belongs to a normal Adventurer or Demon Lord roster. |
+| `world-raid-scheduler.js` | Add the narrow settlement path for a divine-manifestation encounter using its event-owned combatant snapshot and the existing `resolveBattle` callback. Do not implement a parallel combat calculator. Do not save the temporary creature into a normal country, Adventurer or Demon Lord roster. |
+| `rival-runner.js` | Add/extend the safe synchronization path for a validated rival dungeon layout mutation so `playerRaidDungeon.layout` and `dungeon` metadata are committed through the existing persistent Lord record workflow without replacing unrelated simulation state. |
+| `engine.js` | Initialize newly created hidden-signal discovery-owner maps for the Phase 4 discovery path; see the prerequisite regression below. |
+| `tests/dungeon-master-supernatural.test.cjs` (new) | Verify all four field profiles, fixed profile allowlists, target eligibility/location, event-source ownership, deterministic duration and expiry, overlapping fields, duplicate callbacks, persistence and absence of unsupported state changes. |
+| `tests/dungeon-master-dungeon-mutations.test.cjs` (new) | Verify player/rival owner isolation, valid room-template use, path connectivity, entrance/core invariants, hidden floor/entrance visibility, save/load, no AP/DP cost, no room/roster duplication and expiry of temporary rooms/conditions. |
+| `tests/dungeon-master-events.test.cjs` | Add the Phase 4 signal-initialization regression and cover event cancellation/expiry cleanup for Phase 5 effect records. |
+| `tests/world-expeditions.test.cjs` | Verify a manifestation is event-owned, target-bound, route-limited, non-overlapping with ordinary party slots, and cleaned up without ordinary party mutation. |
+| `tests/world-raid-scheduler.test.cjs` | Verify event-owned combatants pass through the existing resolver, settlement records remain consistent, and the manifestation never persists into an ordinary roster or Demon Lord dungeon. |
+| `tests/dungeon-tiles.test.cjs` and `tests/dungeon-traps.test.cjs` | Add regression coverage for validated divine room/floor/entrance mutation while retaining existing tile, trap, route and rival-dungeon construction guarantees. |
+| `.github/workflows/tactical-skill-ai.yml` | Include the new focused test files in the configured syntax/full-suite command without dropping any existing tests. |
+
+After implementation and actual test results exist, update `IMPLEMENTATION_LOG.md`, `SYSTEMS.md` and `api/README.md`. Change `DESIGN_DECISIONS.md` only if the user confirms a lasting project-wide rule; do not use it to record provisional balance guesses.
+
+### 5. Deterministic profiles and validation rules
+
+- AI output selects named profile IDs only. All amounts, multipliers, duration ranges and caps live in a central engine configuration; no AI-provided arbitrary percentage, stat, duration, formula or effect object is executed.
+- Reuse current supported status/resource mechanics (including Mana restoration/regeneration and existing magical buffs/debuffs). Any divine lock/removal rule must be represented as source-tagged metadata on an existing status and removed only by the owning event's cleanup, while ordinary status cleansing remains unchanged.
+- Cursed Land and Demonic Corruption may reuse the existing `territory_state` route hazard and bounded existing economic modifier. They must not start battles, spawn enemies or change tile ownership.
+- A dungeon mutation must refer to a live registered dungeon site and exact owner. The engine checks the owner's current saved layout immediately before applying it. A mutation cannot remove the permanent Throne Room, disconnect entrance/core paths, exceed supported floor limits, relocate existing monsters, or silently change dungeon ownership.
+- A hidden floor/entrance remains in its owner's saved layout but is omitted from ordinary country-facing discovery/UI until the configured reveal condition is satisfied.
+- A divine manifestation is created only by a dedicated validated event action, at most once per event. It uses a centrally approved existing creature/power template and bounded existing combat data. Its status, route, target and expiry are stored against the event ID. It cannot be recruited, bred, captured as ordinary Demon Lord property, or written to any permanent monster roster.
+
+### 6. Phase 4 prerequisite and current CI baseline
+
+The latest observed PR #86 CI run `53076660237` completed its configured 852-test run with **848 passing and 4 failing**. The failures recorded in the job log were:
+- `tests/body-part-inspection-removal.test.cjs` creature asset-directory expectation.
+- `tests/creature-evolution.test.cjs` unlocked-skill execution regression.
+- `tests/dungeon-master-events.test.cjs` scouting-discovery fixture failure: `signal.discoveredByOwners` is undefined when the test records an existing discovery owner.
+- `tests/world-map-mobile-layout.test.cjs` starting-marker pointer assertion.
+
+The Phase 4 signal creator in the PR #86 engine currently creates a hidden signal without initializing `discoveredByOwners`, while the event-discovery flow expects that ownership map. The proposed narrow fix is to initialize it as an empty object at creation and assert it in the event test. Do not conceal this failure or claim a clean Phase 4 baseline.
+
+PR #85's latest observed run `53074679780` reported 836/838 passing with the creature asset-directory and starting-marker tests failing. The remaining asset/marker/creature-skill failures are outside Phase 5; compare them against current `main` before treating them as regressions or changing unrelated gameplay. No full-suite run has been made against the latest current `main` commit during this architecture checkpoint.
+
+### 7. Required Phase 5 acceptance tests
+
+1. Mana Surge affects only eligible actors currently in its target area, uses a fixed existing-Mana profile, applies once per actor/event as designed, survives save/reload and expires at the exact game-day boundary.
+2. Cursed Land changes only existing route cost or tile accessibility through the current routefinder; no random encounter or monster is created. The tile becomes usable again after expiry.
+3. Demonic Corruption applies only its explicitly configured existing economy/travel/curse effect; it never converts ownership, changes population, moves monsters or compounds income modifiers.
+4. Magical Anomaly modifies only configured existing magic/Mana behavior within its location and lifetime; no new stat, status, resource or combat formula is introduced.
+5. A field does not affect an actor outside its target area. Entering/leaving/re-entering does not duplicate one-time application, permanently retain a divine status after expiry, or affect dead/invalid records.
+6. Dungeon mutation preserves the exact owning Demon Lord and all unrelated owners/layouts. All room templates are current catalogue entries; tile bounds, room occupancy, entrance/core distinction and path connectivity remain valid.
+7. Hidden floors/entrances remain saved but concealed from ordinary intelligence/UI until legitimately discovered; discovery updates the existing authoritative intelligence store rather than creating duplicate dossiers.
+8. Player and rival dungeon mutations survive their respective save/load paths. No save version, IndexedDB version, cloud protocol, migration, player AP/DP, dungeon ownership, ordinary monster roster or room resource balance is changed by a divine mutation.
+9. Ordinary event actions cannot create wild monsters. The dedicated divine-monster event creates no more than one event-owned manifestation, uses only approved existing creature/rank/skill data, resolves through the existing world battle engine, cannot join a normal roster, and is removed after its event/battle/lifetime ends.
+10. Duplicate reviews/actions/day callbacks do not duplicate fields, rooms, floors, entrances, monsters, reports or cleanup. Invalid targets and malformed actions are rejected independently while valid sibling actions can still apply.
+11. Existing world expeditions, raid scheduler, battle outcomes/casualties, story-character protection, intelligence, dungeon construction/traps, save/cloud-save and tactical dialogue tests remain intact.
+
+### 8. Save and sequencing rules
+
+- No save/schema/IndexedDB/cloud protocol changes or migrations are authorized by this phase.
+- The new Phase 5 feature branch must be based on PR #86's Phase 4 head and incorporate the latest `main` commit `8351d458f95d80e9b9fcd80986088a9ba323859e` without rewriting PR #85 or PR #86.
+- First fix and test the Phase 4 discovery-map initialization on the Phase 5 branch. Then implement deterministic profiles, dungeon adapters/mutations, the event-owned manifestation path, focused tests, and full regression.
+- Keep each implementation milestone committed separately. Open a draft PR stacked on PR #86 only after the focused and full test results are reported. Do not merge it.
+- If an existing API cannot support an action without bypassing ownership, persistence, or battle settlement, reject/defer that action rather than creating a parallel subsystem.
+
+### 9. Approval gate
+
+This is the proposed exact Phase 5 scope and file plan, not authorization to start gameplay edits. Await explicit user approval of the Phase 5 change set before modifying the files listed above.
+
+
+---
+
 ## Current task — Center the purple starting-territory marker's pointer (2027-01-01)
 
 **Status:** User requested the visual correction directly; implement on `main` without a feature branch.
