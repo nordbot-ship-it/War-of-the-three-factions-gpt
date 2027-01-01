@@ -166,10 +166,17 @@
         state.directives.some(d=>d.id===directiveId))return {accepted:false,reason:"invalid_strategic_direction"};
       if(direction==="adventurer_motivation"&&!eligible(world,engineState,"party",targetId,now))
         return {accepted:false,reason:"adventurer_direction_requires_marked_party"};
-      if(direction==="political_pressure"&&!obj(world?.order?.namedAdventurers?.countries)[targetId])
+      if(direction==="political_pressure"&&!obj(registryFor(engineState).countries)[targetId])
         return {accepted:false,reason:"political_target_country_not_found"};
       if(direction==="rival_objective"&&!arr(world?.expeditions?.scheduler?.rivalDemonLords).some(l=>String(l.id)===targetId&&l.status==="active"))
         return {accepted:false,reason:"rival_demon_lord_target_not_found"};
+      if(direction==="world_pacing"&&(targetType!=="world"||targetId!=="world"))
+        return {accepted:false,reason:"world_pacing_requires_world_target"};
+      if(direction==="alchemy_opportunity"&&
+        !(eligible(world,engineState,"party",targetId,now)||eligible(world,engineState,"dungeon",targetId,now)))
+        return {accepted:false,reason:"alchemy_opportunity_requires_marked_party_or_registered_dungeon"};
+      if(action.sourceEventId&&!activeEvent(world,action.sourceEventId,now))
+        return {accepted:false,reason:"strategic_direction_source_event_not_active"};
       if(direction==="prophecy"){
         const publicText=txt(action.publicText,360);
         if(!publicText)return {accepted:false,reason:"prophecy_requires_public_text"};
@@ -276,6 +283,26 @@
     offer.stock--;agent.interactions.push({day,kind:"purchase",itemId:String(itemId),priceCopper:offer.priceCopper});
     return {ok:true,itemId:String(itemId),remainingStock:offer.stock};
   }
+  function registryFor(engineState){return engineState?.world?.order?.namedAdventurers||{};}
+  function getMissionBias(world,targetType,targetId,mission,day){
+    const now=Math.max(1,int(day,1)),state=ensure(world);
+    let multiplier=1;
+    for(const directive of state.directives){
+      if(directive.status!=="active"||now<directive.startDay||now>directive.endDay)continue;
+      if(targetType!=="world"&&String(directive.targetId)!==String(targetId))continue;
+      const strength=clamp(Number(directive.strength)||20,1,30)/100;
+      if(directive.direction==="adventurer_motivation"&&targetType==="party"&&directive.mission===mission)multiplier*=1+strength;
+      else if(directive.direction==="political_pressure"&&targetType==="country"){
+        if(directive.mission===mission)multiplier*=1+strength;
+        else if(!directive.mission&&["vengeance","dungeon_clear","dungeon_snipe"].includes(mission))multiplier*=1+strength*.45;
+      }else if(directive.direction==="rival_objective"&&targetType==="rival"&&directive.mission===mission)multiplier*=1+strength;
+      else if(directive.direction==="alchemy_opportunity"&&["looting","questing","dungeon_clear"].includes(mission))multiplier*=1+strength*.6;
+      else if(directive.direction==="world_pacing"&&targetType==="world"){
+        if(directive.mission===mission)multiplier*=1+strength;
+      }
+    }
+    return clamp(multiplier,.65,1.45);
+  }
   function getDirectorContext(world,day){
     const state=ensure(world),now=Math.max(1,int(day,1));
     return {effects:state.effects.filter(e=>e.status==="active"&&now<=e.endDay).map(clone),
@@ -291,5 +318,5 @@
     return getDirectorContext(world,day).agents;
   }
   return Object.freeze({VERSION:1,PROFILES,AGENT_KINDS,ensure,applyAction,tick,getCombatants,consumeCombatants,getBattleModifiers,
-    purchaseMerchantOffer,getDirectorContext,publicAgents});
+    purchaseMerchantOffer,getMissionBias,getDirectorContext,publicAgents});
 });
