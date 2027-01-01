@@ -3748,8 +3748,9 @@
           if(finalTile){party.worldTileId=finalTile;party.lastWorldTileId=finalTile;}
           if(String(party.worldRaidOperationId||"").startsWith("convergence-rally:")){
             party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
-            party.nextWorldDecisionDay=day+7;schedulePartyDecision(state,party,party.nextWorldDecisionDay);
           }
+          party.nextWorldDecisionDay=day+7;
+          schedulePartyDecision(state,party,party.nextWorldDecisionDay);
         }
         if(finalTile)member.worldTileId=finalTile;
       }
