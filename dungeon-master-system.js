@@ -417,7 +417,7 @@
     const targetId=safeId(action.targetId);
     const markApplied=()=>listPushBounded(state.appliedActionIds,actionId,CONFIG.maxAppliedActionIds);
     if(type==="favor_adjust"){
-      if(!targetType||!targetId||!isEligibleTarget(state,pending,targetType,targetId,day)||!targetExists(engineState,targetType,targetId,world))
+      if(!targetType||!targetId||!isEligibleTarget(state,pending,targetType,targetId,day)||!isLiveRecord(targetExists(engineState,targetType,targetId,world)))
         return {accepted:false,reason:"target_not_allowed"};
       const delta=Number(action.delta);
       if(!Number.isInteger(delta)||Math.abs(delta)>CONFIG.maxFavorDeltaPerAction||delta===0||!reason)
@@ -499,11 +499,13 @@
     if(type==="memory_add"){
       const text=cleanText(action.text,CONFIG.maxMemoryTextLength),kind=cleanText(action.kind||"observation",30);
       const importance=integer(action.importance,2);
+      const hasMemoryTarget=action.targetType!==undefined||action.targetId!==undefined;
       if(!text||!["observation","promise","grievance","insight","secret","preference"].includes(kind)||importance<1||importance>3)
         return {accepted:false,reason:"invalid_memory_entry"};
+      if(hasMemoryTarget&&(!targetType||!targetId||!isLiveEligibleTarget(state,pending,engineState,world,targetType,targetId,day)))
+        return {accepted:false,reason:"memory_target_not_eligible"};
       const memory={id:"dm-memory-"+requestId+"-"+index,kind,text,importance,createdDay:day,
-        targetType:targetId&&targetType&&isLiveEligibleTarget(state,pending,engineState,world,targetType,targetId,day)?targetType:null,
-        targetId:targetId&&targetType&&isLiveEligibleTarget(state,pending,engineState,world,targetType,targetId,day)?targetId:null,sourceRequestId:requestId};
+        targetType:hasMemoryTarget?targetType:null,targetId:hasMemoryTarget?targetId:null,sourceRequestId:requestId};
       listPushBounded(state.memory,memory,CONFIG.maxMemoryEntries);
       markApplied();audit(state,{day,requestId,type,status:"applied",targetType:memory.targetType,targetId:memory.targetId,reason:text});
       return {accepted:true,type,memoryId:memory.id};
