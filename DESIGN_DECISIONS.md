@@ -596,3 +596,10 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Leon's normal SP and Veterancy SP use Body as primary and Power as secondary; Power catches up whenever Body advances past it. After promotion, the saved SP cursor repeats ten Body points followed by ten Power points.
 - The supplied `leon_kennedy.png` named-character portrait is mapped by stable story key. His registry entry automatically participates in the existing first-year world-autoresolve protection through turn 1,095; this does not protect him from player-controlled tactical dungeon combat.
 - All behavior reuses the current named Adventurer, story-promotion, weapon preference, portrait and casualty-protection systems. No new database, save schema/version, migration, IndexedDB version, or cloud-save protocol is introduced.
+
+
+## Vassals reference placeholders and selected-candidate UI (2027-01-01)
+
+The white borders and black rectangular tile outlines in the Recruitment reference are layout placeholders only. Implement those surfaces with the game's dark rounded card/button treatment, subtle neutral borders, and a restrained gold border/background for the selected candidate. The Current Vassals reference defines a two-column card: five lines of character information on the left, Change Equipment/Release at upper-right, and deployment controls at lower-right.
+
+Recruitment candidate selection is transient UI state, not a save field. The player must deliberately select a visible candidate before Vassalize is enabled; Resume Vassal Process is independently enabled only for an available paused Domination challenge. Existing race-specific Vassal Process rules remain authoritative.
