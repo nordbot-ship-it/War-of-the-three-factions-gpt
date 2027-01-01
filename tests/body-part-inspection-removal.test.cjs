@@ -35,12 +35,15 @@ test("the obsolete standalone creature inspection interface and support files ar
   }
 });
 
-test("the active creature asset folder contains no non-named image files", () => {
+test("live creature artwork remains available while obsolete inspection support is removed", () => {
   const directory = path.join(root, "assets", "creatures");
-  const imagePattern = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
-  const remainingImages = fs.readdirSync(directory).filter(name => imagePattern.test(name));
-  assert.deepEqual(remainingImages, [], "only the named_characters image directory is retained");
-  assert.ok(fs.existsSync(path.join(directory, ".gitkeep")));
+  const liveDemonLordArt = path.join(directory, "demon_monarch.png");
+  assert.ok(fs.existsSync(liveDemonLordArt), "the live Demon Lord portrait asset must remain available");
+  assert.ok(fs.statSync(liveDemonLordArt).size > 0, "the live Demon Lord portrait asset must not be empty");
+  assert.ok(fs.existsSync(path.join(directory, "named_characters")),
+    "named-character portraits remain in their canonical directory");
+  assert.equal(fs.existsSync(path.join(directory, "creature_zones.js")), false,
+    "obsolete body-part inspection metadata must remain removed");
 });
 
 test("all ten named-character portraits remain present", () => {
@@ -49,7 +52,7 @@ test("all ten named-character portraits remain present", () => {
     "cellinia_texas.png",
     "holo_william.png",
     "lappland_saluzzo.png",
-    "leon kennedy.png",
+    "leon_kennedy.png",
     "long_haochan_post50.png",
     "long_haochan_pre50.png",
     "tang_san_post50.png",
