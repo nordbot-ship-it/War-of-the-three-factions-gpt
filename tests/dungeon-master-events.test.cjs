@@ -318,6 +318,35 @@ test("the 30-day economy applies stacked modifier percentages to base income onc
   assert.equal(next.countries[0].incomeCopperValue,1500000);
 });
 
+test("scouting discovery is synchronized before arrival so the same country receives only one event report",()=>{
+  const f=makeFixture();
+  const created=review(f,[
+    createEvent("same-day-discovery","territorial_condition",{
+      type:"territory_state",states:[{tileId:"neutral-town",state:"dangerous",costMultiplier:1.5,impassable:false}]
+    })
+  ]);
+  assert.equal(created.accepted,1);
+  const event=f.world.dungeonMaster.events[0];
+  const signal=f.engineState.world.intelligence.hiddenSignals.find(item=>item.eventId===event.id);
+  assert.ok(signal);
+  const prior=E.recordDungeonMasterEventDiscovery(f.engineState,{
+    event:{id:event.id,title:event.title,category:event.category,summary:event.summary,
+      targetTileIds:event.targetTileIds,startDay:event.startDay,endDay:event.endDay,discoveryRules:event.discoveryRules},
+    ownerType:"country",ownerId:"neutral-source-country",method:"scouting",day:30
+  });
+  signal.discoveredByOwners["order:neutral-source-country"]={turn:30,operationId:"scouting-one"};
+  f.world.expeditions.parties.expeditionOne={
+    id:"expeditionOne",kind:"npc",partyId:"party-1",countryId:"neutral-source-country",
+    status:"arrived",currentTileId:"neutral-town",missionStatus:"ready"
+  };
+  const found=DM.recordEventDiscoveries(f.world,30,f.engineState);
+  assert.equal(found.discovered,0);
+  assert.equal(found.records.length,0);
+  const reports=f.engineState.world.intelligence.order.countries["neutral-source-country"].reports;
+  assert.equal(reports.filter(item=>item.eventId==="same-day-discovery").length,1);
+  assert.equal(reports.find(item=>item.eventId==="same-day-discovery").id,prior.id);
+});
+
 test("hidden event signals use existing scouting intelligence and arrival discovery writes into the single country report store",()=>{
   const f=makeFixture();
   const created=review(f,[

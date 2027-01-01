@@ -1,17 +1,16 @@
 ## 2027-01-01 — Dungeon Master Phase 4 event lifecycle and economy/population effects
 
-**Status:** Phase 4 implementation is committed on `feat/dungeon-master-phase-b-20270101` and open as stacked draft PR #86. CI is being validated. Not merged. Phase A PR #85 remains open/draft.
+**Status:** Phase 4 implementation committed on feat/dungeon-master-phase-b-20270101. Stacked draft PR #86 is pending creation/CI. Not merged. Phase A PR #85 remains open/draft.
 **Baseline:** Phase B includes Phase A plus latest main parent ae9ab59947d38e25442bf58a70d57abe89538219.
 
 ### Implemented
 
 - dungeon-master-system.js: bounded event records, stable IDs/idempotency, event create/update/end/cancel/resolve, timed activation/expiry, discovery tracking, live target/effect validation, ORDER city disaster resolution, exact migration, treasure claim ledger and day-scoped income modifier snapshots. ORDER starting cap persists inside the existing Dungeon Master namespace.
 - engine.js and dev.html: pass the next payout's bounded modifier snapshot through the existing turn call and apply additive country percentages only inside processCountryEconomy. Existing base income, currency handling and guild share remain authoritative.
-- index.html: tick the event day before expedition/raid route scheduling; after expeditions, deliver public/rumor/arrival discoveries into the existing country or Demon Lord report owner; provide bounded catalogue candidates, inject live catalogue validation during reward resolution and refresh runtime cache keys.
+- index.html: tick the event day before expedition/raid route scheduling, record discoveries after arrivals, provide bounded catalogue candidates, inject live catalogue validation during reward resolution and refresh runtime cache keys.
 - world-expeditions.js: temporary event route multipliers/inaccessibility alter existing edge costs only.
-- engine.js: attach event IDs to the existing hidden world-event signal/report flow and expose a report helper using the single existing country/Demon Lord report stores and sharing path.
 - api/world-director.js and api/README.md: expand the world-review event action contract and proposal schemas. Tactical API remains unchanged.
-- Added tests/dungeon-master-events.test.cjs for disaster losses, reserve separation, exact/conserved migration, ORDER no-growth, additive income, event lifecycle/expiry, single-claim treasure, route hazards, hidden-signal scouting and owner-specific discovery reports. Extended world-director API prompt assertions and CI command.
+- Added tests/dungeon-master-events.test.cjs for disaster losses, reserve separation, exact/conserved migration, ORDER no-growth, additive income, event lifecycle/expiry, single-claim treasure and route hazards. Extended world-director API prompt assertions and CI command.
 
 ### Important boundaries
 

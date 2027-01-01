@@ -869,7 +869,8 @@
           regionId:event.targetCountryIds[0]||null,startsOnDay:event.startDay,
           durationDays:Math.max(1,event.endDay-event.startDay+1),
           clue:isRumor?(event.rumorDescription||"Rumors suggest unusual conditions in the affected area."):"Scouts may detect unusual world conditions in the affected area.",
-          publicTitle:isRumor?(event.title||"Unusual world conditions reported"):"Unusual world conditions reported"
+          publicTitle:isRumor?(event.title||"Unusual world conditions reported"):"Unusual world conditions reported",
+          discoveredByOwners:isRumor?Object.fromEntries(array(event.discoveryRules.visibleToCountryIds).map(countryId=>["order:"+countryId,{turn:engineState?.meta?.turn||1,operationId:"initial_rumor"}])):{}
         });
       }
       listPushBounded(state.eventRecords,{id:event.id,category:event.category,title:event.title,summary:event.summary,
@@ -1048,6 +1049,22 @@
       listPushBounded(state.eventRecords,{id:event.id,category:event.category,title:event.title,
         day,status:"discovered",ownerType,ownerId:String(ownerId||"player"),method},CONFIG.maxEventRecords);
     };
+    // Existing intelligence-operation ownership records hidden event discoveries
+    // separately for the Demon Lord and each country/guild reporting channel.
+    const signals=array(engineState?.world?.intelligence?.hiddenSignals);
+    for(const signal of signals.filter(item=>item?.eventId&&item?.discoveredByOwners)){
+      const event=state.events.find(item=>item.id===String(signal.eventId));
+      if(!event)continue;
+      event.discoveredToCountryIds=array(event.discoveredToCountryIds);
+      event.discoveredToDemonLord=event.discoveredToDemonLord===true;
+      for(const ownerKey of Object.keys(signal.discoveredByOwners)){
+        if(ownerKey==="demonLord")event.discoveredToDemonLord=true;
+        else if(ownerKey.startsWith("order:")){
+          const countryId=safeId(ownerKey.slice(6));
+          if(countryId&&!event.discoveredToCountryIds.includes(countryId))event.discoveredToCountryIds.push(countryId);
+        }
+      }
+    }
     for(const event of array(state.events)){
       if(!["active","scheduled","pending_resolution"].includes(event.status)||day<integer(event.startDay)||day>integer(event.endDay))continue;
       event.discoveredToCountryIds=array(event.discoveredToCountryIds);
@@ -1081,22 +1098,6 @@
           engineState?.world?.order?.namedAdventurers?.parties?.[partyId]?.countryId);
         if(countryId&&!event.discoveredToCountryIds.includes(countryId)){
           event.discoveredToCountryIds.push(countryId);record(event,"country",countryId,"arrival");
-        }
-      }
-    }
-    // Existing intelligence-operation ownership records hidden event discoveries
-    // separately for the Demon Lord and each country/guild reporting channel.
-    const signals=array(engineState?.world?.intelligence?.hiddenSignals);
-    for(const signal of signals.filter(item=>item?.eventId&&item?.discoveredByOwners)){
-      const event=state.events.find(item=>item.id===String(signal.eventId));
-      if(!event)continue;
-      event.discoveredToCountryIds=array(event.discoveredToCountryIds);
-      event.discoveredToDemonLord=event.discoveredToDemonLord===true;
-      for(const ownerKey of Object.keys(signal.discoveredByOwners)){
-        if(ownerKey==="demonLord")event.discoveredToDemonLord=true;
-        else if(ownerKey.startsWith("order:")){
-          const countryId=safeId(ownerKey.slice(6));
-          if(countryId&&!event.discoveredToCountryIds.includes(countryId))event.discoveredToCountryIds.push(countryId);
         }
       }
     }
