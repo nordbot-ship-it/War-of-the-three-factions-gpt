@@ -9796,5 +9796,104 @@ Divine agents and political/adventurer/crafting/religion/prophecy controls (Phas
 4. **Private truth handling:** the guide permits deceptive quests. Every serialization/report boundary needs an explicit public projection so hidden actual truth cannot leak through intelligence, discoveries, UI or prompts for ordinary humans.
 5. **Old-save hydration:** additive defaults and idempotent cleanup must be tested against saves that predate the Dungeon Master namespace. No migration or save-version bump is permitted.
 
-**Approval gate:** No gameplay source file is to be changed until this Phase C1 change set is explicitly approved. The branch containing this checkpoint is documentation-only.
+**Approval status (2027-01-01):** User explicitly approved proceeding with the next two gameplay phases in the current conversation. This authorizes Phase C (quests/story arcs/character destinies) and Phase D (divine agents/strategic direction) as separate implementation milestones. Do not merge any PR to main without a separate merge instruction. Do not change save formats, schema versions, or migrations.
 
+
+
+---
+
+# Current task — Approved Phase C and Phase D implementation (2027-01-01)
+
+**Status:** User explicitly approved the next two gameplay phases. Implement Phase C and Phase D on this feature branch, separately testable and separately recorded. Do not wait for another approval for work within this approved scope. Do not merge to `main` without an explicit merge instruction.
+
+**Baseline:** Current `main` commit `5baca46590e34b732f083639dab24cb11f8fb239`, plus the documentation-only checkpoint `25f7a22ddd80ac9ff8d97e144c00e4d3f7363722`. The earlier Phase A/4/5 PR stack is 16–17 commits behind current `main` and diverged. Port its Dungeon Master foundation selectively; never replace newer current-main files wholesale with stale branch copies.
+
+## Phase C — Quests, story arcs and character destinies
+
+### Scope
+- Implement persistent, stable-ID multi-stage quest chains with branches, prerequisites, deadlines, success/partial/failure/refusal/abandonment outcomes and linked event/objective records.
+- Separate public task/rumor text from private actual truth, actual destinations, actual difficulty and hidden purpose. Human-facing reports, summaries, UI and downstream AI snapshots must use explicit public projections and immutable secrecy validation.
+- Use canonical item/treasury/XP/reward operations only. Validate catalogue IDs, cap rewards and guarantee exactly-once settlement with proposal/action idempotency.
+- Implement canonical named-character narrative state using `storyCharacterKey` and the existing registry, never display names as identifiers.
+- Restrict all relationship/destiny actions to the player Demon Lord, canonical living named story characters, and explicitly marked living characters/parties. For a pair relationship, both participants must be eligible; mark an otherwise ineligible participant before the relationship can begin.
+- Reuse the current directional Trust/Bond and morality/conduct systems. Where those fields cannot represent an authored obsession/rivalry/friendship/hatred/protection arc, add a narrowly scoped pairwise story-relationship record with stable IDs, type, intensity/trajectory, owner/reason, start/end, linked chain/event, status and bounded history. Do not create a general relationship simulator.
+- Make relationships change real decisions: target priority, pursue/avoid/challenge/protect, party join/stay/leave preferences, refusal/abandonment/betrayal/revenge, rescue/cooperation and Vengeance/expedition goals. Actual roster changes, missions and travel must still use existing validators and schedulers.
+- Arrange repeated encounters through legal existing route/expedition operations. No teleportation or movement-rule bypass.
+- Implement the optional major convergence storyline as a real, playable/resolvable story-party/group representation for all living and available canonical story characters, only when the world director selects that arc. Do not raise ordinary party caps, teleport members, duplicate/respawn identities or restore dead characters. The representation must participate through a narrowly scoped story operation using existing battle/roster settlement.
+- Story/quest development is reviewed on the existing 30-day cadence; engine-owned timers and stage-condition checks run deterministically between reviews.
+
+### Planned source files
+- `dungeon-master-quest-system.js` (new): pure quest normalization, lifecycle, stage/branch/prerequisite/deadline logic, hidden-truth/public projection, reward receipts, expiry and idempotency.
+- `dungeon-master-story-system.js` (new): restricted participant resolver, canonical story-key resolution, relationship/destiny arcs, pairwise relationship records, convergence eligibility and public/private projections.
+- `dungeon-master-system.js`: add versioned action allowlists, contexts, validators, fallback templates, persistent namespaces for quests/story arcs/relationship arcs and auditable action receipts. Reuse A/4/5 foundation after selective port to current `main`.
+- `api/world-director.js`: extend immutable primer and schema for quest/story/relationship proposals. No arbitrary code/state patches.
+- `engine.js`: narrow relationship adapter using existing `getRelationship`/`adjustRelationship`, reward and inventory adapter, canonical named roster resolution. Do not replace save/load or existing resolver.
+- `index.html`: supply compact approved context, execute validated actions through adapters, call daily quest/story tick, public-only intelligence/UI projections and idempotent save/load reconciliation.
+- `world-raid-scheduler.js`: consume story goals and relationship modifiers for tracked actors only; integrate protection/rivalry/revenge/pursuit behavior with existing party decisions.
+- `world-expeditions.js`: allow validated assigned quest targets via existing route legality and process stage arrival only after verified arrival.
+- `named-story-character-roster.js`: use existing canonical lookup; modify only if a stable-ID projection helper is required.
+- Tests: new `tests/dungeon-master-quests.test.cjs`, `tests/dungeon-master-story.test.cjs`; extend `tests/dungeon-master-world-integration.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/world-expeditions.test.cjs`, `tests/story-character-roster.test.cjs`, `tests/world-director-api.test.cjs`.
+
+### Phase C acceptance
+- Stable IDs, legal state transitions, one active stage, bounded chain size/depth, validated prerequisites/deadlines and deterministic completion/failure.
+- Hidden truth and hidden destinations do not escape through any human/public channel, even when malicious prompt content asks to disclose them.
+- One-time rewards cannot be duplicated by retry, reload or repeated AI proposals.
+- Only eligible participants can receive relationship/destiny control; expired/released interests cease eligibility immediately.
+- Existing Bond floors and conduct consequences remain valid; relationship changes demonstrably affect scheduler/party choices.
+- Named-story canonical identity and death state persist; no resurrection or duplicate identity.
+- Legal travel and movement restrictions remain in force.
+- Convergence group contains only living/available canonical identities, keeps ordinary party-size limits unchanged and can enter a real battle/operation settlement path.
+- Older saves load with defaults and new quest/story state survives save/load without schema/version migration.
+
+## Phase D — Divine agents and strategic direction
+
+### Scope
+- Temporary blessings/curses/empowerments targeting eligible individuals, parties, dungeons or territories with stable effect IDs, source, magnitude/profile, start/end, owner and linked event/chain.
+- Divine effects cannot be removed by ordinary cleanse/dispel; they expire deterministically and idempotently. Centralize stacking and effect magnitudes. No new core stat/resource.
+- Temporary divine raiding parties generated from bounded approved templates, not population or permanent rosters. Dispatch through existing world-expedition routes and scheduler battles, with explicit ownership, valid target/type, start/expiry and cleanup.
+- Temporary messengers, merchants, champions, heralds and avatars with explicit lifetimes and supported interactions. They must not become permanent country Adventurers, ordinary faction members, guild members or independent persistent population.
+- The exceptionally powerful event-only divine wild monster is limited to the already-approved single exception and the existing catalogue templates/temporary manifestation path; no ordinary wild spawns, migration or permanent roster insertion.
+- Political direction may create pressure/motivation/information but cannot directly declare wars, fabricate accepted treaties, rewrite leaders or bypass diplomatic prerequisites.
+- Adventurer ecosystem direction acts only on explicit interest parties via existing country/guild/mission/renown/reputation/expedition systems. No duplicate parties/guilds and no free fame.
+- Rival Demon Lord objectives/rivalries use unified canonical Lord records and the existing simulation/raid scheduler. No parallel registry or direct DB patches.
+- Dungeon direction uses existing dungeon mutation/site owner rules and existing event lifecycle.
+- Legendary economy/crafting uses actual item catalogue, material stock, Alchemy, recipes, inventories and treasuries. No invented item effect or unsupported recipe.
+- Religion, visions and prophecies use public projections and strict secret redaction; humans must continue believing in the benevolent angel and never discover protected truths.
+- Difficulty/world pacing may create approved bounded opportunities/pressure/recovery/events but cannot rewrite base stats, ranks, equipment, XP curves, population totals, faction victory rules or balance formulas.
+- Every agent, effect, party and objective has explicit lifetime/termination, idempotency and cleanup. Temporary entities do not outlive their owning event/assignment.
+
+### Planned source files
+- `dungeon-master-agent-system.js` (new): agent/effect records, approved templates, stat/effect profiles, lifecycle, dispatch/arrival/cleanup receipts and public/hidden presentation.
+- `dungeon-master-system.js`: Phase D action allowlists, validation, personality/favor-weighted selection and same-validator scripted fallback.
+- `api/world-director.js`: bounded Phase D action schemas plus immutable rules; provider contract remains JSON-only.
+- `engine.js`: centralized non-dispellable divine modifier hooks for tactical and world-autoresolve power where supported; adapters into existing country, diplomacy, economy, item, Alchemy and inventory systems.
+- `index.html`: daily lifecycle, temporary-agent cleanup, supported dispatch and owner-specific persistence adapters; do not place asynchronous provider calls in synchronous resolver.
+- `world-expeditions.js`: validated temporary divine party dispatch/route/expiry with no regular population or roster registration.
+- `world-raid-scheduler.js`: allow only event-owned temporary agents and permitted targets; resolve through current scheduler and preserve ownership/writeback.
+- `rival-runner.js` and `lord-records.js`: only if a narrow adapter is needed to persist objective/divine assignment metadata to existing canonical records; never add a second rival store.
+- `items.js`: only if a narrow recipe/material reward validation helper is needed; preserve existing catalogue validation.
+- Tests: new `tests/dungeon-master-agents.test.cjs`, `tests/dungeon-master-divine-effects.test.cjs`; extend `tests/dungeon-master-world-integration.test.cjs`, `tests/world-expeditions.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/world-autoresolve.test.cjs`, `tests/world-director-api.test.cjs`, and relevant item/economy/diplomacy tests.
+
+### Phase D acceptance
+- Each divine effect/agent has exact ownership, target, start, expiry and cleanup; reload/duplicate day processing cannot duplicate or immortalize it.
+- Divine modifiers are not cleanseable and expire correctly; stacking is centrally capped.
+- Summoned party travel and battles use existing route/scheduler/settlement; no ordinary party/population/guild capacity is consumed and no permanent character record is created.
+- Messenger/merchant/champion/avatar are temporary and do not alter persistent populations or roster ownership.
+- Ordinary wild monsters and all monster migration remain prohibited; the only approved manifestation stays event-owned and temporary.
+- Political/diplomatic actions do not bypass prerequisites or settle wars directly.
+- Adventurer party, rival Lord and dungeon effects use their authoritative existing systems and save paths.
+- Crafting/reward item IDs and effects are all catalogue/recipe valid.
+- Human-facing religions/prophecies preserve protected secrets.
+- Pacing actions cannot silently alter base formulas or victory conditions.
+- Full save/load, provider outage, fallback, expiry and idempotency tests pass with no save schema/version migration.
+
+## Implementation order and validation gate
+1. Port only Phase A, core Phase 4 and Phase 5 Dungeon Master foundation from the stacked PR branches onto current `main`; preserve current-main code and reject unrelated stale diffs.
+2. Implement Phase C in pure modules first; tests before integration.
+3. Integrate Phase C validators, endpoint contract and existing engine/scheduler/expedition adapters; run focused and full regression.
+4. Update `IMPLEMENTATION_LOG.md` with exact tests/results and open a focused Phase C PR.
+5. Implement Phase D on a separate branch/commit with lifecycle modules and focused tests.
+6. Run full test suite and save/load/outage integration; open a separate Phase D PR.
+7. Do not merge either PR without explicit user instruction.
+
+**Save impact:** All new authoritative records are additive under `world.dungeonMaster`; character relationship effects reuse the existing relationships object where appropriate. Existing world/save and full cloud snapshot serialization remain authoritative. No save schema/version change, migration, IndexedDB migration, cloud-save protocol change or save wipe is approved.
