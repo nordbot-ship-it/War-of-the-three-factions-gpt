@@ -212,14 +212,14 @@ These are active constraints, not optional suggestions:
 
 **Last verified:** 2027-01-01.  
 **Latest main/base:** `933652065b29bcce9670ce125b557393bafa9e22`.  
-**Feature branch:** `feat/dungeon-master-convergence-battle-20270101`; latest branch head after Group 1 is `1e482fb2780861e36b8ea3ae2664cb6276231a90`.  
+**Feature branch:** `feat/dungeon-master-convergence-battle-20270101`; latest source/test head after Group 2 is `fb24828f82025d7fbd3aa7cabbc0816c46216ae8`.  
 **PR:** [#91](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91), open draft, unmerged, base remains latest main.  
-**Active task:** user approved repairing all seven failures from historical Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137); detailed criteria are in the latest section of `IMPLEMENTATION_SPEC.md`.  
-**Verified complete in this follow-up:** Group 1 fixed the two asset/portrait assertions and the Demon Lord Body HP expected values. Commits: `267b92a9e165d4780d64717a8304808a2e175e0c` and `1e482fb2780861e36b8ea3ae2664cb6276231a90`. The live `demon_monarch.png` art remains present; Leon's canonical portrait filename is `leon_kennedy.png`; the Body-rank formula is unchanged.  
-**Remaining follow-up work:** parent/iframe End Turn error propagation and Worker cache-key consistency; deterministic ORDER-report dispatch fixture isolation; Unit Training duplicate-pair validation order.  
-**Testing:** NOT RUN for the follow-up changes. User explicitly requires all tests to be deferred until all implementation groups and documentation checkpoints are complete. Historical result remains 974/981 passing with 7 failures on the older tested code head; do not present it as current validation.  
-**Save impact:** None. No save schema/version, IndexedDB, cloud-save protocol, persistent data format or migration changes are in scope.  
-**Exact next action:** Implement the End Turn error-report handoff and matching Worker cache query key in `index.html` / `dev.html`, then update this handoff and the log before starting the next group.
+**Active task:** user approved repairs for the seven remaining failures from historical Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137); criteria are in the latest section of `IMPLEMENTATION_SPEC.md`.  
+**Verified complete in this follow-up:** Group 1 corrected the active creature asset and canonical Leon portrait expectations, plus the Demon Lord HP expectation. Group 2 added iframe-to-parent End Turn error reporting, refreshed the Worker cache query and extended source-contract coverage. Commits in Groups 1–2 are recorded in `IMPLEMENTATION_LOG.md`. Source inspection confirms the parent/child error path exists and all three Worker/runner cache keys match.  
+**Remaining follow-up work:** deterministic ORDER report-to-dispatch fixture isolation; Unit Training duplicate-pair validation order; then deferred final syntax, focused and full-suite CI validation.  
+**Testing:** Follow-up tests NOT RUN. The user explicitly requires deferring all execution until implementation groups and documentation checkpoints are finished. Historical result remains 974/981 passing with 7 failures at the older tested source head; not current validation.  
+**Save impact:** None. No save schema/version, IndexedDB, cloud-save protocol, persistent data format or migration changes.  
+**Exact next action:** Isolate the ORDER intelligence-report integration fixture from unrelated parties while preserving the actual country-owned report/dossier visibility and dispatch path; checkpoint afterwards.
 
 ## Mandatory checkpoint rule for every future agent
 
