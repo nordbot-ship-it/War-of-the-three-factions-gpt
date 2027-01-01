@@ -1303,12 +1303,13 @@
     const current=Math.max(1,integer(day,1)),turn=Math.max(1,(current-1)*3+1);
     const active=array(state.events).filter(event=>["active","scheduled"].includes(event.status)&&
       current>=integer(event.startDay,1)&&current<=integer(event.endDay,current)&&event.effects?.type==="divine_field");
-    const actors=new Map(),add=(record,fallbackTile=null)=>{
-      if(!record||typeof record!=="object"||!record.id)return;
-      const id=String(record.id);if(!actors.has(id))actors.set(id,{record,fallbackTile});
+    const actors=new Map(),add=(record,fallbackTile=null,fallbackId=null)=>{
+      if(!record||typeof record!=="object")return;
+      const id=String(record.id||fallbackId||"");if(!id)return;
+      if(!actors.has(id))actors.set(id,{record,fallbackTile,id});
     };
     const ownerTile=engineState.player?.territory?.id||world.startTerritoryId;
-    add(engineState.player,ownerTile);
+    add(engineState.player,ownerTile,"player");
     for(const unit of array(engineState.units))add(unit,ownerTile);
     for(const vassal of array(engineState.vassals))add(vassal,ownerTile);
     const registry=registryOf(engineState);
@@ -1316,13 +1317,13 @@
       for(const record of Object.values(object(registry[bucket])))add(record,record?.currentTileId||record?.territoryId||record?.tileId||null);
     for(const actor of Object.values(object(world?.expeditions?.scheduler?.rivalDemonLords)))add(actor,actor?.tileId||actor?.homeTerritoryId||null);
     let updated=0;
-    for(const {record,fallbackTile} of actors.values()){
+    for(const {record,fallbackTile,id} of actors.values()){
       const tileId=String(record.currentTileId||record.territoryId||record.tileId||record.worldTileId||fallbackTile||"");
       const retained=array(record.divineEffects).filter(effect=>effect?.source!=="dungeon_master");
       for(const event of active){
         if(!array(event.effects.tileIds).includes(tileId))continue;
         const profile=DIVINE_FIELD_PROFILES[event.effects.profile];if(!profile)continue;
-        retained.push({id:event.id+":divine:"+String(record.id),eventId:event.id,source:"dungeon_master",
+        retained.push({id:event.id+":divine:"+id,eventId:event.id,source:"dungeon_master",
           profile:event.effects.profile,magicMultiplier:profile.magicMultiplier,
           manaRegenMultiplier:profile.manaRegenMultiplier,manaCostMultiplier:profile.manaCostMultiplier,
           startTurn:Math.max(1,(integer(event.startDay,1)-1)*3+1),expiresAtTurn:Math.max(turn,integer(event.endDay,current)*3)});
