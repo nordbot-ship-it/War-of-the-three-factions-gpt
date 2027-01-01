@@ -1306,6 +1306,7 @@ function applyRivalDemonLordDivineDungeonMutation(lord,engine,effect,eventId){
  sim.player.dpUsed=(sim.dungeon.rooms||[]).reduce((sum,room)=>sum+Math.max(0,Number(room.dp)||0),0)+
   (sim.dungeon.conditions||[]).reduce((sum,item)=>sum+Math.max(0,Number(item.dp)||0),0);
  const applied=engine.applyDivineDungeonMutation(sim,{...cloneRivalData(effect),eventId:String(eventId)});
+ if(!applied?.ok)return {ok:false,reason:String(applied?.reason||"The engine rejected the divine dungeon mutation.")};
  const raid=cloneRivalData(sim.player.playerRaidDungeon||existingRaid);
  raid.layout=cloneRivalData(sim.dungeon);
  raid.floorCount=Math.max(1,(sim.dungeon.floors||[]).length);
@@ -1337,6 +1338,7 @@ function cleanupRivalDemonLordDivineDungeonMutation(lord,engine,effect,eventId){
  sim.dungeon=cloneRivalData(raid.layout);
  sim.player.playerRaidDungeon=cloneRivalData(raid);
  const result=engine.cleanupDivineDungeonMutation(sim,eventId);
+ if(!result?.ok)return {ok:false,reason:String(result?.reason||"The engine rejected divine dungeon cleanup.")};
  const nextRaid=cloneRivalData(raid);
  nextRaid.layout=cloneRivalData(sim.dungeon);
  nextRaid.floorCount=Math.max(1,(sim.dungeon.floors||[]).length);
