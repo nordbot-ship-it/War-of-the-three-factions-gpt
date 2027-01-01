@@ -138,6 +138,21 @@
       }
       state.records.push(record);return commit(record);
     }
+    if(type==="agent_interact"){
+      const agentId=id(action.agentId,140),agent=state.records.find(item=>item.id===agentId&&
+        ["active","deployed","arrived"].includes(item.status)&&now<=item.endDay);
+      const interaction=txt(action.interaction,32);
+      if(!agent)return {accepted:false,reason:"active_agent_not_found"};
+      if(agent.kind==="messenger"&&interaction==="receive_message"){
+        agent.interactions.push({day:now,kind:"message_received"});
+        return {...commit(agent),publicMessage:agent.message||agent.publicDescription};
+      }
+      if(agent.kind==="merchant"&&interaction==="inspect_offers"){
+        agent.interactions.push({day:now,kind:"offers_inspected"});
+        return {...commit(agent),offers:clone(agent.itemOffers)};
+      }
+      return {accepted:false,reason:"agent_interaction_not_supported"};
+    }
     if(type==="agent_update"){
       const agentId=id(action.agentId,140),agent=state.records.find(a=>a.id===agentId&&["active","deployed","arrived"].includes(a.status));
       if(!agent)return {accepted:false,reason:"active_agent_not_found"};
@@ -308,7 +323,8 @@
     return {effects:state.effects.filter(e=>e.status==="active"&&now<=e.endDay).map(clone),
       agents:state.records.filter(a=>["active","deployed","arrived"].includes(a.status)&&now<=a.endDay).map(a=>({
         id:a.id,kind:a.kind,tileId:a.tileId,startDay:a.startDay,endDay:a.endDay,status:a.status,
-        publicTitle:a.publicTitle,publicDescription:a.publicDescription,sourceEventId:a.sourceEventId,
+        publicTitle:a.publicTitle,publicDescription:a.publicDescription,publicMessage:a.kind==="messenger"?a.message:null,
+        sourceEventId:a.sourceEventId,
         itemOffers:arr(a.itemOffers).map(o=>({itemId:o.itemId,priceCopper:o.priceCopper,stock:o.stock}))
       })),
       directives:state.directives.filter(d=>d.status==="active"&&now<=d.endDay).map(d=>clone(d)),
