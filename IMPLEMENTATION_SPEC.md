@@ -1,3 +1,73 @@
+## Current task — Demon Lord Stats and Change Equipment reference corrections (2027-01-01)
+
+**Status:** Approved for direct implementation on `main` by the user. This correction supersedes conflicting presentation requirements in the earlier Stats redesign section below; it does not supersede the existing gameplay, inventory, skill, or save-compatibility rules.
+**Baseline:** Latest inspected `main` commit `1bf6a440553c0b530e3310d774e4beea5a2f110a`.
+
+### User requirements
+
+1. **Interpretation of the supplied red annotations**
+   - Red rectangles/boxes drawn on the reference are placement annotations for the desired UI controls/cards, not literal red outlines, borders, or box colours.
+   - Replace those placeholders with the game's established dark surfaces, rounded-square/button treatment, subtle neutral borders, and restrained gold active/selected accents. Do not render literal red annotation frames.
+
+2. **Stats header and Veterancy**
+   - Replace the ten decorative stars under the player name with the actual Demon Lord Veterancy star count from the existing Veterancy record/API (`E.getVeterancySummary(player)` or its canonical underlying record).
+   - Render ten positions: earned stars filled and remaining positions empty. Never invent, default, or visually imply earned stars that are not present in the saved progression record.
+   - Keep the current portrait/name and Gender, Race, Level, and Total AP data.
+   - Use rounded dark button/card treatments for the metadata controls/tiles and the Total Territories, Total Vassals, and Total Units summary tiles; no red annotation borders.
+
+3. **Race selection visibility**
+   - The Race Selection section is shown only while the player has not selected a race and is eligible to choose one. Once `raceChosen` is true, the entire race-selection section disappears from Stats; do not leave a completed, disabled, or informational card there.
+   - Preserve the existing race-selection mechanics and eligibility rules outside this presentation change.
+
+4. **Remove Stats-only panels**
+   - Remove the Wounds panel and its bandage/healing-potion controls from the Stats page.
+   - Remove the Development controls panel and its XP/kill test buttons from the Stats page.
+   - Do not remove wound mechanics, treatment functionality from any other intended interface, or the separate development/test harness. This is a Stats UI removal only.
+
+5. **Level Up and progression counters**
+   - Place four rounded dark metric tiles beside the Level Up Requirements panel, in the locations represented by the red annotation placeholders:
+     - Demon Lord Kills
+     - Human Kills
+     - Vassal Kills
+     - Total Units Captured
+   - Read Demon Lord Kills and Vassal Kills from the existing player Veterancy career counters (`demonLordKills` and `vassalKills`). Read Human Kills from the existing player kill counter for human/adventurer combat kills (`player.kills.players`). Read Total Units Captured from existing unique capture/prisoner history records, avoiding double-counting a capture that moves from temporary capture to permanent custody or otherwise has multiple status-history entries. Use existing records only; do not add a persistent counter or invent data.
+   - Keep the existing XP/kill requirements, Knowledge-gated XP display, and Level Up action intact.
+   - On desktop, place the requirements panel and four counter tiles together in the reference-style lower section. At narrow widths, stack/reflow them cleanly without clipping or horizontal overflow.
+
+6. **Change Equipment visual style**
+   - The Change Equipment editor must use the same established button/card visual language as the rest of the game: dark backgrounds, rounded corners, normal neutral borders, and gold active/selected outlines.
+   - Remove white or near-white thick borders, square-corner white item tiles, and white-bordered details/Equip controls.
+   - Keep the existing five slot tabs in order (Weapon 1, Weapon 2, Helmet, Cuirass, Greaves), two-column six-visible-tile scroll viewport, all eligible Vault inventory entries, selected-item highlighting/details, Current Equipped Rating, Selected Item Rating, Equip, and Close.
+   - Preserve the existing `E.equipGear()` validation and one-item Vault/equipment transfer semantics, including returning replaced gear and retaining item identity, counts, durability, enchantments, and metadata.
+
+### Approved implementation scope
+
+- `dev.html`: correct Stats renderer and styles, use real Veterancy stars and career stats, conditionally omit race selection after choice, remove the Wounds and Development panels from Stats markup, add the four real-record metric tiles alongside Level Up, and restyle equipment tabs/tiles/details/Equip controls to the shared dark rounded button treatment.
+- `index.html`: refresh only the `dev.html` iframe cache key.
+- `tests/demon-lord-stats-ui.test.cjs`: replace outdated expectations that require Wounds or race-selection UI after choice; add regression assertions for annotation interpretation, earned/empty Veterancy stars, race-selection disappearance, absent Wounds/Development controls, all four real metrics, responsive lower layout, and dark rounded equipment styles. Keep existing Vault filtering/equip-transfer and skill-selection tests.
+- `SYSTEMS.md`: update the Stats/equipment screen description to match this approved presentation and the four counters.
+- `DESIGN_DECISIONS.md`: record that red hand-drawn boxes in UI references are placement annotations, not literal red component styling.
+- `IMPLEMENTATION_LOG.md`: append the exact final changed-file list, test/CI/deployment results, commit IDs, and compatibility statement after implementation.
+
+### Acceptance criteria
+
+- No literal red annotation boxes appear in the Stats header or summary tiles; the intended rounded dark buttons/cards occupy those positions.
+- The stars under the Demon Lord name exactly reflect actual Veterancy earned stars, from zero to ten, using filled/empty states.
+- Race Selection disappears entirely after race selection.
+- Stats contains no Wounds or Development controls panels.
+- Level Up Requirements is accompanied by exactly the four requested counters, each sourced from existing canonical records and accurate without duplicate capture counts.
+- The Level Up action and all existing requirements remain functional.
+- Change Equipment has no white boxes/borders and visually matches the rest of the game's buttons/cards while preserving its current five slots, Vault scrolling, selection, ratings, and equip-transfer behavior.
+- Layout remains usable on mobile widths.
+
+### Compatibility boundaries
+
+- Presentation-only change; no save schema/version change, migrations, new persistent fields, parallel capture counts, or inventory stores.
+- Existing Veterancy, player kills, prisoner/capture history, race-selection, level-up, equipment and inventory APIs remain authoritative.
+- No combat/progression formulas, kill-credit rules, capture mechanics, skill selection behavior, gear definitions, eligibility rules, or save/load semantics change.
+
+---
+
 ## Current task — Vassals subtabs and per-vassal Change Equipment (2027-01-01)
 
 **Status:** Implemented directly on `main`. Final revision `e6abe6ca3dc9e51047dd927f39a1dd9413c84ddf` passed both JavaScript syntax checks and all eight Vassals-specific regression tests. The full configured suite completed with 849 tests: 844 passed and 5 unrelated tests failed. GitHub Pages build and deployment succeeded.
