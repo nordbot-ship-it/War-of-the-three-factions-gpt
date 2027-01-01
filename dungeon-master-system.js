@@ -18,7 +18,9 @@
     maxReviewHistory:60,maxRequests:90,maxAuditEntries:200,
     maxAppliedActionIds:600,maxStoryRecords:100,maxEventRecords:100,
     maxCharacterCandidates:36,maxPartyCandidates:24,maxCountryCandidates:30,maxVassalCandidates:18,maxDungeonSiteCandidates:40,
-    maxSummaryLength:1200,
+    maxSummaryLength:1200,maxEventDurationDays:365,maxEventTargetCount:40,maxEventStateCount:20,
+    maxTreasureItemCount:10,maxTreasureCurrency:1000000,
+    disasterSeverityRates:Object.freeze({minor:Object.freeze([0.005,0.01]),moderate:Object.freeze([0.01,0.03]),severe:Object.freeze([0.03,0.06]),catastrophic:Object.freeze([0.06,0.10])}),
     personality:Object.freeze({
       sadistic:70,manipulative:82,chaotic:55,strategic:65,greedy:45,
       favoritist:72,vengeful:68,theatrical:70,indifferent:35
@@ -53,7 +55,7 @@
       memory:[],
       interests:[],
       objectives:[],
-      eventRecords:[],
+      eventRecords:[],events:[],treasureClaims:[],population:{orderStartingCap:null,lastOrderPopulation:null},
       storyRecords:[],
       review:{
         lastTickDay:0,lastAttemptedDay:0,lastResolvedDay:0,lastSuccessfulDay:0,
@@ -94,6 +96,11 @@
     state.interests=array(state.interests).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxActiveInterests*2);
     state.objectives=array(state.objectives).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxActiveObjectives*2);
     state.eventRecords=array(state.eventRecords).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxEventRecords);
+    state.events=array(state.events).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxEventRecords);
+    state.treasureClaims=array(state.treasureClaims).map(value=>safeId(value,140)).filter(Boolean).slice(-CONFIG.maxEventRecords);
+    state.population=object(state.population);
+    if(state.population.orderStartingCap==null){const initialOrderPopulation=currentFactionPopulation(world,"order");if(initialOrderPopulation!==null)state.population.orderStartingCap=initialOrderPopulation;}
+    if(state.population.orderStartingCap!=null)state.population.orderStartingCap=Math.max(0,integer(state.population.orderStartingCap));
     state.storyRecords=array(state.storyRecords).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxStoryRecords);
     state.review=object(state.review);
     for(const field of ["lastTickDay","lastAttemptedDay","lastResolvedDay","lastSuccessfulDay"])
@@ -354,6 +361,8 @@
           status:cleanText(entry.member.status||"active",24)
         })),
         activeEventRecords:state.eventRecords.slice(-40).map(item=>clone(item)),
+        activeEvents:state.events.filter(item=>["active","scheduled","pending_resolution"].includes(item.status)).slice(-40).map(item=>clone(item)),
+        cityTerritoryCandidates:Object.entries(object(world.tileSets)).filter(([tileId,type])=>type==="city").slice(0,80).map(([tileId])=>{const info=territoryInfo(world,tileId);return info?{tileId:info.tileId,countryId:info.countryId,owner:info.owner,population:info.population}:null;}).filter(Boolean),
         storyRecords:state.storyRecords.slice(-40).map(item=>clone(item)),
         activeObjectives,activeInterests:interests
       },
@@ -429,7 +438,297 @@
     if(!["character","party"].includes(type)||!safeId(id))return CONFIG.neutralFavor;
     return currentFavor(state,type,String(id));
   }
-  function applyAction(state,engineState,pending,action,index,day,requestId,world){
+
+  function factionForOwner(owner){
+    const value=String(owner||"neutral");
+    return value==="order"?"order":(["you","chaos"].includes(value)?"demonLord":"neutral");
+  }
+  function currentFactionPopulation(world,faction){
+    const population=object(world?.population),ledger=object(population.populationByTile);
+    if(Object.keys(ledger).length){
+      let total=0;
+      for(const [tileId,value] of Object.entries(ledger)){
+        const owner=world?.owners?.[tileId]||(tileId===world?.startTerritoryId?"you":"neutral");
+        if(factionForOwner(owner)===faction)total+=Math.max(0,Math.floor(Number(value)||0));
+      }
+      return total;
+    }
+    const value=Number(population.byFaction?.[faction==="demonLord"?"demonLord":faction]);
+    return Number.isFinite(value)?Math.max(0,Math.floor(value)):null;
+  }
+  function outerCountry(world,countryId){
+    return array(world?.countries?.countries).find(country=>String(country?.id||"")===String(countryId||""))||null;
+  }
+  function innerCountry(engineState,countryId){
+    return engineState?.world?.order?.namedAdventurers?.countries?.[String(countryId||"")]||null;
+  }
+  function territoryInfo(world,tileId){
+    const id=safeId(tileId);
+    if(!id||!Object.prototype.hasOwnProperty.call(object(world?.tileSets),id))return null;
+    const owner=String(world.owners?.[id]||(id===world.startTerritoryId?"you":"neutral"));
+    return {tileId:id,type:String(world.tileSets[id]||""),owner,faction:factionForOwner(owner),
+      countryId:safeId(world.countries?.territoryCountry?.[id]),
+      population:Math.max(0,Math.floor(Number(world.population?.populationByTile?.[id])||0))};
+  }
+  function reconcileOuterPopulation(world){
+    const population=object(world?.population),ledger=object(population.populationByTile);
+    if(!world||!population.populationByTile||!world.countries?.territoryCountry||!Array.isArray(world.countries.countries))
+      return {ok:false,reason:"outer_population_ledger_unavailable"};
+    const factionTotals={order:0,neutral:0,demonLord:0},byType={};
+    for(const key of Object.keys(object(population.byType)))byType[key]=0;
+    const byCountry=new Map();
+    for(const country of world.countries.countries){
+      country.population={order:0,neutral:0,chaos:0,total:0,adventurers:0};
+      byCountry.set(String(country.id),country);
+    }
+    let total=0;
+    for(const [tileId,raw] of Object.entries(ledger)){
+      const count=Math.max(0,Math.floor(Number(raw)||0)),info=territoryInfo(world,tileId);
+      const faction=info?.faction||"neutral";
+      total+=count;
+      if(faction==="demonLord")factionTotals.demonLord+=count;else factionTotals[faction]+=count;
+      const type=String(world.tileSets?.[tileId]||"other");
+      byType[type]=(Number(byType[type])||0)+count;
+      const country=byCountry.get(String(world.countries.territoryCountry[tileId]||""));
+      if(country)country.population[faction==="demonLord"?"chaos":faction]+=count;
+    }
+    for(const country of world.countries.countries){
+      const p=country.population;p.total=p.order+p.neutral+p.chaos;p.adventurers=p.order+p.neutral;
+    }
+    population.total=total;
+    population.byFaction={...object(population.byFaction),...factionTotals};
+    population.byType=byType;
+    return {ok:true,total,byFaction:factionTotals};
+  }
+  function stableUnit(value){
+    const textValue=String(value||"");let hash=2166136261;
+    for(let i=0;i<textValue.length;i++){hash^=textValue.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    return (hash>>>0)/4294967296;
+  }
+  function validateEventEffect(world,engineState,category,effect,day,options={}){
+    const source=object(effect),type=cleanText(source.type,48);
+    const requiredType={natural_disaster:"population_disaster",economic_disruption:"income_modifier",
+      prosperity:"income_modifier",population_migration:"population_migration",
+      treasure_discovery:"treasure_discovery",territorial_condition:"territory_state"}[String(category||"")];
+    if(!requiredType||type!==requiredType)return {ok:false,reason:"event_category_effect_mismatch"};
+    if(type==="population_disaster"){
+      const tile=territoryInfo(world,source.tileId),severity=cleanText(source.severity,24).toLowerCase();
+      if(!tile||tile.type!=="city"||tile.owner!=="order"||!tile.countryId||tile.population<1||
+        !outerCountry(world,tile.countryId)||!innerCountry(engineState,tile.countryId)||
+        !Object.prototype.hasOwnProperty.call(CONFIG.disasterSeverityRates,severity))
+        return {ok:false,reason:"disaster_requires_a_live_order_city"};
+      return {ok:true,effect:{type,tileId:tile.tileId,countryId:tile.countryId,severity}};
+    }
+    if(type==="income_modifier"){
+      const modifiers=array(source.modifiers),seen=new Set(),clean=[];
+      if(!modifiers.length||modifiers.length>12)return {ok:false,reason:"income_modifier_requires_bounded_country_targets"};
+      for(const item of modifiers){
+        const countryId=safeId(item?.countryId),modifierPercent=Number(item?.modifierPercent);
+        if(!countryId||seen.has(countryId)||!outerCountry(world,countryId)||!innerCountry(engineState,countryId)||
+          !Number.isInteger(modifierPercent)||modifierPercent< -75||modifierPercent>100)
+          return {ok:false,reason:"invalid_income_modifier_target_or_value"};
+        seen.add(countryId);clean.push({countryId,modifierPercent});
+      }
+      return {ok:true,effect:{type,modifiers:clean}};
+    }
+    if(type==="population_migration"){
+      const sourceCountryId=safeId(source.sourceCountryId),destinationCountryId=safeId(source.destinationCountryId);
+      const sourceTile=territoryInfo(world,source.sourceTileId),destinationTile=territoryInfo(world,source.destinationTileId);
+      const amount=integer(source.amount,0),sourceRecord=innerCountry(engineState,sourceCountryId);
+      const destinationRecord=innerCountry(engineState,destinationCountryId),destinationOuter=outerCountry(world,destinationCountryId);
+      const orderCap=world.dungeonMaster?.population?.orderStartingCap;
+      const orderPopulation=currentFactionPopulation(world,"order");
+      if(!sourceCountryId||!destinationCountryId||sourceCountryId===destinationCountryId||!sourceRecord||
+        !destinationRecord||!outerCountry(world,sourceCountryId)||!destinationOuter||
+        !sourceTile||!destinationTile||sourceTile.countryId!==sourceCountryId||
+        destinationTile.countryId!==destinationCountryId||!["order","neutral"].includes(sourceTile.owner)||
+        destinationTile.owner!=="neutral"||String(destinationOuter.factionAlignment||"").toLowerCase()==="order"||
+        Math.max(0,integer(destinationOuter.population?.order))>0||
+        amount<1||amount>1000000||amount>sourceTile.population||
+        Math.floor(Number(sourceRecord.currentPopulation)||0)<amount||
+        (orderCap!==null&&orderCap!==undefined&&orderPopulation!==null&&orderPopulation>orderCap))
+        return {ok:false,reason:"migration_requires_valid_non_order_destination_and_available_source_population"};
+      return {ok:true,effect:{type,sourceCountryId,destinationCountryId,sourceTileId:sourceTile.tileId,
+        destinationTileId:destinationTile.tileId,amount}};
+    }
+    if(type==="treasure_discovery"){
+      const tile=territoryInfo(world,source.tileId),partyId=safeId(source.partyId);
+      const reward=object(source.reward),recipientType=cleanText(reward.recipientType,20);
+      const recipientId=safeId(reward.recipientId||(recipientType==="player"?"player":""));
+      const gold=integer(reward.gold,0),silver=integer(reward.silver,0),copper=integer(reward.copper,0);
+      const itemId=safeId(reward.itemId,96),itemCount=integer(reward.itemCount,1);
+      if(!tile||!partyId||!["player","country"].includes(recipientType)||
+        (recipientType==="player"&&recipientId!=="player")||
+        (recipientType==="country"&&(!recipientId||!outerCountry(world,recipientId)||!innerCountry(engineState,recipientId)))||
+        [gold,silver,copper].some(value=>value<0||value>CONFIG.maxTreasureCurrency)||
+        itemCount<1||itemCount>CONFIG.maxTreasureItemCount||
+        (gold+silver+copper===0&&!itemId)||(recipientType==="country"&&itemId)||
+        (itemId&&(!options.itemCatalog||typeof options.itemCatalog.get!=="function"||!options.itemCatalog.get(itemId))))
+        return {ok:false,reason:"invalid_treasure_reward_or_recipient"};
+      if(partyId!=="player"&&!engineState?.world?.order?.namedAdventurers?.parties?.[partyId])
+        return {ok:false,reason:"treasure_party_not_found"};
+      return {ok:true,effect:{type,tileId:tile.tileId,partyId,reward:{
+        recipientType,recipientId,gold,silver,copper,itemId:itemId||null,itemCount}}};
+    }
+    if(type==="territory_state"){
+      const states=array(source.states),seen=new Set(),clean=[];
+      const defaults={dangerous:1.75,blessed:0.8,corrupted:1.5,cursed:2.0,inaccessible:1};
+      if(!states.length||states.length>CONFIG.maxEventStateCount)return {ok:false,reason:"territory_state_requires_bounded_tiles"};
+      for(const entry of states){
+        const tile=territoryInfo(world,entry?.tileId),name=cleanText(entry?.state,24).toLowerCase();
+        const impassable=entry?.impassable===true,multiplier=Number(entry?.costMultiplier??defaults[name]);
+        if(!tile||tile.type==="road"||tile.type==="ocean"||seen.has(tile.tileId)||
+          !Object.prototype.hasOwnProperty.call(defaults,name)||!Number.isFinite(multiplier)||
+          multiplier<0.5||multiplier>5||(impassable&&name!=="inaccessible"))
+          return {ok:false,reason:"invalid_temporary_territory_state"};
+        seen.add(tile.tileId);clean.push({tileId:tile.tileId,state:name,costMultiplier:multiplier,impassable});
+      }
+      return {ok:true,effect:{type,states:clean}};
+    }
+    return {ok:false,reason:"unsupported_event_effect"};
+  }
+  function validateEventAction(action,world,engineState,day,options={}){
+    const eventId=safeId(action.eventId,140),idempotencyKey=safeId(action.idempotencyKey,180);
+    const category=cleanText(action.category,40).toLowerCase(),title=cleanText(action.title,100);
+    const summary=cleanText(action.summary,360),hiddenTruth=cleanText(action.hiddenTruth,500);
+    const startDay=integer(action.startDay,day),endDay=integer(action.endDay,day+30);
+    const categories=new Set(["natural_disaster","economic_disruption","prosperity","population_migration","treasure_discovery","territorial_condition"]);
+    if(!eventId||!idempotencyKey||!categories.has(category)||!title||!summary||!hiddenTruth||
+      startDay<day||endDay<startDay||endDay>day+CONFIG.maxEventDurationDays)
+      return {ok:false,reason:"invalid_event_identity_or_lifecycle"};
+    const effectResult=validateEventEffect(world,engineState,category,action.effects,day,options);
+    if(!effectResult.ok)return effectResult;
+    const targetCountryIds=array(action.targetCountryIds).map(value=>safeId(value)).filter(Boolean);
+    const targetTileIds=array(action.targetTileIds).map(value=>safeId(value)).filter(Boolean);
+    if(targetCountryIds.length!==array(action.targetCountryIds).length||targetTileIds.length!==array(action.targetTileIds).length||
+      targetCountryIds.length>CONFIG.maxEventTargetCount||targetTileIds.length>CONFIG.maxEventTargetCount||
+      targetCountryIds.some(id=>!outerCountry(world,id))||targetTileIds.some(id=>!territoryInfo(world,id)))
+      return {ok:false,reason:"invalid_event_targets"};
+    if(effectResult.effect.countryId&&!targetCountryIds.includes(effectResult.effect.countryId))targetCountryIds.push(effectResult.effect.countryId);
+    for(const item of effectResult.effect.modifiers||[])if(!targetCountryIds.includes(item.countryId))targetCountryIds.push(item.countryId);
+    for(const key of ["sourceCountryId","destinationCountryId"])if(effectResult.effect[key]&&!targetCountryIds.includes(effectResult.effect[key]))targetCountryIds.push(effectResult.effect[key]);
+    if(effectResult.effect.tileId&&!targetTileIds.includes(effectResult.effect.tileId))targetTileIds.push(effectResult.effect.tileId);
+    for(const key of ["sourceTileId","destinationTileId"])if(effectResult.effect[key]&&!targetTileIds.includes(effectResult.effect[key]))targetTileIds.push(effectResult.effect[key]);
+    for(const item of effectResult.effect.states||[])if(!targetTileIds.includes(item.tileId))targetTileIds.push(item.tileId);
+    if(targetCountryIds.length>CONFIG.maxEventTargetCount||targetTileIds.length>CONFIG.maxEventTargetCount)
+      return {ok:false,reason:"event_target_limit_exceeded"};
+    const discovery=object(action.discoveryRules),visibility=cleanText(discovery.visibility||"hidden",16).toLowerCase();
+    const visibleToCountryIds=array(discovery.visibleToCountryIds).map(value=>safeId(value)).filter(Boolean);
+    if(!["hidden","rumor","public"].includes(visibility)||visibleToCountryIds.length!==array(discovery.visibleToCountryIds).length||
+      visibleToCountryIds.some(id=>!outerCountry(world,id)))
+      return {ok:false,reason:"invalid_event_discovery_rules"};
+    const oneTime=["population_disaster","population_migration","treasure_discovery"].includes(effectResult.effect.type);
+    return {ok:true,event:{id:eventId,idempotencyKey,category,title,summary,hiddenTruth,
+      publicDescription:cleanText(action.publicDescription,360)||null,rumorDescription:cleanText(action.rumorDescription,360)||null,
+      targetCountryIds:[...new Set(targetCountryIds)],targetTileIds:[...new Set(targetTileIds)],
+      startDay,endDay,severity:cleanText(action.severity||effectResult.effect.severity||"ordinary",24).toLowerCase(),
+      effects:effectResult.effect,discoveryRules:{visibility,visibleToCountryIds:[...new Set(visibleToCountryIds)],
+        revealOnArrival:discovery.revealOnArrival!==false,requiredPartyId:safeId(discovery.requiredPartyId||effectResult.effect.partyId)||null},
+      discoveredToCountryIds:visibility==="public"?[...new Set(targetCountryIds)]:[],
+      provenance:{source:cleanText(action.provenance?.source||"world_director",32),requestId:null,actionIndex:null},
+      status:oneTime?"pending_resolution":(startDay>day?"scheduled":"active"),
+      createdDay:day,updatedDay:day,effectResolved:false,resolution:null,changeHistory:[]}};
+  }
+  function expeditionAtTreasure(world,partyId,tileId){
+    return Object.values(object(world?.expeditions?.parties)).find(expedition=>{
+      const partyMatches=partyId==="player"?expedition?.kind==="player":String(expedition?.partyId||"")===partyId;
+      return partyMatches&&expedition.status==="arrived"&&String(expedition.currentTileId||"")===tileId&&
+        String(expedition.missionStatus||"")!=="returned";
+    })||null;
+  }
+  function applyResolvedEvent(state,world,engineState,event,day,options={}){
+    const effect=event.effects;
+    if(effect.type==="population_disaster"){
+      const tile=territoryInfo(world,effect.tileId),country=innerCountry(engineState,effect.countryId);
+      const registry=engineState?.world?.order?.namedAdventurers,countryPopulation=Math.max(0,integer(country?.currentPopulation));
+      if(!tile||tile.type!=="city"||tile.owner!=="order"||tile.countryId!==effect.countryId||tile.population<1||!country||!registry)
+        return {accepted:false,reason:"disaster_target_is_no_longer_an_order_city"};
+      const range=CONFIG.disasterSeverityRates[effect.severity];
+      if(!range)return {accepted:false,reason:"invalid_disaster_severity"};
+      const ratio=range[0]+stableUnit(event.id+"|"+day+"|disaster")*(range[1]-range[0]);
+      const deaths=Math.min(tile.population,Math.max(1,Math.floor(tile.population*ratio)));
+      if(countryPopulation<deaths)return {accepted:false,reason:"country_population_no_longer_covers_city_loss"};
+      const beforeTotal=Math.max(0,integer(world.population.total)),beforeRegistry=Math.max(0,integer(registry.totalPopulation));
+      world.population.populationByTile[tile.tileId]=tile.population-deaths;
+      country.currentPopulation=countryPopulation-deaths;registry.totalPopulation=Math.max(0,beforeRegistry-deaths);
+      const reconciled=reconcileOuterPopulation(world);
+      if(!reconciled.ok||reconciled.total!==beforeTotal-deaths){
+        world.population.populationByTile[tile.tileId]=tile.population;
+        country.currentPopulation=countryPopulation;registry.totalPopulation=beforeRegistry;
+        reconcileOuterPopulation(world);
+        return {accepted:false,reason:"population_death_reconciliation_failed"};
+      }
+      state.population.lastOrderPopulation=reconciled.byFaction.order;
+      return {accepted:true,resolution:{effectType:effect.type,tileId:tile.tileId,countryId:effect.countryId,
+        populationLost:deaths,remainingTilePopulation:world.population.populationByTile[tile.tileId],severity:effect.severity}};
+    }
+    if(effect.type==="population_migration"){
+      const source=territoryInfo(world,effect.sourceTileId),destination=territoryInfo(world,effect.destinationTileId);
+      const sourceCountry=innerCountry(engineState,effect.sourceCountryId),destinationCountry=innerCountry(engineState,effect.destinationCountryId);
+      const registry=engineState?.world?.order?.namedAdventurers,amount=integer(effect.amount,0);
+      const sourceBefore=Math.max(0,integer(sourceCountry?.currentPopulation)),destinationBefore=Math.max(0,integer(destinationCountry?.currentPopulation));
+      const totalBefore=Math.max(0,integer(world.population.total)),registryBefore=Math.max(0,integer(registry?.totalPopulation));
+      const destinationOuter=outerCountry(world,effect.destinationCountryId);
+      const orderCap=state.population.orderStartingCap,orderBefore=currentFactionPopulation(world,"order");
+      if(!source||!destination||source.countryId!==effect.sourceCountryId||destination.countryId!==effect.destinationCountryId||
+        !["order","neutral"].includes(source.owner)||destination.owner!=="neutral"||
+        String(destinationOuter?.factionAlignment||"").toLowerCase()==="order"||
+        Math.max(0,integer(destinationOuter?.population?.order))>0||
+        source.population<amount||!sourceCountry||!destinationCountry||!registry||sourceBefore<amount)
+        return {accepted:false,reason:"migration_conditions_changed_before_resolution"};
+      world.population.populationByTile[source.tileId]=source.population-amount;
+      world.population.populationByTile[destination.tileId]=destination.population+amount;
+      sourceCountry.currentPopulation=sourceBefore-amount;destinationCountry.currentPopulation=destinationBefore+amount;
+      const reconciled=reconcileOuterPopulation(world),orderAfter=currentFactionPopulation(world,"order");
+      if(!reconciled.ok||reconciled.total!==totalBefore||orderAfter!==orderBefore||
+        (orderCap!==null&&orderCap!==undefined&&orderAfter>orderCap)){
+        world.population.populationByTile[source.tileId]=source.population;
+        world.population.populationByTile[destination.tileId]=destination.population;
+        sourceCountry.currentPopulation=sourceBefore;destinationCountry.currentPopulation=destinationBefore;
+        registry.totalPopulation=registryBefore;reconcileOuterPopulation(world);
+        return {accepted:false,reason:"migration_population_conservation_failed"};
+      }
+      state.population.lastOrderPopulation=orderAfter;
+      return {accepted:true,resolution:{effectType:effect.type,sourceCountryId:effect.sourceCountryId,
+        destinationCountryId:effect.destinationCountryId,sourceTileId:source.tileId,
+        destinationTileId:destination.tileId,amount,worldPopulationPreserved:true,orderPopulationUnchanged:true}};
+    }
+    if(effect.type==="treasure_discovery"){
+      if(state.treasureClaims.includes(event.id))return {accepted:false,reason:"treasure_already_claimed"};
+      const expedition=expeditionAtTreasure(world,effect.partyId,effect.tileId);
+      if(!expedition)return {accepted:false,reason:"treasure_requires_party_arrival_at_exact_tile"};
+      const reward=effect.reward||{},catalog=options.itemCatalog;
+      const instance=reward.itemId?catalog?.create?.(reward.itemId):null;
+      if(reward.itemId&&(!instance||String(instance.id||instance.catalogId||"")!==reward.itemId))
+        return {accepted:false,reason:"catalogue_item_instance_unavailable"};
+      if(reward.recipientType==="country"){
+        const country=innerCountry(engineState,reward.recipientId);
+        if(!country)return {accepted:false,reason:"treasure_country_recipient_missing"};
+        country.intelTreasury=Math.max(0,integer(country.intelTreasury))+reward.gold;
+        country.intelSilver=Math.max(0,integer(country.intelSilver))+reward.silver;
+        country.intelCopper=Math.max(0,integer(country.intelCopper))+reward.copper;
+      }else{
+        const inventory=engineState.inventory=object(engineState.inventory);
+        inventory.items=array(inventory.items);inventory.gold=Math.max(0,integer(inventory.gold))+reward.gold;
+        inventory.silver=Math.max(0,integer(inventory.silver))+reward.silver;
+        inventory.copper=Math.max(0,integer(inventory.copper))+reward.copper;
+        if(reward.itemId){
+          const existing=inventory.items.find(item=>String(item.catalogId||item.key||item.id)===reward.itemId);
+          if(existing)existing.count=Math.max(0,integer(existing.count))+reward.itemCount;
+          else inventory.items.push({...clone(instance),key:reward.itemId,catalogId:reward.itemId,count:reward.itemCount});
+        }
+      }
+      listPushBounded(state.treasureClaims,event.id,CONFIG.maxEventRecords);
+      const discoveredCountryId=safeId(expedition.countryId||engineState?.world?.order?.namedAdventurers?.parties?.[effect.partyId]?.countryId);
+      if(discoveredCountryId&&!event.discoveredToCountryIds.includes(discoveredCountryId))event.discoveredToCountryIds.push(discoveredCountryId);
+      return {accepted:true,resolution:{effectType:effect.type,tileId:effect.tileId,partyId:effect.partyId,
+        recipientType:reward.recipientType,recipientId:reward.recipientId,gold:reward.gold,silver:reward.silver,
+        copper:reward.copper,itemId:reward.itemId,itemCount:reward.itemId?reward.itemCount:0}};
+    }
+    return {accepted:false,reason:"event_effect_does_not_have_a_one_time_resolution"};
+  }
+
+  function applyAction(state,engineState,pending,action,index,day,requestId,world,effectOptions={}){
     if(!action||typeof action!=="object"||Array.isArray(action))return {accepted:false,reason:"action_not_object"};
     const actionId=requestId+":"+index;
     if(state.appliedActionIds.includes(actionId))return {accepted:false,reason:"duplicate_action"};
@@ -544,6 +843,92 @@
       markApplied();audit(state,{day,requestId,type,status:"applied",reason:title});
       return {accepted:true,type,storyRecordId:entry.id};
     }
+
+    if(type==="event_create"){
+      const validated=validateEventAction(action,world,engineState,day,effectOptions);
+      if(!validated.ok)return {accepted:false,reason:validated.reason};
+      const event=validated.event;
+      if(state.events.some(item=>item.id===event.id||item.idempotencyKey===event.idempotencyKey))
+        return {accepted:false,reason:"event_id_or_idempotency_key_already_exists"};
+      if(state.events.filter(item=>["active","scheduled","pending_resolution"].includes(item.status)).length>=CONFIG.maxEventRecords)
+        return {accepted:false,reason:"event_capacity_reached"};
+      event.provenance.requestId=requestId;event.provenance.actionIndex=index;
+      listPushBounded(state.events,event,CONFIG.maxEventRecords);
+      listPushBounded(state.eventRecords,{id:event.id,category:event.category,title:event.title,summary:event.summary,
+        day,status:"created",requestId},CONFIG.maxEventRecords);
+      markApplied();audit(state,{day,requestId,type,status:"applied",reason:event.title});
+      return {accepted:true,type,eventId:event.id,status:event.status};
+    }
+    if(type==="event_update"){
+      const eventId=safeId(action.eventId,140),event=state.events.find(item=>item.id===eventId),updates=object(action.updates);
+      if(!event||!["active","scheduled","pending_resolution"].includes(event.status)||event.effectResolved)
+        return {accepted:false,reason:"event_not_modifiable"};
+      const next={...event};
+      for(const field of ["title","summary","hiddenTruth","publicDescription","rumorDescription"]){
+        if(updates[field]!==undefined){
+          const value=cleanText(updates[field],field==="hiddenTruth"?500:(field==="title"?100:360));
+          if(!value&&["title","summary","hiddenTruth"].includes(field))return {accepted:false,reason:"event_core_text_cannot_be_empty"};
+          next[field]=value||null;
+        }
+      }
+      if(updates.startDay!==undefined)next.startDay=integer(updates.startDay,-1);
+      if(updates.endDay!==undefined)next.endDay=integer(updates.endDay,-1);
+      if((updates.startDay!==undefined&&next.startDay<day)||next.endDay<Math.max(day,next.startDay)||next.endDay>day+CONFIG.maxEventDurationDays)
+        return {accepted:false,reason:"invalid_updated_event_lifecycle"};
+      if(updates.targetCountryIds!==undefined){
+        const ids=array(updates.targetCountryIds).map(value=>safeId(value)).filter(Boolean);
+        if(ids.length!==array(updates.targetCountryIds).length||ids.length>CONFIG.maxEventTargetCount||ids.some(id=>!outerCountry(world,id)))
+          return {accepted:false,reason:"invalid_updated_country_targets"};
+        next.targetCountryIds=ids;
+      }
+      if(updates.targetTileIds!==undefined){
+        const ids=array(updates.targetTileIds).map(value=>safeId(value)).filter(Boolean);
+        if(ids.length!==array(updates.targetTileIds).length||ids.length>CONFIG.maxEventTargetCount||ids.some(id=>!territoryInfo(world,id)))
+          return {accepted:false,reason:"invalid_updated_tile_targets"};
+        next.targetTileIds=ids;
+      }
+      if(updates.effects!==undefined){
+        const validated=validateEventEffect(world,engineState,event.category,updates.effects,day,effectOptions);
+        if(!validated.ok)return {accepted:false,reason:validated.reason};
+        next.effects=validated.effect;
+      }
+      if(updates.discoveryRules!==undefined){
+        const rules=object(updates.discoveryRules),visibility=cleanText(rules.visibility||event.discoveryRules.visibility,16).toLowerCase();
+        const rawIds=rules.visibleToCountryIds??event.discoveryRules.visibleToCountryIds;
+        const ids=array(rawIds).map(value=>safeId(value)).filter(Boolean);
+        if(!["hidden","rumor","public"].includes(visibility)||ids.length!==array(rawIds).length||ids.some(id=>!outerCountry(world,id)))
+          return {accepted:false,reason:"invalid_updated_discovery_rules"};
+        next.discoveryRules={...event.discoveryRules,...rules,visibility,visibleToCountryIds:[...new Set(ids)]};
+      }
+      event.changeHistory=array(event.changeHistory);
+      listPushBounded(event.changeHistory,{day,requestId,summary:reason||"Event details updated."},20);
+      Object.assign(event,next,{updatedDay:day});
+      markApplied();audit(state,{day,requestId,type,status:"applied",reason:reason||"Event details updated."});
+      return {accepted:true,type,eventId,status:event.status};
+    }
+    if(type==="event_end"||type==="event_cancel"){
+      const eventId=safeId(action.eventId,140),event=state.events.find(item=>item.id===eventId);
+      if(!event||!["active","scheduled","pending_resolution"].includes(event.status))
+        return {accepted:false,reason:"event_not_open"};
+      event.status=type==="event_cancel"?"cancelled":"ended";
+      event.endDay=Math.min(integer(event.endDay,day),day);event.endedDay=day;
+      event.endReason=reason||(type==="event_cancel"?"Cancelled by world director.":"Ended by world director.");
+      event.updatedDay=day;markApplied();audit(state,{day,requestId,type,status:"applied",reason:event.endReason});
+      return {accepted:true,type,eventId,status:event.status};
+    }
+    if(type==="event_resolve"){
+      const eventId=safeId(action.eventId,140),event=state.events.find(item=>item.id===eventId);
+      if(!event||event.status!=="pending_resolution"||event.effectResolved)
+        return {accepted:false,reason:"event_not_pending_resolution"};
+      if(day<event.startDay||day>event.endDay)return {accepted:false,reason:"event_outside_resolution_window"};
+      const applied=applyResolvedEvent(state,world,engineState,event,day,effectOptions);
+      if(!applied.accepted)return applied;
+      event.status="resolved";event.effectResolved=true;event.resolvedDay=day;
+      event.resolutionIdempotencyKey=event.idempotencyKey+":resolve";event.resolution=applied.resolution;
+      event.updatedDay=day;markApplied();audit(state,{day,requestId,type,status:"applied",reason:reason||event.title});
+      return {accepted:true,type,eventId,status:event.status,resolution:applied.resolution};
+    }
+
     return {accepted:false,reason:"unsupported_action"};
   }
   function applyReview(world,engineState,requestId,response,options={}){
@@ -555,7 +940,7 @@
     const actions=Array.isArray(response?.actions)?response.actions:[];
     let accepted=0,rejected=0;const results=[];
     for(let index=0;index<Math.min(actions.length,CONFIG.maxActionsPerReview);index++){
-      const result=applyAction(state,engineState,request,actions[index],index,day,requestId,world);
+      const result=applyAction(state,engineState,request,actions[index],index,day,requestId,world,options);
       if(result.accepted)accepted++;else rejected++;
       results.push(result);
       if(!result.accepted)audit(state,{day,requestId,type:cleanText(actions[index]?.type,48)||"invalid_action",status:"rejected",
@@ -617,12 +1002,50 @@
     const actions=scriptedFallbackActions(world,day);
     return applyReview(world,engineState,requestId,{actions},{fallback:true,day,fallbackReason:reason});
   }
+
+  function recordEventDiscoveries(world,day){
+    const state=world?.dungeonMaster;if(!state||typeof state!=="object")return {discovered:0};
+    const expeditions=Object.values(object(world?.expeditions?.parties));
+    let discovered=0;
+    for(const event of array(state.events)){
+      if(!["active","scheduled","pending_resolution"].includes(event.status)||day<integer(event.startDay)||day>integer(event.endDay))continue;
+      event.discoveredToCountryIds=array(event.discoveredToCountryIds);
+      const rules=object(event.discoveryRules);
+      if(rules.visibility==="public"){
+        for(const countryId of [...array(event.targetCountryIds),...array(rules.visibleToCountryIds)]){
+          if(countryId&&!event.discoveredToCountryIds.includes(countryId)){event.discoveredToCountryIds.push(countryId);discovered++;}
+        }
+      }
+      if(rules.visibility==="rumor"){
+        for(const countryId of array(rules.visibleToCountryIds)){
+          if(countryId&&!event.discoveredToCountryIds.includes(countryId)){event.discoveredToCountryIds.push(countryId);discovered++;}
+        }
+      }
+      if(rules.revealOnArrival===false)continue;
+      for(const expedition of expeditions){
+        if(expedition?.status!=="arrived"||String(expedition.missionStatus||"")==="returned")continue;
+        const tileId=String(expedition.currentTileId||"");
+        if(!array(event.targetTileIds).includes(tileId))continue;
+        const partyId=String(expedition.partyId||"");
+        if(rules.requiredPartyId&&rules.requiredPartyId!==partyId)continue;
+        const countryId=safeId(expedition.countryId||world?.dungeonMaster?.interestCountryByParty?.[partyId]||
+          world?.order?.namedAdventurers?.parties?.[partyId]?.countryId);
+        if(countryId&&!event.discoveredToCountryIds.includes(countryId)){
+          event.discoveredToCountryIds.push(countryId);discovered++;
+          listPushBounded(state.eventRecords,{id:event.id,category:event.category,title:event.title,
+            day,status:"discovered",countryId,partyId,tileId},CONFIG.maxEventRecords);
+        }
+      }
+    }
+    return {discovered};
+  }
+
   function tick(world,day){
     const state=world?.dungeonMaster;
     if(!state||typeof state!=="object")return {processed:false,day:Math.max(1,integer(day,1))};
     const current=Math.max(1,integer(day,1));
     if(current<=integer(state.review?.lastTickDay,0))return {processed:false,day:current};
-    let expiredInterests=0,expiredObjectives=0;
+    let expiredInterests=0,expiredObjectives=0,expiredEvents=0;
     for(const interest of array(state.interests)){
       if(interest.status==="active"&&interest.expiresDay!=null&&current>integer(interest.expiresDay)){
         interest.status="expired";interest.endedDay=current;interest.endReason="Scheduled expiry";expiredInterests++;
@@ -633,10 +1056,16 @@
         objective.status="expired";objective.endedDay=current;objective.endReason="Scheduled expiry";expiredObjectives++;
       }
     }
-    state.review=object(state.review);state.review.lastTickDay=current;
-    if(expiredInterests||expiredObjectives)audit(state,{day:current,type:"expiry_tick",status:"completed",
-      reason:expiredInterests+" interest(s) and "+expiredObjectives+" objective(s) expired."});
-    return {processed:true,day:current,expiredInterests,expiredObjectives};
+    for(const event of array(state.events)){
+      if(["active","scheduled","pending_resolution"].includes(event.status)&&current>integer(event.endDay)){
+        event.status="expired";event.endedDay=current;event.endReason="Scheduled expiry";event.updatedDay=current;expiredEvents++;
+      }else if(event.status==="scheduled"&&current>=integer(event.startDay))event.status="active";
+    }
+    recordEventDiscoveries(world,current);
+    state.review=object(state.review);state.review.lastTickDay=current;state.currentDay=current;
+    if(expiredInterests||expiredObjectives||expiredEvents)audit(state,{day:current,type:"expiry_tick",status:"completed",
+      reason:expiredInterests+" interest(s), "+expiredObjectives+" objective(s), and "+expiredEvents+" event(s) expired."});
+    return {processed:true,day:current,expiredInterests,expiredObjectives,expiredEvents};
   }
   function buildBattleEligibility(world,engineState,battle,day){
     const state=ensure(world,{day}),d=Math.max(1,integer(day,1)),registry=registryOf(engineState);
@@ -674,17 +1103,33 @@
     return {eligible:eligibleCharacterIds.length>0||eligiblePartyIds.length>0,
       reasons:[...new Set(reasons)],characterIds:eligibleCharacterIds,partyIds:eligiblePartyIds,day:d};
   }
+
+  function getIncomeModifiers(world,day){
+    const state=world?.dungeonMaster;if(!state||typeof state!=="object")return [];
+    const current=Math.max(1,integer(day,state.currentDay||1)),result=[];
+    for(const event of array(state.events)){
+      if(!["active","scheduled"].includes(event.status)||current<integer(event.startDay)||current>integer(event.endDay))continue;
+      if(event.effects?.type!=="income_modifier")continue;
+      for(const item of array(event.effects.modifiers)){
+        const countryId=safeId(item?.countryId),modifierPercent=Number(item?.modifierPercent);
+        if(countryId&&Number.isInteger(modifierPercent)&&modifierPercent>=-75&&modifierPercent<=100)
+          result.push({eventId:event.id,countryId,modifierPercent});
+      }
+    }
+    return result.slice(0,CONFIG.maxEventRecords*12);
+  }
+
   function describe(world){
     const state=ensure(world);
     return {
       version:state.version,lore:clone(state.lore),personality:clone(state.personality),
       interests:state.interests.map(item=>clone(item)),objectives:state.objectives.map(item=>clone(item)),
-      review:clone(state.review),memoryCount:state.memory.length,auditCount:state.audit.length
+      review:clone(state.review),events:state.events.map(item=>clone(item)),population:clone(state.population),memoryCount:state.memory.length,auditCount:state.audit.length
     };
   }
   return Object.freeze({
     VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
-    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,describe,scriptedFallbackActions,
+    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,recordEventDiscoveries,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });
 });

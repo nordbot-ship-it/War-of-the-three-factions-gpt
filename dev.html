@@ -283,7 +283,7 @@ window.addEventListener('message',async event=>{
    message='Urban assault settlement completed.';
    render();
   }else if(data.type==='dungeon-world-turn'&&embeddedInitialized&&state){
-  act(()=>E.endTurn(state,{deployedMemberIds:data.deployedMemberIds||state.world?.playerDeployedMemberIds||[]}));
+  act(()=>E.endTurn(state,{deployedMemberIds:data.deployedMemberIds||state.world?.playerDeployedMemberIds||[],dungeonMasterIncomeModifiers:Array.isArray(data.dungeonMasterIncomeModifiers)?data.dungeonMasterIncomeModifiers:[]}));
  }
 });
 

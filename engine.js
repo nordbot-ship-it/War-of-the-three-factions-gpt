@@ -6477,10 +6477,10 @@ function blockRatingFor(unit,category="melee") {
     recordDiplomacyHistory(s,{countryId,action:"vassalage_rejected",text:country.name+" rejected the offer of political vassalage."});
     return {accepted:false,chance,roll,proposalId:proposal.id,message:country.name+" rejected the offer of vassalage."};
   }
-  function processDiplomacyTurn(s){
+  function processDiplomacyTurn(s,options={}){
     const initialized=ensureDiplomacy(s);if(!initialized.initialized)return {processed:false};
     const d=diplomacyState(s),day=Math.max(1,Math.floor(Number(s.meta?.day)||1));if(d.lastProcessedDay===day)return {processed:false,day};
-    d.lastProcessedDay=day;processCountryEconomy(s,day);const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
+    d.lastProcessedDay=day;processCountryEconomy(s,day,options.dungeonMasterIncomeModifiers);const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
     if(!s.player?.isRivalDemonLord)processDiplomaticDeceptions(s,registry,d,day);
     for(const treaty of d.treaties){
       const treatyActorId=String(treaty.actorId||treaty.fromCountryId||"player");
@@ -8076,16 +8076,23 @@ function blockRatingFor(unit,category="melee") {
     if(!guild)throw new Error("The guild currency account no longer exists.");
     return convertWalletCurrency(guild,fromCurrency,toCurrency,amount,"guild");
   }
-  function processCountryEconomy(s,day=Number(s.meta?.day)||1){
+  function processCountryEconomy(s,day=Number(s.meta?.day)||1,dungeonMasterIncomeModifiers=[]){
     const currentDay=Math.max(1,Math.floor(Number(day)||1));
     if(currentDay%COUNTRY_GUILD_INCOME_INTERVAL_DAYS!==0)return {processed:false,day:currentDay};
-    const registry=ensureOrderSystems(s).namedAdventurers,results=[];
+    const registry=ensureOrderSystems(s).namedAdventurers,results=[],modifierByCountry=new Map();
+    for(const modifier of (Array.isArray(dungeonMasterIncomeModifiers)?dungeonMasterIncomeModifiers:[]).slice(0,1200)){
+      const countryId=String(modifier?.countryId||"").trim(),percent=Number(modifier?.modifierPercent);
+      if(!countryId||!Number.isFinite(percent))continue;
+      modifierByCountry.set(countryId,(modifierByCountry.get(countryId)||0)+Math.trunc(percent));
+    }
     for(const country of Object.values(registry.countries||{})){
       initializeCountryIntelTreasury(country);
       const guilds=ensureCountryGuilds(s,country);
       if(Number(country.lastGuildIncomeDay)>=currentDay)continue;
       const population=Math.max(0,Math.floor(Number(country.currentPopulation)||0));
-      const incomeCopperValue=Math.floor(population*COUNTRY_GUILD_INCOME_PER_POPULATION);
+      const modifierPercent=Math.max(-75,Math.min(100,Math.trunc(modifierByCountry.get(String(country.id))||0)));
+      const baseIncomeCopperValue=Math.floor(population*COUNTRY_GUILD_INCOME_PER_POPULATION);
+      const incomeCopperValue=Math.floor(baseIncomeCopperValue*(100+modifierPercent)/100);
       const incomeGold=Math.floor(incomeCopperValue*.20/100000);
       const incomeSilver=Math.floor(incomeCopperValue*.30/1000);
       const incomeCopper=incomeCopperValue-incomeGold*100000-incomeSilver*1000;
@@ -8095,7 +8102,7 @@ function blockRatingFor(unit,category="melee") {
       const each=Math.floor(guildShareCopper/Math.max(1,guilds.length)),remainder=guildShareCopper-each*guilds.length;
       guilds.forEach((guild,index)=>{guild.copper+=each+(index===0?remainder:0);});
       country.lastGuildIncomeDay=currentDay;
-      results.push({countryId:country.id,population,incomeCopperValue,guildShareCopper,guildCount:guilds.length});
+      results.push({countryId:country.id,population,baseIncomeCopperValue,modifierPercent,incomeCopperValue,guildShareCopper,guildCount:guilds.length});
     }
     return {processed:true,day:currentDay,countries:results};
   }
@@ -10713,7 +10720,7 @@ function blockRatingFor(unit,category="melee") {
       return countries.some(id=>witnesses.includes(id)&&!p.statusIntelByCountries?.[id]);
     }).map(p=>({id:p.id,capturedFromId:p.capturedFromId,name:p.name,countryId:p.countryId,countryName:p.countryName,status:p.actualStatus||p.status,day:p.capturedDay||p.capturedAtDay||null})).sort((a,b)=>(Number(a.day)||0)-(Number(b.day)||0));
   }
-  function advanceGlobalTurn(s) {s.meta.turn++;processPrisonCellRescue(s);if(s.meta.turn%3===1){s.meta.day++;processPrisonerDaily(s,s.meta.day);tickPrisonerFateUncertainty(s,s.meta.day);processPrisonerTruces(s,s.meta.day);}updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);tickIntelOperations(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s);}
+  function advanceGlobalTurn(s,options={}) {s.meta.turn++;processPrisonCellRescue(s);if(s.meta.turn%3===1){s.meta.day++;processPrisonerDaily(s,s.meta.day);tickPrisonerFateUncertainty(s,s.meta.day);processPrisonerTruces(s,s.meta.day);}updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);tickIntelOperations(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s,options);}
   function syncPersistentRaidOutcome(s,b){
     const registry=s.world?.order?.namedAdventurers;
     if(!registry?.initialized)return {tracked:0,deaths:0,wipedParties:[]};
@@ -14145,10 +14152,10 @@ function blockRatingFor(unit,category="melee") {
         // Never let an interrupted world-turn simulation disable normal combat turns.
         b.worldTurnSimulation=false;
       }
-      advanceGlobalTurn(s);
+      advanceGlobalTurn(s,options);
       if(s.player.hp<=0){s.player.status="dead";s.gameOver={reason:"The Demon Lord was killed during the invasion.",turn:s.meta.turn,day:s.meta.day};addEvent(s,"gameover","The Demon Lord was killed while the world turn was passing. The dungeon has fallen.");}
       addEvent(s,"turn",`World turn passed during an invasion. ${simulated} automatic combat turn${simulated===1?"":"s"} resolved; ${b.active?"the invading party remains inside":"the invasion has ended"}.`);
-    }else advanceGlobalTurn(s);
+    }else advanceGlobalTurn(s,options);
     if(!isDemonLordWarAPRegenerationDisabled(s.world,s.player.id,s.meta.turn))s.player.ap=s.player.apMax;
     if(window.GameBreedingSystem?.processTurn)window.GameBreedingSystem.processTurn(s,window.GameEngine);
     processPlayerTerritoryGroups(s);
