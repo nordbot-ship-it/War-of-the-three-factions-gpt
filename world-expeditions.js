@@ -606,6 +606,18 @@
     purgeExpeditionEvents(e,expedition.id);
     return expedition;
   }
+  function cancelExpedition(world,expeditionId,day=1,reason="cancelled"){
+    const state=ensure(world,day),expedition=state.parties[String(expeditionId||"")];
+    if(!expedition)return null;
+    if(["encounter","arrived"].includes(String(expedition.status||""))&&expedition.dungeonAssaultCommitted!==true)
+      return {cancelled:false,reason:"expedition_already_arrived_or_engaged"};
+    purgeExpeditionEvents(state,expedition.id);
+    expedition.status="archived";expedition.missionStatus="cancelled";
+    expedition.cancelledDay=Math.max(1,Math.floor(Number(day)||1));
+    expedition.cancelReason=String(reason||"cancelled").slice(0,240);
+    expedition.route=[];expedition.itinerary=[];
+    return cloneRecord(expedition);
+  }
   function processDay(world,tiles,day,options={}){
     const e=ensure(world,day),target=Math.max(1,Math.floor(Number(day)||1));
     if(target<=e.lastProcessedDay)return {processed:false,day:target,playerMovement:null,events:[]};
