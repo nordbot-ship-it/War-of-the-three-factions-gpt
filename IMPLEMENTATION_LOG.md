@@ -1,3 +1,45 @@
+## 2026-12-31 — Creature race, anatomy, and equipment classification corrections
+
+**Status:** Implemented directly on `main`; no feature branch or pull request.
+**Baseline:** Latest inspected `main` before this task; most recent observed baseline commit `43077f6d42fac1e97fb7a1d8db4abe45684e4ac1`.
+**Target:** `main`.
+**Code/test head:** `ecb420fe6766af18d5e498aad50f8e5a4971eaec`.
+**Final documentation head:** `32ee771728366a0c5faaa4678e0bf5a41ce1fe23`.
+
+### Implemented changes
+
+- `data/race_monster_catalogue.js`: added `dwarf_titan` (Earth Golem) and `dragon_flameknight` (Lava Golem) to the existing `humanoidBaseSummons` set. They now use the same existing humanoid, weapon-capable, and natural-damage behavior as Kobolds; the existing armor slots remain available. Their six generated evolution forms inherit the flags.
+- `data/race_monster_catalogue.js`: introduced explicit race overrides for exactly three generated forms: Verdant Colossus (`elf_grovewarden_evo3`), Storm Titan (`elf_stormlord_evo2`), and Forge Colossus (`dwarf_ironbreaker_evo3`). Each has `race: "construct"`; its original `raceFamily`, `raceSummonRequirement`, evolution root, and parent link remain unchanged.
+- Preserved existing Construct status for Earth Golem / Granite Titan / Adamant Colossus / Worldforge Titan and Lava Golem / Molten Golem / Volcanic Colossus / Magma Titan.
+- Preserved exceptions: Titanbreaker remains Dwarf; Slime Colossus, Slime Titan, and Primordial Colossus remain Slime; Titan of the Deep remains Beast.
+- Draconid Scout/Stalker/Skyguard/Starcaller, Draconid Guardian/Drake Guardian/Wyrm Guardian/Ancient Draconic Warden, and Draconic Warden/Dragonlord Warden/Elder Dragon Sentinel/Primordial Dragon Warden remain Draconic race, Dragon-lineage summonables, and humanoid/weapon-capable. Animal-bodied Dragon-lineage branches remain non-humanoid.
+- No engine equipment subsystem, save schema/version, migration, or unrelated combat behavior was added or changed.
+
+### Regression coverage
+
+- `tests/creature-base-data.test.cjs`: added three regressions covering Construct root/evolution race and equipment capability; actual weapon and armor equip operations using the existing `equipGear` path; all approved named-race exceptions and preserved source lineages; and Draconid branch anatomy versus animal-bodied Dragon branches.
+
+### Validation
+
+GitHub Actions run [#53066683915](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53066683915) on code/test head `ecb420fe6766af18d5e498aad50f8e5a4971eaec` completed successfully:
+
+- JavaScript syntax checks: passed.
+- Embedded dungeon UI script syntax check: passed.
+- Full configured Node integration suite: **808 passed / 808 total, 0 failed, 0 skipped**.
+- All three new creature-classification regressions passed.
+- Save schema/version unchanged; no migration.
+
+### Files changed for this task
+
+- `IMPLEMENTATION_SPEC.md` — requirements and acceptance criteria recorded before gameplay edits.
+- `data/race_monster_catalogue.js` — existing anatomy set and explicit evolution race overrides.
+- `tests/creature-base-data.test.cjs` — classification, lineage, and gear regressions.
+- `DESIGN_DECISIONS.md` — confirmed lasting classification decisions.
+- `SYSTEMS.md` — current system behavior documented.
+- `IMPLEMENTATION_LOG.md` — this result record.
+
+---
+
 ## 2026-12-31 — Remove body-part inspection UI and non-named creature art
 
 **Status:** Implemented directly on `main`; no pull request opened. Implementation commit `37c6e269f98d3063fadf851ecc554b9e59de1e77`; cache-expectation test correction commit `43077f6d42fac1e97fb7a1d8db4abe45684e4ac1`. Specification recorded in commit `4deeec93ad623dc012fe3ec4a94f6a4284a076c4`.
