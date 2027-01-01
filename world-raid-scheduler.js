@@ -5381,7 +5381,10 @@
     if(!operation)return {cancelled:true,reason:"no_pending_operation"};
     if(["awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")))
       return {cancelled:false,deferred:true,reason:"battle_or_assault_settlement_in_progress"};
-    const result=root.WorldExpeditions?.cancelExpedition?.(world,operation.expeditionId,currentDay,cancelReason);
+    const cancelExpedition=root.WorldExpeditions?.cancelExpedition;
+    if(typeof cancelExpedition!=="function")
+      return {cancelled:false,deferred:true,reason:"world_expedition_cancel_adapter_unavailable"};
+    const result=cancelExpedition(world,operation.expeditionId,currentDay,cancelReason);
     if(result?.cancelled===false)return {cancelled:false,deferred:true,reason:result.reason||"expedition_cannot_be_cancelled"};
     operation.status="cancelled";operation.completedDay=currentDay;operation.cancelReason=cancelReason;
     appendHistory(state,{day:currentDay,type:"divine_agent_party_cancelled",agentId:key,operationId:operation.id,

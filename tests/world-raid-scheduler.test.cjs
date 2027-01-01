@@ -2745,6 +2745,44 @@ test("divine-agent raid cancellation archives only safe expeditions and defers a
     assert.equal(deferred.cancelled,false);assert.equal(deferred.deferred,true);
     assert.equal(pendingState.pendingOperations["settling-operation"].status,"awaiting_assault_completion");
     assert.equal(pendingWorld.expeditions.parties["settling-expedition"].status,"arrived");
+
+    const orphanWorld={seed:43,expeditions:{parties:{
+      "orphan-expedition":{id:"orphan-expedition",kind:"npc",status:"in_transit",missionStatus:"in_transit",
+        route:["A","B"],routeIndex:0,events:[]}
+    },events:[],encounters:[],notices:[],lastProcessedDay:1}};
+    const orphanState=Scheduler.ensure(orphanWorld,1);
+    orphanState.pendingOperations["orphan-operation"]={id:"orphan-operation",operationType:"divine_agent_raid",
+      agentId:"divine-agent-3",expeditionId:"orphan-expedition",status:"in_transit",eventOwned:true};
+    global.WorldExpeditions=undefined;
+    const missingAdapter=Scheduler.cancelDivineAgentRaid(orphanWorld,"divine-agent-3",2,"explicit end");
+    assert.equal(missingAdapter.cancelled,false);assert.equal(missingAdapter.deferred,true);
+    assert.equal(orphanState.pendingOperations["orphan-operation"].status,"in_transit");
+    assert.equal(orphanWorld.expeditions.parties["orphan-expedition"].status,"in_transit");
+
+    const settledWorld={seed:44,expeditions:{parties:{
+      "settled-expedition":{id:"settled-expedition",kind:"npc",status:"arrived",missionStatus:"ready",
+        memberIds:[],destinationTileId:"B",route:["A","B"],routeIndex:1,events:[]}
+    },events:[],encounters:[],notices:[],lastProcessedDay:1},dungeonMaster:{agents:{records:[{
+      id:"divine-agent-settlement",kind:"raiding_party",status:"deployed",expeditionId:"settled-expedition",
+      cleanupPending:true,eventUnavailable:true,cleanupTargetStatus:"expired",
+      cleanupReason:"scheduled_lifetime_expired",cleanupRequestedDay:2,roster:[{id:"temporary-member"}]
+    }]}}};
+    const settledState=Scheduler.ensure(settledWorld,1);
+    settledState.pendingOperations["settled-operation"]={id:"settled-operation",operationType:"divine_agent_raid",
+      agentId:"divine-agent-settlement",expeditionId:"settled-expedition",status:"awaiting_assault_completion",
+      eventOwned:true,mission:"dungeon_clear"};
+    const engineState={meta:{day:3,turn:7},world:{order:{namedAdventurers:{initialized:true,countries:{},parties:{},adventurers:{},governmentHeads:{}}}}};
+    const final=Scheduler.resolveOperation(settledWorld,engineState,"settled-operation",{
+      success:true,day:3,positionTileId:"B"
+    });
+    const settledAgent=settledWorld.dungeonMaster.agents.records[0];
+    assert.equal(final.status,"resolved");
+    assert.equal(settledAgent.status,"expired","the deferred expiry intent must survive a successful final battle");
+    assert.equal(settledAgent.endReason,"scheduled_lifetime_expired");
+    assert.equal(settledAgent.cleanupPending,false);
+    assert.equal(settledAgent.eventUnavailable,false);
+    assert.equal(settledAgent.roster,undefined);
+    assert.equal(settledWorld.expeditions.parties["settled-expedition"].status,"archived");
   }finally{
     if(previous===undefined)delete global.WorldExpeditions;else global.WorldExpeditions=previous;
   }
