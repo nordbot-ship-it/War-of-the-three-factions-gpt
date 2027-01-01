@@ -43,17 +43,18 @@ test("the active creature asset folder contains no non-named image files", () =>
   assert.ok(fs.existsSync(path.join(directory, ".gitkeep")));
 });
 
-test("all nine named-character portraits remain present", () => {
+test("all ten named-character portraits remain present", () => {
   const directory = path.join(root, "assets", "creatures", "named_characters");
   const expected = [
     "cellinia_texas.png",
     "holo_william.png",
     "lappland_saluzzo.png",
-    "leon_kennedy.png",
+    "leon kennedy.png",
     "long_haochan_post50.png",
     "long_haochan_pre50.png",
     "tang_san_post50.png",
     "tang_san_pre50.png",
+    "sung_jinwoo_post50.png",
     "vlad_soara.png"
   ].sort();
   const actual = fs.readdirSync(directory).filter(name => /\.png$/i.test(name)).sort();
@@ -73,6 +74,6 @@ test("body-part injury mechanics remain in the engine; this change is UI-only", 
 test("the updated dev page cache token and CI test registration are present", () => {
   const indexSource = read("index.html");
   const workflowSource = read(".github/workflows/tactical-skill-ai.yml");
-  assert.match(indexSource, /dev\.html\?v=remove-body-part-inspection-20261231-1/);
+  assert.match(indexSource, /dev\.html\?v=unit-training-api-20261231-1/);
   assert.match(workflowSource, /tests\/body-part-inspection-removal\.test\.cjs/);
 });
