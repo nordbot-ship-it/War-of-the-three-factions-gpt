@@ -4837,7 +4837,7 @@
     return {recovered,skipped};
   }
 
-  async function processDay(world,engineState,tiles,day,options={}){
+  async function processDayInternal(world,engineState,tiles,day,options={}){
     const target=Math.max(1,Math.floor(number(day,1))),state=ensure(world,target);
     world.schedulerSeed=Math.max(1,Math.floor(number(options.seed,number(world.seed,1))));
     if(target<=state.lastProcessedDay)return {processed:false,day:target,dispatches:[],events:[]};
@@ -4884,6 +4884,18 @@
     for(const item of state.history.slice(0,Math.min(40,state.history.length-startIndex)))if(item.type==="party_dispatched"||item.type==="migration_dispatched")dispatches.push(clone(item));
     return {processed:true,day:target,dispatches,events:state.history.slice(0,Math.max(0,state.history.length-startIndex)).map(clone)};
   }
+  const processDayQueueByWorld=new WeakMap();
+  function processDay(world,engineState,tiles,day,options={}){
+    if(!world||typeof world!=="object")return Promise.reject(new Error("A world state is required for the raid scheduler."));
+    const previous=processDayQueueByWorld.get(world)||Promise.resolve();
+    const current=previous.catch(()=>{}).then(()=>processDayInternal(world,engineState,tiles,day,options));
+    let tracked;
+    tracked=current.finally(()=>{
+      if(processDayQueueByWorld.get(world)===tracked)processDayQueueByWorld.delete(world);
+    });
+    processDayQueueByWorld.set(world,tracked);
+    return tracked;
+  }
   function dispatchStoryConvergenceRendezvous(world,engineState,tiles,day,options={}){
     const currentDay=Math.max(1,Math.floor(number(day,1))),state=ensure(world,currentDay);
     const groupId=String(options.groupId||options.group?.id||"");
@@ -4894,8 +4906,10 @@
     if(!group||group.status!=="assembling"||!rallyTileId||!validTiles.has(rallyTileId)||roster.length<3)
       return {ok:false,reason:"convergence_rally_requires_assembling_group_and_existing_tile"};
     const registry=registryOf(engineState),destinationTile=list(tiles).find(tile=>String(tile.id)===rallyTileId);
+    const rallyLair=state.dungeonSites.find(site=>String(site.tileId)===rallyTileId&&site.ownerDemonLordId);
     const ownerId=String(world?.territoryDemonLordOwners?.[rallyTileId]||
-      world?.owners?.[rallyTileId]?.demonLordId||world?.owners?.[rallyTileId]?.ownerDemonLordId||"");
+      world?.owners?.[rallyTileId]?.demonLordId||world?.owners?.[rallyTileId]?.ownerDemonLordId||
+      destinationTile?.ownerDemonLordId||rallyLair?.ownerDemonLordId||"");
     if(ownerId&&warManagement?.isProtectedFromOutside(world,{type:"demon_lord",id:ownerId},currentDay*3))
       return {ok:false,reason:"rally_tile_is_protected_demon_lord_territory"};
     const groups=new Map(),unassigned=[];
@@ -5025,6 +5039,10 @@
       status:"in_transit",eventOwned:true
     };
     state.pendingOperations[operationId]=operation;
+    for(const member of roster){
+      member.convergenceGroupId=groupId;
+      member.availableForAdventure=false;
+    }
     appendHistory(state,{day:currentDay,type:"story_convergence_dispatched",groupId,operationId,
       expeditionId:expedition.id,targetSiteId:site.id,memberCount:roster.length});
     return {ok:true,operationId,expeditionId:String(expedition.id),arrivalDay:expedition.arrivalDay};
