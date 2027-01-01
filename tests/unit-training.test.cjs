@@ -38,7 +38,7 @@ test("Units screen loads the current engine build and embedded Dungeon page cach
   const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
   const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.ok(devHtml.includes("engine.js?v=combat-turn-global-20270101-1"));
-  assert.ok(indexHtml.includes("dev.html?v=dungeon-token-portraits-20270101-1"));
+  assert.ok(indexHtml.includes("dev.html?v=demon-lord-stats-vault-20270101-1"));
   assert.equal(typeof E.getPlayerUnitTrainingPairs, "function");
   assert.equal(typeof E.getPlayerUnitTrainingMemberIds, "function");
 });
