@@ -3577,7 +3577,7 @@ GitHub Actions run [#53059352066](https://github.com/nordbot-ship-it/War-of-the-
   2. every new Demon Lord starts at 100 HP and Body/Magic rank-ups expand resource pools immediately (expected 125, actual 126);
   3. all currently supplied static named-character portraits map to their exact assets (missing leon_kennedy image asset);
   4. training pairs persist and award 2 XP plus 5% nonlethal HP strain to each member for 15 AP.
-- The final documentation-head workflow [#2752](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53101246744) reported 815/820 with one additional “creature active skill executes in combat and applies damage” failure; a retry of the failed job was requested. The layout-specific tests and both syntax steps passed in the completed code/test run above.
+- The final documentation-head workflow [#2752](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53101246744) was retried. The first attempt reported 815/820 with an additional creature combat-skill test failure; the retry reported 814/820 with two different combat/AI failures (`Uncaring Slimes prefer Devour...` and `allied human Adventurers can execute unlocked class skills...`). The four baseline failures above remained. These extra combat/AI failures varied between attempts, while the focused Diplomacy tests and both syntax checks passed consistently.
 
 ### Compatibility and delivery
 
