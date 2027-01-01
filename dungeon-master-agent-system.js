@@ -229,7 +229,7 @@
       damage:Math.max(1,int(template.damage??template.baseDamage,1)),role:txt(template.role||"melee",30),
       race:template.race||template.raceFamily||"unknown",raceFamily:template.raceFamily||template.race||"unknown",
       size:Math.max(.1,Number(template.size)||1),totalSize:Math.max(.1,Number(template.size)||1),
-      count:1,status:"active",eventOwned:true,divineAgent:true,agentKind:kind,agentSide:side,
+      count:1,status:"active",eventOwned:true,divineAgent:true,temporaryDivineAgent:true,agentKind:kind,agentSide:side,
       isDemonLord:false,isAdventurer:false,isNamedAdventurer:false,canUseWeapons:template.canUseWeapons===true,
       isHumanoid:template.isHumanoid===true,baseXP:Math.max(0,int(template.baseXP,10))};
   }
