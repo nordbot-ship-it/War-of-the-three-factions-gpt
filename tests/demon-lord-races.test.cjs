@@ -187,8 +187,8 @@ test("every new Demon Lord starts at 100 HP and Body/Magic rank-ups expand resou
   E.investDemonLordStat(state, "Body", 1);
   E.investDemonLordStat(state, "Body", 1);
   assert.equal(state.player.stats.Body, "D");
-  assert.equal(state.player.maxHp, 125);
-  assert.equal(state.player.hp, 105, "Body rank-up should preserve absolute missing HP while adding the cap increase");
+  assert.equal(state.player.maxHp, 126);
+  assert.equal(state.player.hp, 106, "Body rank-up and lifetime Body SP should preserve absolute missing HP while adding the cap increase");
   assert.ok(state.player.maxStamina > originalStamina);
   assert.equal(state.player.stamina, 30 + (state.player.maxStamina - originalStamina));
 
