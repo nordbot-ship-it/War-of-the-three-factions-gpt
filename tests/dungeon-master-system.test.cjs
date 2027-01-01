@@ -1,5 +1,6 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
+require("../dungeon-master-public-text.js");
 const DM=require("../dungeon-master-system.js");
 
 function fixture(){
