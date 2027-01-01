@@ -1,3 +1,25 @@
+## Current task — Center the purple starting-territory marker's pointer (2027-01-01)
+
+**Status:** User requested the visual correction directly; implement on `main` without a feature branch.
+**Baseline:** Latest inspected `main` commit `8cd770e1ee417db4cba94847345846ecd53d2ca5`.
+**Target:** `main`.
+**Save impact:** Presentation-only SVG geometry change. No gameplay state, save fields/schema/version, or migration changes.
+
+### Confirmed requirements
+
+- Keep the existing purple demon face, facial details, colors, border, SVG viewBox, marker dimensions, CSS, positioning, and pulsing behavior.
+- Change only the outer marker silhouette so its pointer is centered at the bottom, matching the supplied bottom-pointed badge reference. The current outline places its tip off-center toward the left.
+- Do not replace the inline SVG with a new image asset or alter the separate country-polity marker PNGs under `assets/world/markers/`.
+
+### Implementation and acceptance
+
+- `index.html`: adjust only the outer silhouette path of the inline `#claimTerritoryBtn` SVG, making the lower point symmetrical and centered beneath the round emblem.
+- `tests/world-map-mobile-layout.test.cjs`: add a regression asserting that the starting-territory SVG retains the purple demon face and uses a centered bottom point.
+- `IMPLEMENTATION_LOG.md`: record the change, validation, commit SHA, and no-save-impact statement.
+- Run the targeted world-map test and the repository's configured syntax/test validation. No change to unrelated world-map interactions or country-rank marker assets.
+
+---
+
 ## Current task — Rename final Primordial Dragon evolution to Creator Dragon (2027-01-01)
 
 **Status:** User directed the name correction; implement directly on `main`, continuing the current direct-to-main workflow.
