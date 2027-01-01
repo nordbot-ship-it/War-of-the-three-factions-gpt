@@ -71,7 +71,7 @@
    "If there is no meaningful foundation-state change, return actions: []. Never pad the action array. Do not make a faction the target of favor."
   ].join("\n\n");
   const battleContract=[
-   "BATTLE-REVIEW OUTPUT CONTRACT: Return only a JSON object with {decision, reason, proposal}. decision is 'no_intervention' or 'proposal'. proposal is null for no_intervention. For proposal, return a bounded descriptive proposal object {type, targetOutcome?, reason}; targetOutcome, when present, must be one of the seven existing outcomes: Domination, Decisive, Pyrrhic Victory, Draw, Defeat, Crushing Defeat, Wipe. This endpoint only describes a proposal; no battle action is executed in this foundations phase. Never invent casualty numbers, target identities or unsupported effects."
+   "BATTLE-REVIEW OUTPUT CONTRACT: Return only a JSON object with {decision, reason, proposal}. decision is 'no_intervention' or 'proposal'. proposal is null for no_intervention. For proposal, return a bounded descriptive proposal object {type, targetOutcome?, reason}; targetOutcome, when present, must be one of the seven existing outcomes: Domination, Decisive, Pyrrhic Victory, Draw, Defeat, Crushing Defeat, Wipe. This endpoint proposes only an existing outcome; the game engine independently validates the proposal and computes all casualties and progression. Never invent casualty numbers, target identities or unsupported effects."
   ].join("\n");
 
   const system=[immutablePrimer,event==="world_review"?worldContract:battleContract].join("\n\n");

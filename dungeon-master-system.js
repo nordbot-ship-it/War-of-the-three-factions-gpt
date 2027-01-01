@@ -1455,6 +1455,24 @@
     return {eligible:eligibleCharacterIds.length>0||eligiblePartyIds.length>0,
       reasons:[...new Set(reasons)],characterIds:eligibleCharacterIds,partyIds:eligiblePartyIds,day:d};
   }
+  const BATTLE_OUTCOMES=Object.freeze(["Domination","Decisive","Pyrrhic Victory","Draw","Defeat","Crushing Defeat","Wipe"]);
+  function validateBattleIntervention(world,engineState,battle,proposal,day,requestId){
+    const state=ensure(world,{day}),eligibility=buildBattleEligibility(world,engineState,battle,day);
+    const id=safeId(requestId,160),targetOutcome=String(proposal?.targetOutcome||"");
+    if(!eligibility.eligible)return {accepted:false,reason:"battle_not_eligible",eligibility};
+    if(!id)return {accepted:false,reason:"battle_review_request_id_invalid",eligibility};
+    state.review.battleInterventions=Array.isArray(state.review.battleInterventions)?state.review.battleInterventions:[];
+    if(state.review.battleInterventions.some(item=>item&&item.requestId===id))
+      return {accepted:false,duplicate:true,reason:"battle_review_already_applied",eligibility};
+    if(!BATTLE_OUTCOMES.includes(targetOutcome))
+      return {accepted:false,reason:"battle_outcome_not_allowed",eligibility};
+    const reason=cleanText(proposal?.reason||"",240);
+    const record={requestId:id,day:Math.max(1,integer(day,1)),targetOutcome,reason,
+      characterIds:eligibility.characterIds.slice(0,20),partyIds:eligibility.partyIds.slice(0,20)};
+    state.review.battleInterventions.push(record);
+    if(state.review.battleInterventions.length>240)state.review.battleInterventions.splice(0,state.review.battleInterventions.length-240);
+    return {accepted:true,validated:true,...clone(record),eligibility};
+  }
 
   function getIncomeModifiers(world,day){
     const state=world?.dungeonMaster;if(!state||typeof state!=="object")return [];
@@ -1481,7 +1499,7 @@
   }
   return Object.freeze({
     VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,DIVINE_FIELD_PROFILES,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
-    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,consumeDivineManifestation,
+    buildReviewContext,buildBattleEligibility,validateBattleIntervention,BATTLE_OUTCOMES,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,consumeDivineManifestation,
     syncDivineFieldEffects,cleanupExpiredDungeonMutations,recordEventDiscoveries,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });

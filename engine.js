@@ -14716,6 +14716,10 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     const relationship=recordWorldBattleLeaderReaction(s,report,ownerType,ownerId,side,own,opponent);
     return {report:added,duplicate:false,relationship};
   }
+  function previewWorldRaidBattle(s,options={}){
+    if(!s||!s.world)throw new Error("A saved world game state is required to preview a world battle.");
+    return resolveWorldRaidBattle(clone(s),{...options,previewOnly:true,dungeonMasterIntervention:null});
+  }
   function resolveWorldRaidBattle(s,options={}){
     if(!s||!s.world)throw new Error("A saved world game state is required to resolve a world battle.");
     const random=typeof options.random==="function"?options.random:Math.random;
@@ -15080,7 +15084,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     const powerLogRatio=Math.log(attackerPower/defenderPower);
     const randomA=rand(),randomB=rand();
     const variance=(randomA+randomB-1)*.75;
-    const adjustedEdge=powerLogRatio+variance;
+    let adjustedEdge=powerLogRatio+variance;
     const estimatedAttackerWinChance=1/(1+Math.exp(-2.2*powerLogRatio));
     let outcome="Draw",winner=null;
     if(adjustedEdge>=1) {outcome="Domination";winner="attacker";}
@@ -15090,6 +15094,30 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     else if(adjustedEdge<=-.45) {outcome="Crushing Defeat";winner="defender";}
     else if(adjustedEdge<=-.12) {outcome="Defeat";winner="defender";}
 
+    const baselineOutcome=outcome,baselineWinner=winner,baselineAdjustedEdge=adjustedEdge;
+    const allowedInterventionOutcomes=Object.freeze({
+      "Domination":1.2,"Decisive":.7,"Pyrrhic Victory":.25,"Draw":0,
+      "Defeat":-.25,"Crushing Defeat":-.7,"Wipe":-1.2
+    });
+    if(options.previewOnly===true)return {
+      previewOnly:true,baselineOutcome,baselineWinner,baselineAdjustedEdge,
+      estimatedAttackerWinChance,attackerPower,defenderPower,
+      attackerUnits:attacker.unitCount,defenderUnits:defender.unitCount,
+      battleTileId:String(options.battleTileId||targetSite?.tileId||""),
+      targetSiteId:String(targetSite?.id||"")
+    };
+    let appliedIntervention=null;
+    const requestedOutcome=String(options.dungeonMasterIntervention?.targetOutcome||"");
+    if(options.dungeonMasterIntervention?.validated===true&&
+      Object.prototype.hasOwnProperty.call(allowedInterventionOutcomes,requestedOutcome)){
+      adjustedEdge=allowedInterventionOutcomes[requestedOutcome];
+      outcome=requestedOutcome;
+      winner=adjustedEdge>0?"attacker":adjustedEdge<0?"defender":null;
+      appliedIntervention={targetOutcome:requestedOutcome,
+        reason:String(options.dungeonMasterIntervention.reason||"").slice(0,240),
+        requestId:String(options.dungeonMasterIntervention.requestId||"").slice(0,160),
+        baselineOutcome};
+    }
     const margin=Math.abs(adjustedEdge);
     let attackerLoss,defenderLoss;
     if(!winner){
