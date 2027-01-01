@@ -115,6 +115,30 @@ test("temporary champions use existing character templates and join only the bat
  assert.equal(Agents.consumeCombatants(world,combatants.attacker,2),1);
  assert.equal(Agents.getCombatants(world,battle,2).attacker.length,0);
 });
+test("cancelling a source event expires its divine effects agents directives and prophecies",()=>{
+ const {world,engineState}=fixture();
+ Agents.applyAction(world,engineState,action("divine_effect_create","event-effect",{
+  effectId:"event-effect",profileId:"protection_ward_minor",targetType:"territory",targetId:"tile-a",
+  sourceEventId:"event-1",endDay:9
+ }),1,{});
+ Agents.applyAction(world,engineState,action("agent_create","event-messenger",{
+  agentId:"event-messenger",agentKind:"messenger",tileId:"tile-a",sourceEventId:"event-1",endDay:9,
+  message:"A warning."
+ }),1,{});
+ Agents.applyAction(world,engineState,action("strategic_direction","event-prophecy",{
+  directiveId:"event-prophecy",direction:"prophecy",targetType:"world",targetId:"world",
+  sourceEventId:"event-1",publicText:"A storm approaches.",hiddenTruth:"The storm is a test.",endDay:9
+ }),1,{});
+ world.dungeonMaster.events[0].status="cancelled";
+ const result=Agents.tick(world,engineState,2,{});
+ assert.equal(result.expiredEffects,1);
+ assert.equal(result.expiredAgents,1);
+ assert.equal(result.expiredDirectives,1);
+ assert.equal(result.expiredProphecies,1);
+ assert.equal(Agents.getBattleModifiers(world,{battleTileId:"tile-a"},2).defenderDefense,1);
+ assert.equal(Agents.publicAgents(world,2).length,0);
+ assert.equal(Agents.getDirectorContext(world,2).prophecies.length,0);
+});
 test("temporary raiding parties require an existing event, catalogue templates and a scheduler dispatch receipt",()=>{
  const {world,engineState}=fixture();
  const template={id:"soldier-template",name:"Divine Scout",rank:"B",hp:50,maxHp:50,damage:8,role:"ranged",size:1};
