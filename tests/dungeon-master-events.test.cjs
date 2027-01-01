@@ -519,6 +519,7 @@ test("divine dungeon mutations preserve AP, conceal hidden content, and clean te
 
 test("Mana Surge applies fixed magic, mana regeneration, and mana-cost modifiers only during its event",()=>{
   const f=makeFixture(),player=f.engineState.player;
+  player.currentTileId="demon-tile";
   const created=review(f,[createEvent("mana-surge-test","mana_surge",{
     type:"divine_field",profile:"mana_surge",tileIds:["demon-tile"],access:"hazard"
   })]);
