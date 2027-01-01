@@ -4,7 +4,10 @@ const assert=require("node:assert/strict");
 const Quests=require("../dungeon-master-quest-system.js");
 
 function fixture(){
- const world={dungeonMaster:{interests:[{id:"character:marked:chain",targetType:"character",targetId:"marked",chainId:"chain",status:"active",expiresDay:20}]},expeditions:{parties:{}}};
+ const world={dungeonMaster:{interests:[
+  {id:"character:marked:chain",targetType:"character",targetId:"marked",chainId:"chain",status:"active",expiresDay:20},
+  {id:"party:party-1:chain",targetType:"party",targetId:"party-1",chainId:"chain",status:"active",expiresDay:20}
+ ]},expeditions:{parties:{}}};
  const story={id:"story-1",name:"Story Hero",storyCharacterKey:"vlad_soara",status:"active",availableForAdventure:true,hp:100,maxHp:100,level:1};
  const marked={id:"marked",name:"Marked Hero",status:"active",availableForAdventure:true,hp:80,maxHp:80,level:4};
  const party={id:"party-1",status:"active",memberIds:[story.id,marked.id],hp:1};
