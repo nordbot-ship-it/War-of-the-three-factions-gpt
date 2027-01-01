@@ -634,7 +634,8 @@
       const site=sites.find(item=>String(item?.id||"")===siteId);
       const mutations=array(source.mutations);
       if(!siteId||!ownerId||!site||String(site.ownerDemonLordId||"")!==ownerId||
-        site.isDemonLordLair!==true||mutations.length<1||mutations.length>6)
+        site.isDemonLordLair!==true||site.dungeonLayoutGenerated!==true||
+        String(site.territoryGroupId||"main")!=="main"||mutations.length<1||mutations.length>6)
         return {ok:false,reason:"dungeon_mutation_requires_a_registered_owned_demon_lord_lair"};
       const clean=[];
       for(const mutation of mutations){
