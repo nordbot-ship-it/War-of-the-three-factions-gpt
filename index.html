@@ -2756,6 +2756,9 @@ async function runDungeonMasterWorldReview(day,globalTurn){
       return String(party?.worldTileId||party?.lastWorldTileId||member?.worldTileId||member?.tileId||
        member?.territoryId||member?.homeTerritoryId||getCountryAnchorTerritory(country?.id)||"");
      },
+     dispatchConvergenceRendezvous:request=>window.WorldRaidScheduler?.dispatchStoryConvergenceRendezvous?.(
+      state.world,state.dungeonState,tiles,day,{groupId:request.group.id,rallyTileId:request.rallyTileId,
+       countryAnchor:getCountryAnchorTerritory})||{ok:false,reason:"world_scheduler_unavailable"},
      dispatchConvergenceGroup:request=>window.WorldRaidScheduler?.dispatchStoryConvergenceRaid?.(
       state.world,state.dungeonState,tiles,day,{
        groupId:request.group.id,targetSiteId:request.site.id,originTileId:request.originTileId,

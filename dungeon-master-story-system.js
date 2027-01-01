@@ -214,6 +214,24 @@
       if(group.history.length>MAX_HISTORY)group.history.splice(0,group.history.length-MAX_HISTORY);
       return finish(group);
     }
+    if(type==="convergence_rally"){
+      const group=state.convergenceGroups.find(g=>g.id===id(action.groupId,140)&&g.status==="assembling");
+      const rallyTileId=id(action.rallyTileId,80);
+      if(!group||!rallyTileId||typeof options.dispatchConvergenceRendezvous!=="function")
+        return {accepted:false,reason:"convergence_rally_request_invalid"};
+      const roster=canonicalStoryRoster(engineState).filter(c=>live(c)&&c.availableForAdventure!==false&&String(c.status||"active")==="active");
+      if(roster.length<3)return {accepted:false,reason:"too_few_living_available_story_characters"};
+      const moved=options.dispatchConvergenceRendezvous({group:clone(group),roster:roster.map(clone),rallyTileId,day:now});
+      if(!moved?.ok)return {accepted:false,reason:moved?.reason||"convergence_rally_rejected"};
+      group.rallyTileId=rallyTileId;group.rallyOrders=arr(group.rallyOrders);
+      group.rallyOrders.push({day:now,rallyTileId,operationIds:arr(moved.operationIds).slice(0,40),movedPartyCount:int(moved.movedPartyCount)});
+      if(group.rallyOrders.length>40)group.rallyOrders.splice(0,group.rallyOrders.length-40);
+      group.updatedDay=now;
+      group.assemblyReason=moved.movedPartyCount
+        ?"Existing parties have received lawful travel orders to the rally point."
+        :"All available story characters are already at the rally point; refresh the assembly.";
+      return finish(group);
+    }
     if(type==="convergence_dispatch"){
       const group=state.convergenceGroups.find(g=>g.id===id(action.groupId,140)&&g.status==="ready");
       if(!group)return {accepted:false,reason:"ready_convergence_group_not_found"};
@@ -338,7 +356,8 @@
     const group=ensure(world).convergenceGroups.find(g=>g.id===String(groupId));
     if(!group||!["assembling","ready","in_transit"].includes(group.status))return [];
     const map=new Map(canonicalStoryRoster(engineState).map(c=>[String(c.id),c]));
-    return group.canonicalMemberIds.map(idValue=>map.get(idValue)).filter(c=>live(c)&&c.availableForAdventure!==false).map(clone);
+    return group.canonicalMemberIds.map(idValue=>map.get(idValue)).filter(c=>live(c)&&
+      (c.availableForAdventure!==false||group.status==="in_transit"&&String(c.convergenceGroupId||"")===String(group.id))).map(clone);
   }
   function getConvergenceGroup(world,groupId){
     const group=ensure(world).convergenceGroups.find(g=>g.id===String(groupId));
