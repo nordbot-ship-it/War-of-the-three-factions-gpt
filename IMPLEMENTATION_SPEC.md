@@ -10482,8 +10482,8 @@ No save schema/version migration or database change. Leon uses the existing name
 ### In-scope files
 
 - `index.html`, `dev.html`: parent/iframe End Turn error handoff and Worker cache key.
-- `engine.js`: Unit Training validation order only.
-- `tests/body-part-inspection-removal.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/strategic-lifecycle-integration.test.cjs`: corrected/expanded regression coverage.
+- `engine.js`: Unit Training validation order and inclusion of the existing optional `unitTraining` state field in version-2 saves.
+- `tests/body-part-inspection-removal.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/strategic-lifecycle-integration.test.cjs`, `tests/unit-training.test.cjs`: corrected/expanded regression coverage, including persistence.
 - `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md`: approval, checkpoints, final status.
 - `tests/rival-world-raid-integration.test.cjs` remains unchanged unless a further assertion is needed; its expected cache contract is already correct.
 
