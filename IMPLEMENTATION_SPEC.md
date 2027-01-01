@@ -1,3 +1,29 @@
+## Current task — Fix stale engine cache for the Unit Training API (2026-12-31)
+
+**Status:** User reported the Units screen error `E.getPlayerUnitTrainingPairs is not a function`; trace the current-main Unit Training UI and engine API and correct the stale browser asset reference.
+**Baseline:** `e3a75a97dac608e78648dac0d7802af4b5de9726`.
+**Target:** `main`.
+**Root cause confirmed from source:** `engine.js` defines and exports `getPlayerUnitTrainingPairs` and `getPlayerUnitTrainingMemberIds`, but `dev.html` still requests the engine using the older `demon-lord-race-skills-20261231-1` cache URL. The Units screen calls the newly added functions from its render path. A browser/CDN with the older engine response can therefore load the current UI with an engine build that lacks the API.
+**Save impact:** Asset-cache references and regression/CI coverage only. No game-state, training rules, save payload/schema/version, or migration changes.
+
+### Confirmed correction
+
+- Refresh the embedded Dungeon page cache reference in `index.html` so the latest `dev.html` is requested.
+- Give the `engine.js` script in `dev.html` a new cache token so the new engine export is fetched rather than reusing the stale cached script.
+- Add a regression to `tests/unit-training.test.cjs` that checks the loaded engine exposes both training read APIs and that the Units UI references the refreshed engine cache token.
+- Add `tests/unit-training.test.cjs` to the configured GitHub Actions Node test command. It already contains the direct training lifecycle and API regression coverage but was not in the workflow's executed test list.
+- Update `IMPLEMENTATION_LOG.md` after validation with the exact error, root cause, changed files, actual test/CI result, commit SHA, and no-save-impact statement.
+
+### Acceptance criteria
+
+- On a fresh page load, the Units screen is paired with the engine build exporting `getPlayerUnitTrainingPairs` and `getPlayerUnitTrainingMemberIds`.
+- The Unit Training panel renders without `E.getPlayerUnitTrainingPairs is not a function`.
+- The focused unit-training tests pass, including the UI-to-engine cache-token regression.
+- The configured JavaScript syntax checks and full Node test list pass.
+- No change to Unit Training rules or persisted state format; no save migration/version update.
+
+---
+
 ## Current task — Assign Sung Jin-Woo's supplied portrait at every level (2026-12-31)
 
 **Status:** User confirmed the newly uploaded image should be used as Sung Jin-Woo's current portrait both before and after level 50. Implement directly against the latest `main`.
