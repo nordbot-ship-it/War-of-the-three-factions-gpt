@@ -1,8 +1,9 @@
 ## User-approved task — Dungeon Master Phase 5 (2026-12-31)
 
-**Status:** Implementation in progress on `feat/dungeon-master-phase-5-20270102`; no merge to main authorized.
+**Status:** Implementation complete on `feat/dungeon-master-phase-5-20270102`; no merge to main authorized.
 **Current main inspected:** `5baca46590e34b732f083639dab24cb11f8fb239` (2027-01-01). This branch was started from the previously inspected `8351d458f95d80e9b9fcd80986088a9ba323859e`; it must be reconciled with the current main before delivery.
 **Approval:** User explicitly approved the Phase 5 scope and exact file list proposed in this conversation.
+**Delivery:** Draft PR #87 is stacked on draft PR #86. It is not merged; the stack still requires reconciliation with the latest main before any merge.
 
 ### Scope
 
