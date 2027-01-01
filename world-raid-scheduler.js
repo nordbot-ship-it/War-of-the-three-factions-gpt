@@ -497,6 +497,7 @@
           let best=null;
           const consider=(destinationData,isForeign=false,countryBonus=0)=>{
             const destination=destinationData?.party;
+            if(root.DungeonMasterStorySystem?.wouldBreakProtectedPair?.(world,source,member.id,day))return;
             if(!destination||destination===source||touched.has(String(destination.id))||
               destinationData.members.length>=20||list(destination.memberIds).length>=20||
               list(destination.memberIds).some(id=>String(id)===String(member.id)))return;
@@ -597,7 +598,7 @@
             const lastChange=Number(member.lastPartyChangeDay);
             if(Number.isFinite(lastChange)&&day-lastChange<20)continue;
             const profile=memberPartyRelationshipProfile(engineState,registry,member,source);
-            if(profile.forcedDeparture)continue;
+            if(profile.forcedDeparture||root.DungeonMasterStorySystem?.wouldBreakProtectedPair?.(world,source,member.id,day))continue;
             const priority=profile.betrayalCount*100+profile.severeCount*55+profile.lowCount*16+
               (100-profile.score)*0.25+(hash(String(country.id)+"|"+String(source.id)+"|"+String(member.id))%1000)/100000;
             if(priority>moverPriority){mover=member;moverProfile=profile;moverPriority=priority;}
