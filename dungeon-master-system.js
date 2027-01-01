@@ -645,7 +645,8 @@
       const tile=territoryInfo(world,tileId);
       if(!tile||!tileId||!DIVINE_MANIFESTATION_TEMPLATES.has(templateId))
         return {ok:false,reason:"divine_manifestation_requires_an_existing_land_tile_and_approved_s_rank_template"};
-      if(tile.owner==="order")return {ok:false,reason:"divine_manifestation_cannot_target_order_territory"};
+      if(tile.owner==="order"||tile.faction==="order")
+        return {ok:false,reason:"divine_manifestation_cannot_target_order_territory"};
       const occupied=array(world?.dungeonMaster?.events).some(event=>
         ["active","scheduled"].includes(String(event?.status||""))&&event.effects?.type==="divine_manifestation"&&
         String(event.effects.tileId)===tileId&&event.manifestationConsumed!==true&&integer(event.endDay,0)>=day
