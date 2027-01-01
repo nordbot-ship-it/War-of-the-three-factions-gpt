@@ -1,8 +1,8 @@
 (function(root,factory){
-  const api=factory();
+  const api=factory(root);
   if(root)root.DungeonMasterSystem=api;
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
-})(typeof window!=="undefined"?window:globalThis,function(){
+})(typeof window!=="undefined"?window:globalThis,function(root){
   "use strict";
 
   const VERSION=1;
@@ -44,6 +44,7 @@
   function cleanText(value,max=240){
     return String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
   }
+  function publicTextSafe(value){return !!root.DungeonMasterPublicText?.isSafe?.(value);}
   function object(value){return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}
   function array(value){return Array.isArray(value)?value:[];}
   function clone(value){return value==null?value:JSON.parse(JSON.stringify(value));}
@@ -758,9 +759,14 @@
     const summary=cleanText(action.summary,360),hiddenTruth=cleanText(action.hiddenTruth,500);
     const startDay=integer(action.startDay,day),endDay=integer(action.endDay,day+30);
     const categories=new Set(["natural_disaster","economic_disruption","prosperity","population_migration","treasure_discovery","territorial_condition","mana_surge","cursed_land","demonic_corruption","magical_anomaly","dungeon_mutation","divine_manifestation"]);
+    const publicDescription=cleanText(action.publicDescription,360),rumorDescription=cleanText(action.rumorDescription,360);
     if(!eventId||!idempotencyKey||!categories.has(category)||!title||!summary||!hiddenTruth||
       startDay<day||endDay<startDay||endDay>day+CONFIG.maxEventDurationDays)
       return {ok:false,reason:"invalid_event_identity_or_lifecycle"};
+    if(!publicTextSafe(title)||!publicTextSafe(summary)||
+      action.publicDescription!=null&&!publicTextSafe(publicDescription)||
+      action.rumorDescription!=null&&!publicTextSafe(rumorDescription))
+      return {ok:false,reason:"protected_human_lore_cannot_appear_in_public_event_text"};
     const effectResult=validateEventEffect(world,engineState,category,action.effects,day,options);
     if(!effectResult.ok)return effectResult;
     if(["dungeon_mutation","divine_manifestation"].includes(effectResult.effect.type)&&startDay!==day)
@@ -790,7 +796,7 @@
       return {ok:false,reason:"invalid_event_discovery_rules"};
     const oneTime=["population_disaster","population_migration","treasure_discovery"].includes(effectResult.effect.type);
     return {ok:true,event:{id:eventId,idempotencyKey,category,title,summary,hiddenTruth,
-      publicDescription:cleanText(action.publicDescription,360)||null,rumorDescription:cleanText(action.rumorDescription,360)||null,
+      publicDescription:publicDescription||null,rumorDescription:rumorDescription||null,
       targetCountryIds:[...new Set(targetCountryIds)],targetTileIds:[...new Set(targetTileIds)],
       startDay,endDay,severity:cleanText(action.severity||effectResult.effect.severity||"ordinary",24).toLowerCase(),
       effects:effectResult.effect,discoveryRules:{visibility,visibleToCountryIds:[...new Set(visibleToCountryIds)],
