@@ -334,7 +334,7 @@
         else if(!directive.mission&&["vengeance","dungeon_clear","dungeon_snipe"].includes(mission))multiplier*=1+strength*.45;
       }else if(directive.direction==="rival_objective"&&targetType==="rival"&&directive.mission===mission)multiplier*=1+strength;
       else if(directive.direction==="alchemy_opportunity"&&["looting","questing","dungeon_clear"].includes(mission))multiplier*=1+strength*.6;
-      else if(directive.direction==="world_pacing"&&targetType==="world"){
+      else if(directive.direction==="world_pacing"){
         if(directive.mission===mission)multiplier*=1+strength;
       }
     }
