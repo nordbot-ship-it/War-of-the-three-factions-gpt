@@ -23,7 +23,16 @@ function fixture(){
   };
   const world={
     seed:123,
-    expeditions:{scheduler:{rivalDemonLords:[{id:"rival-lord-1",name:"Rival Lord",status:"active",hp:100,level:25,overallRank:"A"}]}}
+    expeditions:{
+      parties:{"expedition-1":{id:"expedition-1",kind:"npc",name:"A travelling party",status:"in_transit",mission:"exploration",partyId:"party-blue",destinationTileId:"tile-2"}},
+      events:[{id:"route-event-1",type:"arrival",day:31,expeditionId:"expedition-1"}],
+      scheduler:{
+        rivalDemonLords:[{id:"rival-lord-1",name:"Rival Lord",status:"active",hp:100,level:25,overallRank:"A"}],
+        pendingOperations:{"raid-operation-1":{id:"raid-operation-1",type:"dungeon_raid",mission:"dungeon_clear",status:"in_transit",partyId:"party-blue",targetSiteId:"site-1"}},
+        history:[{id:"raid-history-1",type:"party_dispatched",day:29,summary:"A party left for a known dungeon."}]
+      }
+    },
+    wars:{records:{"war-1":{id:"war-1",kind:"human_human",status:"active",declaredDay:12,attacker:{countryId:"order-country"},defender:{countryId:"neutral-country"}}}}
   };
   return {world,engineState};
 }
@@ -61,6 +70,12 @@ test("the day-30 review is due only at 30-day boundaries and candidates stay bou
   assert.ok(context.allowedTargets.parties.includes("party-blue"));
   assert.equal(context.world.canonicalStoryCharacters.length,2);
   assert.equal(context.world.countries[0].population,500000);
+  assert.equal(context.world.totalPopulation,500000);
+  assert.equal(context.world.factionPopulation.order,500000);
+  assert.equal(context.world.activeExpeditions[0].id,"expedition-1");
+  assert.equal(context.world.pendingOperations[0].id,"raid-operation-1");
+  assert.equal(context.world.activeWars[0].id,"war-1");
+  assert.ok(context.world.recentWorldActivity.length>0);
   assert.ok(context.world.characterCandidates.length<=DM.CONFIG.maxCharacterCandidates+2+DM.CONFIG.maxCountryCandidates+1);
   assert.ok(context.world.partyCandidates.length<=DM.CONFIG.maxPartyCandidates);
 });
