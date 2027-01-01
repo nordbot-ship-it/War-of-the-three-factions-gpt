@@ -84,7 +84,7 @@ test("Equipment transfer uses the current equip API and returns the replaced ite
   assert.match(equip, /inventory\.splice\(selected\.index,1\)/);
   assert.match(equip, /state\.inventory\.items\.push\(\{\.\.\.previous/);
   assert.match(equip, /statsMakeInstanceId/);
-  assert.match(equip, /previous=current\?\\{\\.\\.\\.current\\}:null/);
+  assert.ok(equip.includes("previous=current?{...current}:null"));
 });
 test("Existing stat investment, race choice, wound care, and level-up controls remain wired", () => {
   assert.match(stats, /data-invest-stat=/);
