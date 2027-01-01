@@ -44,4 +44,4 @@ The endpoint returns `{requestId, summary, actions}`. The request deliberately s
 
 The endpoint also defines a separate `battle_review` response contract for future eligible-battle integration. Phase A uses the deterministic battle-eligibility filter but does not call the AI or alter any world-battle result. The existing world autoresolver remains authoritative.
 
-Provider errors, timeouts, missing credentials, malformed JSON, and invalid response shapes are returned as bounded non-secret errors. The game records a deterministic no-action fallback and continues; the last-successful-AI-review marker is not advanced by a fallback.
+Provider errors, timeouts, missing credentials, malformed JSON, and invalid response shapes are returned as bounded non-secret errors. The game records one deterministic low-risk observation through the same action validator and continues; the last-successful-AI-review marker is not advanced by a fallback. Event creation, quests, blessings/curses, rewards and major battle intervention remain deferred to later phases.
