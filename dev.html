@@ -321,7 +321,7 @@ function monsterGlyph(key){
  const eyes=key==='slime'?'<circle cx="12" cy="21" r="2" fill="#18212a"/><circle cx="20" cy="21" r="2" fill="#18212a"/>':'<ellipse cx="11.5" cy="20" rx="2.4" ry="3" fill="#f5e8c8"/><ellipse cx="20.5" cy="20" rx="2.4" ry="3" fill="#f5e8c8"/><circle cx="12" cy="20" r="1.2" fill="#1c2027"/><circle cx="20" cy="20" r="1.2" fill="#1c2027"/>';
  return '<svg class="monster-glyph" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#18212a" stroke="'+color+'" stroke-width="1.5"/>'+extra+body+eyes+'<path d="M13 25Q16 27 19 25" fill="none" stroke="#26303a" stroke-width="1.4" stroke-linecap="round"/></svg>';
 }
-function notify(s){message=s;render();}function act(fn){try{fn();message='';render()}catch(e){console.error('Dungeon action failed:',e);message=e.message;render()}}
+function notify(s){message=s;render();}function act(fn,onError){try{fn();message='';render()}catch(e){console.error('Dungeon action failed:',e);message=e.message;render();if(typeof onError==='function'){try{onError(e)}catch(reportError){console.error('Dungeon action error could not be reported:',reportError)}}}}
 let publishTimer=0;function publishState(){clearTimeout(publishTimer);publishTimer=setTimeout(sendState,120)}// Same-origin parent reads the live state directly, so nothing is copied. Otherwise send a copy.
 const sharedParent=(()=>{try{return window.parent!==window&&!!window.parent.document}catch(error){return false}})();
 window.getDungeonState=()=>state;
@@ -412,7 +412,9 @@ window.addEventListener('message',async event=>{
    message='Urban assault settlement completed.';
    render();
   }else if(data.type==='dungeon-world-turn'&&embeddedInitialized&&state){
-  act(()=>E.endTurn(state,{deployedMemberIds:data.deployedMemberIds||state.world?.playerDeployedMemberIds||[],dungeonMasterIncomeModifiers:Array.isArray(data.dungeonMasterIncomeModifiers)?data.dungeonMasterIncomeModifiers:[],dungeonMasterPoliticalPressureModifiers:Array.isArray(data.dungeonMasterPoliticalPressureModifiers)?data.dungeonMasterPoliticalPressureModifiers:[]}));
+  act(()=>E.endTurn(state,{deployedMemberIds:data.deployedMemberIds||state.world?.playerDeployedMemberIds||[],dungeonMasterIncomeModifiers:Array.isArray(data.dungeonMasterIncomeModifiers)?data.dungeonMasterIncomeModifiers:[],dungeonMasterPoliticalPressureModifiers:Array.isArray(data.dungeonMasterPoliticalPressureModifiers)?data.dungeonMasterPoliticalPressureModifiers:[]}),error=>{
+   if(window.parent!==window)window.parent.postMessage({type:'dungeon-world-turn-error',message:String(error?.message||error),turn:state.meta?.turn,day:state.meta?.day},'*');
+  });
  }
 });
 
