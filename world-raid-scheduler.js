@@ -2010,8 +2010,14 @@
             if(canonicalIds.has(memberId)&&alive){
               member.convergenceRallyGroupId=String(operation.groupId||"");
               member.availableForAdventure=false;
+            }else if(operation.partyId&&String(member.partyId||"")===String(operation.partyId)&&alive){
+              // The whole original party remains reserved at the rally point so its
+              // support members cannot dispatch through normal party scheduling.
+              member.convergenceSupportGroupId=String(operation.groupId||"");
+              member.availableForAdventure=false;
             }else{
               if(String(member.convergenceRallyGroupId||"")===String(operation.groupId||""))delete member.convergenceRallyGroupId;
+              if(String(member.convergenceSupportGroupId||"")===String(operation.groupId||""))delete member.convergenceSupportGroupId;
               member.availableForAdventure=alive;
             }
           }
