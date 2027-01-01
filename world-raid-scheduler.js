@@ -2050,7 +2050,7 @@
       const attacker=(isRivalRaid||isDivineAgentRaid||isStoryConvergenceRaid)
         ?actorForExpedition(registry,state,expedition,operation,world,engineState)
         :{kind:"party",members:partyMembers(registry,registry?.parties?.[String(operation.partyId)]),partyId:operation.partyId,party:registry?.parties?.[String(operation.partyId)]};
-      if(attacker.members.length<(isStoryConvergenceRaid?1:(isRivalRaid||isDivineAgentRaid?1:2))){
+      if(!resumingDungeonAssault&&attacker.members.length<(isStoryConvergenceRaid?1:(isRivalRaid||isDivineAgentRaid?1:2))){
         operation.autoResolveAttemptDay=day;
         operation.autoResolveError="The expedition has fewer than two active combatants.";
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
