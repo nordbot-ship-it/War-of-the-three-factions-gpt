@@ -2618,6 +2618,7 @@ async function cleanupDungeonMasterExpiredMutations(day){
 async function runDungeonMasterWorldReview(day,globalTurn){
  const system=window.DungeonMasterSystem;
  if(!state?.started||!state.world||!state.dungeonState||!system)return {status:"unavailable"};
+ if(dungeonMasterReviewPromise)return {status:"in_flight"};
  system.ensure(state.world,{day});
  system.tick(state.world,day);
  const start=system.beginReview(state.world,state.dungeonState,day,globalTurn);
@@ -2677,7 +2678,6 @@ async function runDungeonMasterWorldReview(day,globalTurn){
   .slice(0,20).map(site=>({id:site.id,tileId:site.tileId,ownerDemonLordId:site.ownerDemonLordId,
    territoryGroupId:"main",floorIds:site.floorIds||[],hiddenFloorIds:site.hiddenFloorIds||[],
     hiddenEntranceCandidates:site.hiddenEntranceCandidates||[],roomCandidates:site.roomCandidates||[]}));
- if(dungeonMasterReviewPromise)return {status:"in_flight",requestId:start.requestId};
  dungeonMasterReviewPromise=(async()=>{
   try{
    if(typeof fetch!=="function")throw new Error("The world-director endpoint is unavailable on this hosting origin.");
