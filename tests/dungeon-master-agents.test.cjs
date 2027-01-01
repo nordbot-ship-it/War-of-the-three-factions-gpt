@@ -1,0 +1,168 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+require("../dungeon-master-quest-system.js");
+require("../dungeon-master-story-system.js");
+const Agents=require("../dungeon-master-agent-system.js");
+
+function fixture(){
+ const world={
+  owners:{tile-a:"chaos",tile-b:"neutral"},tileSets:{"tile-a":"land","tile-b":"land"},
+  expeditions:{scheduler:{dungeonSites:[{id:"site-b",tileId:"tile-b",ownerFaction:"neutral",rank:"B",floorCount:2}]}},
+  dungeonMaster:{events:[{id:"event-1",status:"active",startDay:1,endDay:10,category:"supernatural"}],
+   interests:[{targetType:"character",targetId:"marked",status:"active",expiresDay:10,chainId:"c"}]}
+ };
+ const party={id:"party-1",status:"active",memberIds:["marked"]};
+ const engineState={player:{id:"player",status:"active",hp:100},world:{order:{namedAdventurers:{storyCharacters:{},adventurers:{
+  marked:{id:"marked",status:"active",hp:50,maxHp:50}
+ },governmentHeads:{},parties:{"party-1":party}}}}};
+ return {world,engineState,party};
+}
+function action(type,idValue,extra={}){
+ return {type,idempotencyKey:"idem-"+idValue,reason:"A divine event requires this.",...extra};
+}
+test("fixed divine profiles apply bounded non-dispellable battle modifiers and enforce stack caps",()=>{
+ const {world,engineState}=fixture();
+ const result=Agents.applyAction(world,engineState,action("divine_effect_create","effect-1",{
+  effectId:"effect-1",profileId:"power_blessing_minor",targetType:"territory",targetId:"tile-a",endDay:4
+ }),1,{});
+ assert.equal(result.accepted,true);
+ const battle={battleTileId:"tile-a",targetSite:{id:"site-a"},attackerMembers:[],defenderMembers:[]};
+ const modifiers=Agents.getBattleModifiers(world,battle,2);
+ assert.equal(modifiers.defenderPower,1.1);
+ assert.equal(modifiers.attackerPower,1);
+ assert.equal(Agents.ensure(world).effects[0].dispellable,false);
+ for(let i=2;i<=4;i++){
+  const next=Agents.applyAction(world,engineState,action("divine_effect_create","effect-"+i,{
+   effectId:"effect-"+i,profileId:"power_blessing_minor",targetType:"territory",targetId:"tile-a",endDay:4
+  }),1,{});
+  if(i<=3)assert.equal(next.accepted,true);else assert.equal(next.accepted,false);
+ }
+});
+test("divine effect profiles reject custom modifiers, unsupported targets and lifetimes beyond bounds",()=>{
+ const {world,engineState}=fixture();
+ assert.equal(Agents.applyAction(world,engineState,action("divine_effect_create","custom",{
+  effectId:"custom",profileId:"unknown",targetType:"territory",targetId:"tile-a",endDay:3
+ }),1,{}).accepted,false);
+ assert.equal(Agents.applyAction(world,engineState,action("divine_effect_create","long",{
+  effectId:"long",profileId:"power_blessing_major",targetType:"territory",targetId:"tile-a",endDay:200
+ }),1,{}).accepted,false);
+ assert.equal(Agents.applyAction(world,engineState,action("divine_effect_create","fake",{
+  effectId:"fake",profileId:"power_blessing_minor",targetType:"territory",targetId:"missing-tile",endDay:3
+ }),1,{}).accepted,false);
+});
+test("temporary messengers expose only public messages and expire automatically",()=>{
+ const {world,engineState}=fixture();
+ const result=Agents.applyAction(world,engineState,action("agent_create","messenger",{
+  agentId:"messenger-1",agentKind:"messenger",tileId:"tile-a",sourceEventId:"event-1",endDay:3,
+  publicTitle:"The Herald",publicDescription:"A cloaked herald waits.",hiddenPurpose:"It is testing the heroes.",
+  message:"A storm is gathering."
+ }),1,{});
+ assert.equal(result.accepted,true);
+ const publicAgent=Agents.publicAgents(world,2)[0];
+ assert.equal(publicAgent.publicMessage,"A storm is gathering.");
+ assert.equal(JSON.stringify(publicAgent).includes("testing the heroes"),false);
+ const interaction=Agents.applyAction(world,engineState,action("agent_interact","messenger-read",{
+  agentId:"messenger-1",interaction:"receive_message"
+ }),2,{});
+ assert.equal(interaction.publicMessage,"A storm is gathering.");
+ Agents.tick(world,engineState,4,{});
+ assert.equal(Agents.ensure(world).records[0].status,"expired");
+});
+test("temporary merchants sell only real catalogue items and decrement stock after a successful purchase",()=>{
+ const {world,engineState}=fixture();
+ const items={"sword-1":{id:"sword-1",name:"Test Sword",kind:"weapon"}};
+ const result=Agents.applyAction(world,engineState,action("agent_create","merchant",{
+  agentId:"merchant-1",agentKind:"merchant",tileId:"tile-a",sourceEventId:"event-1",endDay:5,
+  itemOffers:[{itemId:"sword-1",priceCopper:120,stock:2}]
+ }),1,{getItem:id=>items[id]||null});
+ assert.equal(result.accepted,true);
+ let spent=0,added=0;
+ const purchase=Agents.purchaseMerchantOffer(world,engineState,"merchant-1","sword-1",2,{
+  getItem:id=>items[id]||null,
+  spendCopper:amount=>{spent+=amount;return {ok:true};},
+  addItem:id=>{added++;return {ok:true,itemId:id};},
+  refundCopper:amount=>{spent-=amount;}
+ });
+ assert.equal(purchase.ok,true);
+ assert.equal(spent,120);
+ assert.equal(added,1);
+ assert.equal(Agents.ensure(world).records[0].itemOffers[0].stock,1);
+ const invalid=Agents.applyAction(world,engineState,action("agent_create","fake-merchant",{
+  agentId:"merchant-2",agentKind:"merchant",tileId:"tile-a",sourceEventId:"event-1",endDay:4,
+  itemOffers:[{itemId:"not-in-catalogue",priceCopper:10,stock:2}]
+ }),1,{getItem:()=>null});
+ assert.equal(invalid.accepted,false);
+});
+test("temporary champions use existing character templates and join only the battle at their event tile",()=>{
+ const {world,engineState}=fixture();
+ const template={id:"soldier-template",name:"Divine Guard",rank:"A",hp:90,maxHp:90,damage:15,role:"tank",size:1,isHumanoid:true,canUseWeapons:true};
+ const result=Agents.applyAction(world,engineState,action("agent_create","champion",{
+  agentId:"champion-1",agentKind:"champion",templateId:"soldier-template",
+  tileId:"tile-a",sourceEventId:"event-1",endDay:4,side:"attacker",
+  publicTitle:"The Champion",publicDescription:"A temporary divine champion."
+ }),1,{getUnit:id=>id===template.id?template:null});
+ assert.equal(result.accepted,true);
+ const battle={battleTileId:"tile-a",attackerMembers:[],defenderMembers:[]};
+ const combatants=Agents.getCombatants(world,battle,2);
+ assert.equal(combatants.attacker.length,1);
+ assert.equal(combatants.attacker[0].eventOwned,true);
+ assert.equal(combatants.attacker[0].isAdventurer,false);
+ assert.equal(combatants.attacker[0].isDemonLord,false);
+ assert.equal(Agents.consumeCombatants(world,combatants.attacker,2),1);
+ assert.equal(Agents.getCombatants(world,battle,2).attacker.length,0);
+});
+test("temporary raiding parties require an existing event, catalogue templates and a scheduler dispatch receipt",()=>{
+ const {world,engineState}=fixture();
+ const template={id:"soldier-template",name:"Divine Scout",rank:"B",hp:50,maxHp:50,damage:8,role:"ranged",size:1};
+ let dispatched=0;
+ const result=Agents.applyAction(world,engineState,action("agent_create","raid",{
+  agentId:"raid-1",agentKind:"raiding_party",tileId:"tile-a",targetSiteId:"site-b",
+  sourceEventId:"event-1",endDay:8,memberTemplateIds:["soldier-template"],publicTitle:"The Errant Host"
+ }),1,{
+  getUnit:id=>id===template.id?template:null,
+  dispatchRaid:(agent,roster,sourceAction)=>{
+   dispatched++;
+   assert.equal(sourceAction.targetSiteId,"site-b");
+   assert.equal(roster.length,1);
+   return {ok:true,expeditionId:"exp-1",operationId:"op-1"};
+  }
+ });
+ assert.equal(result.accepted,true);
+ assert.equal(dispatched,1);
+ const agent=Agents.ensure(world).records[0];
+ assert.equal(agent.status,"deployed");
+ assert.equal(agent.expeditionId,"exp-1");
+ assert.equal(agent.roster[0].eventOwned,true);
+});
+test("temporary raiding parties clean up after expiry but defer while an authoritative battle is settling",()=>{
+ const {world,engineState}=fixture();
+ const template={id:"soldier-template",name:"Divine Scout",rank:"B",hp:50,maxHp:50,damage:8,role:"ranged",size:1};
+ Agents.applyAction(world,engineState,action("agent_create","raid",{
+  agentId:"raid-1",agentKind:"raiding_party",tileId:"tile-a",targetSiteId:"site-b",
+  sourceEventId:"event-1",endDay:3,memberTemplateIds:["soldier-template"]
+ }),1,{getUnit:()=>template,dispatchRaid:()=>({ok:true,expeditionId:"exp-1",operationId:"op-1"})});
+ let cancelCalls=0;
+ const first=Agents.tick(world,engineState,4,{cancelRaid:()=>{cancelCalls++;return {cancelled:false,deferred:true};}});
+ assert.equal(first.expiredAgents,0);
+ assert.equal(Agents.ensure(world).records[0].cleanupPending,true);
+ const second=Agents.tick(world,engineState,5,{cancelRaid:()=>{cancelCalls++;return {cancelled:true};}});
+ assert.equal(second.expiredAgents,1);
+ assert.equal(Agents.ensure(world).records[0].status,"expired");
+ assert.equal(cancelCalls,2);
+});
+test("strategic direction can influence only bounded existing party goals and rejects arbitrary objectives",()=>{
+ const {world,engineState,party}=fixture();
+ const result=Agents.applyAction(world,engineState,action("strategic_direction","party-goal",{
+  directiveId:"directive-1",direction:"adventurer_motivation",targetType:"party",targetId:"party-1",
+  mission:"vengeance",strength:30,endDay:6
+ }),1,{});
+ assert.equal(result.accepted,true);
+ assert.equal(party.worldGoals.primaryGoal,"vengeance");
+ assert.ok(Agents.getMissionBias(world,"party","party-1","vengeance",2)>1);
+ const invalid=Agents.applyAction(world,engineState,action("strategic_direction","bad-goal",{
+  directiveId:"directive-2",direction:"arbitrary_code",targetType:"party",targetId:"party-1",
+  mission:"anything",strength:100,endDay:6
+ }),1,{});
+ assert.equal(invalid.accepted,false);
+});
