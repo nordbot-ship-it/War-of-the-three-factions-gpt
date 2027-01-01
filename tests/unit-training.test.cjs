@@ -38,7 +38,7 @@ test("Units screen loads the current engine build and embedded Dungeon page cach
   const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
   const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.ok(devHtml.includes("engine.js?v=dungeon-throne-rotation-20261231-1"));
-  assert.ok(indexHtml.includes("dev.html?v=dungeon-hud-throne-rotation-20261231-2"));
+  assert.ok(indexHtml.includes("dev.html?v=combat-turn-portrait-fallback-20270101-1"));
   assert.equal(typeof E.getPlayerUnitTrainingPairs, "function");
   assert.equal(typeof E.getPlayerUnitTrainingMemberIds, "function");
 });
