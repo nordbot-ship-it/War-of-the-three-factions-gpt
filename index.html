@@ -2600,6 +2600,10 @@ async function runDungeonMasterWorldReview(day,globalTurn){
     throw new Error("The canonical rival Demon Lord record set is incomplete for this dungeon mutation.");
    const recordsById=new Map(mutationRecords.map(record=>[String(record.id),record]));
    const originalRecords=new Map(mutationRecords.map(record=>[String(record.id),JSON.parse(JSON.stringify(record))]));
+   const originalPlayerDungeon=state.dungeonState?.dungeon?JSON.parse(JSON.stringify(state.dungeonState.dungeon)):null;
+   const originalPlayerProgression=state.dungeonState?.player?.dungeonProgression
+    ?JSON.parse(JSON.stringify(state.dungeonState.player.dungeonProgression)):null;
+   const originalPlayerDp=state.dungeonState?.player?.dpUsed;
    const modifiedRecords=new Set();
    const refreshDungeonSite=(effect,layout)=>{
     const site=(state.world.expeditions?.scheduler?.dungeonSites||[]).find(item=>String(item.id)===String(effect.dungeonSiteId));
@@ -2659,8 +2663,16 @@ async function runDungeonMasterWorldReview(day,globalTurn){
       const live=recordsById.get(id),snapshot=originalRecords.get(id);
       if(live&&snapshot)Object.assign(live,snapshot);
      }
+     if(originalPlayerDungeon)state.dungeonState.dungeon=originalPlayerDungeon;
+     if(state.dungeonState?.player){
+      if(originalPlayerProgression)state.dungeonState.player.dungeonProgression=originalPlayerProgression;
+      if(originalPlayerDp!==undefined)state.dungeonState.player.dpUsed=originalPlayerDp;
+     }
      for(const event of state.world.dungeonMaster.events||[]){
       if(event.provenance?.requestId===start.requestId&&event.effects?.type==="dungeon_mutation"){
+       const ownerId=String(event.effects.ownerDemonLordId||"");
+       if(ownerId==="player")refreshDungeonSite(event.effects,state.dungeonState.dungeon);
+       else refreshDungeonSite(event.effects,recordsById.get(ownerId)?.playerRaidDungeon?.layout);
        event.status="cancelled";event.mutationsPersistenceFailed=true;
        event.endReason="The canonical Demon Lord record could not be saved.";
       }
