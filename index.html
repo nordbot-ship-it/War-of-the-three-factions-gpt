@@ -2802,6 +2802,11 @@ window.addEventListener('message',async event=>{
      }));
     }
    });
+   if(window.DungeonMasterSystem){
+    window.DungeonMasterSystem.syncDivineFieldEffects(state.world,state.dungeonState,reportedDay);
+    const mutationCleanup=await cleanupDungeonMasterExpiredMutations(reportedDay);
+    if(mutationCleanup.cleaned)console.info("Dungeon Master temporary dungeon mutations expired.",mutationCleanup);
+   }
    if(dailyResult.events.some(item=>item.type==='encounter'))console.info('A hostile world expedition intercepted the Demon Lord’s raiding party.',dailyResult.events);
    const discoveries=window.DungeonMasterSystem?.recordEventDiscoveries(state.world,reportedDay,state.dungeonState)||{discovered:0,records:[]};
    const discoveryEngine=$("dungeonFrame")?.contentWindow?.GameEngine;
