@@ -6703,7 +6703,7 @@ function blockRatingFor(unit,category="melee") {
     return ordered[Math.floor(Math.random()*ordered.length)];
   }
   function storyCharacterSpec(key){return STORY_CHARACTER_SPAWNS.find(spec=>spec.key===key)||null;}
-  function applyStoryCharacterWeaponPolicy(character,force=false){
+  function applyStoryCharacterWeaponPolicy(character,force=false,options={}){
     const spec=storyCharacterSpec(character?.storyCharacterKey);
     if(!spec)return null;
     const promoted=storyCharacterPromoted(character);
@@ -6712,7 +6712,7 @@ function blockRatingFor(unit,category="melee") {
     character.preferredWeaponTypes=Array.isArray(preferred)?preferred.slice():[];
     if(Array.isArray(dual)&&dual.length>1)character.storyDualWieldWeaponTypes=dual.slice();
     else delete character.storyDualWieldWeaponTypes;
-    return assignPreferredWeaponLoadout(character,force);
+    return assignPreferredWeaponLoadout(character,force,options);
   }
   function storyCountryHasPartyCapacity(registry,country,characterKey){
     const limit=characterKey==="cellinia_texas"?19:20;
@@ -6774,7 +6774,7 @@ function blockRatingFor(unit,category="melee") {
         if(Array.isArray(spec.behaviors))found.behaviors=spec.behaviors.slice();
         found.storyProgression=found.storyProgression&&typeof found.storyProgression==="object"?found.storyProgression:{};
         if(!found.storyProgression.startingClassId)found.storyProgression.startingClassId=String(found.classProgression?.previousClasses?.[0]?.classId||found.classProgression?.currentClassId||found.classId||"");
-        applyStoryCharacterWeaponPolicy(found,false);
+        applyStoryCharacterWeaponPolicy(found,false,{startingBronzeOnly:true});
         if(spec.key==="lappland_saluzzo"){
           const cellinia=registry.adventurers?.[registry.storyCharacters.cellinia_texas];
           const target=cellinia?.partyId?registry.parties?.[cellinia.partyId]:null;
@@ -6809,7 +6809,7 @@ function blockRatingFor(unit,category="melee") {
       member.storyProgression=member.storyProgression&&typeof member.storyProgression==="object"?member.storyProgression:{};
       member.storyProgression.startingClassId=cls.classId;
       registry.storyCharacters[spec.key]=member.id;
-      applyStoryCharacterWeaponPolicy(member,true);
+      applyStoryCharacterWeaponPolicy(member,true,{startingBronzeOnly:true});
       const companion=!party?makePersistentAdventurer(s,registry,country,rollAdventurerClassRank()):null;
       const reserveCost=party?1:2;
       if(Number(country.reservePopulation||0)<reserveCost)throw new Error("Insufficient reserve Adventurers to materialize "+spec.name+".");
