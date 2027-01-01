@@ -6,20 +6,34 @@
 
 ### Implemented
 
-- `engine.js`: canonical persistent Adventurer creation now selects F-rank Bronze weapon/staff items only, respecting each class's preferred weapon type. Automatic dual-wield off-hand selection uses the same Bronze-only filter.
+- `engine.js`: canonical persistent Adventurer creation and the named-story-character weapon policy now select F-rank Bronze weapon/staff items only, respecting each class/story's preferred weapon type. Automatic dual-wield off-hand selection uses the same Bronze-only filter; later specialization refreshes retain their higher-tier behavior.
 - `engine.js`: combat-time class/playstyle attachment no longer force-replaces an existing Adventurer loadout. Explicit later class-specialization refreshes remain able to select equipment appropriate to the character's higher class rank.
 - `engine.js`: every newly created persistent Adventurer party stores its own `rank: "F"` and `records.rankPromotions`. `partyOverallRank()` now reads that independent saved rank; missing or invalid values default to F. Individual member class ranks and authored stat ranks are unchanged.
 - `engine.js`: a party advances one step only after a successful result with a recorded target dungeon rank matching its current party rank; S is the cap. Successful mismatched/missing-rank results do not count as failed raids.
 - `world-raid-scheduler.js`: world-map raid selection and autonomous completion use the party's earned rank, not its strongest member. The autonomous completion path promotes only when the engine has not already credited the combat result, preventing double promotion.
 - `dev.html`, `index.html`: refreshed engine and world-scheduler browser cache keys.
-- `tests/named-adventurers.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/dungeon-tiles.test.cjs`, `tests/unit-training.test.cjs`: added starter-gear, party-rank, autonomous-promotion, Snipe-rank, and updated cache-key regression coverage.
+- `tests/named-adventurers.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/dungeon-tiles.test.cjs`, `tests/unit-training.test.cjs`: added field and named-story starter-gear (including dual wield), party-rank, tactical/autonomous promotion, Snipe-rank, and updated cache-key regression coverage.
 
 ### Validation
 
-- GitHub Actions syntax checks and embedded `dev.html` script syntax checks passed on the PR branch.
-- Full test run `53132809717` on intermediate commit `413f204c28664bbb1607bb87ecbefcc6a4e9f5d0`: **857 passed, 5 failed of 862**. The Bronze starter, independent party-rank, scheduler-rank, and Dungeon Snipe tests passed. One failure was the newly added autonomous-raid test fixture missing its `worldRaidHistory` array; this fixture was corrected in commit `801c068d069af51d14dc57a23679dafede6d2b8d`.
-- The four remaining failures in that run were unrelated existing checks: active creature asset-folder contents, named portrait filename expectation, Demon Lord HP expectation, and Unit Training error-message expectation.
-- A new full CI run for the corrected head `801c068d069af51d14dc57a23679dafede6d2b8d` was started; its final result is not yet available. No claim of a fully green configured suite is made.
+- Final GitHub Actions run [`53133416934`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53133416934) on commit `90e0e5a12761172ea7b4f9bd2118e9b163b3a7b0`:
+  - JavaScript syntax check: **passed**.
+  - Embedded `dev.html` script syntax check: **passed**.
+  - Full configured Node suite: **863 tests — 859 passed, 4 failed, 0 skipped**.
+- All task-specific regression tests passed:
+  - `new persistent Adventurers start with F-rank Bronze weapons and combat playstyle refresh preserves them`.
+  - `party rank is independent progression and only a matching-rank success promotes it`.
+  - `named story Adventurers retain Bronze starter weapons through their story-specific weapon policy`.
+  - `Dungeon Snipe is restricted to S-rank dungeons after at least one failed Vengeance raid`.
+  - `world raid scheduler uses stored earned party rank rather than member strength`.
+  - `autonomous Adventurer raid completion promotes only on a successful current-rank dungeon clear`.
+- The four remaining failures are unrelated pre-existing checks:
+  1. `tests/body-part-inspection-removal.test.cjs:38` — legacy active-creature asset inventory assertion conflicts with existing non-named image files in the directory.
+  2. `tests/body-part-inspection-removal.test.cjs:46` — legacy named-character portrait inventory assertion expects `leon kennedy.png`, while the current asset is `leon_kennedy.png`.
+  3. `tests/demon-lord-races.test.cjs:174` — existing Demon Lord HP test expects 125 while the engine calculates 126.
+  4. `tests/unit-training.test.cjs:46` — existing Unit Training test fixture fails the engine's alive/available-at-home eligibility check before reaching its duplicate-training assertion.
+- No task-specific failures remain. The configured full workflow is not green because of those four unrelated existing checks; no claim of a fully green suite is made.
+
 
 ### Save impact
 
