@@ -664,7 +664,8 @@
         if(op==="add_hidden_entrance")item.temporary=true;
         clean.push(item);
       }
-      return {ok:true,effect:{type,dungeonSiteId:siteId,ownerDemonLordId:ownerId,tileId:String(site.tileId),mutations:clean}};
+      return {ok:true,effect:{type,dungeonSiteId:siteId,ownerDemonLordId:ownerId,tileId:String(site.tileId),
+        territoryGroupId:String(site.territoryGroupId||"main"),mutations:clean}};
     }
     return {ok:false,reason:"unsupported_event_effect"};
   }
@@ -679,6 +680,8 @@
       return {ok:false,reason:"invalid_event_identity_or_lifecycle"};
     const effectResult=validateEventEffect(world,engineState,category,action.effects,day,options);
     if(!effectResult.ok)return effectResult;
+    if(effectResult.effect.type==="dungeon_mutation"&&startDay!==day)
+      return {ok:false,reason:"divine_dungeon_mutations_must_start_on_the_current_review_day"};
     const targetCountryIds=array(action.targetCountryIds).map(value=>safeId(value)).filter(Boolean);
     const targetTileIds=array(action.targetTileIds).map(value=>safeId(value)).filter(Boolean);
     if(targetCountryIds.length!==array(action.targetCountryIds).length||targetTileIds.length!==array(action.targetTileIds).length||
@@ -965,6 +968,8 @@
       const eventId=safeId(action.eventId,140),event=state.events.find(item=>item.id===eventId),updates=object(action.updates);
       if(!event||!["active","scheduled","pending_resolution"].includes(event.status)||event.effectResolved)
         return {accepted:false,reason:"event_not_modifiable"};
+      if(event.effects?.type==="dungeon_mutation"||object(action.updates).effects?.type==="dungeon_mutation")
+        return {accepted:false,reason:"divine_dungeon_mutations_cannot_be_retargeted_after_application"};
       const next={...event};
       for(const field of ["title","summary","hiddenTruth","publicDescription","rumorDescription"]){
         if(updates[field]!==undefined){
