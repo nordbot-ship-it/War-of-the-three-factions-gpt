@@ -166,6 +166,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="war-management.js?v=war-completion-20261227-2"></script>
 <script src="world-expeditions.js?v=divine-war-redirect-20261227-2"></script>
 <script src="world-raid-scheduler.js?v=forced-party-departure-20261227-1"></script>
+<script src="dungeon-master-system.js?v=dungeon-master-phase-a-20261231-1"></script>
 <script src="demon-lord-simulation.js?v=creature-breeding-20261230-1"></script>
 <script src="rival-runner.js?v=creature-breeding-20261230-1"></script>
 <script src="rival-worker-transfer.js?v=rival-worker-handoff-20261227-1"></script>
@@ -1600,6 +1601,7 @@ const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let expeditionEstimateCacheKey='',expeditionEstimateCache=null;
 let demonLordCohortInitializationPromise=null;
 let rivalDemonLordProcessingPromise=null,rivalDemonLordMenuProgress=null,rivalDemonLordMenuRefreshTimer=null;
+let dungeonMasterReviewPromise=null;
 let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,dungeonInitSentFor=null,pendingDungeonTurn=false,pendingSaveSlot=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
 let pendingPlayerProfile=null;
 const TERRAIN_TYPES={
@@ -2462,6 +2464,50 @@ function sendDungeonInit(){
   adventurerCountries
  },'*');
 }
+async function runDungeonMasterWorldReview(day,globalTurn){
+ const system=window.DungeonMasterSystem;
+ if(!state?.started||!state.world||!state.dungeonState||!system)return {status:"unavailable"};
+ system.ensure(state.world,{day});
+ system.tick(state.world,day);
+ const start=system.beginReview(state.world,state.dungeonState,day,globalTurn);
+ if(start.status==="recovery_required"){
+  return system.fallbackReview(state.world,state.dungeonState,start.requestId,day,
+   "A previous world-review request was interrupted before its result was saved. The saved request was closed safely without resubmitting it.");
+ }
+ if(start.status!=="ready")return start;
+ if(dungeonMasterReviewPromise)return {status:"in_flight",requestId:start.requestId};
+ dungeonMasterReviewPromise=(async()=>{
+  try{
+   if(typeof fetch!=="function")throw new Error("The world-director endpoint is unavailable on this hosting origin.");
+   const requestOptions={
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({event:"world_review",context:start.context})
+   };
+   if(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function")
+    requestOptions.signal=AbortSignal.timeout(16000);
+   const response=await fetch("/api/world-director",requestOptions);
+   let result=null;
+   try{result=await response.json();}catch(_){throw new Error("The world-director endpoint returned an unreadable response.");}
+   if(!response.ok)throw new Error(result?.error||("World-director request failed ("+response.status+")."));
+   if(String(result?.requestId||"")!==start.requestId||!Array.isArray(result?.actions))
+    throw new Error("The world-director response did not match the pending review contract.");
+   const applied=system.applyReview(state.world,state.dungeonState,start.requestId,result,{day});
+   console.info("Dungeon Master world review completed.",{
+    day,requestId:start.requestId,accepted:applied.accepted,rejected:applied.rejected
+   });
+   return applied;
+  }catch(error){
+   const reason=String(error?.message||error).slice(0,240);
+   const fallback=system.fallbackReview(state.world,state.dungeonState,start.requestId,day,reason);
+   console.warn("Dungeon Master used its deterministic world-review fallback.",{day,reason});
+   return fallback;
+  }finally{
+   dungeonMasterReviewPromise=null;
+  }
+ })();
+ return dungeonMasterReviewPromise;
+}
+
 function requestDungeonReady(){
  const frame=$('dungeonFrame');
  if(!frame?.contentWindow)return;
@@ -2599,7 +2645,11 @@ window.addEventListener('message',async event=>{
         completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
         resolveBattle:context=>{
          if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
-         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,day:reportedDay,maxCombatTurns:24,
+         // Phase A records the eligibility decision only. The asynchronous battle director
+         // is intentionally deferred until the promise-aware settlement phase.
+         const eligibility=window.DungeonMasterSystem?.buildBattleEligibility(state.world,state.dungeonState,context,reportedDay)||null;
+         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,
+          dungeonMasterEligibility:eligibility,day:reportedDay,maxCombatTurns:24,
           resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
         },
        onDemonLordSurrenderOffer:offer=>{
@@ -2626,8 +2676,24 @@ window.addEventListener('message',async event=>{
     }catch(error){console.error('World raid scheduler failed:',error);}
    }
   }
-  if(state.globalTurn>previousGlobalTurn&&state.world?.demonLordCohorts?.ready)
-   processRivalDemonLordCohorts(state.globalTurn).catch(()=>{});
+  let cohortCyclePromise=null;
+  if(state.globalTurn>previousGlobalTurn&&state.world?.demonLordCohorts?.ready){
+   cohortCyclePromise=Promise.resolve(processRivalDemonLordCohorts(state.globalTurn)).catch(error=>{
+    console.warn("Rival Demon Lord cohort processing failed before the Dungeon Master review.",error);return null;
+   });
+  }else if(rivalDemonLordProcessingPromise){
+   cohortCyclePromise=Promise.resolve(rivalDemonLordProcessingPromise).catch(error=>{
+    console.warn("An existing rival Demon Lord cohort cycle failed before the Dungeon Master review.",error);return null;
+   });
+  }
+  try{
+   window.DungeonMasterSystem?.ensure(state.world,{day:reportedDay});
+   window.DungeonMasterSystem?.tick(state.world,reportedDay);
+   if(window.DungeonMasterSystem?.dueReviewDay(reportedDay)){
+    if(cohortCyclePromise)await cohortCyclePromise;
+    await runDungeonMasterWorldReview(reportedDay,state.globalTurn);
+   }
+  }catch(error){console.error("Dungeon Master world-review processing failed safely.",error);}
   renderGame();if($('game').classList.contains('active'))drawMap('game');if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();if(state.globalTurn>previousGlobalTurn&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
  }else if(data.type==='urban-assault-complete'){
   state.pendingUrbanAssault= data.assault||null;
@@ -3398,6 +3464,7 @@ function startGame(){
    state.world=buildTestOwnership(startId,seed);
    state.world.demonLordCohorts={schemaVersion:2,ready:false,status:"initializing",databaseId:null,storageSetId:null,activeDemonLordCount:4999,cohortCounts:{A:0,B:0,C:0}};
    window.WorldExpeditions?.ensure(state.world,1);
+    window.DungeonMasterSystem?.ensure(state.world,{day:1});
    countryBorderPath=null;
    renderGame();
    show('game');
