@@ -167,3 +167,53 @@ test("ordinary untracked battles cannot be monitored or directly overridden by a
   assert.equal(result.battleReport.outcome, result.battleReport.baselineOutcome,
     "the engine independently refuses an intervention without current battle eligibility");
 });
+
+
+test("only a live source-event-owned temporary divine agent assignment makes its battle eligible", () => {
+  const game = createBattleState();
+  const { state } = game;
+  const day = 31;
+  const agentEventId = "temporary-agent-event";
+  const agentId = "temporary-champion-31";
+  const temporaryChampion = {
+    id: agentId, name: "Divine Champion", status: "active",
+    hp: 80, maxHp: 80, rank: "S", overallRank: "S",
+    temporaryDivineAgent: true, eventOwned: true
+  };
+  const ordinaryDefender = {
+    id: "untracked-defender-31", name: "Ordinary Defender", status: "active",
+    hp: 35, maxHp: 35, rank: "F", overallRank: "F"
+  };
+  state.world.dungeonMaster = state.world.dungeonMaster || {};
+  state.world.dungeonMaster.events = [{
+    id: agentEventId, status: "active", startDay: 20, endDay: 40
+  }];
+  state.world.dungeonMaster.agents = {
+    records: [{
+      id: agentId, kind: "champion", status: "active",
+      startDay: 20, endDay: 35, sourceEventId: agentEventId,
+      combatant: temporaryChampion
+    }]
+  };
+  const battle = {
+    operation: { id: "temporary-agent-battle-31", mission: "dungeon_clear" },
+    attackerPartyId: "temporary-agent-party",
+    attackerMembers: [temporaryChampion],
+    defenderMembers: [ordinaryDefender],
+    targetSite: { id: "temporary-agent-site", tileId: "temporary-agent-tile", name: "Temporary Agent Site", rank: "F" },
+    targetKind: "dungeon", mission: "dungeon_clear", day
+  };
+
+  const eligibility = DungeonMaster.buildBattleEligibility(state.world, state, battle, day);
+  assert.equal(eligibility.eligible, true);
+  assert.ok(eligibility.reasons.includes("temporary_divine_agent_assignment"));
+  assert.deepEqual(eligibility.agentIds, [agentId]);
+  const started = DungeonMaster.beginBattleReview(state.world, state, battle, day, "temporary-agent-review-31");
+  assert.equal(started.started, true);
+  assert.deepEqual(started.record.agentIds, [agentId]);
+
+  state.world.dungeonMaster.agents.records[0].status = "completed";
+  const expired = DungeonMaster.buildBattleEligibility(state.world, state, battle, day);
+  assert.equal(expired.eligible, false,
+    "a finished temporary assignment no longer keeps its old combatant eligible");
+});
