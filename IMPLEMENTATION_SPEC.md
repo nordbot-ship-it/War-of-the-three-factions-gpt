@@ -9,7 +9,7 @@
 - Add four fixed-profile supernatural field effects: Mana Surge, Cursed Land, Demonic Corruption, Magical Anomaly. The engine owns numerical magnitudes; only existing tiles and actors are affected; effects expire with the event.
 - Apply validated, bounded divine mutations to a registered Demon Lord's generated primary/home lair only. Use the existing saved dungeon layout and canonical owner persistence; never mutate a satellite layout, alter ownership, or charge AP/DP.
 - Support temporary rooms/lighting/floor and entrance hiding/reveal operations, with hidden content kept out of ordinary floor lists and country intelligence until discovery.
-- Permit the guide's sole wild-monster exception: one extraordinarily powerful S-rank, event-owned temporary monster using an existing catalogue template and the existing world battle resolver. It is stationary, non-migrating, never persisted in any party/Lord/garrison roster, and removed by event expiry/cancellation. No general monster spawning.
+- Permit the guide's sole wild-monster exception: one extraordinarily powerful S-rank, event-owned temporary monster using an existing catalogue template and the existing world battle resolver. It is stationary, non-migrating, consumed after its first battle, never persisted in any party/Lord/garrison roster, and otherwise removed by event expiry/cancellation. No general monster spawning.
 - Keep 30-day world review cadence; tick field effects and clean temporary dungeon mutations daily without extra AI calls.
 
 ### Hard exclusions
