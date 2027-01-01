@@ -193,14 +193,60 @@
         reputation:Math.round(clamp(party.reputation??50,0,100)),morality:Math.round(clamp(party.morality??50,0,100)),
         status:cleanText(party.status||"active",24)
       }));
-    const countries=Object.values(registry.countries||{}).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)))
-      .slice(0,CONFIG.maxCountryCandidates).map(country=>({
+    const countryRecords=Object.values(registry.countries||{}).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    const countries=countryRecords.slice(0,CONFIG.maxCountryCandidates).map(country=>({
         id:String(country.id),name:cleanText(country.name||country.id,100),
         faction:cleanText(country.factionAlignment||country.faction||"unknown",24),
         population:Math.max(0,integer(country.currentPopulation??country.population)),
         territoryCount:Math.max(0,integer(country.territoryCount)),
         leaderId:cleanText(country.leaderId,100)||null
       }));
+    const factionPopulation={order:0,neutral:0,chaos:0,other:0};
+    let totalPopulation=0;
+    for(const country of countryRecords){
+      const population=Math.max(0,integer(country.currentPopulation??country.population));
+      totalPopulation+=population;
+      const faction=String(country.factionAlignment||country.faction||"").toLowerCase();
+      factionPopulation[Object.prototype.hasOwnProperty.call(factionPopulation,faction)?faction:"other"]+=population;
+    }
+    const expeditions=object(world.expeditions),scheduler=object(expeditions.scheduler);
+    const compactRecord=item=>({
+      id:safeId(item?.id||item?.operationId||item?.eventId,140)||null,
+      type:cleanText(item?.type||item?.kind||item?.mission||"world_event",40),
+      title:cleanText(item?.title||item?.name||item?.label||item?.type||item?.mission||"World activity",100),
+      summary:cleanText(item?.summary||item?.text||item?.message||item?.reason||item?.description||"",240),
+      status:cleanText(item?.status||item?.outcome||"",28)||null,
+      day:Math.max(0,integer(item?.day??item?.createdDay??item?.declaredDay)),
+      targetId:safeId(item?.targetId||item?.targetSiteId||item?.targetDemonLordId||item?.countryId,120)||null
+    });
+    const activeExpeditions=Object.values(object(expeditions.parties))
+      .filter(item=>["in_transit","encounter","arrived"].includes(String(item?.status||""))&&String(item?.missionStatus||"")!=="returned")
+      .slice(0,40).map(item=>({
+        id:String(item.id),kind:cleanText(item.kind,32),name:cleanText(item.name||item.id,100),
+        partyId:safeId(item.partyId,120)||null,demonLordId:safeId(item.demonLordId,120)||null,
+        status:cleanText(item.status,24),mission:cleanText(item.mission||item.objective||"",40)||null,
+        currentTileId:safeId(item.currentTileId||item.visibleTileId,120)||null,
+        destinationTileId:safeId(item.destinationTileId,120)||null,
+        arrivalDay:Math.max(0,integer(item.arrivalDay))
+      }));
+    const pendingOperations=Object.values(object(scheduler.pendingOperations))
+      .filter(item=>item&&!["resolved","completed","cancelled","failed","expired"].includes(String(item.status||"").toLowerCase()))
+      .slice(0,40).map(item=>compactRecord(item));
+    const activeWars=Object.values(object(world.wars?.records))
+      .filter(item=>item&&item.status==="active").slice(0,30).map(item=>({
+        id:String(item.id),kind:cleanText(item.kind,32),declaredDay:Math.max(0,integer(item.declaredDay)),
+        endsTurn:Number.isFinite(Number(item.endsTurn))?integer(item.endsTurn):null,
+        attackerCountryId:safeId(item.attacker?.countryId,120)||null,
+        attackerDemonLordId:safeId(item.attacker?.demonLordId,120)||null,
+        defenderCountryId:safeId(item.defender?.countryId,120)||null,
+        defenderDemonLordId:safeId(item.defender?.demonLordId,120)||null
+      }));
+    const recentWorldActivity=[
+      ...array(expeditions.events).slice(-15),
+      ...array(expeditions.notices).slice(-10),
+      ...array(scheduler.events).slice(-15),
+      ...array(scheduler.history).slice(-20)
+    ].slice(-40).map(compactRecord);
     const review=state.review;
     const interests=state.interests.filter(item=>interestIsActive(item,day)).map(item=>clone(item));
     const activeObjectives=state.objectives.filter(item=>item.status==="active"&&
@@ -214,7 +260,9 @@
         countryCount:Object.keys(registry.countries||{}).length,
         partyCount:Object.keys(registry.parties||{}).length,
         adventurerCount:Object.keys(registry.adventurers||{}).length,
+        totalPopulation,factionPopulation,
         countries,characterCandidates:characters,partyCandidates:parties,
+        activeExpeditions,pendingOperations,activeWars,recentWorldActivity,
         canonicalStoryCharacters:canonicalStoryEntries(registry).map(entry=>({
           id:entry.id,key:entry.key,name:cleanText(entry.member.name||entry.key,100),
           countryId:cleanText(entry.member.countryId,100)||null,
