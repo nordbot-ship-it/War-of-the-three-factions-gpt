@@ -27,7 +27,7 @@ function action(type,idValue,extra={}){
 test("fixed divine profiles apply bounded non-dispellable battle modifiers and enforce stack caps",()=>{
  const {world,engineState}=fixture();
  const result=Agents.applyAction(world,engineState,action("divine_effect_create","effect-1",{
-  effectId:"effect-1",profileId:"power_blessing_minor",targetType:"territory",targetId:"tile-a",endDay:4
+  effectId:"effect-1",sourceEventId:"event-1",profileId:"power_blessing_minor",targetType:"territory",targetId:"tile-a",endDay:4
  }),1,{});
  assert.equal(result.accepted,true,JSON.stringify(result));
  const battle={battleTileId:"tile-a",targetSite:{id:"site-a"},attackerMembers:[],defenderMembers:[]};
@@ -37,7 +37,7 @@ test("fixed divine profiles apply bounded non-dispellable battle modifiers and e
  assert.equal(Agents.ensure(world).effects[0].dispellable,false);
  for(let i=2;i<=4;i++){
   const next=Agents.applyAction(world,engineState,action("divine_effect_create","effect-"+i,{
-   effectId:"effect-"+i,profileId:"power_blessing_minor",targetType:"territory",targetId:"tile-a",endDay:4
+   effectId:"effect-"+i,sourceEventId:"event-1",profileId:"power_blessing_minor",targetType:"territory",targetId:"tile-a",endDay:4
   }),1,{});
   if(i<=3)assert.equal(next.accepted,true);else assert.equal(next.accepted,false);
  }
@@ -45,13 +45,13 @@ test("fixed divine profiles apply bounded non-dispellable battle modifiers and e
 test("divine effect profiles reject custom modifiers, unsupported targets and lifetimes beyond bounds",()=>{
  const {world,engineState}=fixture();
  assert.equal(Agents.applyAction(world,engineState,action("divine_effect_create","custom",{
-  effectId:"custom",profileId:"unknown",targetType:"territory",targetId:"tile-a",endDay:3
+  effectId:"custom",sourceEventId:"event-1",profileId:"unknown",targetType:"territory",targetId:"tile-a",endDay:3
  }),1,{}).accepted,false);
  assert.equal(Agents.applyAction(world,engineState,action("divine_effect_create","long",{
-  effectId:"long",profileId:"power_blessing_major",targetType:"territory",targetId:"tile-a",endDay:200
+  effectId:"long",sourceEventId:"event-1",profileId:"power_blessing_major",targetType:"territory",targetId:"tile-a",endDay:200
  }),1,{}).accepted,false);
  assert.equal(Agents.applyAction(world,engineState,action("divine_effect_create","fake",{
-  effectId:"fake",profileId:"power_blessing_minor",targetType:"territory",targetId:"missing-tile",endDay:3
+  effectId:"fake",sourceEventId:"event-1",profileId:"power_blessing_minor",targetType:"territory",targetId:"missing-tile",endDay:3
  }),1,{}).accepted,false);
 });
 test("temporary messengers expose only public messages and expire automatically",()=>{
@@ -182,18 +182,18 @@ test("rival objectives and Alchemy opportunities influence existing scheduler de
  const {world,engineState,party}=fixture();
  world.expeditions.scheduler.rivalDemonLords=[{id:"rival-1",status:"active"}];
  const rival=Agents.applyAction(world,engineState,action("strategic_direction","rival-war",{
-  directiveId:"rival-directive",direction:"rival_objective",targetType:"rival",targetId:"rival-1",
+  directiveId:"rival-directive",sourceEventId:"event-1",direction:"rival_objective",targetType:"rival",targetId:"rival-1",
   mission:"divine_war",strength:30,endDay:6
  }),1,{});
  assert.equal(rival.accepted,true);
  assert.ok(Agents.getMissionBias(world,"rival","rival-1","divine_war",2)>1);
  const invalid=Agents.applyAction(world,engineState,action("strategic_direction","rival-invalid",{
-  directiveId:"rival-invalid",direction:"rival_objective",targetType:"rival",targetId:"rival-1",
+  directiveId:"rival-invalid",sourceEventId:"event-1",direction:"rival_objective",targetType:"rival",targetId:"rival-1",
   mission:"rewrite_victory_rules",strength:30,endDay:6
  }),1,{});
  assert.equal(invalid.accepted,false);
  const alchemy=Agents.applyAction(world,engineState,action("strategic_direction","alchemy",{
-  directiveId:"alchemy-directive",direction:"alchemy_opportunity",targetType:"party",targetId:"party-1",
+  directiveId:"alchemy-directive",sourceEventId:"event-1",direction:"alchemy_opportunity",targetType:"party",targetId:"party-1",
   mission:"looting",strength:20,endDay:6
  }),1,{});
  assert.equal(alchemy.accepted,true);
