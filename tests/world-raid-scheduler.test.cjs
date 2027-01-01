@@ -2866,3 +2866,140 @@ test("autonomous Adventurer raid completion promotes only on a successful curren
   assert.equal(game.party.rank, "E", "a result already credited by the engine cannot promote a second time");
   assert.equal(game.party.records.rankPromotions, 1);
 });
+
+
+test("convergence coalition carries existing party support through battle and releases living members without reviving casualties", async () => {
+  const game=fixture({partyNextDecisionDay:999});
+  const day=31,rallyTileId="C",groupId="convergence-coalition-support";
+  const vlad=game.registry.adventurers.m1;
+  const sung=game.registry.adventurers.m2;
+  const holo=makeMember("m3","c2","p2",{storyCharacterKey:"holo_william"});
+  const companion=makeMember("m4","c2","p2",{name:"Party Companion"});
+  vlad.storyCharacterKey="vlad_soara";
+  sung.storyCharacterKey="sung_jinwoo";
+  game.registry.adventurers.m3=holo;
+  game.registry.adventurers.m4=companion;
+  game.registry.storyCharacters={vlad_soara:"m1",sung_jinwoo:"m2",holo_william:"m3"};
+  game.party.worldTileId="A";game.party.lastWorldTileId="A";
+  const party2=makeParty("p2","c2",["m3","m4"],{
+    worldTileId:"B",lastWorldTileId:"B",nextWorldDecisionDay:999
+  });
+  game.registry.parties.p2=party2;
+  game.target.partyIds.push("p2");
+  game.target.adventurerIds.push("m3","m4");
+  const originalMembers={p1:game.party.memberIds.slice(),p2:party2.memberIds.slice()};
+  const locationOf=member=>{
+    const party=game.registry.parties[String(member.partyId||"")];
+    return String(party?.worldTileId||party?.lastWorldTileId||member.worldTileId||"");
+  };
+  const begin=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_begin",idempotencyKey:"coalition-support-begin",groupId,
+    title:"The United Front",purpose:"The surviving story heroes gather with their companions."
+  },day,{});
+  assert.equal(begin.accepted,true);
+  const rally=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_rally",idempotencyKey:"coalition-support-rally",groupId,rallyTileId
+  },day,{
+    getMemberLocation:locationOf,
+    dispatchConvergenceRendezvous:request=>Scheduler.dispatchStoryConvergenceRendezvous(
+      game.world,game.engineState,game.tiles,day,{
+        groupId,rallyTileId,countryAnchor:countryId=>countryId==="c1"?"A":"B"
+      })
+  });
+  assert.equal(rally.accepted,true);
+  const schedulerState=Scheduler.ensure(game.world,day);
+  const rendezvous=Object.values(schedulerState.pendingOperations).filter(op=>
+    op.operationType==="story_convergence_rendezvous");
+  assert.equal(rendezvous.length,2);
+  assert.ok(rendezvous.every(op=>game.world.expeditions.parties[op.expeditionId].memberIds.length>=1));
+  const rallyArrival=Math.max(...rendezvous.map(op=>game.world.expeditions.parties[op.expeditionId].arrivalDay));
+  game.setDay(rallyArrival);
+  Expeditions.processDay(game.world,game.tiles,rallyArrival,{});
+  const rallyResult=await Scheduler.processDay(game.world,game.engineState,game.tiles,rallyArrival,game.schedulerOptions(713));
+  assert.ok(rallyResult.events.some(event=>event.type==="story_convergence_rendezvous_arrived"));
+  assert.equal(companion.convergenceSupportGroupId,groupId);
+  assert.equal(companion.availableForAdventure,false,
+    "non-story companions remain unavailable while their original party waits at the rally point");
+  assert.equal(vlad.convergenceRallyGroupId,groupId);
+  assert.equal(vlad.availableForAdventure,false);
+
+  const refresh=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_refresh",idempotencyKey:"coalition-support-refresh",groupId
+  },rallyArrival,{getMemberLocation:locationOf});
+  assert.equal(refresh.accepted,true);
+  assert.equal(refresh.group.status,"ready");
+  schedulerState.dungeonSites.push({
+    id:"coalition-support-target",tileId:"D",name:"The Fallen Citadel",rank:"S",
+    isDemonLordLair:true,ownerDemonLordId:"rival-lord",ownerFaction:"chaos",floorCount:1
+  });
+  let battleCalls=0,battleRosterIds=[];
+  const dispatch=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_dispatch",idempotencyKey:"coalition-support-dispatch",groupId,
+    targetSiteId:"coalition-support-target"
+  },rallyArrival,{
+    getMemberLocation:locationOf,
+    dispatchConvergenceGroup:request=>Scheduler.dispatchStoryConvergenceRaid(
+      game.world,game.engineState,game.tiles,rallyArrival,{
+        groupId,targetSiteId:request.site.id,originTileId:request.originTileId,
+        getMemberLocation:locationOf
+      })
+  });
+  assert.equal(dispatch.accepted,true);
+  const expedition=game.world.expeditions.parties[dispatch.group.expeditionId];
+  assert.ok(expedition.memberIds.includes("m4"),"the special coalition carries the existing companion as support");
+  assert.deepEqual(game.party.memberIds,originalMembers.p1);
+  assert.deepEqual(party2.memberIds,originalMembers.p2);
+  assert.equal(companion.convergenceSupportGroupId,groupId);
+  assert.equal(companion.availableForAdventure,false);
+
+  const battleArrival=expedition.arrivalDay;
+  game.setDay(battleArrival);
+  Expeditions.processDay(game.world,game.tiles,battleArrival,{});
+  const battleResult=await Scheduler.processDay(game.world,game.engineState,game.tiles,battleArrival,{
+    ...game.schedulerOptions(714),
+    resolveBattle:async context=>{
+      battleCalls++;
+      battleRosterIds=context.attackerMembers.map(member=>String(member.id));
+      return {
+        success:true,outcome:"success",day:battleArrival,combatRecordsApplied:true,
+        attackerRoster:context.attackerMembers.map(member=>({...member})),
+        battleReport:{type:"convergence-support-test",winner:"attacker"}
+      };
+    }
+  });
+  assert.equal(battleCalls,1);
+  assert.ok(battleRosterIds.includes("m4"),"the support companion actually participates in the battle");
+  const operation=Object.values(schedulerState.pendingOperations).find(op=>
+    op.operationType==="story_convergence"&&op.groupId===groupId);
+  assert.equal(operation.status,"awaiting_assault_completion");
+  assert.equal(operation.pendingBattleOutcome.success,true);
+  assert.equal(companion.availableForAdventure,false,"battle writeback must not release coalition support early");
+
+  companion.status="dead";companion.hp=0;
+  game.setDay(operation.assaultCompletionDay);
+  const completion=await Scheduler.processDay(game.world,game.engineState,game.tiles,operation.assaultCompletionDay,{
+    ...game.schedulerOptions(714),
+    resolveBattle:()=>{throw new Error("The committed battle outcome must be reused, not rolled again.");}
+  });
+  assert.ok(completion.events.some(event=>event.type==="dungeon_assault_completed"));
+  assert.equal(battleCalls,1);
+  assert.equal(operation.status,"resolved");
+  assert.equal(operation.success,true);
+  assert.equal(game.world.dungeonMaster.story.convergenceGroups.find(group=>group.id===groupId).status,"completed");
+  for(const member of [vlad,sung,holo]){
+    assert.equal(member.availableForAdventure,true);
+    assert.equal(member.convergenceGroupId,undefined);
+    assert.equal(member.convergenceRallyGroupId,undefined);
+  }
+  assert.equal(companion.status,"dead");
+  assert.equal(companion.hp,0);
+  assert.equal(companion.availableForAdventure,false);
+  assert.equal(companion.convergenceSupportGroupId,undefined);
+  assert.deepEqual(game.party.memberIds,originalMembers.p1);
+  assert.deepEqual(party2.memberIds,originalMembers.p2);
+  for(const party of [game.party,party2]){
+    assert.equal(party.worldTileId,"D");
+    assert.equal(party.worldRaidOperationId,null);
+    assert.equal(party.worldRaidExpeditionId,null);
+  }
+});
