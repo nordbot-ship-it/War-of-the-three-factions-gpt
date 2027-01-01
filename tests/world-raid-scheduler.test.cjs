@@ -422,6 +422,38 @@ test("parties can hunt only nearby active Demon Lord raid expeditions, never wil
   assert.equal(expedition.faction, "neutral");
 });
 
+test("a Dungeon Master story vendetta directs the existing Demon Party Hunt mission against the rival character's active party",()=>{
+  const game=fixture({partyNextDecisionDay:1,partyOverrides:{worldTileId:"A"}});
+  const rivalMembers={
+    m3:makeMember("m3","c2","p2"),
+    m4:makeMember("m4","c2","p2")
+  };
+  game.registry.adventurers.m3=rivalMembers.m3;
+  game.registry.adventurers.m4=rivalMembers.m4;
+  game.registry.parties.p2=makeParty("p2","c2",["m3","m4"],{worldTileId:"B"});
+  game.target.partyIds=["p2"];
+  game.target.adventurerIds=["m3","m4"];
+  game.source.partyIds=["p1"];
+  game.party.vendettas=[{targetId:"m3",reason:"A Dungeon Master story rivalry",storyRelationshipId:"story-rivalry-1"}];
+  game.world.expeditions={
+    version:1,nextId:1,parties:{
+      "story-rival-expedition":{
+        id:"story-rival-expedition",kind:"adventurer",partyId:"p2",countryId:"c2",
+        faction:"order",name:"Rival Story Party",originTileId:"C",destinationTileId:"D",
+        currentTileId:"B",visibleTileId:"B",route:["C","B","D"],status:"in_transit",
+        memberIds:["m3","m4"],membersSnapshot:[{...rivalMembers.m3},{...rivalMembers.m4}],
+        mission:"exploration",routeVersion:1
+      }
+    },events:[],encounters:[],notices:[],lastProcessedDay:0
+  };
+  const result=Scheduler.processDay(game.world,game.engineState,game.tiles,1,game.schedulerOptions(47));
+  assert.equal(result.dispatches.length,1);
+  const expedition=game.world.expeditions.parties[result.dispatches[0].expeditionId];
+  assert.equal(expedition.mission,"demon_party_hunt");
+  assert.ok(expedition.hostileExpeditionIds.includes("story-rival-expedition"));
+  assert.equal(expedition.destinationTileId,"B");
+  assert.equal(expedition.eventOwned,false);
+});
 test("Demon Party Hunt requires the target to be local, opposing, and within one rank", () => {
   const early = Scheduler.objectiveWeights(1, 0);
   const later = Scheduler.objectiveWeights(366, 0);
