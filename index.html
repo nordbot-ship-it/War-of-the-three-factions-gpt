@@ -3073,6 +3073,7 @@ window.addEventListener('message',async event=>{
             maxCombatTurns:24,random:previewRandom,
             resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
            settlementRandom=()=>tapeIndex<randomTape.length?randomTape[tapeIndex++]:nextRandom();
+           battleContext.baselineOutcome=String(preview.baselineOutcome||"");
            const operationId=String(context.operation?.id||context.operation?.expeditionId||context.targetExpeditionId||"battle");
            const safeOperationId=operationId.replace(/[^A-Za-z0-9_.:-]/g,"-").slice(0,110)||"battle";
            const requestId=("battle-"+reportedDay+"-"+safeOperationId).slice(0,160);
