@@ -15672,7 +15672,10 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
         if(character){
           copyCombatCondition(character,member,member.status!=="dead"&&member.status!=="defeated");
           if(member.status==="dead"||member.status==="defeated")persistentDeaths.push(id);
-          else {character.status="active";character.availableForAdventure=true;}
+          else {
+            character.status="active";
+            character.availableForAdventure=!(member.convergenceGroupId||member.convergenceRallyGroupId);
+          }
         }
       }
     }
