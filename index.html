@@ -2537,6 +2537,18 @@ window.addEventListener('message',async event=>{
  }else if(data.type==='dungeon-initialized'){
   dungeonInitializedForFrame=true;
   if(state?.started&&!state.world?.demonLordCohorts?.ready&&state.world?.demonLordCohorts?.status!=="failed")initializeRivalDemonLordCohorts().catch(()=>{});
+  // A save loaded on a 30-day boundary may have no new day transition message;
+  // resume its unprocessed logical review once the dungeon engine is hydrated.
+  if(state?.started&&state.world&&window.DungeonMasterSystem?.dueReviewDay(Number(state.day)||1)){
+   state.dungeonState=$('dungeonFrame')?.contentWindow?.getDungeonState?.()||state.dungeonState;
+   const loadedDay=Math.max(1,Number(state.day)||1);
+   const loadedTurn=Math.max(1,Number(state.globalTurn)||((loadedDay-1)*3+(Number(state.turn)||1)));
+   Promise.resolve(rivalDemonLordProcessingPromise).catch(error=>{
+    console.warn("Rival Demon Lord processing failed before the loaded-day Dungeon Master review.",error);return null;
+   }).then(()=>runDungeonMasterWorldReview(loadedDay,loadedTurn)).catch(error=>{
+    console.error("Loaded-day Dungeon Master review failed safely.",error);
+   });
+  }
   if(pendingDungeonTurn&&state?.started){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
  }else if(data.type==='dungeon-debug-reveal-world-intel-request'&&state?.started){
   const requestId=String(data.requestId||"");
