@@ -5072,8 +5072,10 @@
     };
     for(const request of moveRequests){
       const isOrder=String(countryFaction(request.country)||request.memberList[0]?.faction||"").toLowerCase()==="order";
-      if(isOrder&&currentDay<=30&&ownerId)
+      if(isOrder&&currentDay<=30&&ownerId){
+        rollbackRendezvous("ORDER story parties cannot enter Demon Lord-owned territory before Day 31.");
         return {ok:false,reason:"order_party_cannot_enter_demon_lord_owned_rally_tile_before_day_31"};
+      }
       const expeditions=root.WorldExpeditions;
       if(!expeditions?.dispatchNPC)return {ok:false,reason:"world_expedition_dispatch_adapter_unavailable"};
       let expedition;
