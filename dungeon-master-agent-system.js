@@ -199,7 +199,8 @@
         const prophecy={id:directiveId,publicText,hiddenTruth:txt(action.hiddenTruth,500),createdDay:now,endDay,status:"active",sourceEventId:id(action.sourceEventId)||null};
         state.prophecies.push(prophecy);if(state.prophecies.length>80)state.prophecies.splice(0,state.prophecies.length-80);
       }
-      const directive={id:directiveId,direction,targetType,targetId,createdDay:now,startDay:now,endDay,status:"active",
+      const directive={id:directiveId,direction,targetType,targetId,sourceEventId:id(action.sourceEventId)||null,
+        createdDay:now,startDay:now,endDay,status:"active",
         strength:clamp(int(action.strength,20),1,30),mission:txt(action.mission,40),reason,publicText:txt(action.publicText,360)};
       state.directives.push(directive);
       if(direction==="adventurer_motivation"||direction==="alchemy_opportunity"){
@@ -276,19 +277,34 @@
       attackerDefense:clamp(attackerDefense,.6,1.5),defenderDefense:clamp(defenderDefense,.6,1.5)};
   }
   function tick(world,engineState,day,options={}){
-    const state=ensure(world),now=Math.max(1,int(day,1));let expiredEffects=0,expiredAgents=0,expiredDirectives=0;
-    for(const effect of state.effects)if(effect.status==="active"&&now>effect.endDay){effect.status="expired";effect.endedDay=now;expiredEffects++;}
-    for(const directive of state.directives)if(directive.status==="active"&&now>directive.endDay){directive.status="expired";directive.endedDay=now;expiredDirectives++;}
+    const state=ensure(world),now=Math.max(1,int(day,1));
+    let expiredEffects=0,expiredAgents=0,expiredDirectives=0,expiredProphecies=0;
+    const sourceIsActive=eventId=>!eventId||!!activeEvent(world,eventId,now);
+    for(const effect of state.effects)if(effect.status==="active"&&
+      (now>effect.endDay||!sourceIsActive(effect.sourceEventId))){
+      effect.status="expired";effect.endedDay=now;
+      effect.endReason=now>effect.endDay?"scheduled_lifetime_expired":"source_event_ended";expiredEffects++;
+    }
+    for(const directive of state.directives)if(directive.status==="active"&&
+      (now>directive.endDay||!sourceIsActive(directive.sourceEventId))){
+      directive.status="expired";directive.endedDay=now;expiredDirectives++;
+    }
+    for(const prophecy of state.prophecies)if(prophecy.status==="active"&&
+      (now>prophecy.endDay||!sourceIsActive(prophecy.sourceEventId))){
+      prophecy.status="expired";prophecy.endedDay=now;expiredProphecies++;
+    }
     for(const agent of state.records){
-      if(["active","arrived","deployed"].includes(agent.status)&&now>agent.endDay){
+      if(["active","arrived","deployed"].includes(agent.status)&&
+        (now>agent.endDay||!sourceIsActive(agent.sourceEventId))){
         if(agent.kind==="raiding_party"&&typeof options.cancelRaid==="function"){
           const result=options.cancelRaid(agent);
-          if(result?.deferred===true){agent.cleanupPending=true;continue;}
+          if(result?.deferred===true){agent.cleanupPending=true;agent.eventUnavailable=true;continue;}
         }
-        agent.status="expired";agent.endedDay=now;agent.endReason="scheduled_lifetime_expired";expiredAgents++;
+        agent.status=now>agent.endDay?"expired":"ended";
+        agent.endedDay=now;agent.endReason=now>agent.endDay?"scheduled_lifetime_expired":"source_event_ended";expiredAgents++;
       }
     }
-    return {processed:true,day:now,expiredEffects,expiredAgents,expiredDirectives};
+    return {processed:true,day:now,expiredEffects,expiredAgents,expiredDirectives,expiredProphecies};
   }
   function purchaseMerchantOffer(world,engineState,agentId,itemId,day,options={}){
     const agent=ensure(world).records.find(a=>a.id===String(agentId)&&a.kind==="merchant"&&a.status==="active"&&day<=a.endDay);
