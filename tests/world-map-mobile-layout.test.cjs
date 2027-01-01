@@ -51,20 +51,24 @@ test("world navigation remains outside the scrollable world content and above th
   assert.match(css, /position:relative;z-index:100/);
 });
 
-test("lower map and turn controls remain in the scrollable world section below the map", () => {
+test("world map controls remain in the scrollable section and End Turn stays under global Day/Turn status", () => {
   const world = sectionById("game");
   assert.ok(world.indexOf('id="gameMapWrap"') < world.indexOf('class="panel world-map-info"'));
-  assert.ok(world.indexOf('class="world-map-info"') < world.indexOf('id="endTurn"'));
   for (const marker of [
     'data-map-mode="default"',
     'data-map-mode="factions"',
     'data-map-mode="naked"',
     'data-map-zoom="out" data-map="game"',
-    'id="endTurn"',
     'id="saveGame"'
   ]) {
     assert.ok(world.includes(marker), "world screen must preserve " + marker);
   }
+  assert.ok(!world.includes('id="endTurn"'), "End Turn is no longer part of the scrollable World section");
+  const headerStart = html.indexOf("<header>");
+  const headerEnd = html.indexOf("</header>", headerStart);
+  const header = html.slice(headerStart, headerEnd);
+  assert.ok(header.indexOf('id="topStatus"') < header.indexOf('id="endTurn"'),
+    "End Turn appears immediately after the global Day/Turn status in the header");
 });
 
 test("touch map gestures allow vertical scrolling while retaining horizontal panning and tap selection", () => {
