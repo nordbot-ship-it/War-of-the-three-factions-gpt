@@ -1,36 +1,23 @@
-## Current task — Repair Dungeon startup, player profile initialization, and Body-derived HP (2027-01-01)
+## Current task — Apply lifetime Body SP investment to Demon Lord maximum HP (2026-12-31)
 
-**Status:** Investigation completed; implementation approval requested before gameplay/source edits.
-**Baseline:** `44c7a55ddf983dbf7c5d2fd87a279561b5ec5d32` on `main`.
-**Reported symptoms:** `E.basicAttackSkillFor is not a function` when opening Combat; the old Aura Knight starting-skill-pool initialization error; missing Gender on Stats; Body-based HP not reflecting Body SP investment; Reveal All World Intel refusing to run; Diplomacy remaining unavailable.
+**Status:** User approved the HP-only change for direct implementation on `main`.
+**Baseline:** `ee38e7874297bb71d72439094cbad9273d2e45ea` on `main`.
+**Scope:** Demon Lord derived maximum HP and its focused regression coverage only. The user's report that the other page/startup symptoms disappeared after restarting the PC supersedes the earlier diagnostic request; do not implement cache, startup, character-profile, intelligence, or diplomacy changes from that report.
 
-### Current-main findings
+### Confirmed requirement
 
-- Current `engine.js` defines and exports `basicAttackSkillFor`; current `dev.html` uses it for the Combat screen. A runtime “not a function” error therefore indicates that the browser is not executing the current matching engine build.
-- Current new-game initialization accepts only the name/gender profile, creates `activeSkills: []`, and does not select or validate an Aura Knight starting skill. The parent creation screen has no Aura Knight skill chooser. Current `Stats` reads `player.gender` / `player.sex`, and the engine stores both from `playerProfile`. The reported Aura Knight initialization error and missing gender are inconsistent with current-main source and point to a stale/mismatched page or engine asset.
-- The child Dungeon page sends `dungeon-initialized` only after the engine state and Adventurer registry initialize successfully. The parent starts persistent rival Demon Lord cohort/database initialization only after receiving that event. If Dungeon initialization fails, the child remains `embeddedInitialized === false`; Reveal All World Intel then displays its generic “world started from the main menu” guard, and Diplomacy has no initialized Dungeon/leadership context. These are downstream symptoms of failed Dungeon initialization, not separate intelligence/diplomacy database defects.
-- The previous cache correction introduced `engine.js?v=unit-training-api-20261231-1` and `dev.html?v=unit-training-api-20261231-1`. A new unambiguous cache token and explicit build/API preflight are proposed below to remove any residual cached-version ambiguity and make a mismatch diagnosable.
-- `demonLordMaxHpFor` currently applies the effective Body-rank multiplier to race base HP but does not apply `combatStatPoints(unit,"body")`. The existing stat/resource calculations already scale invested stat points at 0.3% per point (`1 + points * 0.003`); Body-derived max Stamina uses this same point factor.
+- Demon Lord maximum HP must account for lifetime Body stat points invested, not just the effective Body rank.
+- Reuse the existing stat-investment lookup `combatStatPoints(unit, "body")` and the established 0.3% per-invested-point scaling factor: `1 + BodyInvestedPoints * 0.003`.
+- Apply the investment factor to race-base HP alongside the existing effective Body-rank multiplier. Keep level HP (+2 per level above 1) and Veterancy HP (+10 per star, capped at ten stars) as flat additive bonuses.
+- Preserve existing in-game absolute missing-HP behavior, injury/body-part recalculation, and saved-HP-percentage hydration behavior.
 
-### Confirmed user requirements
+### Implementation and acceptance
 
-- Do not offer or select a starting active skill for the new Demon Lord. Keep the Aura Knight starting-skill selection entirely removed. New Demon Lords start with `activeSkills: []`; Basic Attack is an always-available combat action, not a selected starting skill. Preserve the existing race-skill unlock rules.
-- New-game character creation remains name plus Male/Female only. Persist both `gender` and `sex` from that profile and display the selected value on Stats.
-- When initializing an existing saved `engineState`, use the parent `start.playerProfile` as a safe fallback only when the saved player name/gender fields are missing or invalid. Never overwrite valid values already stored on the player; do not infer a gender when neither source has one.
-- Include actual accumulated Body SP investment in Demon Lord maximum HP, in addition to the effective Body-rank multiplier, additive level HP, and Veterancy HP. Proposed point scaling reuses the existing 0.3% per invested stat point factor.
-- A successful Dungeon initialization must precede rival cohort database generation. If initialization fails, show the real initialization error on the parent page and Diplomacy instead of leaving Reveal All / Diplomacy in a misleading “main-menu world” or indefinite-loading state.
-- Do not alter save schema/version, migrate or delete existing saves, change unrelated combat/training/race rules, or create a second rival-Demon-Lord database.
+1. **Engine formula** — `engine.js`: compute `round(raceBaseHp * effectiveBodyRankMultiplier * (1 + BodyInvestedPoints * 0.003) + 2 * max(0, level - 1) + 10 * clamp(veterancyStars, 0, 10))`, with a minimum of 1 HP.
+2. **Regression coverage** — `tests/demon-lord-races.test.cjs`: verify invested Body SP scales maximum HP, the factor remains effective for additional lifetime Body investment after rank S, level and Veterancy bonuses remain flat, and current-HP/save-load behavior remains unchanged.
+3. **Documentation** — update the Demon Lord HP description in `SYSTEMS.md` and the existing HP design decision in `DESIGN_DECISIONS.md`; update `IMPLEMENTATION_LOG.md` with changed files, actual test results, commit SHA, and compatibility impact.
 
-### Proposed implementation and acceptance
-
-1. **Asset/build consistency** — `index.html` and `dev.html`: assign a fresh matching cache token to the iframe and engine script; add a small build/API preflight that verifies the engine exports used by Combat and Unit Training before the child marks initialization successful. Ensure the browser receives the same build at both boundaries.
-2. **Initialization diagnostics** — `index.html` and `diplomacy-ui.js`: handle `dungeon-init-failed` as a visible parent-level startup error; make Diplomacy show that specific error rather than a generic registry-loading message. Keep the existing `dungeon-initialized` → rival cohort/database generation order.
-3. **Character creation regression** — `tests/player-character-creation.test.cjs`: assert no Aura Knight choice or starting skill is sent by the main flow; engine creates an empty active-skill list, still exports Basic Attack, persists and displays selected Male/Female profile fields, and uses the current engine cache token.
-4. **Body investment HP** — `engine.js`: calculate `baseMaxHp = round(raceBaseHp * effectiveBodyRankMultiplier * (1 + BodyInvestedPoints * 0.003) + 2 * max(0, level - 1) + 10 * clamp(veterancyStars, 0, 10))`, where Body points come from the existing `combatStatPoints(unit, "body")` helper. Preserve existing absolute missing-HP behavior during play, body-part recalculation, and saved-HP-percentage behavior on load.
-5. **HP regression** — `tests/demon-lord-races.test.cjs`: assert Body rank and Body lifetime SP both affect the cap; additional Body investment after rank S still affects HP according to the same 0.3% rule; level/Veterancy bonuses remain flat; save/load and current-HP preservation still work.
-6. Update `IMPLEMENTATION_LOG.md` and `SYSTEMS.md` after implementation and actual validation. Update `DESIGN_DECISIONS.md` only after this Body-point formula is confirmed as a lasting rule.
-
-**Save impact:** Derived HP recalculation only. No new persistent field; the existing Body lifetime-SP investment is reused. No schema/version bump or save migration.
+**Save impact:** Derived maximum-HP recalculation only. The existing lifetime Body investment total is reused; no new persistent fields, save schema/version changes, migration, or save deletion.
 
 ---
 
