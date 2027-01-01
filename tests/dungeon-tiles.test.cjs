@@ -284,7 +284,8 @@ test("the Dungeon page uses the compact map/settings layout, floating light tool
   assert.ok(resourceHeader.includes(" AP "));
   assert.ok(!resourceHeader.includes("XP ") && !resourceHeader.includes("Day "));
   assert.ok(dungeonSource.includes('<div class="card dungeon-map-card"><div class="roomgrid">'));
-  assert.ok(!dungeonSource.includes("Dungeon floor") && !dungeonSource.includes("Selected tile:") && !dungeonSource.includes("Current atlas:"));
+  assert.ok(!dungeonSource.includes("<h3>Dungeon floor</h3>") && !dungeonSource.includes("Selected tile:") && !dungeonSource.includes("Current atlas:"));
+  assert.ok(dungeonSource.includes('for="dungeonFloorSelect">Dungeon floor'), "the floor selector remains in Dungeon Settings");
   assert.ok(dungeonSource.includes("<h3>Dungeon Settings</h3>"));
   assert.ok(dungeonSource.indexOf('id="dungeonFloorSelect"') > dungeonSource.indexOf("<h3>Dungeon Settings</h3>"));
   assert.ok(dungeonSource.indexOf('id="dungeonThemeSelect"') > dungeonSource.indexOf("<h3>Dungeon Settings</h3>"));
