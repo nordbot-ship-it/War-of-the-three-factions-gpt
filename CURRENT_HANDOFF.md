@@ -212,14 +212,13 @@ These are active constraints, not optional suggestions:
 
 **Last verified:** 2027-01-01.  
 **Latest main/base:** `933652065b29bcce9670ce125b557393bafa9e22`.  
-**Feature branch:** `feat/dungeon-master-convergence-battle-20270101`; latest branch head after Group 3 and its log checkpoint is `5cf4a38a26ed3c0ca067a426b0e01386b30eb6d5`.  
+**Feature branch:** `feat/dungeon-master-convergence-battle-20270101`; all approved repair groups are implemented; latest implementation checkpoint is being finalized through docs commits.  
 **PR:** [#91](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91), open draft, unmerged, base remains latest main.  
-**Active task:** user-approved repair of the seven validation failures recorded in historical Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137); acceptance criteria are in the latest section of `IMPLEMENTATION_SPEC.md`.  
-**Verified complete in this follow-up:** Group 1 corrected the live creature-asset and canonical portrait expectations plus Demon Lord HP expectations; Group 2 added parent/iframe End Turn error propagation and synchronized all Worker/runner cache keys; Group 3 isolated the ORDER-report dispatch integration scenario from unrelated parties while preserving production scheduler rules. Commits and file-level details are in `IMPLEMENTATION_LOG.md`.  
-**Remaining follow-up work:** Unit Training duplicate-pair validation order; then execute the deferred syntax, focused, and full-suite validations.  
-**Testing:** Follow-up tests NOT RUN. The user explicitly requires deferring all test execution until implementation groups and documentation checkpoints are complete. Historical 974/981 result is for older source, not current validation.  
-**Save impact:** None. No save schema/version, IndexedDB, cloud-save protocol, persistent data format or migration changes.  
-**Exact next action:** Implement the specific duplicate-training-pair error before generic unavailable/deployed validation in `engine.js`; checkpoint afterwards.
+**Active task:** user approved repair of the seven failures in historical Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137); scope and acceptance criteria are in the latest section of `IMPLEMENTATION_SPEC.md`.  
+**Implementation status:** all five repair groups are complete: (1) asset/portrait and Demon Lord HP assertion corrections; (2) End Turn iframe error propagation and synchronized Worker/runner cache keys; (3) isolated ORDER intelligence-report dispatch test fixture; (4) specific duplicate-pair validation before general Unit Training availability checks. Exact files and commits are recorded in `IMPLEMENTATION_LOG.md`.  
+**Testing:** Tests have NOT RUN during implementation, per user instruction. Implementation and documentation checkpoints are now complete; the final syntax, focused and full-suite validation pass is the next step. Do not call this PR green until the current-head Actions result is read.  
+**Save impact:** None. No save schema/version, IndexedDB, cloud-save protocol, persistence format or migration changes.  
+**Exact next action:** Run the final validation on the latest committed PR #91 head. Inspect every failure, fix any remaining issue within the approved seven categories, and repeat final validation until current-head CI is clean. Do not merge until the checks are green and the user authorizes merge.
 
 ## Mandatory checkpoint rule for every future agent
 
