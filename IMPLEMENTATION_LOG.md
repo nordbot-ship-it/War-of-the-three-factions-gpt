@@ -3902,3 +3902,51 @@ GitHub Pages build and deployment [#53125850691](https://github.com/nordbot-ship
 - No combat formula, capture rule, equipment rule, or progression rule was changed.
 - Changes were committed directly to `main`; no pull request was opened.
 
+
+## 2027-01-01 — Vassals reference-layout corrections and compact Stats summary tiles
+
+**Status:** Implemented directly on `main` with the user's approval. The Current Vassals and Recruitment renderers now follow the two repository reference images, and the three Stats summary tiles have reduced vertical spacing.
+
+### Requirements-first specification and implementation commits
+
+- Approved requirements and acceptance criteria recorded first in `IMPLEMENTATION_SPEC.md`: [`54e8569`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/54e856918edbc3e79826ddba1fbbfee8619f15a4).
+- Vassals renderer/CSS and compact Stats tiles: [`686b342`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/686b3423d03202a866869d811166a546b2115dc5).
+- Embedded game cache key: [`548522b`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/548522b0d7c26ad7530634ce41c94b1cf854ac53).
+- Vassals UI regression tests: [`b4a46c5`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/b4a46c5b654e33223f9199851451d9e23d8a2386), with assertion refinements in [`449b2ad`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/449b2ad4156826cf7891496508b3118e55b4b5b1).
+- Stats compact-tile regression: [`13864e3`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/13864e35660446b085f5039e244cb81e5a3ed932).
+- Systems and design documentation: [`0ff8c82`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/0ff8c82713e8e50bd9fe941222827efe94f999ed), [`a3ad1df`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/a3ad1dff7d05865532ef85bcd2ca7f4f0dc5931b).
+
+### Changed files
+
+- `IMPLEMENTATION_SPEC.md` — recorded the approved requirements before source changes.
+- `dev.html` — Current Vassals now shows only the five reference information lines; Change Equipment/Release occupy the upper-right, with stack/tile, Lead stack, standing order, and Deploy controls grouped beneath them at lower-right. Removed the duplicate inner roster heading. Recruitment now has a full-width name search, two-column candidate grid with three visible rows before scrolling, selectable dark rounded tiles, and a separate Vassalize/Resume action column. Candidate tiles show only name/stack quantity, rank, level, and existing Veterancy stars. Selection is transient UI state and is cleared when filtered out or when leaving the Vassals tab. Stats summary tiles have reduced minimum height and vertical padding at desktop and mobile widths.
+- `index.html` — refreshed the embedded `dev.html` cache token.
+- `tests/vassal-equipment-ui.test.cjs` — added regression coverage for the exact roster details, right-side control layout, limited candidate information, candidate selection/actions, six-visible-candidate scrolling, and dark rounded styling; retained the equipment/process tests.
+- `tests/demon-lord-stats-ui.test.cjs` — added desktop/mobile compact summary-tile assertions and updated the cache-token expectation.
+- `SYSTEMS.md` — documented the two reference layouts and transient selection behavior.
+- `DESIGN_DECISIONS.md` — recorded the interpretation of white/black candidate-tile outlines as placement placeholders, not literal styling.
+- `IMPLEMENTATION_LOG.md` — recorded this implementation and validation.
+- `.github/workflows/tactical-skill-ai.yml` required no change; it already runs both affected UI test files.
+
+### Validation
+
+GitHub Actions run [#2855](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53130460990) on implementation/test head `449b2ad4156826cf7891496508b3118e55b4b5b1`:
+
+- Repository JavaScript syntax check: passed.
+- Embedded Dungeon UI script syntax check: passed.
+- Configured integration suite: **853 passed / 858 total; 5 failed**.
+- All Vassals and Demon Lord Stats UI tests passed. The five failures were outside this change:
+  1. The active creature asset folder contains no non-named image files.
+  2. The named-character portrait asset test reports an incomplete portrait set.
+  3. The creature active-skill combat test did not execute the expected unlocked skill in this run.
+  4. The existing Demon Lord HP regression expects 125 after Body/Magic rank-ups but observes 126.
+  5. The existing unit-training regression expects the one-pair validation message but receives the broader availability/deployment validation message.
+- A source-level verification harness also passed all 25 assertions from the two affected UI test files and parsed the embedded `dev.html` script successfully.
+- No separate GitHub Pages deployment run was returned for this push-triggered workflow. The current-main game link is provided with this log entry in the delivery message.
+
+### Compatibility and delivery
+
+- No engine file was changed. No save schema/version, migration, persistent field, inventory record, or game-state format was added or changed.
+- Candidate selection and search remain local transient UI state; existing Vassal eligibility, Vassal Process, Domination challenge/resume, equipment, Release, stack assignment, standing orders, and Deploy APIs remain authoritative.
+- Candidate Veterancy rendering reads only existing character fields and does not initialize Veterancy records.
+- Changes were committed directly to `main`; no pull request was opened.
