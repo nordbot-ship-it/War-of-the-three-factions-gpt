@@ -134,7 +134,7 @@ test("the validator rejects unknown targets, unbounded values, unsupported actio
       action("interest_add",{targetType:"character",targetId:"unknown-id",chainId:"x",reason:"Unknown.",expiresDay:40}),
       action("interest_add",{targetType:"character",targetId:"ordinary-hunter",chainId:"no-expiry",reason:"No lifecycle."}),
       action("create_disaster",{targetId:"order-city",severity:100}),
-      action("memory_add",{text:"x".repeat(700),kind:"insight",importance:2})
+      action("memory_add",{text:"Long memory is allowed to be truncated.",kind:"insight",importance:4})
     ]
   },{day:30});
   assert.equal(result.accepted,0);
