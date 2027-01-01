@@ -10069,3 +10069,59 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 ### Save impact
 
 No save schema/version migration or database change. Leon uses the existing named Adventurer registry, `storyCharacters` mapping, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields. The post-50 10/10 cursor is stored under his existing `storyProgression` object, which is already copied through save/load and world-battle progression.
+
+
+## Current task — Vassals reference-layout corrections and compact Stats summary tiles (2027-01-01)
+
+**Status:** Approved by the user for implementation and push to `main`.
+**Baseline:** Latest inspected `main` commit `daadddc12acdd1d0d3076da1962c094d57026aa9`.
+**Visual references:** 
+- `character_refs/UI LAYOUT CHANGES/vassal tab - current vassals.png`
+- `character_refs/UI LAYOUT CHANGES/vassal tab - recruit.png`
+
+### User requirements
+
+1. **Current Vassals reference layout**
+   - Match the supplied Current Vassals screenshot. Keep the existing topbar subtabs, capacity, and Close action; remove the duplicate Current Vassals/capacity heading inside the list card.
+   - Each vassal card is a two-column composition: the left column contains exactly five information lines (name; race · level/100 · rank · status; HP · DMG · SPD; the five stat ranks; evolution milestones). Do not show SP, XP, deployment location, Trust, Bond, AP/HP penalties, or other extra character details.
+   - The upper-right action row contains Change Equipment and Release. Directly below it, grouped in the lower-right area, show the selected tile dropdown, Lead stack checkbox, standing-order dropdown, and Deploy button. Do not stretch deployment controls across the full card below the left-side character details.
+   - Preserve all existing vassal equipment, release, stack assignment, leadership, standing-order, and deployment behavior.
+
+2. **Recruitment reference layout**
+   - Match the supplied Recruitment screenshot: a full-width name search field at the top; a two-column candidate grid with three visible rows and vertical scrolling beyond six candidates; and a separate vertical action column on the right.
+   - Candidate tiles show only the unit/character name (including stack quantity when greater than one) and one metadata line: Rank · Level · Veterancy 0/10 (or the existing earned Veterancy star count).
+   - Do not show race, Captured/Allied classification, eligibility reasons, explanatory subtitles, or any other candidate details.
+   - Candidate tiles are selectable and selection is transient UI state only. Do not automatically choose a candidate on tab entry. Vassalize is disabled until a currently visible, selected candidate is eligible. Resume Vassal Process remains in the action column and is enabled only when an eligible paused Domination challenge can be resumed.
+   - Vassalize must preserve the existing race-specific process: Dragon Domination uses the existing challenge start API; all other methods open the existing Vassal Process. Resume uses the existing challenge-resume API. Search filters only the existing eligible candidate list by name and does not change eligibility.
+   - Interpret the white outlines/black rectangular placeholder tiles in the reference as placement only. Use the established dark rounded card/button style, neutral borders, and restrained gold selected state.
+
+3. **Compact Stats summary tiles**
+   - Reduce the height and excess vertical padding of the Total Territories, Total Vassals, and Total Units tiles. Remove the fixed 68px desktop / 60px mobile minimum height and tighten vertical padding/gap so the values and labels sit compactly without excess blank space. Preserve the existing three-column/responsive layout and established dark rounded appearance.
+
+### Approved implementation scope
+
+- `dev.html`: correct Current Vassals detail content and two-column action/control placement; remove duplicate inner roster heading; implement the two-column, six-visible-candidate Recruitment layout, transient candidate selection, compact right-side action panel, and full-width search; compact the three Stats summary tiles.
+- `index.html`: refresh only the embedded `dev.html` cache token.
+- `tests/vassal-equipment-ui.test.cjs`: add regression coverage for exact Current Vassals content/layout, Recruitment grid/selection/action panel/limited information, and dark rounded styling while retaining existing equipment/process coverage.
+- `tests/demon-lord-stats-ui.test.cjs`: update/add assertions for compact territory/vassal/unit summary tiles.
+- `SYSTEMS.md`: document the visual structure and transient candidate-selection behavior without changing the underlying Vassal Process rules.
+- `DESIGN_DECISIONS.md`: record that white/black placeholder outlines in the two Vassals references indicate placement rather than desired literal styling.
+- `IMPLEMENTATION_LOG.md`: append exact changed files, tests, CI/deployment outcome, commit IDs, and compatibility statement after implementation.
+- No workflow change is expected; the Vassals UI test is already registered in `.github/workflows/tactical-skill-ai.yml`.
+
+### Acceptance criteria
+
+- Current Vassals displays exactly the five referenced information lines and no extra SP/XP/relationship/deployment/penalty data.
+- Change Equipment/Release appear upper-right; deployment controls are compactly grouped lower-right on desktop; narrow screens reflow without clipping.
+- Recruitment has a full-width search, two-column grid with three rows visible before scrolling, selected gold-accented candidate tile, and a distinct vertical action column.
+- Candidate metadata is limited to name/stack quantity and Rank · Level · Veterancy; no race/status/eligibility-reason text appears in candidate tiles.
+- Vassalize acts on the selected eligible candidate only; Resume acts only on a resumable paused Domination challenge. Existing racial recruitment, challenge, ceremony, process/result screens, and eligibility rules remain authoritative.
+- Stats summary tiles are visibly shorter and have reduced blank vertical padding on desktop and mobile.
+- Focused Vassal and Stats UI tests pass; JavaScript syntax checks pass.
+
+### Compatibility boundaries
+
+- No engine changes, save schema/version changes, migrations, new persistent fields, new stored candidate-selection state, or inventory changes.
+- Candidate selection and search are transient local UI state only.
+- Do not call Veterancy APIs that initialize/mutate records merely to render candidate tiles; display only already-existing saved Veterancy fields and clamp to the supported 0–10 range.
+- Existing race-specific eligibility, Vassal Process, Domination challenge, ceremony, equipment, Release, deployment, stack leadership/order, save/load, and combat behavior remain unchanged.
