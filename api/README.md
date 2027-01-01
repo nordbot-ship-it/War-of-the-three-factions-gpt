@@ -20,3 +20,12 @@ GitHub Pages alone cannot execute this server-side endpoint. When the frontend i
 The model returns character dialogue, a declared goal, and (when appropriate) a proposed action. The browser passes the proposal and the exact list of characters who could hear the utterance to the game engine. The engine rejects unknown action types, wrong-side or inactive targets, inaudible targets, invalid movement orders, invalid destinations, and invalid healer/target combinations.
 
 Validated ally orders and enemy flee/fear/taunt/surrender actions are applied by the engine. Surrender disarms and captures the target. Accepted trade, vassalage, and duel proposals are recorded as pending negotiations; their actual inventory, vassal, and duel mechanics still require their dedicated systems. No model response can directly mutate game state without passing the engine validator.
+
+
+## Separate world director endpoint
+
+The world director is a separate serverless function at `POST /api/world-director`. It does not change the request/response contract of `POST /api/dungeon-master` used for tactical dialogue.
+
+Configure `WORLD_DIRECTOR_API_KEY` (or the existing supported generic/Groq API key fallback) and optionally `WORLD_DIRECTOR_MODEL` on the deployment. Provider secrets remain server-side. The browser sends structured world-review context; the endpoint supplies the immutable director primer and phase-specific JSON action contracts. World-review proposals are validated by the engine before any effect is applied. Provider failure, timeout, malformed JSON and rate limiting are handled by the deterministic browser-side fallback.
+
+World/story reviews use the persisted 30-day cadence; battle review is a separate filtered contract and remote battle intervention is not yet enabled. Do not put provider keys in browser files or committed configuration.
