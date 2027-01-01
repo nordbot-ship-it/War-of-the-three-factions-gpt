@@ -469,6 +469,7 @@
           if(String(member.partyId||"")!==sourceId||rosterCounts.get(String(member.id))!==1)continue;
           const profile=memberPartyRelationshipProfile(engineState,registry,member,source);
           if(!profile.forcedDeparture)continue;
+          if(root.DungeonMasterStorySystem?.wouldBreakProtectedPair?.(world,source,member.id,day))continue;
           const priority=profile.betrayalCount*100+profile.abandonmentCount*95+
             (100-profile.score)*0.25+(hash(String(country.id)+"|forced|"+sourceId+"|"+String(member.id))%1000)/100000;
           if(priority>moverPriority){mover=member;moverProfile=profile;moverPriority=priority;}
