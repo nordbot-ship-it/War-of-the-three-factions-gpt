@@ -2759,7 +2759,19 @@ test("divine-agent raid cancellation archives only safe expeditions and defers a
     assert.equal(orphanState.pendingOperations["orphan-operation"].status,"in_transit");
     assert.equal(orphanWorld.expeditions.parties["orphan-expedition"].status,"in_transit");
 
-    const settledWorld={seed:44,expeditions:{parties:{
+    const staleWorld={seed:45,expeditions:{parties:{
+      "stale-agent-expedition":{id:"stale-agent-expedition",kind:"npc",status:"in_transit",missionStatus:"in_transit",
+        route:["A","B"],routeIndex:0,events:[]}
+    },events:[],encounters:[],notices:[],lastProcessedDay:1},dungeonMaster:{agents:{records:[{
+      id:"stale-agent",kind:"raiding_party",status:"deployed",expeditionId:"stale-agent-expedition"
+    }]}}};
+    const staleState=Scheduler.ensure(staleWorld,1);
+    const noOperation=Scheduler.cancelDivineAgentRaid(staleWorld,"stale-agent",2,"recover stale expedition");
+    assert.equal(noOperation.cancelled,true);
+    assert.equal(staleWorld.expeditions.parties["stale-agent-expedition"].status,"archived");
+    assert.equal(staleState.pendingOperations && Object.keys(staleState.pendingOperations).length,0);
+
+        const settledWorld={seed:44,expeditions:{parties:{
       "settled-expedition":{id:"settled-expedition",kind:"npc",status:"arrived",missionStatus:"ready",
         memberIds:[],destinationTileId:"B",route:["A","B"],routeIndex:1,events:[]}
     },events:[],encounters:[],notices:[],lastProcessedDay:1},dungeonMaster:{agents:{records:[{

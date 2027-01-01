@@ -5378,18 +5378,30 @@
     const cancelReason=String(reason||"temporary_divine_agent_expired").slice(0,240);
     const operation=Object.values(state.pendingOperations).find(item=>item&&item.operationType==="divine_agent_raid"&&
       String(item.agentId)===key&&!["resolved","completed","cancelled"].includes(String(item.status||"")));
-    if(!operation)return {cancelled:true,reason:"no_pending_operation"};
-    if(["awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")))
+    const agent=world?.dungeonMaster?.agents?.records?.find(item=>item&&String(item.id)===key);
+    const expeditionId=String(operation?.expeditionId||agent?.expeditionId||"");
+    const expedition=expeditionId?world?.expeditions?.parties?.[expeditionId]:null;
+    if(!operation){
+      if(!expedition||["archived","cancelled","failed","returned"].includes(String(expedition.status||"")))
+        return {cancelled:true,reason:"no_pending_operation_or_live_expedition"};
+      if(["arrived","encounter"].includes(String(expedition.status||""))||expedition.dungeonAssaultCommitted===true)
+        return {cancelled:false,deferred:true,reason:"expedition_already_arrived_or_committed"};
+    }else if(["awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||""))){
       return {cancelled:false,deferred:true,reason:"battle_or_assault_settlement_in_progress"};
+    }
     const cancelExpedition=root.WorldExpeditions?.cancelExpedition;
     if(typeof cancelExpedition!=="function")
       return {cancelled:false,deferred:true,reason:"world_expedition_cancel_adapter_unavailable"};
-    const result=cancelExpedition(world,operation.expeditionId,currentDay,cancelReason);
+    const result=expeditionId?cancelExpedition(world,expeditionId,currentDay,cancelReason):null;
     if(result?.cancelled===false)return {cancelled:false,deferred:true,reason:result.reason||"expedition_cannot_be_cancelled"};
-    operation.status="cancelled";operation.completedDay=currentDay;operation.cancelReason=cancelReason;
-    appendHistory(state,{day:currentDay,type:"divine_agent_party_cancelled",agentId:key,operationId:operation.id,
-      expeditionId:operation.expeditionId,reason:cancelReason});
-    return {cancelled:true,operationId:operation.id};
+    if(!result||String(result.status||"")!=="archived")
+      return {cancelled:false,deferred:true,reason:"expedition_archive_not_confirmed"};
+    if(operation){
+      operation.status="cancelled";operation.completedDay=currentDay;operation.cancelReason=cancelReason;
+    }
+    appendHistory(state,{day:currentDay,type:"divine_agent_party_cancelled",agentId:key,
+      operationId:operation?.id||null,expeditionId,reason:cancelReason});
+    return {cancelled:true,operationId:operation?.id||null,expeditionId};
   }
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,registerRivalDemonLords,recordEvent,processDay,resolveOperation,resolvePendingConquestChoice,processAutoBattles,
