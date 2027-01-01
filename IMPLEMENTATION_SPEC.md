@@ -10171,3 +10171,52 @@ No save schema/version migration or database change. Leon uses the existing name
 - Candidate selection and search are transient local UI state only.
 - Do not call Veterancy APIs that initialize/mutate records merely to render candidate tiles; display only already-existing saved Veterancy fields and clamp to the supported 0–10 range.
 - Existing race-specific eligibility, Vassal Process, Domination challenge, ceremony, equipment, Release, deployment, stack leadership/order, save/load, and combat behavior remain unchanged.
+
+
+---
+
+## Current task — Reconcile Dungeon Master Phases C–E onto current main and complete Phase F (2027-01-01)
+
+**Status:** User-authorized continuation. Work from the current `main` baseline; do not merge any PR or feature branch into `main` without separate authorization.
+**Baseline:** `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`.
+**Working branch:** `feat/dungeon-master-current-main-integration-20270101`.
+**Requirements source:** The uploaded `prev chat.txt`, the authoritative `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` from the existing documentation branch, and the user's instruction to continue the next phases while deferring all test execution until the very end.
+
+### Verified project checkpoint
+
+- Phase C and Phase D implementation was committed on `feat/dungeon-master-phases-cd-20270101` and is represented by open draft PR #89. PR #89 is not merged and is based on an old main commit; do not merge or copy that branch wholesale.
+- A later unsubmitted branch, `feat/dungeon-master-phases-ef-20270101`, selectively ported the Dungeon Master implementation onto main commit `1bf6a440553c0b530e3310d774e4beea5a2f110a`, implemented functional canonical convergence and filtered asynchronous Phase E battle review, and added targeted tests.
+- That later branch is also behind current main. Its implementation is a selective source, not an authoritative baseline. Preserve current-main changes added after its base, especially Bronze-only Adventurer starter weapons, independent earned F-rank party progression, current Stats/Vassals UI, and related tests.
+- PR #90 is unrelated to the Dungeon Master feature; it concerns Bronze Adventurer starter equipment and independent earned party ranks and is already represented in current main.
+
+### User requirements and acceptance criteria
+
+1. Complete the playable named-story-character convergence path:
+   - Include only living, available canonical story characters resolved by stable registry identity and matching storyCharacterKey.
+   - Assemble characters through existing legal party/world travel. Never teleport, duplicate, respawn, or revive a character.
+   - Use a separate event-owned coalition expedition/group so ordinary party membership and the 20-member party limit remain unchanged.
+   - Resolve its battles through the existing world scheduler and authoritative world autoresolver. Release participants and clean temporary expeditions/operations safely after completion, cancellation, death, or failure.
+   - Respect the ORDER day 1–30 restriction on every route tile; day 31 is the first eligible day.
+2. Complete Phase E asynchronous battle intervention:
+   - Only review battles involving the player Demon Lord, a canonical registered named story character, or a currently active marked story/event interest.
+   - Do not call the world-director battle endpoint for ordinary untracked battles.
+   - Preview on a clone, send a bounded battle snapshot to the separate `POST /api/world-director` battle-review contract, validate only one of the existing seven outcomes, and then call the normal engine resolver.
+   - Preserve ordinary battle randomness through deterministic random-tape replay; keep the engine authoritative for all casualties, injury, protection, kill-credit, XP, Veterancy, intelligence, and roster writeback.
+   - Provider timeout, unavailable provider, malformed response, invalid proposal, or duplicate request must fall back to the unchanged baseline engine outcome and must not stall world-day progression.
+   - Serialize asynchronous world-day processing so overlapping requests cannot settle the same world concurrently.
+3. Preserve all Phase C/D systems from the approved checkpoint: quests, hidden/private truth, exactly-once catalogue-backed rewards, restricted story relationships and real Trust/Bond effects, party vendettas/protection, temporary bounded divine agents/effects/raids, strategic direction, public-safe prophecy, and existing event/world mutation behavior.
+4. Preserve the server-only immutable lore boundary and leave `api/dungeon-master.js` (the existing tactical dialogue contract) unchanged.
+5. Keep all new persistent state additive under `world.dungeonMaster`. Do not change save schema/version, IndexedDB version, cloud-save protocol, perform migrations, or wipe saves.
+6. User instruction for this pass: do not execute tests during implementation. Add/reconcile the needed test coverage and run the full configured suite only after implementation and documentation are complete. Record actual outcomes; do not claim test success before execution.
+
+### Planned source and documentation changes
+
+- Port the Phase C/D/E modules and server endpoint: `dungeon-master-system.js`, `dungeon-master-quest-system.js`, `dungeon-master-story-system.js`, `dungeon-master-agent-system.js`, `dungeon-master-public-text.js`, and `api/world-director.js`.
+- Reconcile current-main integration points: `engine.js`, `index.html`, `world-expeditions.js`, `world-raid-scheduler.js`, and `rival-runner.js`. Preserve newer main-only engine, scheduler, iframe/cache, Stats and Vassals work; do not replace `dev.html` wholesale from the older feature branch.
+- Update `api/README.md`, `SYSTEMS.md`, `IMPLEMENTATION_LOG.md`, this specification, and the CI workflow. Update `DESIGN_DECISIONS.md` only for a newly confirmed durable project-wide decision.
+- Add/port the DMS quest, story, agent, public-text, world-director API, battle-intervention, world-integration, scheduler, expedition, and strategic-lifecycle tests. Reconcile shared test files with the current-main earned-party-rank tests.
+- Final validation, only after implementation is complete: JavaScript and embedded-page syntax checks; focused DMS tests; full configured repository suite; save/load round-trip with old saves missing `world.dungeonMaster`; unavailable-provider and timeout fallback; exactly-once review/reward behavior; untracked-battle suppression; day-30/day-31 ORDER routes; convergence rally-to-coalition-to-settlement; and the integrated 30-day story/battle lifecycle.
+
+### Save/persistence impact
+
+Additive fields only beneath the existing world save payload. No schema/version migration, IndexedDB change, cloud protocol change, save reconstruction, or save wipe.
