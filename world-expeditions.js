@@ -704,6 +704,11 @@
     VERSION,MAX_DEMON_LORD_PARTIES,ensure,findRoute,edgeCost,calculateMarchPoints,buildItinerary,dispatchNPC,dispatchPlayer,
     redirectPlayer,recallPlayer,processDay,getPlayerExpedition,getPlayerExpeditions,getDeployedExpeditions,countDeployedExpeditions,isDeployedExpedition,
     getVisibleMarkers,getDispatchSummary,cancelExpedition,
-    canReceiveNewDestination,completeEncounter,deterministicCooldown,explicitlyHostile
+    canReceiveNewDestination,completeEncounter,deterministicCooldown,explicitlyHostile,
+    purgeExpeditionEvents:(world,expeditionId,day=1)=>{
+      const state=ensure(world,day),before=state.events.length;
+      purgeExpeditionEvents(state,expeditionId);
+      return before-state.events.length;
+    }
   });
 });
