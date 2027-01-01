@@ -135,3 +135,127 @@ test("quest item rewards require an existing catalogue item and bounded quantity
  assert.equal(Quests.applyAction(world,engineState,{...action,idempotencyKey:"item-ok",questId:"item-ok",
   reward:{type:"item",itemId:"real-item",count:2}},1,{getItem:id=>id==="real-item"?{id}:null}).accepted,true);
 });
+
+test("event_resolved and objective_completed stages require existing supported authoritative records",()=>{
+ const eventFixture=fixture();
+ eventFixture.world.dungeonMaster.events=[{
+  id:"resolvable-event",status:"pending_resolution",startDay:1,endDay:8,effectResolved:false,
+  effects:{type:"treasure_discovery"}
+ }];
+ eventFixture.world.dungeonMaster.objectives=[{id:"active-objective",status:"active",expiresDay:8}];
+ const base={
+  type:"quest_create",title:"Verified prerequisites",publicBrief:"Complete the verified task.",
+  hiddenTruth:"The actual objective is concealed.",participants:[{type:"character",id:"marked"}],
+  startDay:1,deadlineDay:10,stages:[]
+ };
+ const valid=Quests.applyAction(eventFixture.world,eventFixture.engineState,{
+  ...base,idempotencyKey:"existing-prerequisites",questId:"existing-prerequisites",
+  stages:[
+   {id:"event-stage",title:"Resolve the event",publicObjective:"Resolve the event.",hiddenObjective:"Private event objective.",
+    condition:{type:"event_resolved",eventId:"resolvable-event"},nextStageId:"objective-stage"},
+   {id:"objective-stage",title:"Complete the objective",publicObjective:"Complete the objective.",
+    hiddenObjective:"Private objective truth.",condition:{type:"objective_completed",objectiveId:"active-objective"}}
+  ]
+ },1);
+ assert.equal(valid.accepted,true,JSON.stringify(valid));
+
+ const missingEvent=Quests.applyAction(eventFixture.world,eventFixture.engineState,{
+  ...base,idempotencyKey:"missing-event-prerequisite",questId:"missing-event-prerequisite",
+  stages:[{id:"stage",title:"Resolve",publicObjective:"Resolve it.",hiddenObjective:"Hidden.",
+    condition:{type:"event_resolved",eventId:"missing-event"}}]
+ },1);
+ assert.equal(missingEvent.accepted,false);
+ assert.match(missingEvent.reason,/event_condition_reference_not_found/);
+
+ const missingObjective=Quests.applyAction(eventFixture.world,eventFixture.engineState,{
+  ...base,idempotencyKey:"missing-objective-prerequisite",questId:"missing-objective-prerequisite",
+  stages:[{id:"stage",title:"Complete",publicObjective:"Complete it.",hiddenObjective:"Hidden.",
+    condition:{type:"objective_completed",objectiveId:"missing-objective"}}]
+ },1);
+ assert.equal(missingObjective.accepted,false);
+ assert.match(missingObjective.reason,/objective_condition_reference_not_found/);
+});
+
+test("event_resolved rejects general and expired events and accepts only resolved effect receipts or pending one-time events",()=>{
+ const {world,engineState}=fixture();
+ world.dungeonMaster.events=[
+  {id:"general-event",status:"active",startDay:1,endDay:9,effects:{type:"income_modifier"}},
+  {id:"expired-event",status:"expired",startDay:1,endDay:2,effects:{type:"treasure_discovery"}},
+  {id:"bad-resolved-event",status:"resolved",effectResolved:false,startDay:1,endDay:2,effects:{type:"population_migration"}},
+  {id:"done-event",status:"resolved",effectResolved:true,startDay:1,endDay:2,effects:{type:"treasure_discovery"}}
+ ];
+ const base={type:"quest_create",title:"Event receipt",publicBrief:"Wait for a real event receipt.",
+  hiddenTruth:"Private truth.",participants:[{type:"character",id:"marked"}],startDay:1,deadlineDay:10};
+ const attempt=(questId,idempotencyKey,eventId)=>Quests.applyAction(world,engineState,{
+  ...base,questId,idempotencyKey,stages:[{id:"stage",title:"Resolve",publicObjective:"Resolve it.",
+   hiddenObjective:"Hidden.",condition:{type:"event_resolved",eventId}}]
+ },1);
+ assert.match(attempt("bad-general","bad-general-key","general-event").reason,/event_condition_reference_not_resolvable/);
+ assert.match(attempt("bad-expired","bad-expired-key","expired-event").reason,/event_condition_reference_stale/);
+ assert.match(attempt("bad-inconsistent","bad-inconsistent-key","bad-resolved-event").reason,/event_condition_reference_stale/);
+ assert.equal(attempt("good-resolved","good-resolved-key","done-event").accepted,true);
+ const resolved=Quests.getQuest(world,"good-resolved");
+ assert.equal(Quests.tick(world,engineState,2).results.some(item=>item.questId===resolved.id),true,
+  "the authoritative resolved event receipt completes the stage");
+});
+
+test("objective_completed rejects cancelled and expired records but accepts live/completed objectives",()=>{
+ const {world,engineState}=fixture();
+ world.dungeonMaster.objectives=[
+  {id:"live-objective",status:"active",expiresDay:5},
+  {id:"done-objective",status:"completed",expiresDay:1},
+  {id:"cancelled-objective",status:"cancelled"},
+  {id:"expired-objective",status:"expired"}
+ ];
+ const base={type:"quest_create",title:"Objective receipt",publicBrief:"Complete a verified objective.",
+  hiddenTruth:"Private truth.",participants:[{type:"character",id:"marked"}],startDay:1,deadlineDay:10};
+ const attempt=(questId,idempotencyKey,objectiveId)=>Quests.applyAction(world,engineState,{
+  ...base,questId,idempotencyKey,stages:[{id:"stage",title:"Complete",publicObjective:"Complete it.",
+   hiddenObjective:"Hidden.",condition:{type:"objective_completed",objectiveId}}]
+ },1);
+ assert.equal(attempt("live-objective-quest","live-objective-key","live-objective").accepted,true);
+ assert.equal(attempt("done-objective-quest","done-objective-key","done-objective").accepted,true);
+ assert.match(attempt("cancelled-objective-quest","cancelled-objective-key","cancelled-objective").reason,/objective_condition_reference_stale/);
+ assert.match(attempt("expired-objective-quest","expired-objective-key","expired-objective").reason,/objective_condition_reference_stale/);
+ world.dungeonMaster.objectives.find(item=>item.id==="live-objective").status="completed";
+ const completed=Quests.tick(world,engineState,2);
+ assert.ok(completed.results.some(item=>item.questId==="live-objective-quest"));
+});
+
+test("quest_update and quest_branch revalidate referenced event/objective records before changing a quest",()=>{
+ const {world,engineState}=fixture();
+ world.dungeonMaster.events=[{id:"update-event",status:"pending_resolution",startDay:1,endDay:8,effectResolved:false,
+  effects:{type:"population_disaster"}}];
+ world.dungeonMaster.objectives=[{id:"update-objective",status:"active",expiresDay:8}];
+ const create=(questId,key,condition)=>Quests.applyAction(world,engineState,{
+  type:"quest_create",idempotencyKey:key,questId,title:"Stable reference",publicBrief:"A public task.",
+  hiddenTruth:"Private truth.",participants:[{type:"character",id:"marked"}],startDay:1,deadlineDay:10,
+  stages:[{id:"active-stage",title:"First",publicObjective:"First step.",hiddenObjective:"Hidden one.",
+    condition:{type:"day_reached",day:5},nextStageId:"reference-stage"},
+   {id:"reference-stage",title:"Reference",publicObjective:"Reference step.",hiddenObjective:"Hidden two.",
+    condition}]
+ },1);
+ assert.equal(create("update-event-quest","update-event-create",{type:"event_resolved",eventId:"update-event"}).accepted,true);
+ world.dungeonMaster.events[0].status="cancelled";
+ const beforeBrief=Quests.getQuest(world,"update-event-quest").publicBrief;
+ const update=Quests.applyAction(world,engineState,{
+  type:"quest_update",idempotencyKey:"stale-event-update",questId:"update-event-quest",
+  updates:{publicBrief:"Changed after cancellation."}
+ },2);
+ assert.equal(update.accepted,false);
+ assert.match(update.reason,/event_condition_reference_stale/);
+ assert.equal(Quests.getQuest(world,"update-event-quest").publicBrief,beforeBrief);
+
+ assert.equal(create("branch-objective-quest","branch-objective-create",
+  {type:"objective_completed",objectiveId:"update-objective"}).accepted,true);
+ world.dungeonMaster.objectives[0].status="expired";
+ const branch=Quests.applyAction(world,engineState,{
+  type:"quest_branch",idempotencyKey:"stale-objective-branch",questId:"branch-objective-quest",
+  nextStageId:"reference-stage",reason:"Select the objective branch."
+ },2);
+ assert.equal(branch.accepted,false);
+ assert.match(branch.reason,/objective_condition_reference_stale/);
+ assert.equal(Quests.getQuest(world,"branch-objective-quest").stages[0].nextStageId,"reference-stage",
+  "the already selected branch path stays unchanged on rejected revalidation");
+});
+

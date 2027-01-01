@@ -8,6 +8,7 @@
   const QUEST_STATUSES=new Set(["active","completed","failed","cancelled"]);
   const CONDITION_TYPES=new Set(["party_arrived","event_resolved","objective_completed","character_level","day_reached"]);
   const REWARD_TYPES=new Set(["currency","item","xp"]);
+  const RESOLVABLE_EVENT_EFFECTS=new Set(["population_disaster","population_migration","treasure_discovery"]);
   const clone=value=>value==null?value:JSON.parse(JSON.stringify(value));
   const arr=value=>Array.isArray(value)?value:[];
   const obj=value=>value&&typeof value==="object"&&!Array.isArray(value)?value:{};
@@ -78,8 +79,8 @@
     }
     return {ok:true,participants:clean};
   }
-  function validateCondition(condition,questParticipants){
-    const c=obj(condition),type=text(c.type,40);
+  function validateCondition(condition,questParticipants,world,day){
+    const c=obj(condition),type=text(c.type,40),now=Math.max(1,int(day,1));
     if(!CONDITION_TYPES.has(type))return {ok:false,reason:"unsupported_stage_condition"};
     if(type==="party_arrived"){
       const partyId=id(c.partyId),tileId=id(c.tileId);
@@ -88,11 +89,30 @@
     }
     if(type==="event_resolved"){
       const eventId=id(c.eventId);
-      return eventId?{ok:true,value:{type,eventId}}:{ok:false,reason:"invalid_event_condition"};
+      if(!eventId)return {ok:false,reason:"invalid_event_condition"};
+      const event=arr(world?.dungeonMaster?.events).find(item=>item&&String(item.id||"")===eventId);
+      if(!event)return {ok:false,reason:"event_condition_reference_not_found"};
+      if(!RESOLVABLE_EVENT_EFFECTS.has(String(event.effects?.type||"")))
+        return {ok:false,reason:"event_condition_reference_not_resolvable"};
+      const status=String(event.status||"");
+      if(status==="resolved"){
+        if(event.effectResolved!==true)return {ok:false,reason:"event_condition_reference_stale"};
+      }else if(status==="pending_resolution"){
+        if(now>int(event.endDay,0))return {ok:false,reason:"event_condition_reference_stale"};
+      }else return {ok:false,reason:"event_condition_reference_stale"};
+      return {ok:true,value:{type,eventId}};
     }
     if(type==="objective_completed"){
       const objectiveId=id(c.objectiveId);
-      return objectiveId?{ok:true,value:{type,objectiveId}}:{ok:false,reason:"invalid_objective_condition"};
+      if(!objectiveId)return {ok:false,reason:"invalid_objective_condition"};
+      const objective=arr(world?.dungeonMaster?.objectives).find(item=>item&&String(item.id||"")===objectiveId);
+      if(!objective)return {ok:false,reason:"objective_condition_reference_not_found"};
+      const status=String(objective.status||"");
+      if(status==="active"){
+        if(objective.expiresDay!=null&&now>int(objective.expiresDay,0))
+          return {ok:false,reason:"objective_condition_reference_stale"};
+      }else if(status!=="completed")return {ok:false,reason:"objective_condition_reference_stale"};
+      return {ok:true,value:{type,objectiveId}};
     }
     if(type==="character_level"){
       const characterId=id(c.characterId),minimumLevel=int(c.minimumLevel,0);
@@ -102,6 +122,15 @@
     }
     const targetDay=int(c.day,0);
     return targetDay>0?{ok:true,value:{type,day:targetDay}}:{ok:false,reason:"invalid_day_condition"};
+  }
+  function validateQuestConditions(world,quest,day,stageIds=null){
+    const allowed=stageIds?new Set(stageIds.map(String)):null;
+    for(const stage of arr(quest?.stages)){
+      if(allowed&&!allowed.has(String(stage?.id||"")))continue;
+      const result=validateCondition(stage?.condition,arr(quest?.participants),world,day);
+      if(!result.ok)return {ok:false,reason:result.reason,stageId:stage?.id||null};
+    }
+    return {ok:true};
   }
   function validateReward(reward,participants,options={}){
     if(reward==null)return {ok:true,value:null};
@@ -158,7 +187,7 @@
         if(!publicSafe(title)||!publicSafe(publicBrief)||!publicSafe(stageTitle)||!publicSafe(publicObjective)||
           !publicSafe(action.delivery?.publicText||publicBrief))
           return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_quest_text"};
-        const condition=validateCondition(source.condition,participantResult.participants);
+        const condition=validateCondition(source.condition,participantResult.participants,world,now);
         if(!condition.ok)return {accepted:false,reason:condition.reason};
         const nextStageId=Object.prototype.hasOwnProperty.call(source,"nextStageId")
           ?(source.nextStageId===null?null:id(source.nextStageId,80))
@@ -188,6 +217,8 @@
     if(type==="quest_update"){
       const questId=id(action.questId,140),quest=root.records.find(q=>q.id===questId&&q.status==="active");
       if(!quest)return {accepted:false,reason:"active_quest_not_found"};
+      const prerequisites=validateQuestConditions(world,quest,now);
+      if(!prerequisites.ok)return {accepted:false,reason:prerequisites.reason,stageId:prerequisites.stageId};
       const updates=obj(action.updates);
       if(updates.publicBrief!==undefined){const value=text(updates.publicBrief,500);if(!value)return {accepted:false,reason:"empty_public_brief"};if(!publicSafe(value))return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_quest_text"};quest.publicBrief=value;}
       if(updates.deadlineDay!==undefined){
@@ -211,6 +242,20 @@
         seen.add(cursor);
         cursor=quest.stages.find(candidate=>candidate.id===cursor)?.nextStageId||null;
       }
+      const branchPath=[];
+      let pathCursor=nextStageId,pathSeen=new Set();
+      while(pathCursor){
+        if(pathSeen.has(pathCursor))return {accepted:false,reason:"quest_branch_would_create_cycle"};
+        pathSeen.add(pathCursor);
+        const pathStage=quest.stages.find(candidate=>candidate.id===pathCursor);
+        if(!pathStage)return {accepted:false,reason:"quest_branch_target_missing"};
+        branchPath.push(pathStage.id);
+        pathCursor=pathStage.nextStageId||null;
+      }
+      const currentCondition=validateCondition(stage.condition,quest.participants,world,now);
+      if(!currentCondition.ok)return {accepted:false,reason:currentCondition.reason,stageId:stage.id};
+      const branchConditions=validateQuestConditions(world,quest,now,branchPath);
+      if(!branchConditions.ok)return {accepted:false,reason:branchConditions.reason,stageId:branchConditions.stageId};
       const prior=stage.nextStageId;
       stage.nextStageId=nextStageId;
       quest.branchHistory.push({day:now,fromStageId:stage.id,oldNextStageId:prior,newNextStageId:nextStageId,reason});
