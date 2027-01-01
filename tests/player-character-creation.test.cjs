@@ -312,7 +312,7 @@ test("Stats page uses the reference header, three live totals, and keeps require
   assert.match(stats, /raceSelectionCard\(p\)/);
   assert.match(stats, /id="bandagePlayer"/);
   assert.match(stats, /id="potionHealWound"/);
-  assert.match(parent, /dev\.html\?v=demon-lord-stats-vault-20270101-1/);
+  assert.match(parent, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
 });
 test("allied human Adventurers can execute unlocked class skills without creature skill pools", () => {
   const state = createState();

@@ -71,7 +71,7 @@ test("combat and world End Turn controls retain their single current engine path
   assert.match(devHtml, /on\('battleNext',[\s\S]{0,250}E\.nextBattleTurn\(state\)/);
   assert.match(devHtml, /on\('endTurn',[\s\S]{0,180}E\.endTurn\(state\)/);
   assert.match(devHtml, /engine\.js\?v=combat-turn-global-20270101-1/);
-  assert.match(indexHtml, /dev\.html\?v=demon-lord-stats-vault-20270101-1/);
+  assert.match(indexHtml, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
   assert.match(indexHtml, /\$\('endTurn'\)\.onclick=\(\)=>advanceTurn\(\)/);
   assert.match(indexHtml, /type:'dungeon-world-turn'/);
   assert.match(indexHtml, /World End Turn failed:/);

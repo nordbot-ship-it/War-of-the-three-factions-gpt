@@ -42,42 +42,50 @@ test("Stats slot selector contains only slots 1 through 8 and does not persist a
 });
 
 test("Change Equipment exposes the five correct slots and reads the real Vault inventory", () => {
+  const gearStart = dev.indexOf("function statsEquipmentTarget()");
+  const gearEnd = dev.indexOf("\nfunction statsGearRating", gearStart);
+  const gear = dev.slice(gearStart, gearEnd);
+  const editorStart = dev.indexOf("function statsEquipmentEditorMarkup()");
+  const editorEnd = dev.indexOf("\nfunction stats(){", editorStart);
+  const editor = dev.slice(editorStart, editorEnd);
   for (const [key,label] of [["weapon1","Weapon 1"],["weapon2","Weapon 2"],["helmet","Helmet"],["cuirass","Cuirass"],["greaves","Greaves"]]) {
-    assert.ok(stats.includes(key), "equipment tab key " + key);
-    assert.ok(stats.includes(label), "equipment tab label " + label);
+    assert.ok(editor.includes(key), "equipment tab key " + key);
+    assert.ok(editor.includes(label), "equipment tab label " + label);
   }
-  assert.match(dev, /state\?\.inventory\?\.items/);
-  assert.match(dev, /item\.kind==="armor"&&String\(item\.slot\|\|""\)===slot/);
-  assert.match(dev, /\["weapon","staff"\]\.includes/);
-  assert.match(stats, /data-equipment-tab=/);
-  assert.match(stats, /id="closeEquipment"/);
-  assert.match(stats, /id="equipSelectedGear"/);
+  assert.match(gear, /state\?\.inventory\?\.items/);
+  assert.match(gear, /item\.kind==="armor"&&String\(item\.slot\|\|""\)===slot/);
+  assert.match(gear, /\["weapon","staff"\]\.includes/);
+  assert.match(editor, /data-equipment-tab=/);
+  assert.match(editor, /id="closeEquipment"/);
+  assert.match(editor, /id="equipSelectedGear"/);
 });
 
 test("Vault gear selector shows six tiles in a scrollable two-column list", () => {
+  const editorStart = dev.indexOf("function statsEquipmentEditorMarkup()");
+  const editorEnd = dev.indexOf("\nfunction stats(){", editorStart);
+  const editor = dev.slice(editorStart, editorEnd);
   assert.match(dev, /\.stats-vault-grid-scroll\{max-height:312px[^}]*overflow-y:auto/s);
   assert.match(dev, /\.stats-vault-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
-  assert.match(stats, /data-equipment-item=/);
-  assert.match(stats, /Vault ×/);
-  assert.match(stats, /Current Equipped Rating/);
-  assert.match(stats, /Selected Item Rating/);
+  assert.match(editor, /data-equipment-item=/);
+  assert.match(editor, /Vault ×/);
+  assert.match(editor, /Current Equipped Rating/);
+  assert.match(editor, /Selected Item Rating/);
 });
 
 test("Equipment transfer uses the current equip API and returns the replaced item", () => {
-  const equipStart = dev.indexOf("function statsResolveVaultItem(");
-  const equipEnd = dev.indexOf("\nfunction stats(){", equipStart);
+  const equipStart = dev.indexOf("function statsEquipSelectedGear()");
+  const equipEnd = dev.indexOf("\nfunction statsEquipmentEditorMarkup()", equipStart);
   assert.ok(equipStart >= 0 && equipEnd > equipStart);
   const equip = dev.slice(equipStart, equipEnd);
-  assert.match(equip, /E\.equipGear\(state\.player,slot,item\)/);
-  assert.match(equip, /statsResolveVaultItem/);
+  assert.match(equip, /E\.equipGear\(target,slot,item\)/);
+  assert.match(dev, /statsResolveVaultItem/);
   assert.doesNotMatch(equip, /delete item\.key|delete item\.catalogId/);
   assert.match(equip, /entry\.count=count-1/);
   assert.match(equip, /inventory\.splice\(selected\.index,1\)/);
   assert.match(equip, /state\.inventory\.items\.push\(\{\.\.\.previous/);
   assert.match(equip, /statsMakeInstanceId/);
-  assert.match(equip, /previous=current\?\{\.\.\.current\}:null/);
+  assert.match(equip, /previous=current\?\\{\\.\\.\\.current\\}:null/);
 });
-
 test("Existing stat investment, race choice, wound care, and level-up controls remain wired", () => {
   assert.match(stats, /data-invest-stat=/);
   assert.match(stats, /raceSelectionCard\(p\)/);
@@ -90,5 +98,5 @@ test("Existing stat investment, race choice, wound care, and level-up controls r
 });
 
 test("Embedded Stats page cache is refreshed for the new layout", () => {
-  assert.match(index, /dev\.html\?v=demon-lord-stats-vault-20270101-1/);
+  assert.match(index, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
 });
