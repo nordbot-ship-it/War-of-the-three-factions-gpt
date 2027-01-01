@@ -4549,3 +4549,17 @@ All seven failures from historical run #53212033137 and both issues exposed on t
 - No production Demon Lord HP formula, ORDER travel/visibility restrictions, or daily dispatch quota was weakened.
 - PR #91 is still open and draft, based on `main` at `933652065b29bcce9670ce125b557393bafa9e22`. It has not been merged; no write to `main` was made.
 - **Merge readiness:** The configured required workflow is green on the current PR head. Await the user's explicit merge authorization before merging.
+
+## Final-head flake found after the 981/981 code run — corrective test isolation (2027-01-01)
+
+Run [#53215080048](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53215080048), on PR head `70ac6b9af5faaef59dc858e0f46c373dca8dd8d0`, passed both syntax stages and reported **980/981 passed, 1 failed**. The only failure was `creature active skill executes in combat and applies damage` in `tests/creature-evolution.test.cjs`.
+
+The failing fixture used 10 BP after battle setup, allowing both the explicitly unlocked 1-BP active skill and a separate basic attack to compete in the AI's intentionally weighted tactical action selection. The test was asserting that the skill would always win that weighted choice, although its purpose is skill execution/damage rather than relative action preference. That made the test nondeterministic across randomized generated unit IDs/seeds.
+
+Correction in commit `cf138e7fa5e88303ecdce52f0bff941457dbf1e8`:
+- Test now explicitly verifies the selected skill is present in the creature's unlocked combat skill pool.
+- Set the test creature's order to `chase` so it will engage the adjacent target without relying on the guard-engagement heuristic.
+- Set the creature's per-turn battle-point capacity to the skill's 1-BP cost. This leaves the skill as the only affordable attack action; the separate basic attack still costs 2 BP and is not available.
+- The real `E.nextBattleTurn` creature skill selection, cost resolution, hit resolution, damage and combat logging paths remain under test. No production combat logic or balance changed.
+
+**Validation:** this test correction has not yet been re-run. Rerun the complete PR workflow on the final commit after the documentation checkpoint.
