@@ -191,6 +191,54 @@ test("scripted fallback occasionally creates only a small validator-routed Neutr
   assert.equal(world.dungeonMaster.review.lastSuccessfulDay,0);
 });
 
+test("scripted fallback proposals still pass the ordinary event validator and reject invalid targets",()=>{
+  const {world,engineState}=fixture();
+  world.seed=14;
+  world.countries={countries:[
+    {id:"neutral-safe-country",name:"Neutral Safe Country",factionAlignment:"neutral"}
+  ]};
+  engineState.world.order.namedAdventurers.countries["neutral-safe-country"]={
+    id:"neutral-safe-country",name:"Neutral Safe Country",currentPopulation:1000
+  };
+  const started=DM.beginReview(world,engineState,30,88);
+  const actions=DM.scriptedFallbackActions(world,30,engineState);
+  const invalidEvent=actions.find(action=>action.type==="event_create");
+  assert.ok(invalidEvent);
+  invalidEvent.targetCountryIds=["country-that-does-not-exist"];
+  const rejected=DM.applyReview(world,engineState,started.requestId,{actions:[invalidEvent]},{
+    fallback:true,day:30,fallbackReason:"Provider unavailable."
+  });
+  assert.equal(rejected.status,"completed_fallback");
+  assert.equal(rejected.accepted,0);
+  assert.equal(rejected.rejected,1);
+  assert.equal(world.dungeonMaster.events.some(event=>event.id===invalidEvent.eventId),false);
+  assert.ok(world.dungeonMaster.audit.some(entry=>
+    entry.requestId===started.requestId&&entry.status==="rejected"&&entry.reason==="invalid_event_targets"));
+});
+
+test("scripted fallback low-risk events and provenance survive save/load without duplicate application",()=>{
+  const {world,engineState}=fixture();
+  world.seed=14;
+  world.countries={countries:[
+    {id:"neutral-safe-country",name:"Neutral Safe Country",factionAlignment:"neutral"}
+  ]};
+  engineState.world.order.namedAdventurers.countries["neutral-safe-country"]={
+    id:"neutral-safe-country",name:"Neutral Safe Country",currentPopulation:1000
+  };
+  const started=DM.beginReview(world,engineState,30,88);
+  const completed=DM.fallbackReview(world,engineState,started.requestId,30,"Provider offline.");
+  assert.equal(completed.accepted,2);
+  const restored=JSON.parse(JSON.stringify(world));
+  const persistedEvent=restored.dungeonMaster.events.find(event=>event.id==="dm-fallback-prosperity-day-30");
+  assert.ok(persistedEvent);
+  assert.equal(persistedEvent.provenance.source,"scripted_fallback");
+  assert.equal(restored.dungeonMaster.memory[0].source,"scripted_fallback");
+  assert.equal(DM.getIncomeModifiers(restored,30).find(item=>item.countryId==="neutral-safe-country")?.modifierPercent,5);
+  const retry=DM.fallbackReview(restored,engineState,started.requestId,30,"Duplicate recovery attempt.");
+  assert.equal(retry.applied,false);
+  assert.equal(restored.dungeonMaster.events.filter(event=>event.id==="dm-fallback-prosperity-day-30").length,1);
+});
+
 test("scripted fallback never targets ORDER or Chaos and suppresses overlapping income templates",()=>{
   const {world,engineState}=fixture();
   world.seed=14;
