@@ -1,3 +1,36 @@
+## 2026-12-31 — Include lifetime Body SP in Demon Lord maximum HP
+
+**Status:** Implemented directly on `main`; final GitHub Actions validation pending.
+**Baseline before implementation:** `d9182b9c27b1185b3d98f8fb58eadf101c080539`.
+**Scope:** HP formula and regression/documentation only. The user's other recently reported page/startup symptoms were explicitly withdrawn after restarting the PC and are not included in this change.
+
+### Implemented
+
+- `engine.js`: Demon Lord pre-injury base maximum HP now multiplies race-base HP by both the effective Body-rank multiplier and `1 + lifetimeBodySP * 0.003`. The existing `combatStatPoints(unit, "body")` helper supplies the lifetime investment total. Level HP (+2 per level above 1) and Veterancy HP (+10 per star, capped at ten stars) remain flat additions.
+- `tests/demon-lord-races.test.cjs`: updated the HP regression to include the 0.3% per Body SP factor; added coverage proving further lifetime Body investment after rank S continues to increase maximum HP. Existing absolute-missing-HP and save-hydration percentage assertions remain.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: documented the new formula and the continued post-S investment behavior.
+- `IMPLEMENTATION_SPEC.md`: narrowed the active approved task to this HP-only change.
+
+### Commits
+
+- Requirements-first HP-only specification: `d9182b9c27b1185b3d98f8fb58eadf101c080539`.
+- Engine formula: `0c98ece852e5f02a00c509cc0f340cecf2fad164`.
+- Focused regression tests: `1e3d9eb7ff3e915ac76576168279afa9d69eb463`.
+- Systems documentation: `024d0bc8beb5c5f9b30e44133ddd64eced50bf88`.
+- Design decision: `3291ad19622138ba677623292ff5bb749e3c99f8`.
+
+### Validation
+
+- Local test execution was unavailable because the runtime could not reach GitHub to clone the repository.
+- GitHub Actions validation is pending; record the actual workflow run and result here after it completes.
+
+### Compatibility
+
+- Uses the existing lifetime Body investment field; no new persisted fields, save schema/version changes, migration, or save deletion.
+- No startup/cache, player-profile, world-intelligence, diplomacy, combat, or other unrelated changes.
+
+---
+
 ## 2027-01-01 — Fix stale engine cache for Unit Training API
 
 **Status:** Cache/version correction and regression wiring committed directly to `main`; final CI run is in progress.
