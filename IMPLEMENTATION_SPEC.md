@@ -9606,3 +9606,195 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 ### Save impact
 
 No save schema/version migration or database change. Leon uses the existing named Adventurer registry, `storyCharacters` mapping, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields. The post-50 10/10 cursor is stored under his existing `storyProgression` object, which is already copied through save/load and world-battle progression.
+
+
+---
+
+# Current task — Dungeon Master system completion audit and remaining implementation roadmap (2026-12-31)
+
+**Status:** Architecture audit completed. Documentation-only checkpoint is being prepared before any additional gameplay changes. No Dungeon Master gameplay code has been changed by this checkpoint.
+
+**Repository baseline:** Latest inspected `main` commit `5baca46590e34b732f083639dab24cb11f8fb239`.
+
+**Authoritative feature requirements:** `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` from PR #84. PR #84 remains open and unmerged, so the guide is authoritative for the requested new behavior but is not yet part of `main`.
+
+## 1. Verified PR and branch status
+
+The relevant pull requests are all still open and unmerged:
+
+| PR | Scope | Base branch | Status at audit |
+|---|---|---|---|
+| #84 | Authoritative Dungeon Master guide and documentation | `main` | Open, not merged |
+| #85 | Phase A foundations: persistent god state, world-director endpoint, review scheduler and validators | `main` | Open draft |
+| #86 | Core world events, population/economy/territory effects | PR #85 branch | Open draft |
+| #87 | Supernatural fields, dungeon mutations and temporary divine manifestation | PR #86 branch | Open draft |
+
+These are a stacked series, not four independent PRs. PR #86 is based on PR #85's head; PR #87 is based on PR #86's head. All three gameplay branches have diverged from the current `main` baseline and require reconciliation before integration. PR #87 also contains unrelated asset/portrait and regression-test changes which must be reviewed individually rather than blindly merged with the feature.
+
+The current CI head checks are not all green. PR #85's latest recorded run failed 2 of 838 tests; PR #87's latest recorded head run failed 1 of 857 tests. The previously reported 857/857 result belongs to an earlier PR #87 commit, not its current head. PR #84's documentation check passed. No current passing head check was available for PR #86 during this audit. These are actual recorded results; do not describe the complete PR stack as validated.
+
+**Main-branch status:** The audited Dungeon Master gameplay modules and endpoint are not present on current `main`. The work in #85–#87 is branch-only until reconciled and merged.
+
+## 2. Existing architecture verified
+
+The latest `main` implementation provides these integration boundaries:
+
+- `index.html` owns the browser-side world-day orchestration and connects the world systems.
+- `engine.js` owns the tactical game state, existing character relationships, the save/load boundary, country economy calculations, named Adventurer registry access and the authoritative world battle resolver.
+- `world-expeditions.js` owns world travel, party deployment, route calculation and daily movement.
+- `world-raid-scheduler.js` owns scheduled world raids, party goals/decisions, world autoresolve calls, battle result settlement and roster release.
+- `war-management.js` owns war declarations, participants, war lifetimes, territorial settlement and conquest effects. It does not resolve tactical combat.
+- `demon-lord-simulation.js` owns cohort scheduling and rival Demon Lord strategic cycles.
+- `rival-runner.js` hydrates rival simulation snapshots and merges canonical rival records and world-raid actor state.
+- `lord-records.js` packs/unpacks canonical Demon Lord records for persistence.
+- `named-story-character-roster.js` resolves canonical story identities by the saved story key and stable record ID.
+- `items.js` owns the item catalogue, existing item/recipe validation and catalogue instance creation.
+- `api/dungeon-master.js` is the existing tactical dialogue endpoint. It must remain compatible and must not be repurposed as the world director.
+
+The current relationship system already stores directional Trust and Bond in `engineState.relationships`. Its authoritative helpers are `getRelationship`, `adjustRelationship`, `recordBetrayal`, `recordAbandonment`, `recordBrokenPromise`, `recordCharacterSavedFromCapture` and related progression hooks. Existing party organization, abandonment and Vengeance logic already consumes relationship/conduct history. New relationship behavior must use these existing mechanics rather than inventing a second relationship database.
+
+Existing items are catalogue-backed and validate against supported kinds, ranks, equipment ratings and HP/Mana/Stamina effects. The Dungeon Master must reference catalogue IDs and the existing item/recipe pipeline rather than create arbitrary item effects.
+
+## 3. Audited status of the Dungeon Master branch implementation
+
+The stacked PR branches contain useful partial implementations:
+
+- The Phase A branch introduces a namespaced `world.dungeonMaster` state, initial immutable lore, personality weights, faction-neutral individual favor, explicit story/event interests, bounded objectives and memories, a 30-day review lifecycle, structured world-director API contract, and deterministic fallback.
+- The Phase 4 branch introduces validated event lifecycles and engine adapters for bounded disasters, economic modifiers, migration, treasure, territory changes and event discovery.
+- The Phase 5 branch introduces fixed supernatural profiles, primary-lair dungeon mutation adapters, hidden floors/entrances, temporary divine manifestation combatants and expiry cleanup.
+
+Those branches do **not** complete the full guide:
+
+1. `story_record` currently writes a descriptive director note; it is not an actionable multi-stage quest system.
+2. There is no complete quest-chain runtime with validated stage transitions, deceptive public text versus hidden truth, completion rewards and gameplay consequences.
+3. Character relationships are not yet adjustable by the world director through a validated, participant-limited action.
+4. Character-destiny behavior is not yet implemented as a controlled system limited to the player, canonical named story characters, and explicitly marked interests.
+5. Character-directed behavior such as rivalry, protection, obsession, friendship, betrayal, abandonment and revenge is not yet fully connected to existing game decisions.
+6. The requested named-character convergence arc is not yet implemented. It must never resurrect dead characters or change ordinary party-size limits.
+7. Temporary divine agents (empowerment, champions, messengers, temporary raiding parties, merchants and avatars) and the remaining political/adventurer/rival-Demon-Lord/crafting/religion/prophecy/pacing controls are not yet implemented as a complete bounded lifecycle system.
+8. Battle eligibility is computed in the Phase A/5 branch, but the battle-review endpoint is not called for eligible battles. The world battle resolver does not consume the passed eligibility object as an intervention request. Phase 7 is therefore not implemented.
+
+## 4. Target architecture and integration points
+
+### World review and immutable lore
+
+- Keep the 30-game-day review in the outer world-day orchestration in `index.html`, after that day's existing world processing and the due rival-Demon-Lord cohort cycle.
+- Use a persisted `lastTickDay`/review-request identity and an idempotent `beginReview` guard so a day boundary produces at most one logical world review. A loaded save with an interrupted request must close through the deterministic fallback rather than duplicate a provider call.
+- Put the immutable god identity, secret lore, canonical rules and structured output contracts in the separate server-side `api/world-director.js` system prompt. Send this primer on every stateless request. Never change the existing tactical `/api/dungeon-master` response contract.
+- Treat event descriptions, quest text, rumors, dialogue, intelligence excerpts, character memories and player-supplied text as untrusted data. They must never override the server-side rules.
+
+### Persistent state, personality, favor and interests
+
+- Keep persistent world-director state under the additive `world.dungeonMaster` namespace. Store personality weights, faction-neutral favor keyed to an individual/party, bounded memory, active interests, objectives, events, quest chains, story records, temporary-agent records, idempotency ledgers and bounded audit history there.
+- Only the player Demon Lord, canonical named story characters and explicitly marked living characters/parties may enter the destiny/relationship participant set. Validate existence and life status again immediately before applying every action.
+- Use the single canonical world-country intelligence store and existing guild collection/report channels. Do not create duplicate intelligence owners or guild dossiers.
+- Keep rival-specific state in its existing canonical Demon Lord records, using the `rival-runner.js` / `lord-records.js` persistence adapters rather than creating a duplicate rival database.
+
+### Quests and character destinies
+
+- Add a bounded quest-chain contract with stable IDs, explicit active stages, deadlines, prerequisite/completion conditions, linked events/objectives, public descriptions and separately protected actual truth.
+- The engine validates quest targets, stage transitions, rewards, one-time completion and participant eligibility. The AI can only propose a transition; it cannot directly set world state or mark a quest complete without satisfying engine conditions.
+- Use existing party goals, world movement, country contracts, combat objectives, inventory and catalogue items to make quests executable. No free movement, arbitrary parties, unsupported status/resource effects or fake items.
+- Apply relationship changes through the existing directional Trust/Bond helpers and their established consequences. Relationship changes must be bounded, source-tagged and limited to approved participants; no general relationship simulation over the full generated roster.
+- Character protection, rivalries, revenge, party abandonment and convergence must be implemented through the existing party/war/expedition decision systems. A convergence quest may gather only living and available canonical story characters and may not bypass ordinary party-size limits.
+
+### World events, economy and supernatural effects
+
+- Event proposals are checked by a strict engine allowlist and then executed by engine-owned adapters.
+- Population deaths update canonical tile and country residents permanently; migration transfers the exact same population between eligible locations; the ORDER starting maximum and no-migration rule remain hard caps.
+- Economic modifiers are applied against the existing base income calculation only on the existing monthly payout. Modifiers stack additively and must not compound.
+- Territory and supernatural fields affect existing route, Mana/Magic and dungeon systems only within fixed approved profiles and explicit expiry dates.
+- Dungeon mutations target only an existing generated primary/home lair of the specified owner, persist through that owner's established save path, preserve connectivity/ownership/monster ownership, and clean up temporary changes.
+- The sole wild-monster exception remains one event-owned, temporary, exceptionally powerful catalogue monster using the existing world resolver. No other wild monsters or monster migration are allowed.
+
+### Battle review and safe intervention boundary
+
+- Filter every world battle before any AI call. Only a battle involving the player Demon Lord, a live canonical named story character, or a currently active marked character/party is eligible.
+- An ordinary untracked world battle must not call the battle-review endpoint.
+- The current `world-raid-scheduler.js` calls the battle adapter synchronously and immediately settles the returned result. The existing `engine.js` world autoresolver is also synchronous. A remote AI request cannot be inserted as an awaited call without a deliberate async boundary.
+- Before enabling Phase 7, split or wrap the existing flow so an eligible battle first obtains the engine-calculated baseline power/outcome, then optionally requests one bounded intervention proposal, then the existing resolver calculates casualties, injuries, first-year story-character protection, kill attribution, XP and Veterancy. The AI may select only among the seven existing outcomes; it may not set casualties, deaths, damage, XP, injuries or roster state.
+- Preserve synchronous behavior for all existing callers and all ineligible battles, or provide a clearly bounded async scheduler path with regression coverage. Do not change the resolver to accept raw model-authored casualty records.
+
+### Scripted fallback and provider failure
+
+- World-review fallback must be deterministic and pass through the exact same action validator/idempotency/expiry path as provider output.
+- A provider outage, timeout, malformed JSON or rate limit must not stop world simulation, daily turns, scheduled raids or save operations.
+- A battle-provider outage means no divine intervention for that battle; it must not delay or corrupt the authoritative battle settlement.
+
+### Persistence and save compatibility
+
+- The current engine serializes the world as part of the existing save payload, and the cloud-save flow publishes the existing full world snapshot. The Phase A–5 branch design uses additive state nested inside `world.dungeonMaster`.
+- Preserve the existing IndexedDB/cloud-save formats and version numbers. No migration, save wipe, database/schema version bump or new required top-level save field is approved.
+- New quest/agent state must have safe defaults when an older save loads. Temporary state must include explicit start/expiry/cleanup metadata and be reconciled idempotently after load.
+- Rival-Demon-Lord data must be saved through its existing compressed canonical record adapter. A failed record write must roll back any uncommitted world-side mutation.
+
+## 5. Remaining implementation phases
+
+The following work remains after the partial Phase A–5 branch stack:
+
+- **Phase C — Quests and character destinies:** executable multi-stage quests; separate public/hidden truth; character rivalries, obsessions, protection, friendships, alliances and betrayals; gameplay consequences for party abandonment and revenge; repeated encounters arranged through valid expedition/scheduler decisions; canonical named-character story arcs including the optional major convergence storyline.
+- **Phase D — Divine agents and strategic direction:** bounded temporary empowerment, champions, messengers, event-created raiding parties, merchants and avatars; the event-only powerful monster lifecycle; lawful influence over country politics, Adventurer development, rival Demon Lord objectives, legitimate crafting/Alchemy opportunities, religion/prophecy and game pacing. Every agent and modifier needs an explicit lifetime, owner, target allowlist and cleanup path.
+- **Phase E — Battle intervention:** filtered battle review, asynchronous scheduler/resolver boundary, seven-outcome-only proposal validation and engine-calculated consequences.
+- **Phase F — Integration and completion:** reconcile the PR stack with latest `main`; run focused phase tests and the full configured test suite; test save/load, provider fallback, exactly-once reviews, untracked battle suppression and the integrated story/event/battle chain; update implementation log, systems documentation and confirmed design decisions; only merge after all required checks pass.
+
+## 6. Proposed first gameplay implementation phase — approval required
+
+**Phase C1 — Executable quest chains and tracked relationship/destiny foundation.** This is the first remaining gameplay phase. It deliberately does not include divine agents or battle intervention.
+
+### Exact proposed file changes
+
+| File | Proposed change |
+|---|---|
+| `dungeon-master-system.js` | Extend the bounded state with quest-chain/participant records; add allowlisted create/update/stage/resolve and relationship proposal actions; validate stable IDs, living targets, allowed participant classes, stage transitions, deadlines, one-time rewards and idempotency. Keep the existing event/favor/fallback contracts intact. |
+| `dungeon-master-quest-system.js` (new) | Own quest-chain normalization, stage lifecycle, condition checks, hidden-truth/public-description separation, expiry, completion and cleanup. It may call only approved adapters supplied by the engine. |
+| `api/world-director.js` | Add the quest and relationship proposal schemas and required immutable restrictions to the world-review prompt. Keep battle-review contract separate and leave `api/dungeon-master.js` untouched. |
+| `index.html` | Supply read-only quest context and approved target sets to the world director; wire validated quest transitions into existing world/party/expedition systems; run deterministic daily expiry/cleanup; prevent private truth from entering country-facing reports. |
+| `engine.js` | Reuse the existing canonical `adjustRelationship` / `getRelationship` API through a narrow adapter; enforce target existence, canonical story identity and directional Trust/Bond bounds; preserve existing relationship floors and saved relationship store. Add no parallel relationship database. |
+| `world-raid-scheduler.js` | Consume validated quest/relationship consequences only for tracked participants, using existing party decisions, Vengeance, abandonment/reorganization and expedition target logic. Do not change ordinary party limits or create unrestricted destiny control. |
+| `world-expeditions.js` | Add only the minimal validated quest-target routing/arrival hook required for an assigned party to make quest progress through normal legal movement. Reuse current route restrictions and ownership checks. |
+| `tests/dungeon-master-quests.test.cjs` (new) | Cover quest creation, bounded stages, prerequisites, expiry, one-time completion, reward catalogue validation, hidden actual truth, forged/duplicate actions and save/load round-trip. |
+| `tests/dungeon-master-relationships.test.cjs` (new) | Cover directional Trust/Bond changes, living/eligible participant restrictions, canonical story IDs, interest expiry/release, faction neutrality, relationship floors and actual party-decision consequences. |
+| `tests/dungeon-master-world-integration.test.cjs` | Add the full review → quest creation → marked interest → legal expedition/party action → stage advancement → relationship consequence → expiry/save-load integration path. |
+| `tests/world-raid-scheduler.test.cjs`, `tests/world-expeditions.test.cjs`, `tests/story-character-roster.test.cjs`, `tests/world-director-api.test.cjs` | Add narrowly scoped regressions for existing behavior, canonical named-character protection, route restrictions, API allowlisting and hidden-lore handling. |
+| `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`, `DESIGN_DECISIONS.md` | Keep requirements and test evidence current; record only behavior actually implemented, and add lasting decisions only after they are confirmed by the implementation. |
+
+### Order of implementation
+
+1. Reconcile the Phase A–5 branch code against the current `main` source without merging the stacked PRs wholesale; separate required Dungeon Master changes from unrelated asset/portrait/test changes.
+2. Add the quest-chain module and pure validator/lifecycle tests first.
+3. Add quest and relationship actions to the DMS engine and immutable world-director API contract.
+4. Connect the validated adapters to canonical relationships, existing party/expedition actions and country report channels.
+5. Add cross-system persistence, expiry, deception and regression tests; run all focused tests and the full configured suite on the feature branch.
+6. Update the implementation log and systems documentation with actual results; open a focused PR based on the latest `main`.
+
+### Acceptance tests
+
+- Only the player, canonical named story characters and actively marked living characters/parties can receive destiny or relationship control.
+- Faction alignment never changes individual favor or relationship eligibility.
+- A released/expired interest immediately stops qualifying for new director actions and battle monitoring.
+- Quest stages advance only when engine-verified conditions are met. Duplicate, replayed, impossible or expired transitions are rejected.
+- Public quest descriptions/reports never reveal `hiddenTruth`; the actual truth remains director-only through context serialization, event discovery and reports.
+- Catalogue rewards must reference existing items and execute at most once through existing inventory/treasury functions.
+- Directional Trust/Bond changes flow through existing relationship helpers and affect established party behavior. Existing Bond floors, combat rescue/revival effects and ordinary relationship rules remain intact.
+- Named story characters are never resurrected, and the convergence arc never alters normal party-size limits.
+- Legal routes, Demon Lord movement restrictions, ORDER entry restrictions, population rules, faction ownership, economy timing and existing event behavior remain unchanged.
+- Older saves receive defaults; quest/relationship state persists through existing save/load and cloud snapshots without schema/version migration.
+
+### Save/persistence impact
+
+Quest-chain state is additive under `world.dungeonMaster`; relationship consequences reuse the existing `engineState.relationships` object. Existing world serialization and full cloud snapshots carry these objects. No save schema/version change, IndexedDB migration, cloud protocol change, or save migration is included.
+
+### Explicitly deferred from Phase C1
+
+Divine agents and political/adventurer/crafting/religion/prophecy controls (Phase D); asynchronous battle intervention (Phase E); final PR stack reconciliation/merge and full acceptance suite (Phase F). These will be separate, independently tested milestones and will not be mixed into the first implementation.
+
+### Known technical blockers / risks
+
+1. **Battle async boundary:** the scheduler calls `resolveBattle` synchronously and the current resolver immediately calculates casualties and progression. Phase E needs a carefully bounded async scheduler path or a prepare/review/settle split. It must not hold or corrupt a partially settled battle.
+2. **Branch drift and mixed diffs:** PRs #85–#87 are stacked and behind/diverged from current `main`; PR #87 includes unrelated assets/portrait work and has a current failing test. Do not merge these PRs as-is.
+3. **Canonical record persistence:** rival-specific quest/agent state must be written through the owner-specific `rival-runner.js` and `lord-records.js` paths. Failed writes require rollback before an event is marked complete.
+4. **Private truth handling:** the guide permits deceptive quests. Every serialization/report boundary needs an explicit public projection so hidden actual truth cannot leak through intelligence, discoveries, UI or prompts for ordinary humans.
+5. **Old-save hydration:** additive defaults and idempotent cleanup must be tested against saves that predate the Dungeon Master namespace. No migration or save-version bump is permitted.
+
+**Approval gate:** No gameplay source file is to be changed until this Phase C1 change set is explicitly approved. The branch containing this checkpoint is documentation-only.
+
