@@ -82,6 +82,37 @@ test("failed canonical Trust/Bond update rejects the story relationship instead 
  assert.equal(result.accepted,false);
  assert.equal(Story.getRelationship(world,"vlad","holo",1),null);
 });
+test("one-way story rivalry influences only its authored direction",()=>{
+ const {world,engineState,parties}=fixture();
+ const roster=engineState.world.order.namedAdventurers;
+ roster.adventurers.holo.partyId="party-b";
+ parties["party-b"].memberIds.push("holo");
+ const result=Story.applyAction(world,engineState,{
+  type:"story_relationship_create",idempotencyKey:"one-way-rivalry",sourceId:"vlad",targetId:"holo",
+  relationshipType:"rivalry",direction:"one_way",intensity:80,reason:"Vlad pursues Holo."
+ },1,{adjustRelationship:()=>({})});
+ assert.equal(result.accepted,true);
+ assert.ok(parties["party-a"].vendettas.some(v=>v.targetId==="holo"));
+ assert.equal(parties["party-b"].vendettas.some(v=>v.targetId==="vlad"),false);
+ assert.ok(Story.getModifiers(world,"vlad","holo",2)?.pursue);
+ assert.equal(Story.getModifiers(world,"holo","vlad",2),null);
+});
+test("story relationships end when a participant dies and release their party protections",()=>{
+ const {world,engineState,parties,named}=fixture();
+ const result=Story.applyAction(world,engineState,{
+  type:"story_relationship_create",idempotencyKey:"death-protection",sourceId:"vlad",targetId:"holo",
+  relationshipType:"protection",direction:"mutual",intensity:90,reason:"They protect one another."
+ },1,{adjustRelationship:()=>({})});
+ assert.equal(result.accepted,true);
+ assert.equal(Story.wouldBreakProtectedPair(world,parties["party-a"],"vlad",2),true);
+ const holo=engineState.world.order.namedAdventurers.adventurers.holo;
+ holo.status="dead";holo.hp=0;
+ Story.tick(world,engineState,2);
+ const record=Story.ensure(world).relationships.find(r=>r.id===result.recordId);
+ assert.equal(record.status,"ended");
+ assert.equal(record.endReason,"participant_death");
+ assert.equal(Story.wouldBreakProtectedPair(world,parties["party-a"],"vlad",2),false);
+});
 test("expired protection relationships clean their party locks while preserving ordinary history",()=>{
  const {world,engineState,parties}=fixture();
  const created=Story.applyAction(world,engineState,relationshipAction("protection"),1,{adjustRelationship:()=>({})});
