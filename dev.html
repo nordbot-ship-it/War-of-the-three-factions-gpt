@@ -596,9 +596,14 @@ function raceSelectionCard(p){
  const condition=p.raceChosen?'<div class="label">Effective stats: '+Object.keys(p.stats||{}).map(stat=>esc(stat)+' '+esc(E.demonLordStatRank(state,stat))).join(' · ')+'</div>'+(environment?'<div class="label">Current condition: '+esc(environment)+'</div>':''):"";
  return '<div class="card"><div class="row between"><h3>Race selection</h3><span class="label">'+esc(p.raceChosen?p.race:"Choose at level 3")+'</span></div><p class="small muted">Preview any race. Selecting an option does not commit it; you must accept a choice whose requirements you meet.</p><div class="row"><select id="demonLordRace" aria-label="Preview Demon Lord race" '+(p.raceChosen?"disabled":"")+'>'+options.map(([key,label])=>'<option value="'+key+'" '+(selectedKey===key?"selected":"")+'>'+label+'</option>').join("")+'</select><button id="acceptDemonLordRace" class="primary" '+(!eligibility.eligible||p.raceChosen?"disabled":"")+'>Accept choice</button></div><p class="small">'+esc(status)+'</p>'+detail+condition+'</div>';
 }
+function statsResolveVaultItem(item){
+ const itemKey=String(item?.catalogId||item?.key||item?.id||"");
+ const definition=window.GameItemCatalog?.get?.(itemKey);
+ return definition?{...definition,...item}:item;
+}
 function statsEquipmentEntries(tabKey=statsEquipmentTab){
  const items=Array.isArray(state?.inventory?.items)?state.inventory.items:[];
- return items.map((item,index)=>({item,index})).filter(({item})=>{
+ return items.map((entry,index)=>({item:statsResolveVaultItem(entry),index})).filter(({item})=>{
   if(!item||Number(item.count??1)<=0)return false;
   if(tabKey==="weapon1"||tabKey==="weapon2")return E.unitCanUseWeapons(state.player)&&["weapon","staff"].includes(String(item.kind||"").toLowerCase());
   const slot=({helmet:"Helmet",cuirass:"Cuirass",greaves:"Greaves"})[tabKey];
@@ -625,7 +630,7 @@ function statsEquipSelectedGear(){
  const candidates=statsEquipmentEntries(),selected=candidates.find(entry=>entry.index===statsEquipmentItemIndex);
  if(!selected)throw new Error("Select a Vault item to equip.");
  const inventory=state.inventory.items,entry=inventory[selected.index],count=Math.max(1,Math.floor(Number(entry.count)||1));
- const item={...entry};delete item.count;delete item.key;delete item.catalogId;
+ const item={...selected.item};delete item.count;
  if(count>1)item.instanceId=statsMakeInstanceId();
  const tabKey=statsEquipmentTab;
  const current=statsCurrentEquipment(tabKey),previous=current?{...current}:null;

@@ -69,6 +69,8 @@ test("Equipment transfer uses the current equip API and returns the replaced ite
   assert.ok(equipStart >= 0 && equipEnd > equipStart);
   const equip = dev.slice(equipStart, equipEnd);
   assert.match(equip, /E\.equipGear\(state\.player,slot,item\)/);
+  assert.match(equip, /statsResolveVaultItem/);
+  assert.doesNotMatch(equip, /delete item\.key|delete item\.catalogId/);
   assert.match(equip, /entry\.count=count-1/);
   assert.match(equip, /inventory\.splice\(selected\.index,1\)/);
   assert.match(equip, /state\.inventory\.items\.push\(\{\.\.\.previous/);
