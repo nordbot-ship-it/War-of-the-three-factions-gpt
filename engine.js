@@ -3533,6 +3533,7 @@
         for(const skill of roster?.passive||[])if(unlockedClassPassives.has(skill.id))apply(skill);
       }
     }
+    out.manaCostMultiplier*=divineEffectMultiplier(unit,"manaCostMultiplier");
     out.damageReduction=clamp(out.damageReduction,0,0.7);out.accuracy=clamp(out.accuracy,-25,20);out.evasion=clamp(out.evasion,0,25);out.statusResistance=clamp(out.statusResistance,0,0.7);
     return out;
   }
