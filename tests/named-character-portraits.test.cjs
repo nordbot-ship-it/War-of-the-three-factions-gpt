@@ -27,9 +27,12 @@ test("all currently supplied static named-character portraits map to their exact
     vlad_soara: "vlad_soara.png",
     holo_william: "holo_william.png",
     cellinia_texas: "cellinia_texas.png",
-    lappland_saluzzo: "lappland_saluzzo.png"
+    lappland_saluzzo: "lappland_saluzzo.png",
+    leon_kennedy: "leon_kennedy.png"
   };
+  const assetDirectory = path.join(__dirname, "..", portraits.PORTRAIT_DIRECTORY);
   for (const [key, filename] of Object.entries(expected)) {
+    assert.ok(fs.existsSync(path.join(assetDirectory, filename)), key + " portrait asset must exist");
     assert.equal(portraits.getPortraitFilename(character(key, 12)), filename, key);
     assert.equal(
       portraits.getPortraitPath(character(key, 12)),
@@ -59,14 +62,14 @@ test("Long Haochen switches to the supplied post-50 portrait exactly at level 50
 });
 
 test("combat and Adventuring Parties UIs both consume the central portrait resolver", () => {
-  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-3/);
+  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-1/);
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(e\)/);
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(portraitIdentity\)/);
   assert.match(devSource, /mappedStoryKey=Object\.entries\(world\.storyCharacters/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=summon-atlas-hybrid-hp-20261231-1/);
-  assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261230-3/);
+  assert.match(worldSource, /dev\.html\?v=story-leon-kennedy-20261231-1/);
+  assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-1/);
   assert.match(diplomacySource, /dip-party-portrait-image/);
   assert.match(diplomacySource, /getPortraitPath\(\{storyCharacterKey:member\.storyCharacterKey,level:member\.level\}\)/);
 });

@@ -554,3 +554,14 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Extend the same 10% max-HP daily idle recovery to all tracked human Adventurers/government heads and every rival Demon Lord and their tracked summoned units/Vassals. Use only existing finite HP/max-HP records; do not fabricate health values or add a parallel health store.
 - A character/member does not recover for a day if they are deployed on a world raid/expedition or participated in a world autoresolve. Any active tactical battle in the player's Combat screen suppresses recovery for the player's entire owned roster at that daily boundary, including when the battle was started and completed within that day.
 - Recovery and training use the canonical three-global-turn daily clock, existing human registry, rival simulation/cohort save pipeline, and existing character XP progression path. Additive optional record fields only; save serialization/schema version, IndexedDB version, cloud protocol and migration behavior remain unchanged.
+
+
+## Leon Kennedy named story Adventurer (2026-12-31)
+
+- Leon Kennedy is a ninth canonical named story Adventurer, registered under the stable key `leon_kennedy` and ID `story-leon-kennedy`. Generated worlds guarantee the Old English origin in addition to the existing Russian, Japanese, Korean and Italian origins; Leon always spawns in an Old English-origin country.
+- Leon starts in the existing canonical Sharpshooter class at its authored C- or D-rank. His AI uses the existing Flanker behavior and his morality is kept at 90.
+- His story weapon policy is a single Pistol before level 50 and Pistol + Axe dual wield after level 50. Axe is the existing canonical weapon type; no Hatchet weapon type or new weapon category is added.
+- At level 50 Leon automatically specializes into the existing SSR Menace class. The story promotion derives Sharpshooter's starting rank from the live class catalogue and preserves the normal story-promotion stat-investment safeguards.
+- Leon's normal SP and Veterancy SP use Body as primary and Power as secondary; Power catches up whenever Body advances past it. After promotion, the saved SP cursor repeats ten Body points followed by ten Power points.
+- The supplied `leon_kennedy.png` named-character portrait is mapped by stable story key. His registry entry automatically participates in the existing first-year world-autoresolve protection through turn 1,095; this does not protect him from player-controlled tactical dungeon combat.
+- All behavior reuses the current named Adventurer, story-promotion, weapon preference, portrait and casualty-protection systems. No new database, save schema/version, migration, IndexedDB version, or cloud-save protocol is introduced.

@@ -1379,10 +1379,10 @@ test("Crushing Defeat and Wipe force registered story characters on either side 
   }
 });
 
-test("all eight canonical registered story Adventurers receive first-year world-autobattle protection", () => {
+test("all nine canonical registered story Adventurers receive first-year world-autobattle protection", () => {
   const expectedStoryKeys = [
     "vlad_soara", "holo_william", "sung_jin_woo", "cellinia_texas",
-    "long_haochen", "tang_san", "ryomen_sukuna", "lappland_saluzzo"
+    "long_haochen", "tang_san", "ryomen_sukuna", "lappland_saluzzo", "leon_kennedy"
   ];
   for (let index = 0; index < expectedStoryKeys.length; index++) {
     const key = expectedStoryKeys[index];
@@ -1393,12 +1393,13 @@ test("all eight canonical registered story Adventurers receive first-year world-
       { id: "story-russia", name: "Russian Realm", origin: "Russian", startingAdventurerPopulation: 200000 },
       { id: "story-japan", name: "Japanese Realm", origin: "Japanese", startingAdventurerPopulation: 200000 },
       { id: "story-korea", name: "Korean Realm", origin: "Korean", startingAdventurerPopulation: 200000 },
-      { id: "story-italy", name: "Italian Realm", origin: "Italian", startingAdventurerPopulation: 200000 }
+      { id: "story-italy", name: "Italian Realm", origin: "Italian", startingAdventurerPopulation: 200000 },
+      { id: "story-old-english", name: "Old English Realm", origin: "Old English", startingAdventurerPopulation: 200000 }
     ]);
     state.meta.turn = 1095;
     const registry = state.world.order.namedAdventurers;
     assert.deepEqual(Object.keys(registry.storyCharacters).sort(), expectedStoryKeys.slice().sort(),
-      "the canonical registry contains the complete eight-character story roster");
+      "the canonical registry contains the complete nine-character story roster");
     const storyId = registry.storyCharacters[key];
     const canonical = registry.adventurers[storyId];
     assert.ok(canonical, key + " resolves to its canonical persistent Adventurer");

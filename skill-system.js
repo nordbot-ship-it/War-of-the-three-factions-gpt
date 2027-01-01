@@ -14,7 +14,8 @@
     long_haochen:{startingClassId:"knight",startingRank:"C",targetClassId:"seal_knight_of_the_throne"},
     tang_san:{startingRank:"C",targetClassId:"tang_sect",randomStartingClass:true},
     ryomen_sukuna:{startingRank:"B",targetClassId:"arbiter_of_the_covenant",randomStartingClass:true},
-    lappland_saluzzo:{startingClassId:"swordsman",startingRank:"E",targetClassId:"barren_fang"}
+    lappland_saluzzo:{startingClassId:"swordsman",startingRank:"E",targetClassId:"barren_fang"},
+    leon_kennedy:{startingClassId:"sharpshooter",targetClassId:"menace"}
   });
   const STATUS = ["bleeding","pain","fracture","poisoned","regenerating","wither","rended","weakened","disoriented","suppressed","enraged","crippled","mana_sickness","cursed","rooted","silenced","stunned","blinded","frozen","slowed","fearful","petrified","burning","hexed","marked","inspired","rallied","cleansed","taunted","fortified","encouraged","powered_up","hastened"];
   const ACTIVE_FORMS = [
@@ -975,7 +976,8 @@
       }else if(guaranteedStoryPromotion){
         const currentClass=catalogue.classes[p.currentClassId];
         const savedStartingClassId=String(unit.storyProgression?.startingClassId||currentClass?.classId||"");
-        const startingClassValid=!!currentClass&&String(currentClass.rank||"").toUpperCase()===storyRule.startingRank&&
+        const requiredStartingRank=String(storyRule.startingRank||catalogue.classes[storyRule.startingClassId]?.rank||"").toUpperCase();
+        const startingClassValid=!!currentClass&&String(currentClass.rank||"").toUpperCase()===requiredStartingRank&&
           (storyRule.randomStartingClass?savedStartingClassId===currentClass.classId:currentClass.classId===storyRule.startingClassId);
         const target=catalogue.classes[storyRule.targetClassId];
         if(!startingClassValid||!target)
@@ -1082,7 +1084,7 @@
     const storyKey=String(unit.storyCharacterKey||""),storyRule=STORY_CLASS_PROMOTIONS[storyKey];
     const namedStoryPromotionException=options.storyException===true&&options.preserveStatRanks===true&&
       options.storyPromotionKey===storyKey&&!!storyRule&&storyRule.targetClassId===next.classId&&
-      String(old.rank||"").toUpperCase()===storyRule.startingRank&&p.previousClasses.length===0&&
+      String(old.rank||"").toUpperCase()===String(storyRule.startingRank||catalogue.classes[storyRule.startingClassId]?.rank||old.rank||"").toUpperCase()&&p.previousClasses.length===0&&
       (storyRule.randomStartingClass
         ?String(unit.storyProgression?.startingClassId||"")===old.classId
         :old.classId===storyRule.startingClassId);

@@ -32,13 +32,15 @@ const countries = [
   { id: "story-russia", name: "Russian Realm", origin: "Russian", startingAdventurerPopulation: 20000 },
   { id: "story-japan", name: "Japanese Realm", origin: "Japanese", startingAdventurerPopulation: 20000 },
   { id: "story-korea", name: "Korean Realm", origin: "Korean", startingAdventurerPopulation: 20000 },
-  { id: "story-italy", name: "Italian Realm", origin: "Italian", startingAdventurerPopulation: 20000 }
+  { id: "story-italy", name: "Italian Realm", origin: "Italian", startingAdventurerPopulation: 20000 },
+  { id: "story-old-english", name: "Old English Realm", origin: "Old English", startingAdventurerPopulation: 20000 }
 ];
 
 const expectedStoryKeys = [
   "cellinia_texas",
   "holo_william",
   "lappland_saluzzo",
+  "leon_kennedy",
   "long_haochen",
   "ryomen_sukuna",
   "sung_jin_woo",
@@ -67,14 +69,14 @@ function storyKeys(characters) {
   return characters.map(character => character.storyCharacterKey).sort();
 }
 
-test("the authoritative story-character mapping resolves the eight canonical story characters only", () => {
+test("the authoritative story-character mapping resolves the nine canonical story characters only", () => {
   const state = initializeWorld();
   const registry = state.world.order.namedAdventurers;
   const roster = rosterResolver.getStoryCharacterRoster(registry);
 
   assert.deepEqual(Object.keys(registry.storyCharacters).sort(), expectedStoryKeys);
   assert.deepEqual(storyKeys(roster), expectedStoryKeys);
-  assert.equal(new Set(roster.map(character => character.id)).size, 8);
+  assert.equal(new Set(roster.map(character => character.id)).size, 9);
 
   const rosterIds = new Set(roster.map(character => character.id));
   const ordinaryNamed = Object.values(registry.adventurers).filter(character =>
@@ -174,7 +176,7 @@ test("missing or mismatched story mappings are rejected, IDs are deduplicated, a
   assert.deepEqual(roster.map(character => character.id).sort(), ["story-head", "story-vlad"]);
 });
 
-test("the hostile test raid enters combat with only the eight story-character snapshots", () => {
+test("the hostile test raid enters combat with only the nine story-character snapshots", () => {
   const state = initializeWorld();
   const registry = state.world.order.namedAdventurers;
   const snapshots = rosterResolver.createRaidSnapshots(registry, 50);
@@ -186,9 +188,9 @@ test("the hostile test raid enters combat with only the eight story-character sn
 
   assert.equal(state.combat.active, true);
   assert.equal(state.combat.name, "Named Story Character Test Raid");
-  assert.equal(state.combat.enemies.length, 8);
+  assert.equal(state.combat.enemies.length, 9);
   assert.deepEqual(storyKeys(state.combat.enemies), expectedStoryKeys);
-  assert.equal(new Set(state.combat.enemies.map(character => character.id)).size, 8);
+  assert.equal(new Set(state.combat.enemies.map(character => character.id)).size, 9);
   assert.ok(state.combat.enemies.every(character => character.level === 50));
 });
 
