@@ -187,7 +187,7 @@ The agent must:
 3. Reconcile the handoff with the current branch, HEAD, diffs and open PR state.
 4. Update the handoff with the current verified starting point, active task, approvals, known partial work and exact next action.
 
-If `CURRENT_HANDOFF.md` is missing, stale, or materially conflicts with source/Git state, the agent must repair it before starting new implementation. Do not proceed using an unverified handoff.
+The canonical copy is the one on `main`. At session start, fetch the latest `origin/main` and read `CURRENT_HANDOFF.md` from there, even when working on a feature branch. If the local or feature-branch copy is missing, stale, or materially conflicts with the main copy or actual source/Git state, reconcile it and update the working copy before starting new implementation. Do not use an unverified handoff.
 
 ### After every meaningful implementation group — mandatory stop point
 
