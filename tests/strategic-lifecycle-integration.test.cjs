@@ -677,17 +677,21 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
   assert.equal(Scheduler.siteKnownToCountry(hiddenSite, otherCountry.id, engineState, engineState.meta.day), false,
     "the report must not reveal the private target to another country's scheduler");
 
-  party.nextWorldDecisionDay = engineState.meta.day;
-  Scheduler.registerParty(world, party, engineState.meta.day);
-  const dispatched = await Scheduler.processDay(world, engineState, tiles, engineState.meta.day, {
+  // World party decisions are evaluated once per in-game day. The intelligence
+  // report is recorded after today's scheduler pass, so the next daily pass is
+  // the first legal point for this newly informed party to dispatch.
+  const dispatchDay = engineState.meta.day + 1;
+  party.nextWorldDecisionDay = dispatchDay;
+  Scheduler.registerParty(world, party, dispatchDay);
+  const dispatched = await Scheduler.processDay(world, engineState, tiles, dispatchDay, {
     seed: 7341,
     tiles,
     expeditionsApi: Expeditions,
     dailyDispatchLimit: 3,
     countryAnchor: id => id === "order-country" ? "A" : id === "chaos-country" ? "C" : "B",
-    dispatchNPC: options => Expeditions.dispatchNPC(world, tiles, { ...options, day: engineState.meta.day })
+    dispatchNPC: options => Expeditions.dispatchNPC(world, tiles, { ...options, day: dispatchDay })
   });
-  const pending = Object.values(Scheduler.ensure(world, engineState.meta.day).pendingOperations).find(item =>
+  const pending = Object.values(Scheduler.ensure(world, dispatchDay).pendingOperations).find(item =>
     item.partyId === party.id && item.targetSiteId === targetSiteId
   );
   assert.ok(pending, "the ORDER scheduler must dispatch a party after its own report makes the dungeon actionable");
