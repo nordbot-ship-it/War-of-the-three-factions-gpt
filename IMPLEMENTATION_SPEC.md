@@ -1,3 +1,31 @@
+## User-approved task — Dungeon Master Phase 5 (2026-12-31)
+
+**Status:** Implementation in progress on `feat/dungeon-master-phase-5-20270102`; no merge to main authorized.
+**Current main inspected:** `5baca46590e34b732f083639dab24cb11f8fb239` (2027-01-01). This branch was started from the previously inspected `8351d458f95d80e9b9fcd80986088a9ba323859e`; it must be reconciled with the current main before delivery.
+**Approval:** User explicitly approved the Phase 5 scope and exact file list proposed in this conversation.
+
+### Scope
+
+- Add four fixed-profile supernatural field effects: Mana Surge, Cursed Land, Demonic Corruption, Magical Anomaly. The engine owns numerical magnitudes; only existing tiles and actors are affected; effects expire with the event.
+- Apply validated, bounded divine mutations to a registered Demon Lord's generated primary/home lair only. Use the existing saved dungeon layout and canonical owner persistence; never mutate a satellite layout, alter ownership, or charge AP/DP.
+- Support temporary rooms/lighting/floor and entrance hiding/reveal operations, with hidden content kept out of ordinary floor lists and country intelligence until discovery.
+- Permit the guide's sole wild-monster exception: one extraordinarily powerful S-rank, event-owned temporary monster using an existing catalogue template and the existing world battle resolver. It is stationary, non-migrating, never persisted in any party/Lord/garrison roster, and removed by event expiry/cancellation. No general monster spawning.
+- Keep 30-day world review cadence; tick field effects and clean temporary dungeon mutations daily without extra AI calls.
+
+### Hard exclusions
+
+No Phase 6 quests, agents, character destinies, story arcs, or empowerment; no AI battle outcome intervention; no arbitrary combat engine or new status/resource/formula; no save schema/version, IndexedDB, cloud-save, or migration changes; no merge of PR #85/#86 or this branch without explicit instruction.
+
+### Acceptance criteria
+
+- Invalid categories, tile IDs, owners, non-primary lairs, mutation operations, room templates, positions, floor IDs, and manifestation templates are rejected independently by the deterministic validator.
+- Hidden floors and entrances remain undisclosed in ordinary UI and country-facing intelligence until a valid reveal/discovery.
+- Every mutation is applied to the canonical player dungeon or exact canonical rival Lord record; rival changes use the existing Lord database save helper and roll back if persistence fails.
+- Expiry/end/cancel restores temporary layout mutations and removes active field/manifestation effects.
+- Divine manifestations enter only the defender side for battles on their exact tile, use existing S-rank catalogue combat data and world autoresolve, and never enter saved rosters.
+- Add regression coverage for validator boundaries, owner-specific persistence, hidden-content visibility, expiry/cancellation, and battle injection.
+- Run syntax checks and the complete configured Node test suite. Record exact results; do not claim completion if CI fails.
+
 ## Current task — Dungeon Master / Evil God system architecture (2026-12-31)
 
 **Status:** Phase A foundations are implemented on draft PR #85 (open/unmerged). Phase 4 core event lifecycle and economy/population effects are implemented on feat/dungeon-master-phase-b-20270101 (stacked draft PR #86 pending). The world director remains separate from tactical battle dialogue.
