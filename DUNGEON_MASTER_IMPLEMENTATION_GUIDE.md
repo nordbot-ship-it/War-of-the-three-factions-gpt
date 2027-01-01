@@ -917,7 +917,8 @@ The user plans a separate future feature in which each Demon Lord can speak to t
 
 Preserve the god's favor data so a later implementation can use it to determine question allowance:
 
-- The planned baseline is one question per Demon Lord for the relevant question opportunity/session.
+- The planned baseline is one question per Demon Lord.
+- Whether that allowance is a one-time lifetime allowance or resets on a schedule has not been specified. Do not assume or implement a reset rule until the later feature is designed.
 - A Demon Lord whom the god favors may be allowed more than one question. The actual favor thresholds and extra-question formula are undecided and must be specified before that later implementation.
 - The god will usually answer practical, useful or entertaining questions, such as how to become a Vampire Lord, what an enemy is doing, or which existing units are effective to build.
 - The god may refuse, mock, evade or deliberately give only partial information when a question is boring, foolish or reveals far too much of the central truth. Asking why the war is necessary is an example of a question that would reveal far too much.
