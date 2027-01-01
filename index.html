@@ -2508,7 +2508,7 @@ async function cleanupDungeonMasterExpiredMutations(day){
    const ownerId=String(effect?.ownerDemonLordId||"");
    if(ownerId==="player"){
     const cleaned=frameEngine.cleanupDivineDungeonMutation?.(state.dungeonState,eventId);
-    if(cleaned?.ok){cleanedIdsBefore.push;cleanedEventIds.add(String(eventId));refreshSite(effect,state.dungeonState.dungeon);}
+    if(cleaned?.ok){cleanedEventIds.add(String(eventId));refreshSite(effect,state.dungeonState.dungeon);}
     return cleaned||{ok:false,reason:"The player dungeon cleanup adapter is unavailable."};
    }
    const lord=byId.get(ownerId);
