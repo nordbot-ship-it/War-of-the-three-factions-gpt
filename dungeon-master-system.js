@@ -21,7 +21,7 @@
     })
   });
   const ACTIVE_STATUS=new Set(["active","available","loyal","ready","arrived","in_transit"]);
-  const DEAD_STATUS=new Set(["dead","defeated","captured","retired","absorbed","surrendered","inactive"]);
+  const DEAD_STATUS=new Set(["dead","defeated","captured","retired","absorbed","surrendered","inactive","disbanded","dissolved"]);
   const activeRequestIds=new Set();
 
   function clamp(value,min,max){return Math.max(min,Math.min(max,Number(value)||0));}
@@ -113,7 +113,7 @@
     for(const [key,idValue] of Object.entries(ids)){
       const id=String(idValue||"");
       const member=adventurers[id]||heads[id];
-      if(!member||String(member.storyCharacterKey||"")!==key||String(member.id||"")!==id||DEAD_STATUS.has(String(member.status||"active").toLowerCase()))continue;
+      if(!member||String(member.storyCharacterKey||"")!==key||String(member.id||"")!==id||!isLiveRecord(member))continue;
       out.push({key,id,member});
     }
     return out.sort((a,b)=>a.key.localeCompare(b.key));
@@ -135,7 +135,7 @@
   function isCanonicalStoryCharacter(engineState,memberOrId){
     const id=typeof memberOrId==="object"?String(memberOrId?.id||""):String(memberOrId||"");
     const member=typeof memberOrId==="object"?memberOrId:characterRecord(engineState,id);
-    if(!id||!member)return false;
+    if(!id||!member||!isLiveRecord(member))return false;
     return canonicalStoryEntries(registryOf(engineState)).some(entry=>
       entry.id===id&&String(member.storyCharacterKey||"")===entry.key
     );
@@ -147,7 +147,7 @@
   function allowedTargetSets(engineState,world,day){
     const characters=new Set(),parties=new Set(),registry=registryOf(engineState);
     const addCharacter=id=>{const record=characterRecord(engineState,id,world);if(record&&isLiveRecord(record))characters.add(String(id));};
-    const addParty=id=>{const record=partyRecord(engineState,id);if(record&&!DEAD_STATUS.has(String(record.status||"active").toLowerCase()))parties.add(String(id));};
+    const addParty=id=>{const record=partyRecord(engineState,id);if(record&&isLiveRecord(record))parties.add(String(id));};
     addCharacter(engineState?.player?.id||"player");
     for(const entry of canonicalStoryEntries(registry))addCharacter(entry.id);
     for(const interest of array(world?.dungeonMaster?.interests)){
@@ -529,6 +529,7 @@
     const reasons=[],eligibleCharacterIds=[],eligiblePartyIds=[];
     const playerId=String(engineState?.player?.id||"player");
     for(const member of members){
+      if(!isLiveRecord(member))continue;
       const id=String(member?.id||"");
       if(!id)continue;
       if(id===playerId&&!eligibleCharacterIds.includes(id)){eligibleCharacterIds.push(id);reasons.push("player_demon_lord");}
@@ -542,7 +543,7 @@
     for(const partyId of partyIds){
       const interest=state.interests.find(item=>item.status==="active"&&interestIsActive(item,d)&&
         item.targetType==="party"&&item.targetId===partyId);
-      if(interest){eligiblePartyIds.push(partyId);reasons.push("marked_party_interest");}
+      if(interest&&isLiveRecord(partyRecord(engineState,partyId))){eligiblePartyIds.push(partyId);reasons.push("marked_party_interest");}
     }
     return {eligible:eligibleCharacterIds.length>0||eligiblePartyIds.length>0,
       reasons:[...new Set(reasons)],characterIds:eligibleCharacterIds,partyIds:eligiblePartyIds,day:d};
