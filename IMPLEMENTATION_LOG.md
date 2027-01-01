@@ -3994,3 +3994,39 @@ GitHub Actions run [#2855](https://github.com/nordbot-ship-it/War-of-the-three-f
 - Candidate selection and search remain local transient UI state; existing Vassal eligibility, Vassal Process, Domination challenge/resume, equipment, Release, stack assignment, standing orders, and Deploy APIs remain authoritative.
 - Candidate Veterancy rendering reads only existing character fields and does not initialize Veterancy records.
 - Changes were committed directly to `main`; no pull request was opened.
+
+
+---
+
+## 2027-01-01 — Dungeon Master Phase E, functional convergence and current-main reconciliation
+
+**Status:** Implemented in code on `feat/dungeon-master-current-main-integration-20270101`; not merged. Test execution intentionally deferred until the end of the implementation pass at the user's instruction.
+**Requirements-first checkpoint:** `IMPLEMENTATION_SPEC.md` was updated before source reconciliation in commit `3a75498f366d1d65d9aca66c6701767d564cf942`.
+**Baseline:** latest `main` commit inspected: `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`.
+**Excluded unrelated work:** PR #90 is the Bronze Adventurer starter-equipment / earned F-rank party progression change; it is not Dungeon Master work. Its current-main changes are preserved.
+
+### Source reconciliation and implementation
+
+- Started the feature branch from the latest `main`, not from the stale PR #89 or the earlier Phase E branch.
+- Used `feat/dungeon-master-phases-ef-20270101` only as a selective source for the DMS implementation; reconciled the later main-only changes in `engine.js`, `world-raid-scheduler.js`, the scheduler tests, and current page/cache references.
+- Added the authoritative `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` and the separate server-side `api/world-director.js`. The existing tactical `api/dungeon-master.js` contract was not edited.
+- Added `dungeon-master-system.js`, `dungeon-master-quest-system.js`, `dungeon-master-story-system.js`, `dungeon-master-agent-system.js`, and `dungeon-master-public-text.js`.
+- Reconciled `engine.js` with the current-main earned party-rank and Bronze starter changes while retaining clone-only world battle preview and validated seven-outcome intervention.
+- Reconciled `world-raid-scheduler.js` and `world-expeditions.js` with asynchronous filtered battle review, per-world day serialization, story-convergence rally/coalition operations, and the ORDER day 1–30 route guard.
+- Reconciled `index.html` and `rival-runner.js` for world review, battle review, quest/story/agent lifecycle, canonical rival persistence adapters, and public world-map outputs. Preserved current-main Stats/Vassals UI and its iframe version chain.
+- Refreshed browser cache tokens in `index.html` for the expedition scheduler, world raid scheduler, rival runner and iframe, and in `dev.html` for the updated engine. The newest current-main Vassals/Stats/weapon/party-rank cache tokens remain in the chain.
+- Added the phase-specific DMS tests, world-director API tests, battle-intervention and convergence coverage, and reconciled the shared world-autoresolve, expedition, scheduler and strategic-lifecycle test files. Updated `.github/workflows/tactical-skill-ai.yml` to include DMS syntax and regression coverage.
+- Updated `SYSTEMS.md` and `api/README.md` with the separated director endpoint, C/D systems, functional convergence and Phase E behavior.
+
+### Phase E and convergence behavior
+
+- The engine exposes clone-only `previewWorldRaidBattle`; the preview returns the existing baseline result without persistent casualty settlement.
+- Only battles involving the player, a live canonical story character, or an active marked character/party can request AI review. Other battles skip the remote endpoint.
+- The browser sends a bounded battle snapshot and request ID to `POST /api/world-director`, validates the response and the proposed member of the seven existing outcomes, then calls the normal resolver. Deterministic random-tape replay preserves the existing baseline random draws. Invalid/unavailable/timed-out responses leave the intervention unset so the normal resolver produces the outcome and all casualties/progression.
+- The scheduler awaits the eligible battle review and serializes day processing per world. The resolver still owns casualties, injuries, named-character autobattle protection, kill credit, XP, Veterancy, intelligence and roster writeback.
+- Canonical story characters gather through existing lawful party/individual expedition routes. The final coalition is a separate event-owned operation with an ephemeral group projection, not a normal persistent party. Completion/failure cleanup releases living participants, archives the expedition and updates the convergence record. No dead character is resurrected and no ordinary party-size/slot limit is changed.
+- ORDER NPC routes are checked across every tile on days 1–30; day 31 is the first permitted day.
+
+### Save compatibility and validation status
+
+All DMS state remains nested additively under `world.dungeonMaster`. No save schema/version, IndexedDB version, cloud-save protocol, migration, save wipe, or historical-save reconstruction was introduced. The current branch's syntax checks and full tests have **not** been executed yet by design; they are reserved for the final validation pass. No passing result is claimed here. No PR has been opened and nothing has been merged into `main`.
