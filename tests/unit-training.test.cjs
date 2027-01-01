@@ -36,7 +36,7 @@ function setup() {
 
 test("Units screen loads a fresh engine build that exposes the player training read APIs", () => {
   const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
-  assert.match(devHtml, /engine\\.js\\?v=unit-training-api-20261231-1/);
+  assert.ok(devHtml.includes("engine.js?v=unit-training-api-20261231-1"));
   assert.equal(typeof E.getPlayerUnitTrainingPairs, "function");
   assert.equal(typeof E.getPlayerUnitTrainingMemberIds, "function");
 });
