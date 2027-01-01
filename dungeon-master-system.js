@@ -519,13 +519,14 @@
   }
   function scriptedFallbackActions(world,day){
     const state=ensure(world,{day}),expeditions=object(world.expeditions),scheduler=object(expeditions.scheduler);
+    const currentDay=Math.max(1,integer(day,1));
     const recent=[
       ...array(state.eventRecords),
       ...array(expeditions.events),
       ...array(expeditions.notices),
       ...array(scheduler.events),
       ...array(scheduler.history)
-    ].filter(item=>item&&typeof item==="object")
+    ].filter(item=>item&&typeof item==="object"&&integer(item.day??item.createdDay??item.turn,0)<=currentDay)
       .sort((a,b)=>integer(b.day??b.createdDay??b.turn)-integer(a.day??a.createdDay??a.turn));
     const latest=recent[0]||null;
     const trait=Object.entries(state.personality).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0]||"indifferent";
