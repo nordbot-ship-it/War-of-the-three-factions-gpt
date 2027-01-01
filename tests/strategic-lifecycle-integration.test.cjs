@@ -694,6 +694,10 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
   // the first legal point for this newly informed party to dispatch.
   const dispatchDay = engineState.meta.day + 1;
   party.nextWorldDecisionDay = dispatchDay;
+  // The country-level contract scheduler is a separate decision path. Keep it
+  // out of this test so the assertion specifically covers this party's own
+  // report-unlocked world decision, not an unrelated national contract.
+  country.nextRaidDecisionDay = dispatchDay + 100;
   Scheduler.registerParty(world, party, dispatchDay);
   const dispatched = await Scheduler.processDay(world, engineState, tiles, dispatchDay, {
     seed: 7341,
@@ -706,7 +710,23 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
   const pending = Object.values(Scheduler.ensure(world, dispatchDay).pendingOperations).find(item =>
     item.partyId === party.id && item.targetSiteId === targetSiteId
   );
-  assert.ok(pending, "the ORDER scheduler must dispatch a party after its own report makes the dungeon actionable");
+  assert.ok(pending,
+    "the ORDER scheduler must dispatch a party after its own report makes the dungeon actionable; diagnostics: " +
+    JSON.stringify({
+      partyStatus: party.status,
+      partyMissionId: party.intelMissionId || null,
+      partyWorldRaidStatus: party.worldRaidStatus,
+      nextWorldDecisionDay: party.nextWorldDecisionDay,
+      scheduledDecisionDay: Scheduler.ensure(world, dispatchDay).partyDecisionDayById[party.id] ?? null,
+      partyMemberAvailability: party.memberIds.map(id => ({
+        id, status: registry.adventurers[id]?.status,
+        availableForAdventure: registry.adventurers[id]?.availableForAdventure
+      })),
+      partyHistory: (party.worldRaidHistory || []).slice(0, 5),
+      schedulerHistory: Scheduler.ensure(world, dispatchDay).history.filter(item => item.partyId === party.id).slice(0, 8),
+      pendingForParty: Object.values(Scheduler.ensure(world, dispatchDay).pendingOperations).filter(item => item.partyId === party.id),
+      dispatchEvents: dispatched.events.filter(item => item.partyId === party.id)
+    }));
   const expedition = world.expeditions.parties[pending.expeditionId];
   assert.equal(expedition.destinationTileId, "C");
   assert.equal(expedition.kind, "adventurer");
