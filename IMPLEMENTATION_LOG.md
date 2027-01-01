@@ -3312,3 +3312,34 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 
 - GitHub Actions run [#52929994671](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52929994671) on gameplay/test head `8bf531cb23724c760215eb23b5b14a3165dc5280`: **success**; JavaScript syntax and dungeon UI syntax passed; full suite **798 passed / 798 total, 0 failed, 0 skipped** (67.63 seconds).
 - The subsequent Implementation Log update is documentation-only; no gameplay or test files changed after the validated head.
+
+
+## 2026-12-31 — Add Leon Kennedy named story Adventurer
+
+**Status:** Implemented directly on `main`; no pull request opened. Final gameplay and test commits: `481388995e64f9a25aa22c6dcc0cc9d8c1e44e04` and `83817bfa09029466bb393a72dba8e06a9c5cd114`.
+
+### Implemented
+
+- `engine.js`: registered Leon under stable key `leon_kennedy` / ID `story-leon-kennedy`, male, morality 90, in an Old English-origin country. The story spawn resolves Sharpshooter's live class rank and asserts it remains C or D. Generated worlds and the story roster now guarantee Old English alongside the four existing required origins.
+- Leon's existing class is `sharpshooter`. His normal SP and Veterancy SP follow Body-first / Power-catch-up priority. At equal ranks Body is selected again. After level 50, a saved `storyProgression.post50SPCycle` cursor rotates ten Body SP followed by ten Power SP.
+- `skill-system.js`: added the guaranteed level-50 story specialization from Sharpshooter to the existing SSR `menace` class. The story-promotion validation reads the exact starting rank from the live class catalogue; no duplicate class was created.
+- The story weapon policy keeps Pistol as Leon's preference before and after promotion. After level 50, the story dual-wield policy configures Pistol + Axe using the existing `Axe` weapon type. No Hatchet type/item was added.
+- Leon uses the existing Flanker behavior (`behaviors: ["flanker"]`), and the behavior is retained through world-battle progression and active combat story-progression synchronization.
+- `named-character-portraits.js` maps `leon_kennedy` to the supplied `assets/creatures/named_characters/leon_kennedy.png`; parent and embedded dungeon cache references were refreshed. No image file was generated or replaced.
+- Added Leon to the canonical named-story roster, raid snapshots, save/load checks, Old English origin checks, portrait tests, and the existing first-year world-autoresolve protection test. The protection continues to use the existing registered story-character mapping through turn 1,095; player-controlled dungeon combat remains lethal as before.
+- Updated `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this implementation record. `IMPLEMENTATION_SPEC.md` remains the approved requirements/acceptance source.
+
+### Validation
+
+GitHub Actions run [#53059352066](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53059352066) on code/test head `83817bfa09029466bb393a72dba8e06a9c5cd114` completed successfully:
+
+- JavaScript syntax check: passed.
+- Embedded dungeon UI script syntax check: passed.
+- Full configured Node suite: **799 passed / 799 total, 0 failed, 0 skipped** (55.91 seconds).
+- The existing first-year story protection regression includes all nine registered story Adventurers and passed.
+
+### Compatibility and delivery
+
+- No save schema/version, migration, database, IndexedDB version, cloud-save protocol or new persistent table was added. Leon uses existing named Adventurer, `storyCharacters`, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields.
+- The existing supplied Leon portrait was reused.
+- Changes were pushed directly to `main`; no PR was opened.

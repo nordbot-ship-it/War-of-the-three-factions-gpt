@@ -9341,7 +9341,7 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 ## 2026-12-31 — Add Leon Kennedy as a named story Adventurer
 
 **Status:** Approved for direct implementation on `main`; no pull request is requested.
-**Baseline:** latest `main` at `fd7f630cd47cb7d72e6139444012fe6c60f6d25b` (reconfirm the branch head before writes).
+**Baseline:** latest `main` at `44738fdd2410cb34c8070faeb80db54cba3bba32`, the head reconfirmed immediately before gameplay edits.
 **Authorization:** The user selected Sharpshooter and explicitly authorized implementation on `main` without opening a PR.
 
 ### Confirmed requirements
@@ -9375,9 +9375,11 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 - `engine.js`: add Leon to the story spawn registry, require/use the Old English origin, persist/reassert Flanker behavior, morality and his pre/post-50 weapon preferences; add his Body/Power SP policy.
 - `skill-system.js`: add Leon's exact Sharpshooter-to-Menace story promotion rule using the live Sharpshooter catalogue rank.
 - `named-character-portraits.js`: add the Leon portrait mapping and bump the helper cache version.
+- `named-story-character-roster.js`: include `behaviors` in the active combat progression sync so Leon's Flanker behavior remains present in active combat.
 - `index.html`: add Old English to the guaranteed origin set in `assignCountryNames()` so every generated world can place Leon in an Old English country, and refresh the parent/dungeon portrait helper cache references. `dev.html`: refresh its portrait helper cache reference only; preserve existing UI behavior.
 - `tests/story-character-roster.test.cjs`: cover the ninth story identity, Old English placement, class identity/rank, Flanker behavior, weapon preference and pre/post-50 SP policies.
 - `tests/named-character-portraits.test.cjs`: cover the exact Leon asset mapping and refreshed helper cache references.
+- `tests/player-character-creation.test.cjs`: update the embedded dungeon UI cache-version assertion after the `index.html` cache refresh.
 - `tests/world-autoresolve.test.cjs`: include Leon among all canonical story characters that receive first-year protection and supply an Old English test country.
 - `tests/named-story-character-raid.test.cjs`: include the ninth story identity in its canonical roster, raid snapshot, and save/load expectations.
 - Update the existing country-origin guarantee regressions in `tests/story-character-roster.test.cjs` to expect the fifth required origin.
