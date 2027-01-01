@@ -1900,6 +1900,14 @@
   function actorForExpedition(registry,state,expedition,operation){
     if(!expedition)return {kind:"unknown",members:[]};
     if(expedition.kind==="player")return {kind:"player_party",members:[],partyId:"player"};
+    if(expedition.kind==="dungeon_master_agent"){
+      const members=list(expedition.membersSnapshot).filter(member=>member&&member.id&&
+        !["dead","defeated","captured","retired"].includes(String(member.status||"active").toLowerCase())&&number(member.hp,1)>0)
+        .map(member=>({...clone(member),status:"active"}));
+      return {kind:"party",members,partyId:String(expedition.partyId||operation?.agentId||""),
+        party:{id:String(expedition.partyId||operation?.agentId||""),name:String(expedition.name||"Divine Raiding Party"),
+          countryId:null,faction:"divine",morality:50,isDungeonMasterTemporary:true},temporary:true};
+    }
     if(expedition.kind==="rival_demon_lord"){
       const demonLordId=String(expedition.demonLordId||operation?.rivalId||expedition.partyId||"");
       const rival=state.rivalDemonLords.find(item=>String(item.id)===demonLordId);
@@ -1944,10 +1952,12 @@
       if(!resumingDungeonAssault&&operation.autoResolveAttemptDay===day)continue;
       const expedition=world?.expeditions?.parties?.[operation.expeditionId];
       if(!expedition)continue;
-      const attacker=operation.operationType==="rival_raid"
+      const isRivalRaid=operation.operationType==="rival_raid";
+      const isDivineAgentRaid=operation.operationType==="divine_agent_raid";
+      const attacker=(isRivalRaid||isDivineAgentRaid)
         ?actorForExpedition(registry,state,expedition,operation)
         :{kind:"party",members:partyMembers(registry,registry?.parties?.[String(operation.partyId)]),partyId:operation.partyId,party:registry?.parties?.[String(operation.partyId)]};
-      if(attacker.members.length<(operation.operationType==="rival_raid"?1:2)){
+      if(attacker.members.length<((isRivalRaid||isDivineAgentRaid)?1:2)){
         operation.autoResolveAttemptDay=day;
         operation.autoResolveError="The expedition has fewer than two active combatants.";
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
@@ -4776,6 +4786,53 @@
     for(const item of state.history.slice(0,Math.min(40,state.history.length-startIndex)))if(item.type==="party_dispatched"||item.type==="migration_dispatched")dispatches.push(clone(item));
     return {processed:true,day:target,dispatches,events:state.history.slice(0,Math.max(0,state.history.length-startIndex)).map(clone)};
   }
+  function dispatchDivineAgentRaid(world,engineState,tiles,day,options={}){
+    const currentDay=Math.max(1,Math.floor(number(day,1))),state=ensure(world,currentDay);
+    const agentId=String(options.agentId||"");
+    const site=state.dungeonSites.find(item=>String(item.id)===String(options.targetSiteId||""));
+    const members=list(options.members).filter(member=>member&&member.id&&number(member.hp,0)>0);
+    const origin=String(options.originTileId||"");
+    if(!agentId||!site?.tileId||!origin||origin===String(site.tileId)||members.length<1||members.length>5)
+      return {ok:false,reason:"temporary_raid_requires_origin_site_and_one_to_five_valid_members"};
+    if(String(site.ownerFaction||"").toLowerCase()==="order"||String(site.ownerCountryId||"").toLowerCase().startsWith("order"))
+      return {ok:false,reason:"divine_temporary_raid_cannot_target_order_territory"};
+    const expeditions=root.WorldExpeditions;
+    if(!expeditions?.dispatchNPC)return {ok:false,reason:"world_expedition_dispatch_adapter_unavailable"};
+    let expedition;
+    try{
+      expedition=expeditions.dispatchNPC(world,tiles,{
+        kind:"dungeon_master_agent",partyId:agentId,name:String(options.name||"Divine Raiding Party"),
+        originTileId:origin,destinationTileId:String(site.tileId),members,mission:"dungeon_clear",
+        faction:"divine",eventOwned:true,sourceEventId:options.sourceEventId||null
+      });
+    }catch(error){return {ok:false,reason:String(error?.message||error)};}
+    if(!expedition?.id)return {ok:false,reason:"temporary_raid_expedition_not_created"};
+    const operationId=nextId(state,"world-operation");
+    const operation={
+      id:operationId,operationType:"divine_agent_raid",agentId,sourceEventId:options.sourceEventId||null,
+      expeditionId:String(expedition.id),partyId:agentId,mission:"dungeon_clear",
+      targetSiteId:String(site.id),targetSiteSnapshot:null,destinationTileId:String(site.tileId),
+      targetDemonLordId:site.ownerDemonLordId||null,targetCountryId:site.ownerCountryId||null,
+      dispatchDay:currentDay,expectedArrivalDay:number(expedition.arrivalDay,currentDay+1),
+      status:"in_transit",eventOwned:true
+    };
+    state.pendingOperations[operationId]=operation;
+    appendHistory(state,{day:currentDay,type:"divine_agent_party_dispatched",agentId,operationId,expeditionId:expedition.id,targetSiteId:site.id});
+    return {ok:true,operationId,expeditionId:String(expedition.id),arrivalDay:expedition.arrivalDay};
+  }
+  function cancelDivineAgentRaid(world,agentId,day=1){
+    const currentDay=Math.max(1,Math.floor(number(day,1))),state=ensure(world,currentDay),key=String(agentId||"");
+    const operation=Object.values(state.pendingOperations).find(item=>item&&item.operationType==="divine_agent_raid"&&
+      String(item.agentId)===key&&!["resolved","completed","cancelled"].includes(String(item.status||"")));
+    if(!operation)return {cancelled:true,reason:"no_pending_operation"};
+    if(["awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")))
+      return {cancelled:false,deferred:true,reason:"battle_or_assault_settlement_in_progress"};
+    const result=root.WorldExpeditions?.cancelExpedition?.(world,operation.expeditionId,currentDay,"Dungeon Master temporary agent expired");
+    if(result?.cancelled===false)return {cancelled:false,deferred:true,reason:result.reason||"expedition_cannot_be_cancelled"};
+    operation.status="cancelled";operation.completedDay=currentDay;operation.cancelReason="temporary_divine_agent_expired";
+    appendHistory(state,{day:currentDay,type:"divine_agent_party_cancelled",agentId:key,operationId:operation.id,expeditionId:operation.expeditionId});
+    return {cancelled:true,operationId:operation.id};
+  }
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,registerRivalDemonLords,recordEvent,processDay,resolveOperation,resolvePendingConquestChoice,processAutoBattles,
     offerDemonLordSurrender:createDemonLordSurrenderOffer,resolveDemonLordSurrenderOffer,
@@ -4786,6 +4843,6 @@
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,dungeonAssaultDurationDays,RIVAL_DUNGEON_DEFENSE_BALANCE,
     countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel,
     markCountryTarget,unmarkCountryTarget,getCountryTargetMarks:(engineState,countryId)=>clone(countryIntelRecord(engineState,countryId)?.targetMarks||[]),
-    processGuildWarRecruitmentContracts
+    processGuildWarRecruitmentContracts,dispatchDivineAgentRaid,cancelDivineAgentRaid
   });
 });
