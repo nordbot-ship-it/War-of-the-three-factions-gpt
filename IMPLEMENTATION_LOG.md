@@ -1,6 +1,21 @@
+## 2027-01-01 — Rename existing Leon Kennedy portrait to resolver filename
+
+**Status:** Completed on `main`.
+
+The original portrait was not missing. A recursive Git tree inspection found the existing image at `assets/creatures/named_characters/leon kennedy.png`. Its filename contained a space, while the central portrait resolver expected `leon_kennedy.png`.
+
+- Renamed `assets/creatures/named_characters/leon kennedy.png` to `assets/creatures/named_characters/leon_kennedy.png`.
+- Reused the original Git blob SHA `945a1ed40b3dae202ece8060b80961c2fd9132a5` (899,451 bytes); the artwork itself was not altered, converted, regenerated, or re-uploaded.
+- Verified the new path exists and the old path no longer exists; the new file resolves to the exact same blob SHA.
+- Existing `tests/named-character-portraits.test.cjs` already asserts the canonical path exists and uses the central resolver. The rename directly satisfies that regression.
+
+**Rename commit:** `ac65bdefe4b3774e3b7e4ae845a380bfd3eb5a27`.
+
+---
+
 ## 2026-12-31 — Combat End Turn diagnostics, named portrait fallback, and Adventurer profile cleanup
 
-**Status:** User-approved implementation committed directly to `main`. The tactical and world End Turn regression paths pass, including the daily boundary while combat is active. The exact in-game `turn is not defined` message was not reproducible against the fresh source in the test environment; stale embedded page / engine cache keys were identified and refreshed together. The original Leon portrait artwork remains unavailable because the expected image file is missing.
+**Status:** User-approved implementation committed directly to `main`. The tactical and world End Turn regression paths pass, including the daily boundary while combat is active. The exact in-game `turn is not defined` message was not reproducible against the fresh source in the test environment; stale embedded page / engine cache keys were identified and refreshed together. **Leon portrait filename corrected:** the original image was present with a space in its filename and was renamed without changing its binary contents.
 
 ### Implemented
 
@@ -17,7 +32,8 @@
 
 - The current `engine.js` and `dev.html` button paths did not reproduce the reported exception with the direct combat regression states. Those tests now cover both tactical and world turn advancement, including the daily processing boundary.
 - The embedded page and engine script previously retained older cache tokens. Both are now refreshed, and the parent and iframe action handlers log full exception stacks if the same error recurs. Because the user's live in-browser state and original error stack were not available in this run, the precise original throw site cannot be claimed as proven.
-- `named-character-portraits.js` already maps the stable key `leon_kennedy` to `assets/creatures/named_characters/leon_kennedy.png`. That image file is absent at the expected path in current `main`; it was also not present in the accessible reference archives. The new UI fallback prevents a broken-image glyph, but it cannot substitute for Leon's actual artwork. The original PNG must be supplied again to restore the portrait itself.
+- `named-character-portraits.js` already maps the stable key `leon_kennedy` to `assets/creatures/named_characters/leon_kennedy.png`. Inspection of the complete recursive Git tree found the existing 899,451-byte image at `assets/creatures/named_characters/leon kennedy.png` (space before `kennedy`). The asset was renamed to the resolver's expected underscore filename by creating a new tree that reuses the exact original blob SHA `945a1ed40b3dae202ece8060b80961c2fd9132a5`; verification confirms the old path is gone and the new path has the same blob SHA and size. No re-upload or image regeneration was needed.
+- The initial diagnosis that Leon's PNG was absent was incorrect because it checked only the target filename rather than listing the directory. The rename corrects that mistake.
 
 ### Tests and validation
 
