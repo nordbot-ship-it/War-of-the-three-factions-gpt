@@ -9897,3 +9897,20 @@ Divine agents and political/adventurer/crafting/religion/prophecy controls (Phas
 7. Do not merge either PR without explicit user instruction.
 
 **Save impact:** All new authoritative records are additive under `world.dungeonMaster`; character relationship effects reuse the existing relationships object where appropriate. Existing world/save and full cloud snapshot serialization remain authoritative. No save schema/version change, migration, IndexedDB migration, cloud-save protocol change or save wipe is approved.
+
+
+---
+
+## Phase C/D implementation status — PR #89 (2027-01-01)
+
+User approved continuing with the next two Dungeon Master phases. The draft implementation branch `feat/dungeon-master-phases-cd-20270101` selectively ports the prior Phase A/4/5 foundation onto the latest inspected `main` and adds the Phase C quest/story modules and Phase D temporary-agent module.
+
+- Phase C quest lifecycle, participant restrictions, canonical Trust/Bond integration, rivalry/vengeance consequences, bounded story arcs, and canonical convergence-group roster projection are implemented on the branch with focused tests.
+- Phase D fixed-profile temporary effects, temporary agents, merchants, champions, event-owned raid parties, public prophecy output, and bounded strategic directions are implemented on the branch with focused tests.
+- Public event/quest/story/agent/prophecy strings are checked against a shared protected-lore validator.
+- The last completed full CI result before the final Alchemy recipe wiring reported 902/906, with four unrelated existing main-branch failures; the final PR head requires a fresh CI run.
+- Phase E battle AI intervention remains unimplemented because the world scheduler/resolver currently settles battles synchronously. No remote AI call has been inserted into a partially settled battle.
+- The named-character convergence group is a roster/story construct at this checkpoint, not yet a deployed functional world coalition. Ordinary party size limits remain unchanged.
+- Alchemy opportunities use a real recipe catalogue ID and the existing crafting API; they do not invent recipes or bypass AP/material costs.
+
+See draft PR #89 and the implementation log for file-level changes and test evidence. No merge, save-format migration or version change is authorized by this checkpoint.
