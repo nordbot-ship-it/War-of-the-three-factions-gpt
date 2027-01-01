@@ -295,7 +295,7 @@ test("Stats page uses the reference header, three live totals, and keeps require
   const totals = stats.indexOf('class="stats-summary-row stats-summary-territory"');
   const allocation = stats.indexOf('class="card stats-allocation-card"');
   const panels = stats.indexOf('class="stats-lower-panels"');
-  const requirements = stats.indexOf("+woundPanel+levelRequirements");
+  const requirements = stats.indexOf("woundPanel+levelRequirements");
   assert.ok(header >= 0 && totals > header && allocation > totals && panels > allocation && requirements > panels);
   for (const label of ["Gender", "Race", "Level", "Total AP"]) assert.ok(stats.includes(label));
   const totalLabels = ["Total Territories", "Total Vassals", "Total Units"];
