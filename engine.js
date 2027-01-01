@@ -14998,7 +14998,13 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     function sidePower(members,party,leaderId,side){
       const eligible=members.filter(member=>member&&!["dead","defeated","captured","retired","combined"].includes(String(member.status||"").toLowerCase())&&Number(member.hp??1)>0);
       const unitBreakdown=eligible.map(unitPower);
-      const basePower=unitBreakdown.reduce((sum,item)=>sum+item.power,0);
+      const rawBasePower=unitBreakdown.reduce((sum,item)=>sum+item.power,0);
+      const divineModifiers=options.dungeonMasterModifiers||{};
+      const sidePowerModifier=side==="attacker"?divineModifiers.attackerPower:divineModifiers.defenderPower;
+      const sideDefenseModifier=side==="attacker"?divineModifiers.attackerDefense:divineModifiers.defenderDefense;
+      const divinePowerMultiplier=clampBattle(Number(sidePowerModifier)||1,.6,1.5);
+      const divineDefenseMultiplier=clampBattle(Number(sideDefenseModifier)||1,.6,1.5);
+      const basePower=rawBasePower*divinePowerMultiplier*divineDefenseMultiplier;
       const roles=new Set(unitBreakdown.map(item=>item.role));
       const hasFront=roles.has("tank")||roles.has("melee");
       const hasBack=roles.has("ranged")||roles.has("mage")||roles.has("rogue");
@@ -15014,7 +15020,8 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const demonLordLeaderBonus=isDemonLord(leader)?1.65:1;
       return {
         members:eligible,unitBreakdown,unitCount:unitBreakdown.reduce((sum,item)=>sum+item.count,0),
-        basePower:round(basePower),synergyMultiplier:round(synergyMultiplier),
+        basePower:round(basePower),rawBasePower:round(rawBasePower),divinePowerMultiplier:round(divinePowerMultiplier),
+        divineDefenseMultiplier:round(divineDefenseMultiplier),synergyMultiplier:round(synergyMultiplier),
         leadershipValue:round(leadershipValue),leadershipMultiplier:round(leadershipMultiplier),
         moraleValue:round(moraleValue),moraleMultiplier:round(moraleMultiplier),
         leaderId:leader?.id||null,leaderName:leader?.name||null,
