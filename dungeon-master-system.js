@@ -71,7 +71,7 @@
     state.lore=object(state.lore);
     state.lore.primerVersion=LORE_PRIMER_VERSION;
     state.lore.initializationStatus=["pending","installed"].includes(state.lore.initializationStatus)?state.lore.initializationStatus:"pending";
-    state.lore.initializedAtDay=Number.isFinite(Number(state.lore.initializedAtDay))?Math.max(1,integer(state.lore.initializedAtDay)):null;
+    state.lore.initializedAtDay=state.lore.initializedAtDay==null||state.lore.initializedAtDay===""?null:(Number.isFinite(Number(state.lore.initializedAtDay))?Math.max(1,integer(state.lore.initializedAtDay)):null);
     state.lore.lastSentVersion=cleanText(state.lore.lastSentVersion,80)||null;
     state.personality=object(state.personality);
     for(const [key,initial] of Object.entries(CONFIG.personality))state.personality[key]=Math.round(clamp(state.personality[key]??initial,0,100));
