@@ -13,7 +13,7 @@
     maxActiveObjectives:100,maxMemoryEntries:60,maxMemoryTextLength:500,
     maxReviewHistory:60,maxRequests:90,maxAuditEntries:200,
     maxAppliedActionIds:600,maxStoryRecords:100,maxEventRecords:100,
-    maxCharacterCandidates:36,maxPartyCandidates:24,maxCountryCandidates:30,
+    maxCharacterCandidates:36,maxPartyCandidates:24,maxCountryCandidates:30,maxVassalCandidates:18,maxDungeonSiteCandidates:40,
     maxSummaryLength:1200,
     personality:Object.freeze({
       sadistic:70,manipulative:82,chaotic:55,strategic:65,greedy:45,
@@ -124,6 +124,7 @@
     if(String(engineState?.player?.id||"player")===key)return engineState.player||{id:"player",name:"Demon Lord",status:"active"};
     const registry=registryOf(engineState);
     return registry.adventurers?.[key]||registry.governmentHeads?.[key]||
+      array(engineState?.vassals).find(vassal=>String(vassal?.id||"")===key)||
       array(world?.expeditions?.scheduler?.rivalDemonLords).find(lord=>String(lord?.id||"")===key)||null;
   }
   function partyRecord(engineState,id){return registryOf(engineState).parties?.[String(id||"")]||null;}
@@ -162,7 +163,7 @@
       if(!isLiveRecord(member))return;
       const id=String(member.id||"");
       if(!id||allowed.characters.includes(id))return;
-      characters.set(id,publicCharacter(member));
+      characters.set(id,publicCharacter(member,registry));
     };
     const addParty=party=>{
       if(!isLiveRecord(party))return;
@@ -184,6 +185,9 @@
     const rivalLords=array(world?.expeditions?.scheduler?.rivalDemonLords).slice()
       .sort((a,b)=>(Number(b.level)||0)-(Number(a.level)||0)||String(a.id).localeCompare(String(b.id)));
     for(const lord of rivalLords.slice(0,12))addCharacter(lord);
+    const vassals=array(engineState?.vassals).filter(isLiveRecord)
+      .sort((a,b)=>(Number(b.level)||0)-(Number(a.level)||0)||String(a.id).localeCompare(String(b.id)));
+    for(const vassal of vassals.slice(0,CONFIG.maxVassalCandidates))addCharacter(vassal);
     const partiesList=Object.values(registry.parties||{}).filter(isLiveRecord)
       .sort((a,b)=>(Number(b.fame)||0)-(Number(a.fame)||0)||(Number(b.renown)||0)-(Number(a.renown)||0)||
         String(a.id).localeCompare(String(b.id)));
@@ -199,13 +203,18 @@
     const key=type==="party"?"parties":"characters";
     return array(pending?.interestCandidates?.[key]).some(item=>String(typeof item==="object"?item.id:item)===String(id));
   }
-  function publicCharacter(member){
+  function publicCharacter(member,registry={}){
+    const country=object(registry.countries)[String(member.countryId||"")];
     return {
       id:String(member.id),name:cleanText(member.name||member.displayName||member.id,100),
+      race:cleanText(member.race||member.species||"",40)||null,
+      className:cleanText(member.className||member.class||"",60)||null,
       rank:cleanText(member.overallRank||member.rank||"",8)||null,
       level:Math.max(1,integer(member.level,1)),
+      faction:cleanText(member.factionAlignment||member.faction||country?.factionAlignment||"unknown",24),
       countryId:cleanText(member.countryId,100)||null,
       partyId:cleanText(member.partyId,100)||null,
+      territoryId:safeId(member.territoryId||member.currentTileId||member.tileId,120)||null,
       storyCharacterKey:cleanText(member.storyCharacterKey,80)||null,
       fame:Math.max(0,integer(member.fame)),renown:Math.max(0,integer(member.renown)),
       status:cleanText(member.status||"active",24)
@@ -255,6 +264,23 @@
     const pendingOperations=Object.values(object(scheduler.pendingOperations))
       .filter(item=>item&&!["resolved","completed","cancelled","failed","expired"].includes(String(item.status||"").toLowerCase()))
       .slice(0,40).map(item=>compactRecord(item));
+    const siteMap=new Map();
+    for(const site of [...array(scheduler.dungeonSites),...array(world.dungeonSites)]){
+      if(site?.id)siteMap.set(String(site.id),site);
+    }
+    const dungeonSites=[...siteMap.values()].sort((a,b)=>
+      Number(!!b.publicKnowledge)-Number(!!a.publicKnowledge)||
+      integer(b.updatedDay)-integer(a.updatedDay)||String(a.id).localeCompare(String(b.id))
+    ).slice(0,CONFIG.maxDungeonSiteCandidates).map(site=>({
+      id:String(site.id),tileId:safeId(site.tileId||site.territoryId,120)||null,
+      name:cleanText(site.name||site.id,100),rank:cleanText(site.rank||site.estimatedRank||"E",8),
+      terrain:cleanText(site.terrain||"plains",32),ownerCountryId:safeId(site.ownerCountryId,120)||null,
+      ownerFaction:cleanText(site.ownerFaction||"unknown",24),ownerDemonLordId:safeId(site.ownerDemonLordId,120)||null,
+      isDemonLordLair:site.isDemonLordLair===true,resourceImpact:Math.round(clamp(site.resourceImpact??100,0,100)),
+      xpZone:site.xpZone===true,lootPotential:Math.round(clamp(site.lootPotential??20,0,100)),
+      publicKnowledge:site.publicKnowledge===true,knownToCountryIds:array(site.knownToCountryIds).slice(0,20).map(String),
+      floorCount:Math.max(1,integer(site.floorCount||site.estimatedFloorCount,1)),trapCount:Math.max(0,integer(site.trapCount))
+    }));
     const activeWars=Object.values(object(world.wars?.records))
       .filter(item=>item&&item.status==="active").slice(0,30).map(item=>({
         id:String(item.id),kind:cleanText(item.kind,32),declaredDay:Math.max(0,integer(item.declaredDay)),
@@ -285,6 +311,7 @@
         adventurerCount:Object.keys(registry.adventurers||{}).length,
         totalPopulation,factionPopulation,
         countries,characterCandidates:characters,partyCandidates:parties,
+        dungeonSiteCount:siteMap.size,dungeonSites,
         activeExpeditions,pendingOperations,activeWars,recentWorldActivity,
         canonicalStoryCharacters:canonicalStoryEntries(registry).map(entry=>({
           id:entry.id,key:entry.key,name:cleanText(entry.member.name||entry.key,100),
