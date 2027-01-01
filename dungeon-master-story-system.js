@@ -174,11 +174,11 @@
     }
     if(type==="convergence_begin"){
       const groupId=id(action.groupId,140),canonical=canonicalStoryRoster(engineState);
-      if(!groupId||state.convergenceGroups.some(g=>g.id===groupId)||canonical.length<3||
+      if(!groupId||state.convergenceGroups.some(g=>g.id===groupId)||canonical.length<1||
         state.convergenceGroups.filter(g=>g.status==="assembling"||g.status==="ready").length>=MAX_CONVERGENCE)
         return {accepted:false,reason:"convergence_group_not_available"};
       const available=canonical.filter(c=>live(c)&&c.availableForAdventure!==false&&c.status==="active");
-      if(available.length<3)return {accepted:false,reason:"too_few_living_available_story_characters"};
+      if(available.length<1)return {accepted:false,reason:"too_few_living_available_story_characters"};
       const publicTitle=txt(action.title||"The Convergence",100);
       const publicPurpose=txt(action.purpose||"A threat has drawn the world's surviving heroes together.",360);
       if(!publicSafe(publicTitle)||!publicSafe(publicPurpose))
@@ -220,7 +220,7 @@
       if(!group||!rallyTileId||typeof options.dispatchConvergenceRendezvous!=="function")
         return {accepted:false,reason:"convergence_rally_request_invalid"};
       const roster=canonicalStoryRoster(engineState).filter(c=>live(c)&&c.availableForAdventure!==false&&String(c.status||"active")==="active");
-      if(roster.length<3)return {accepted:false,reason:"too_few_living_available_story_characters"};
+      if(roster.length<1)return {accepted:false,reason:"too_few_living_available_story_characters"};
       const moved=options.dispatchConvergenceRendezvous({group:clone(group),roster:roster.map(clone),rallyTileId,day:now});
       if(!moved?.ok)return {accepted:false,reason:moved?.reason||"convergence_rally_rejected"};
       group.rallyTileId=rallyTileId;group.rallyOrders=arr(group.rallyOrders);
@@ -239,7 +239,7 @@
       const current=canonicalStoryRoster(engineState),byId=new Map(current.map(c=>[String(c.id),c]));
       const roster=group.canonicalMemberIds.map(memberId=>byId.get(String(memberId))).filter(c=>
         !!c&&live(c)&&c.availableForAdventure!==false&&String(c.status||"active")==="active");
-      if(roster.length<3||roster.length!==group.canonicalMemberIds.length)
+      if(roster.length<1||roster.length!==group.canonicalMemberIds.length)
         return {accepted:false,reason:"convergence_roster_changed_or_too_small"};
       const origin=String(group.assembledAtTileId||"");
       const locations=roster.map(member=>typeof options.getMemberLocation==="function"

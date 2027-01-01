@@ -2007,7 +2007,7 @@
       const attacker=(isRivalRaid||isDivineAgentRaid||isStoryConvergenceRaid)
         ?actorForExpedition(registry,state,expedition,operation,world,engineState)
         :{kind:"party",members:partyMembers(registry,registry?.parties?.[String(operation.partyId)]),partyId:operation.partyId,party:registry?.parties?.[String(operation.partyId)]};
-      if(attacker.members.length<(isStoryConvergenceRaid?3:(isRivalRaid||isDivineAgentRaid?1:2))){
+      if(attacker.members.length<(isStoryConvergenceRaid?1:(isRivalRaid||isDivineAgentRaid?1:2))){
         operation.autoResolveAttemptDay=day;
         operation.autoResolveError="The expedition has fewer than two active combatants.";
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
@@ -4903,7 +4903,7 @@
     const roster=root.DungeonMasterStorySystem?.getConvergenceRoster?.(world,engineState,groupId)||[];
     const rallyTileId=String(options.rallyTileId||"");
     const validTiles=new Set(list(tiles).map(tile=>String(tile?.id||"")).filter(Boolean));
-    if(!group||group.status!=="assembling"||!rallyTileId||!validTiles.has(rallyTileId)||roster.length<3)
+    if(!group||group.status!=="assembling"||!rallyTileId||!validTiles.has(rallyTileId)||roster.length<1)
       return {ok:false,reason:"convergence_rally_requires_assembling_group_and_existing_tile"};
     const registry=registryOf(engineState),destinationTile=list(tiles).find(tile=>String(tile.id)===rallyTileId);
     const rallyLair=state.dungeonSites.find(site=>String(site.tileId)===rallyTileId&&site.ownerDemonLordId);
@@ -4964,7 +4964,7 @@
       let expedition;
       try{
         expedition=expeditions.dispatchNPC(world,tiles,{
-          kind:"dungeon_master_story_rally",partyId:request.partyId,
+          kind:"dungeon_master_story_rally",partyId:request.partyId,day:currentDay,
           name:String(request.party?.name||request.memberList[0]?.name||"Story Character"),
           originTileId:request.source,destinationTileId:rallyTileId,members:request.memberList,
           mission:"convergence_rendezvous",countryId:request.country?.id||null,
@@ -4980,7 +4980,7 @@
         expeditionId:String(expedition.id),partyId:request.party?request.partyId:null,
         memberId:request.memberId||null,destinationTileId:rallyTileId,
         dispatchDay:currentDay,expectedArrivalDay:number(expedition.arrivalDay,currentDay+1),
-        status:"in_transit",eventOwned:true
+        status:"awaiting_tactical_resolution",eventOwned:true
       };
       movedOperationIds.push(operationId);
       appendHistory(state,{day:currentDay,type:"story_convergence_rendezvous_dispatched",
@@ -4997,7 +4997,7 @@
     const site=state.dungeonSites.find(item=>String(item.id)===String(options.targetSiteId||options.site?.id||""));
     const origin=String(options.originTileId||group?.assembledAtTileId||"");
     if(!group||group.status!=="ready"||!site?.tileId||site.isDemonLordLair!==true||
-      !site.ownerDemonLordId||!origin||origin===String(site.tileId)||roster.length<3)
+      !site.ownerDemonLordId||!origin||origin===String(site.tileId)||roster.length<1)
       return {ok:false,reason:"convergence_requires_ready_group_and_existing_demon_lord_lair"};
     const ids=new Set(roster.map(member=>String(member.id)));
     if(ids.size!==roster.length||roster.some(member=>!member||!member.id||number(member.hp,0)<=0||
@@ -5027,7 +5027,7 @@
     let expedition;
     try{
       expedition=expeditions.dispatchNPC(world,tiles,{
-        kind:"dungeon_master_story_group",partyId:groupId,name:String(group.title||"The Convergence"),
+        kind:"dungeon_master_story_group",partyId:groupId,day:currentDay,name:String(group.title||"The Convergence"),
         originTileId:origin,destinationTileId:String(site.tileId),
         members:roster.map(member=>({...clone(member),_raidMemberType:"adventurer"})),
         mission:"dungeon_clear",faction:"story",eventOwned:true,sourceEventId:"dungeon-master-convergence-"+groupId

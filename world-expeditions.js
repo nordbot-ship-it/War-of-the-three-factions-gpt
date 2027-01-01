@@ -360,10 +360,14 @@
       const ownerByTile=world?.territoryDemonLordOwners||{};
       const siteOwners=new Map(list(world?.expeditions?.scheduler?.dungeonSites)
         .filter(site=>site?.ownerDemonLordId).map(site=>[String(site.tileId),String(site.ownerDemonLordId)]));
+      const tileById=new Map(list(tiles).map(tile=>[String(tile?.id||""),tile]));
       const blockedTile=prepared.route.path.find(tileId=>{
-        const raw=world?.owners?.[String(tileId)];
-        const owner=String(ownerByTile[String(tileId)]||raw?.demonLordId||raw?.ownerDemonLordId||siteOwners.get(String(tileId))||"");
-        return !!owner;
+        const key=String(tileId),raw=world?.owners?.[key],tile=tileById.get(key);
+        const owner=String(ownerByTile[key]||raw?.demonLordId||raw?.ownerDemonLordId||
+          raw?.ownerId&&raw?.ownerType==="demon_lord"&&raw.ownerId||
+          tile?.demonLordId||tile?.ownerDemonLordId||siteOwners.get(key)||"");
+        const ownerFaction=String(raw?.ownerFaction||tile?.ownerFaction||"").toLowerCase();
+        return !!owner||ownerFaction==="demon_lord"||ownerFaction==="chaos"&&!!(tile?.demonLordOwned||raw?.demonLordOwned);
       });
       if(blockedTile)throw new Error("ORDER travel cannot enter Demon Lord-owned territory before day 31.");
     }

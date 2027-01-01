@@ -2831,7 +2831,6 @@ async function runDungeonMasterWorldReview(day,globalTurn){
    console.warn("Dungeon Master used its deterministic world-review fallback.",{day,reason});
    return fallback;
   }finally{
-   system.finishInFlight?.(start.requestId);
    dungeonMasterReviewPromise=null;
   }
  })();
