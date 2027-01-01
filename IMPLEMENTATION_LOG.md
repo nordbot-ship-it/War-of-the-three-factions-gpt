@@ -1,3 +1,17 @@
+## 2027-01-01 — Restore full PR dependency history in live handoff
+
+**Starting branch head:** f4bfb28677322d765350e65f594f86352727964f.  
+**Current main:** 933652065b29bcce9670ce125b557393bafa9e22.  
+**PR #91:** open draft, unmerged; base is current main.  
+**Files changed:** CURRENT_HANDOFF.md and IMPLEMENTATION_LOG.md only.
+
+Restored the full PR history and dependency topology from the canonical main handoff after the source-audit checkpoint, updated PR #91 to its current-main documentation-sync ancestry, and added the merged PR #92 documentation milestone. The restored record distinguishes the older stacked #85–#87 chain, the separate #89 implementation and the consolidated #91 candidate. No gameplay files changed.
+
+**Validation:** NOT RUN — tests remain deferred until final validation.  
+**Save impact:** None.
+
+---
+
 ## 2027-01-01 — PR #91 source audit and mandatory-document checkpoint
 
 **Repository:** nordbot-ship-it/War-of-the-three-factions-gpt  
