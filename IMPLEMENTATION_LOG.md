@@ -1,3 +1,32 @@
+## 2027-01-01 — Bronze Adventurer starter weapons and independent F-rank party progression
+
+**Status:** Implemented on `fix/adventurer-bronze-starters-f-rank-20270101`; PR [#90](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/90) is open and not merged.
+**Baseline:** latest inspected `main` commit `466c8d7c3892d5f55ad2da13e4adf8dbead9d98a`.
+**Requirements-first specification:** Added to the top of `IMPLEMENTATION_SPEC.md` before gameplay changes.
+
+### Implemented
+
+- `engine.js`: canonical persistent Adventurer creation now selects F-rank Bronze weapon/staff items only, respecting each class's preferred weapon type. Automatic dual-wield off-hand selection uses the same Bronze-only filter.
+- `engine.js`: combat-time class/playstyle attachment no longer force-replaces an existing Adventurer loadout. Explicit later class-specialization refreshes remain able to select equipment appropriate to the character's higher class rank.
+- `engine.js`: every newly created persistent Adventurer party stores its own `rank: "F"` and `records.rankPromotions`. `partyOverallRank()` now reads that independent saved rank; missing or invalid values default to F. Individual member class ranks and authored stat ranks are unchanged.
+- `engine.js`: a party advances one step only after a successful result with a recorded target dungeon rank matching its current party rank; S is the cap. Successful mismatched/missing-rank results do not count as failed raids.
+- `world-raid-scheduler.js`: world-map raid selection and autonomous completion use the party's earned rank, not its strongest member. The autonomous completion path promotes only when the engine has not already credited the combat result, preventing double promotion.
+- `dev.html`, `index.html`: refreshed engine and world-scheduler browser cache keys.
+- `tests/named-adventurers.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/dungeon-tiles.test.cjs`, `tests/unit-training.test.cjs`: added starter-gear, party-rank, autonomous-promotion, Snipe-rank, and updated cache-key regression coverage.
+
+### Validation
+
+- GitHub Actions syntax checks and embedded `dev.html` script syntax checks passed on the PR branch.
+- Full test run `53132809717` on intermediate commit `413f204c28664bbb1607bb87ecbefcc6a4e9f5d0`: **857 passed, 5 failed of 862**. The Bronze starter, independent party-rank, scheduler-rank, and Dungeon Snipe tests passed. One failure was the newly added autonomous-raid test fixture missing its `worldRaidHistory` array; this fixture was corrected in commit `801c068d069af51d14dc57a23679dafede6d2b8d`.
+- The four remaining failures in that run were unrelated existing checks: active creature asset-folder contents, named portrait filename expectation, Demon Lord HP expectation, and Unit Training error-message expectation.
+- A new full CI run for the corrected head `801c068d069af51d14dc57a23679dafede6d2b8d` was started; its final result is not yet available. No claim of a fully green configured suite is made.
+
+### Save impact
+
+No save schema/version migration, IndexedDB version change, cloud-save protocol change, or historical-save reconstruction. The party rank and promotion counter are optional fields on existing party records; missing/invalid rank reads as F. Character records, authored class profiles, and item definitions are otherwise unchanged.
+
+---
+
 ## 2027-01-01 — Vassals subtabs and per-vassal Change Equipment
 
 **Status:** Implemented directly on `main`. Final source/test revision [`e6abe6c`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/e6abe6ca3dc9e51047dd927f39a1dd9413c84ddf) passed JavaScript syntax checks and all eight Vassals-specific regression tests. Full configured CI completed with 849 tests: **844 passed, 5 failed, 0 skipped**. GitHub Pages build and deployment succeeded.
