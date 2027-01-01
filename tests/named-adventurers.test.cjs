@@ -669,10 +669,13 @@ test("party rank is independent progression and only a matching-rank success pro
 
   E.recordAdventurerRaidResult(state, party.id, { success: true, completedRank: "E", participantIds: [] });
   assert.equal(party.rank, "F", "clearing a rank different from the party's current rank does not promote it");
+  assert.equal(party.records.raidsFailed, 0, "a successful but mismatched clear is not recorded as a failed raid");
   E.recordAdventurerRaidResult(state, party.id, { success: false, completedRank: "F", participantIds: [] });
   assert.equal(party.rank, "F", "a failed same-rank raid does not promote the party");
+  assert.equal(party.records.raidsFailed, 1);
   E.recordAdventurerRaidResult(state, party.id, { success: true, participantIds: [] });
   assert.equal(party.rank, "F", "success without a recorded target rank is not enough to promote");
+  assert.equal(party.records.raidsFailed, 1, "a successful result without target-rank evidence is not counted as a failure");
 
   E.recordAdventurerRaidResult(state, party.id, { success: true, completedRank: "F", participantIds: [] });
   assert.equal(party.rank, "E");
