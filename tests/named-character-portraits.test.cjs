@@ -17,6 +17,7 @@ const character = (storyCharacterKey, level = 1, extras = {}) => ({
 test("only registered stable storyCharacterKey identities receive portraits", () => {
   assert.equal(portraits.getPortraitFilename(character("vlad_soara")), "vlad_soara.png");
   assert.equal(portraits.getPortraitFilename({ name: "Vlad Soara", displayName: "Vlad Soara", level: 90 }), null);
+  assert.equal(portraits.getPortraitFilename({ name: "Sung Jin-Woo", level: 90 }), null);
   assert.equal(portraits.getPortraitFilename(character("unregistered_character", 90, { name: "Tang San" })), null);
   assert.equal(portraits.getPortraitPath(null), null);
   assert.equal(portraits.getPortraitPath({}), null);
@@ -28,7 +29,8 @@ test("all currently supplied static named-character portraits map to their exact
     holo_william: "holo_william.png",
     cellinia_texas: "cellinia_texas.png",
     lappland_saluzzo: "lappland_saluzzo.png",
-    leon_kennedy: "leon_kennedy.png"
+    leon_kennedy: "leon_kennedy.png",
+    sung_jin_woo: "sung_jinwoo_post50.png"
   };
   const assetDirectory = path.join(__dirname, "..", portraits.PORTRAIT_DIRECTORY);
   for (const [key, filename] of Object.entries(expected)) {
@@ -61,15 +63,31 @@ test("Long Haochen switches to the supplied post-50 portrait exactly at level 50
   assert.equal(portraits.PORTRAITS.long_haochen.post50, "long_haochan_post50.png");
 });
 
+
+test("Sung Jin-Woo uses the supplied post-50 image as the temporary portrait at every level", () => {
+  const assetDirectory = path.join(__dirname, "..", portraits.PORTRAIT_DIRECTORY);
+  const filename = "sung_jinwoo_post50.png";
+  assert.ok(fs.existsSync(path.join(assetDirectory, filename)));
+  assert.deepEqual(portraits.PORTRAITS.sung_jin_woo, { file: filename });
+  for (const level of [1, 49, 50, 100]) {
+    assert.equal(portraits.getPortraitFilename(character("sung_jin_woo", level)), filename, "level " + level);
+    assert.equal(
+      portraits.getPortraitPath(character("sung_jin_woo", level)),
+      portraits.PORTRAIT_DIRECTORY + encodeURIComponent(filename) + "?v=" + portraits.CACHE_VERSION,
+      "level " + level + " uses the same central asset"
+    );
+  }
+});
+
 test("combat and Adventuring Parties UIs both consume the central portrait resolver", () => {
-  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-1/);
+  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-2/);
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(e\)/);
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(portraitIdentity\)/);
   assert.match(devSource, /mappedStoryKey=Object\.entries\(world\.storyCharacters/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=remove-body-part-inspection-20261231-1/);
-  assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-1/);
+  assert.match(worldSource, /dev\.html\?v=named-character-sung-jinwoo-20261231-1/);
+  assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-2/);
   assert.match(diplomacySource, /dip-party-portrait-image/);
   assert.match(diplomacySource, /getPortraitPath\(\{storyCharacterKey:member\.storyCharacterKey,level:member\.level\}\)/);
 });

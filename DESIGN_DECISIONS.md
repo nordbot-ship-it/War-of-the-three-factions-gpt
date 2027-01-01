@@ -344,6 +344,7 @@ This gate applies to every implementation task, including follow-up work in a lo
 - The client-side `named-character-portraits.js` registry is the sole source of portrait filenames and level-based selection. It does not add persisted character fields or modify the authoritative roster.
 - Tang San uses the pre-50 portrait below level 50 and the post-50 portrait from level 50 onward.
 - Long Haochen uses `long_haochan_pre50.png` below level 50 and `long_haochan_post50.png` from level 50 onward, using the same level-50 threshold as Tang San. Selection uses the existing stable `long_haochen` story-character identity and does not alter progression or persistence.
+- Sung Jin-Woo (`sung_jin_woo`) uses the supplied `sung_jinwoo_post50.png` as the current portrait at every level until a separate pre-50 asset is supplied. This is an identity-keyed client-side portrait mapping, not a level-50 art transition or a progression/persistence change.
 - Characters without supplied portraits continue to use the existing UI glyphs/placeholders. Portrait selection has no effect on combat, progression, save data, or party membership.
 
 ## Demon Lord surrender — permanent rules
