@@ -2746,6 +2746,7 @@ async function runDungeonMasterWorldReview(day,globalTurn){
     })||{accepted:false,reason:"story_system_unavailable"},
     applyAgentAction:(action)=>agentSystem?.applyAction?.(state.world,state.dungeonState,action,day,{
      getItem:itemId=>frameEngine?.getCatalogItem?.(itemId)||null,
+     getRecipe:recipeId=>frameEngine?.catalogs?.recipes?.[String(recipeId)]||null,
      getUnit:templateId=>frameEngine?.catalogs?.characterTemplates?.[String(templateId)]||null,
      dispatchRaid:(agent,roster,sourceAction)=>window.WorldRaidScheduler?.dispatchDivineAgentRaid?.(
       state.world,state.dungeonState,tiles,day,{agentId:agent.id,sourceEventId:agent.sourceEventId,
@@ -4001,8 +4002,9 @@ function renderDungeonMasterPublicPanel(){
  const director=window.DungeonMasterAgentSystem.getDirectorContext(world,day)||{};
  const agents=Array.isArray(director.agents)?director.agents:[];
  const prophecies=Array.isArray(director.prophecies)?director.prophecies:[];
+ const alchemyOpportunities=window.DungeonMasterAgentSystem?.publicAlchemyOpportunities?.(world,day)||[];
  const arcs=window.DungeonMasterStorySystem?.getDirectorContext?.(world,day)?.arcs||[];
- if(!quests.length&&!agents.length&&!prophecies.length&&!arcs.length){panel.hidden=true;content.textContent="";return;}
+ if(!quests.length&&!agents.length&&!prophecies.length&&!arcs.length&&!alchemyOpportunities.length){panel.hidden=true;content.textContent="";return;}
  panel.hidden=false;
  const html=[];
  if(quests.length){
@@ -4036,6 +4038,15 @@ function renderDungeonMasterPublicPanel(){
   }
   html.push('</section>');
  }
+ if(alchemyOpportunities.length){
+  html.push('<section><h3>Alchemy Opportunities</h3>');
+  for(const opportunity of alchemyOpportunities){
+   html.push('<article><strong>Rare Recipe</strong><p>'+escapeDungeonMasterPublicText(opportunity.publicText)+
+    '</p><p class="small">'+escapeDungeonMasterPublicText(opportunity.recipeId)+' · Until Day '+Number(opportunity.endDay||0)+'</p>'+
+    '<button type="button" data-dm-alchemy="'+escapeDungeonMasterPublicText(opportunity.id)+'">Attempt Crafting</button></article>');
+  }
+  html.push('</section>');
+ }
  if(prophecies.length){
   html.push('<section><h3>Prophecies</h3>');
   for(const prophecy of prophecies)html.push('<p>'+escapeDungeonMasterPublicText(prophecy.publicText)+
@@ -4059,6 +4070,22 @@ function renderDungeonMasterPublicPanel(){
   $("dungeonMasterPublicStatus").textContent=result.accepted
    ?String(result.publicMessage||"The messenger has no further message.")
    :String(result.reason||"The message could not be received.");
+  renderDungeonMasterPublicPanel();
+ }));
+ panel.querySelectorAll("[data-dm-alchemy]").forEach(button=>button.addEventListener("click",()=>{
+  const frame=$("dungeonFrame")?.contentWindow?.GameEngine,engine=state?.dungeonState;
+  const directiveId=String(button.dataset.dmAlchemy||"");
+  const opportunity=window.DungeonMasterAgentSystem?.publicAlchemyOpportunities?.(state.world,day)
+   .find(item=>item.id===directiveId);
+  if(!frame||!engine||!opportunity){$("dungeonMasterPublicStatus").textContent="This Alchemy opportunity has expired.";return;}
+  try{
+   const crafted=frame.craftItem?.(engine,opportunity.recipeId,1);
+   if(!crafted)throw new Error("The existing recipe could not be crafted.");
+   const completed=window.DungeonMasterAgentSystem.completeAlchemyOpportunity(state.world,directiveId,day);
+   $("dungeonMasterPublicStatus").textContent=completed.ok
+    ?"Crafted "+String(crafted.name||opportunity.recipeId)+" using the existing Alchemy system."
+    :"The recipe was crafted, but the opportunity receipt could not be completed.";
+  }catch(error){$("dungeonMasterPublicStatus").textContent=String(error?.message||"The recipe could not be crafted.");}
   renderDungeonMasterPublicPanel();
  }));
  panel.querySelectorAll("[data-dm-buy]").forEach(button=>button.addEventListener("click",()=>{
