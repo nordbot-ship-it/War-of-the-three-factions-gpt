@@ -1,0 +1,227 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const DM=require("../dungeon-master-system.js");
+
+function fixture(){
+  const engineState={
+    player:{id:"player",name:"The Demon Lord",status:"active",hp:100,level:1},
+    world:{order:{namedAdventurers:{
+      storyCharacters:{vlad_soara:"story-vlad-soara",leon_kennedy:"story-leon-kennedy"},
+      adventurers:{
+        "story-vlad-soara":{id:"story-vlad-soara",name:"Vlad Soara",storyCharacterKey:"vlad_soara",status:"active",hp:100,level:1,overallRank:"F"},
+        "story-leon-kennedy":{id:"story-leon-kennedy",name:"Leon Kennedy",storyCharacterKey:"leon_kennedy",status:"active",hp:100,level:1,overallRank:"F"},
+        "ordinary-hunter":{id:"ordinary-hunter",name:"Ordinary Hunter",status:"active",hp:80,level:12,overallRank:"C",fame:20,partyId:"party-blue"}
+      },
+      governmentHeads:{},
+      parties:{
+        "party-blue":{id:"party-blue",name:"Blue Party",status:"active",countryId:"order-country",memberIds:["ordinary-hunter"],fame:10,renown:5,reputation:55}
+      },
+      countries:{
+        "order-country":{id:"order-country",name:"Order Country",factionAlignment:"order",currentPopulation:500000,territoryCount:100,leaderId:null}
+      }
+    }}}
+  };
+  const world={
+    seed:123,
+    expeditions:{scheduler:{rivalDemonLords:[{id:"rival-lord-1",name:"Rival Lord",status:"active",hp:100,level:25,overallRank:"A"}]}}
+  };
+  return {world,engineState};
+}
+function action(type,fields={}){return {type,...fields};}
+
+test("ensure adds one namespaced state to an old world and initializes faction-neutral defaults",()=>{
+  const world={seed:1,territories:20};
+  const state=DM.ensure(world,{day:1});
+  assert.equal(world.dungeonMaster,state);
+  assert.equal(state.version,DM.VERSION);
+  assert.equal(state.lore.primerVersion,DM.LORE_PRIMER_VERSION);
+  assert.equal(state.lore.initializationStatus,"pending");
+  assert.equal(DM.getFavor(world,"character","story-vlad-soara"),50);
+  assert.equal(DM.getFavor(world,"party","party-blue"),50);
+  assert.ok(state.personality.sadistic>0);
+  assert.ok(state.personality.manipulative>0);
+  assert.equal(state.review.lastTickDay,1);
+  assert.equal(world.territories,20);
+});
+
+test("the day-30 review is due only at 30-day boundaries and candidates stay bounded",()=>{
+  const {world,engineState}=fixture();
+  assert.equal(DM.dueReviewDay(29),false);
+  assert.equal(DM.dueReviewDay(30),true);
+  assert.equal(DM.dueReviewDay(31),false);
+  const context=DM.buildReviewContext(world,engineState,30,88,"review-30");
+  assert.equal(context.event,"world_review");
+  assert.equal(context.firstReview,true);
+  assert.equal(context.lorePrimerVersion,DM.LORE_PRIMER_VERSION);
+  assert.ok(context.allowedTargets.characters.includes("player"));
+  assert.ok(context.allowedTargets.characters.includes("story-vlad-soara"));
+  assert.ok(context.allowedTargets.characters.includes("story-leon-kennedy"));
+  assert.ok(context.allowedTargets.characters.includes("rival-lord-1"));
+  assert.ok(context.allowedTargets.parties.includes("party-blue"));
+  assert.equal(context.world.canonicalStoryCharacters.length,2);
+  assert.equal(context.world.countries[0].population,500000);
+  assert.ok(context.world.characterCandidates.length<=DM.CONFIG.maxCharacterCandidates+2+DM.CONFIG.maxCountryCandidates+1);
+  assert.ok(context.world.partyCandidates.length<=DM.CONFIG.maxPartyCandidates);
+});
+
+test("one logical review request is created per due day and fallback does not mark AI success",()=>{
+  const {world,engineState}=fixture();
+  assert.equal(DM.beginReview(world,engineState,29,85).status,"not_due");
+  const started=DM.beginReview(world,engineState,30,88);
+  assert.equal(started.status,"ready");
+  assert.equal(started.requestId,"dungeon-master-world-review-day-30");
+  assert.equal(DM.beginReview(world,engineState,30,88).status,"in_flight");
+  const completed=DM.fallbackReview(world,engineState,started.requestId,30,"Provider offline.");
+  assert.equal(completed.status,"completed_fallback");
+  assert.equal(world.dungeonMaster.review.lastAttemptedDay,30);
+  assert.equal(world.dungeonMaster.review.lastResolvedDay,30);
+  assert.equal(world.dungeonMaster.review.lastSuccessfulDay,0);
+  assert.equal(world.dungeonMaster.lore.initializationStatus,"pending");
+  assert.equal(DM.beginReview(world,engineState,30,88).status,"already_resolved");
+  assert.equal(world.dungeonMaster.review.history.length,1);
+  DM._resetInFlightForTests();
+});
+
+test("an interrupted pending review recovers through fallback instead of resubmitting the provider request",()=>{
+  const {world,engineState}=fixture();
+  const started=DM.beginReview(world,engineState,60,178);
+  assert.equal(started.status,"ready");
+  DM._resetInFlightForTests();
+  const recovery=DM.beginReview(world,engineState,60,178);
+  assert.equal(recovery.status,"recovery_required");
+  const result=DM.fallbackReview(world,engineState,recovery.requestId,60,"Recovered pending request.");
+  assert.equal(result.status,"completed_fallback");
+  assert.equal(world.dungeonMaster.review.lastSuccessfulDay,0);
+  assert.equal(DM.beginReview(world,engineState,60,178).status,"already_resolved");
+});
+
+test("valid review actions update individual favor, explicit interests, objectives, memory and story records",()=>{
+  const {world,engineState}=fixture();
+  const started=DM.beginReview(world,engineState,30,88);
+  const result=DM.applyReview(world,engineState,started.requestId,{
+    summary:"The god has found several interesting individuals.",
+    actions:[
+      action("favor_adjust",{targetType:"character",targetId:"story-vlad-soara",delta:12,reason:"Displayed unexpected courage."}),
+      action("interest_add",{targetType:"party",targetId:"party-blue",chainId:"blue-rivalry",reason:"Watch the party's rivalry.",expiresDay:90}),
+      action("objective_add",{title:"Follow the blue party",summary:"Observe its next major expedition.",targetIds:["party-blue"],expiresDay:120}),
+      action("memory_add",{text:"The blue party values difficult challenges.",kind:"insight",importance:2,targetType:"party",targetId:"party-blue"}),
+      action("story_record",{title:"A promising rivalry",summary:"The blue party may become a useful rival.",status:"active",targetIds:["party-blue"]})
+    ]
+  },{day:30});
+  assert.equal(result.status,"completed_ai");
+  assert.equal(result.accepted,5);
+  assert.equal(result.rejected,0);
+  assert.equal(DM.getFavor(world,"character","story-vlad-soara"),62);
+  assert.equal(DM.getFavor(world,"character","story-leon-kennedy"),50);
+  assert.equal(DM.getFavor(world,"party","party-blue"),50);
+  assert.equal(world.dungeonMaster.interests[0].expiresDay,90);
+  assert.equal(world.dungeonMaster.objectives[0].status,"active");
+  assert.equal(world.dungeonMaster.memory.length,1);
+  assert.equal(world.dungeonMaster.storyRecords.length,1);
+  assert.equal(world.dungeonMaster.lore.initializationStatus,"installed");
+  assert.equal(world.dungeonMaster.lore.initializedAtDay,30);
+  assert.equal(world.dungeonMaster.review.lastSuccessfulDay,30);
+});
+
+test("the validator rejects unknown targets, unbounded values, unsupported actions and malformed target kinds",()=>{
+  const {world,engineState}=fixture();
+  const started=DM.beginReview(world,engineState,30,88);
+  const result=DM.applyReview(world,engineState,started.requestId,{
+    summary:"Invalid proposals.",
+    actions:[
+      action("favor_adjust",{targetType:"faction",targetId:"order",delta:15,reason:"Faction preference is forbidden."}),
+      action("favor_adjust",{targetType:"character",targetId:"story-vlad-soara",delta:90,reason:"Too much."}),
+      action("interest_add",{targetType:"character",targetId:"unknown-id",chainId:"x",reason:"Unknown.",expiresDay:40}),
+      action("interest_add",{targetType:"character",targetId:"ordinary-hunter",chainId:"no-expiry",reason:"No lifecycle."}),
+      action("create_disaster",{targetId:"order-city",severity:100}),
+      action("memory_add",{text:"x".repeat(700),kind:"insight",importance:2})
+    ]
+  },{day:30});
+  assert.equal(result.accepted,0);
+  assert.equal(result.rejected,6);
+  assert.equal(DM.getFavor(world,"character","story-vlad-soara"),50);
+  assert.equal(world.dungeonMaster.interests.length,0);
+  assert.equal(world.dungeonMaster.memory.length,0);
+  assert.ok(world.dungeonMaster.audit.some(entry=>entry.status==="rejected"));
+});
+
+test("interest and objective expiry is deterministic and does not issue additional reviews",()=>{
+  const {world,engineState}=fixture();
+  const started=DM.beginReview(world,engineState,30,88);
+  DM.applyReview(world,engineState,started.requestId,{actions:[
+    action("interest_add",{targetType:"character",targetId:"ordinary-hunter",chainId:"short",reason:"Short watch.",expiresDay:31}),
+    action("objective_add",{title:"Short objective",summary:"End soon.",targetIds:["ordinary-hunter"],expiresDay:31})
+  ]},{day:30});
+  const day31=DM.tick(world,31);
+  assert.equal(day31.expiredInterests,0);
+  assert.equal(day31.expiredObjectives,0);
+  const day32=DM.tick(world,32);
+  assert.equal(day32.expiredInterests,1);
+  assert.equal(day32.expiredObjectives,1);
+  assert.equal(world.dungeonMaster.interests[0].status,"expired");
+  assert.equal(world.dungeonMaster.objectives[0].status,"expired");
+  assert.equal(DM.dueReviewDay(32),false);
+});
+
+test("battle eligibility includes the player, matching canonical story identity, and active explicit interests only",()=>{
+  const {world,engineState}=fixture();
+  DM.ensure(world,{day:30});
+  const story=engineState.world.order.namedAdventurers.adventurers["story-vlad-soara"];
+  const impostor={id:"ordinary-hunter",name:"Vlad Soara",storyCharacterKey:"vlad_soara",status:"active",hp:100};
+  assert.equal(DM.isCanonicalStoryCharacter(engineState,story),true);
+  assert.equal(DM.isCanonicalStoryCharacter(engineState,impostor),false);
+  assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{id:"player"}]},30).eligible,true);
+  assert.equal(DM.buildBattleEligibility(world,engineState,{defenderMembers:[story]},30).eligible,true);
+  assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[impostor]},30).eligible,false);
+  assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{id:"ordinary-hunter"}]},30).eligible,false);
+
+  let started=DM.beginReview(world,engineState,30,88);
+  DM.applyReview(world,engineState,started.requestId,{actions:[
+    action("interest_add",{targetType:"character",targetId:"ordinary-hunter",chainId:"obsession",reason:"Track this hunter.",expiresDay:40}),
+    action("interest_add",{targetType:"party",targetId:"party-blue",chainId:"contract",reason:"Track this party.",expiresDay:40})
+  ]},{day:30});
+  assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{id:"ordinary-hunter"}]},31).eligible,true);
+  assert.equal(DM.buildBattleEligibility(world,engineState,{attackerPartyId:"party-blue",attackerMembers:[]},31).eligible,true);
+  assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{id:"ordinary-hunter"}]},41).eligible,false);
+  assert.equal(DM.buildBattleEligibility(world,engineState,{attackerPartyId:"party-blue",attackerMembers:[]},41).eligible,false);
+});
+
+test("faction-only participation does not create battle eligibility and canonical matching is registry-based",()=>{
+  const {world,engineState}=fixture();
+  const neutralParty={id:"party-blue",faction:"order"};
+  assert.equal(DM.buildBattleEligibility(world,engineState,{
+    attackerPartyId:neutralParty.id,attackerParty:neutralParty,attackerMembers:[{id:"ordinary-hunter",faction:"order",partyId:"party-blue"}]
+  },20).eligible,false);
+  const staleIdentity={id:"story-vlad-soara",name:"Vlad Soara",storyCharacterKey:"leon_kennedy",status:"active",hp:100};
+  assert.equal(DM.isCanonicalStoryCharacter(engineState,staleIdentity),false);
+});
+
+test("save/load JSON round-trips the namespaced state and old state receives only additive defaults",()=>{
+  const {world,engineState}=fixture();
+  const started=DM.beginReview(world,engineState,30,88);
+  DM.applyReview(world,engineState,started.requestId,{actions:[
+    action("favor_adjust",{targetType:"character",targetId:"story-leon-kennedy",delta:5,reason:"A brave choice."})
+  ]},{day:30});
+  const restored=JSON.parse(JSON.stringify(world));
+  assert.equal(restored.dungeonMaster.lore.primerVersion,DM.LORE_PRIMER_VERSION);
+  assert.equal(DM.getFavor(restored,"character","story-leon-kennedy"),55);
+  assert.equal(restored.seed,123);
+  const oldSave={expeditions:{},seed:7};
+  DM.ensure(oldSave,{day:7});
+  assert.equal(oldSave.dungeonMaster.review.lastTickDay,7);
+  assert.equal(oldSave.seed,7);
+});
+
+test("action IDs make a repeated review settlement idempotent and review histories stay bounded",()=>{
+  const {world,engineState}=fixture();
+  const started=DM.beginReview(world,engineState,30,88);
+  const applied=DM.applyReview(world,engineState,started.requestId,{actions:[
+    action("favor_adjust",{targetType:"character",targetId:"story-vlad-soara",delta:5,reason:"Courage."})
+  ]},{day:30});
+  assert.equal(applied.accepted,1);
+  const duplicate=DM.applyReview(world,engineState,started.requestId,{actions:[
+    action("favor_adjust",{targetType:"character",targetId:"story-vlad-soara",delta:5,reason:"Courage."})
+  ]},{day:30});
+  assert.equal(duplicate.applied,false);
+  assert.equal(DM.getFavor(world,"character","story-vlad-soara"),55);
+});
