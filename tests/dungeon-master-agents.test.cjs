@@ -200,6 +200,16 @@ test("rival objectives and Alchemy opportunities influence existing scheduler de
  assert.equal(party.worldGoals.primaryGoal,"looting");
  assert.ok(Agents.getMissionBias(world,"party","party-1","looting",2)>1);
 });
+test("world pacing directives influence bounded mission selection globally",()=>{
+ const {world,engineState}=fixture();
+ const result=Agents.applyAction(world,engineState,action("strategic_direction","pacing",{
+  directiveId:"pacing-directive",sourceEventId:"event-1",direction:"world_pacing",
+  targetType:"world",targetId:"world",mission:"exploration",strength:20,endDay:6
+ }),1,{});
+ assert.equal(result.accepted,true);
+ assert.ok(Agents.getMissionBias(world,"party","party-1","exploration",2)>1);
+ assert.equal(Agents.getMissionBias(world,"party","party-1","looting",2),1);
+});
 test("strategic direction can influence only bounded existing party goals and rejects arbitrary objectives",()=>{
  const {world,engineState,party}=fixture();
  const result=Agents.applyAction(world,engineState,action("strategic_direction","party-goal",{
