@@ -3774,7 +3774,8 @@
   function demonLordMaxHpFor(unit={}) {
     const definition=demonLordCreatureDefinition(unit),base=Number(definition?.baseResources?.hp??definition?.hp)||100;
     const bodyRank=combatStatRank(unit,"body");
-    const bodyScaledBase=base*demonLordStatRankMultiplier(unit,"Body",bodyRank);
+    const bodyPoints=combatStatPoints(unit,"body");
+    const bodyScaledBase=base*demonLordStatRankMultiplier(unit,"Body",bodyRank)*(1+bodyPoints*.003);
     const level=Math.max(1,Math.floor(Number(unit?.level)||1));
     const veterancyStars=Math.max(0,Math.min(10,Math.floor(Number(unit?.veterancyRecord?.stars??unit?.veterancyStars??unit?.veterancyLevel)||0)));
     return Math.max(1,Math.round(bodyScaledBase+2*(level-1)+10*veterancyStars));
