@@ -206,8 +206,13 @@
         return {accepted:false,reason:"unsupported_rival_objective"};
       if(direction==="world_pacing"&&(targetType!=="world"||targetId!=="world"))
         return {accepted:false,reason:"world_pacing_requires_world_target"};
-      if(direction==="alchemy_opportunity"&&!eligible(world,engineState,"party",targetId,now))
-        return {accepted:false,reason:"alchemy_opportunity_requires_marked_party"};
+      let alchemyRecipeId=null;
+      if(direction==="alchemy_opportunity"){
+        alchemyRecipeId=id(action.recipeId,120);
+        if(targetType!=="character"||targetId!=="player"||!alchemyRecipeId||
+          typeof options.getRecipe!=="function"||!options.getRecipe(alchemyRecipeId))
+          return {accepted:false,reason:"alchemy_opportunity_requires_player_and_existing_recipe"};
+      }
       const sourceEventId=id(action.sourceEventId,140),sourceEvent=activeEvent(world,sourceEventId,now);
       if(!sourceEvent||endDay===null||endDay>Number(sourceEvent.endDay))
         return {accepted:false,reason:"strategic_direction_requires_active_source_event_and_bounded_lifetime"};
@@ -218,19 +223,20 @@
         const prophecy={id:directiveId,publicText,hiddenTruth:txt(action.hiddenTruth,500),createdDay:now,endDay,status:"active",sourceEventId};
         state.prophecies.push(prophecy);if(state.prophecies.length>80)state.prophecies.splice(0,state.prophecies.length-80);
       }
+      const publicText=txt(action.publicText,360);
+      if(action.publicText!=null&&!publicSafe(publicText))
+        return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_agent_text"};
       const directive={id:directiveId,direction,targetType,targetId,sourceEventId,
+        recipeId:alchemyRecipeId,
         createdDay:now,startDay:now,endDay,status:"active",
-        strength:clamp(int(action.strength,20),1,30),mission:txt(action.mission,40),reason,publicText:txt(action.publicText,360)};
+        strength:clamp(int(action.strength,20),1,30),mission:txt(action.mission,40),reason,publicText};
       state.directives.push(directive);
-      if(direction==="adventurer_motivation"||direction==="alchemy_opportunity"){
+      if(direction==="adventurer_motivation"){
         const party=registryFor(engineState).parties?.[targetId];
         const allowedMissions=new Set(["exploration","grinding","looting","questing","dungeon_clear","dungeon_sabotage","demon_party_hunt","vengeance","dungeon_snipe"]);
-        const chosenMission=direction==="alchemy_opportunity"
-          ?(allowedMissions.has(directive.mission)?directive.mission:"looting"):directive.mission;
-        if(party&&allowedMissions.has(chosenMission)){
-          party.worldGoals={version:1,primaryGoal:chosenMission,secondaryGoals:[],preferenceWeights:{},assignedDay:now,dungeonMasterDirectiveId:directiveId};
+        if(party&&allowedMissions.has(directive.mission)){
+          party.worldGoals={version:1,primaryGoal:directive.mission,secondaryGoals:[],preferenceWeights:{},assignedDay:now,dungeonMasterDirectiveId:directiveId};
           party.dungeonMasterDirectiveId=directiveId;
-          if(direction==="alchemy_opportunity")party.dungeonMasterAlchemyOpportunity={directiveId,startDay:now,endDay,reason};
         }
       }
       if(direction==="rival_objective"){
@@ -359,6 +365,15 @@
     }
     return clamp(multiplier,.65,1.45);
   }
+  function completeAlchemyOpportunity(world,directiveId,day){
+    const state=ensure(world),now=Math.max(1,int(day,1));
+    const directive=state.directives.find(item=>item.id===String(directiveId)&&
+      item.direction==="alchemy_opportunity"&&item.status==="active"&&now<=item.endDay);
+    if(!directive||!activeEvent(world,directive.sourceEventId,now))
+      return {ok:false,reason:"alchemy_opportunity_not_active"};
+    directive.status="completed";directive.completedDay=now;
+    return {ok:true,directiveId:directive.id,recipeId:directive.recipeId};
+  }
   function getDirectorContext(world,day){
     const state=ensure(world),now=Math.max(1,int(day,1));
     return {effects:state.effects.filter(e=>e.status==="active"&&now<=e.endDay).map(clone),
@@ -375,5 +390,5 @@
     return getDirectorContext(world,day).agents;
   }
   return Object.freeze({VERSION:1,PROFILES,AGENT_KINDS,ensure,applyAction,tick,getCombatants,consumeCombatants,getBattleModifiers,
-    purchaseMerchantOffer,getMissionBias,getDirectorContext,publicAgents});
+    purchaseMerchantOffer,getMissionBias,completeAlchemyOpportunity,getDirectorContext,publicAgents});
 });
