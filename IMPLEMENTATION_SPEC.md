@@ -1,3 +1,29 @@
+## Current task — Assign Sung Jin-Woo's supplied portrait at every level (2026-12-31)
+
+**Status:** User confirmed the newly uploaded image should be used as Sung Jin-Woo's current portrait both before and after level 50. Implement directly against the latest `main`.
+**Baseline:** `7eb3b9436238d96b98b8349c35f0bee4887dbd87`.
+**Target:** `main`.
+**Save impact:** Client-side portrait mapping and presentation only. No gameplay state, progression, persisted character fields, save schema/version, or migration changes.
+
+### Confirmed requirements
+
+- Match only the existing stable story key `sung_jin_woo`; do not infer identity from display name or other character attributes.
+- Use the uploaded `assets/creatures/named_characters/sung_jinwoo_post50.png` at every level, including levels 1–49 and 50–100.
+- The current asset is the temporary placeholder for both sides of level 50 because no separate pre-50 portrait has been supplied. Do not retain the generic glyph placeholder below level 50 or invent/add another image.
+- Reuse the existing central `named-character-portraits.js` registry and all current combat, Adventuring Parties, Known Parties, and other existing portrait-resolver call sites.
+- Preserve all other named-character mappings, portrait behavior, status overlays, roster identity rules, and level-based mappings for other characters.
+
+### Implementation and acceptance
+
+- `named-character-portraits.js`: map `sung_jin_woo` to the single static file `sung_jinwoo_post50.png`; bump the helper cache version.
+- `dev.html` and `index.html`: refresh the affected helper/embedded-page cache references so the new resolver is loaded.
+- `tests/named-character-portraits.test.cjs`: verify the uploaded file exists and that Sung Jin-Woo resolves to it at levels 1, 49, 50, and 100; retain the identity-only matching and all existing portrait/embedding assertions.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: document that the supplied post-50 artwork is currently used at every level until a separate pre-50 asset is supplied.
+- `IMPLEMENTATION_LOG.md`: record changed files, actual targeted/CI validation, commit SHA, and no-save-impact statement.
+- No changes to story-character spawning, class/progression, combat simulation, party membership, save data, or asset contents.
+
+---
+
 ## Current task — Center the purple starting-territory marker's pointer (2027-01-01)
 
 **Status:** User requested the visual correction directly; implement on `main` without a feature branch.
