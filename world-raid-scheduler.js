@@ -4937,6 +4937,10 @@
     const validTiles=new Set(list(tiles).map(tile=>String(tile?.id||"")).filter(Boolean));
     if(!group||group.status!=="assembling"||!rallyTileId||!validTiles.has(rallyTileId)||roster.length<1)
       return {ok:false,reason:"convergence_rally_requires_assembling_group_and_existing_tile"};
+    if(Object.values(state.pendingOperations||{}).some(operation=>operation&&
+      operation.operationType==="story_convergence_rendezvous"&&String(operation.groupId||"")===groupId&&
+      ["in_transit","awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||""))))
+      return {ok:false,reason:"convergence_rendezvous_already_in_progress"};
     const registry=registryOf(engineState),destinationTile=list(tiles).find(tile=>String(tile.id)===rallyTileId);
     const rallyLair=state.dungeonSites.find(site=>String(site.tileId)===rallyTileId&&site.ownerDemonLordId);
     const ownerId=String(world?.territoryDemonLordOwners?.[rallyTileId]||
@@ -4986,7 +4990,14 @@
       moveRequests.push({partyId:"dm-convergence-rally-"+groupId+"-"+memberId,
         party:null,memberList:[member],source,memberId,country});
     }
-    const movedOperationIds=[];
+    const expeditions=root.WorldExpeditions;
+    if(typeof expeditions?.findRoute==="function"){
+      for(const request of moveRequests){
+        try{expeditions.findRoute(tiles,world,request.source,rallyTileId);}
+        catch(error){return {ok:false,reason:"convergence_rendezvous_route_unavailable:"+String(error?.message||error)};}
+      }
+    }
+    const movedOperationIds=[],createdRendezvous=[];
     for(const request of moveRequests){
       const isOrder=String(countryFaction(request.country)||request.memberList[0]?.faction||"").toLowerCase()==="order";
       if(isOrder&&currentDay<=30&&ownerId)
@@ -5015,9 +5026,28 @@
         status:"awaiting_tactical_resolution",eventOwned:true
       };
       movedOperationIds.push(operationId);
+      createdRendezvous.push({operationId,expeditionId:String(expedition.id),party:request.party||null,
+        members:request.memberList});
+      if(request.party){
+        request.party.worldRaidExpeditionId=String(expedition.id);
+        request.party.worldRaidOperationId=operationId;
+        request.party.worldRaidStatus="convergence_rally";
+        request.party.worldTileId=request.source;request.party.lastWorldTileId=request.source;
+      }
+      for(const member of request.memberList){
+        member.availableForAdventure=false;
+        if(roster.some(candidate=>String(candidate.id)===String(member.id)))
+          member.convergenceRallyGroupId=groupId;
+      }
       appendHistory(state,{day:currentDay,type:"story_convergence_rendezvous_dispatched",
         groupId,operationId,expeditionId:expedition.id,partyId:request.party?request.partyId:null,
         memberId:request.memberId||null,originTileId:request.source,rallyTileId});
+    }
+    // Characters already standing at the rally point also need to be protected from
+    // ordinary party scheduling while the full canonical roster assembles.
+    for(const member of roster){
+      member.convergenceRallyGroupId=groupId;
+      member.availableForAdventure=false;
     }
     return {ok:true,movedPartyCount:moveRequests.length,operationIds:movedOperationIds,rallyTileId};
   }
@@ -5033,7 +5063,8 @@
       return {ok:false,reason:"convergence_requires_ready_group_and_existing_demon_lord_lair"};
     const ids=new Set(roster.map(member=>String(member.id)));
     if(ids.size!==roster.length||roster.some(member=>!member||!member.id||number(member.hp,0)<=0||
-      member.availableForAdventure===false||String(member.status||"active")!=="active"))
+      member.availableForAdventure===false&&String(member.convergenceRallyGroupId||"")!==groupId||
+      String(member.status||"active")!=="active"))
       return {ok:false,reason:"convergence_roster_contains_unavailable_member"};
     if(typeof options.getMemberLocation==="function"&&roster.some(member=>
       String(options.getMemberLocation(member)||"")!==origin))
@@ -5078,6 +5109,7 @@
     state.pendingOperations[operationId]=operation;
     for(const member of roster){
       member.convergenceGroupId=groupId;
+      delete member.convergenceRallyGroupId;
       member.availableForAdventure=false;
     }
     appendHistory(state,{day:currentDay,type:"story_convergence_dispatched",groupId,operationId,
