@@ -66,8 +66,16 @@ test("the day-30 review is due only at 30-day boundaries and candidates stay bou
   assert.ok(context.allowedTargets.characters.includes("player"));
   assert.ok(context.allowedTargets.characters.includes("story-vlad-soara"));
   assert.ok(context.allowedTargets.characters.includes("story-leon-kennedy"));
-  assert.ok(context.allowedTargets.characters.includes("rival-lord-1"));
-  assert.ok(context.allowedTargets.parties.includes("party-blue"));
+  assert.equal(context.allowedTargets.characters.includes("ordinary-hunter"),false,
+    "a generated Adventurer is only a candidate until the god explicitly marks an interest");
+  assert.equal(context.allowedTargets.characters.includes("rival-lord-1"),false);
+  assert.equal(context.allowedTargets.parties.includes("party-blue"),false);
+  assert.ok(context.world.characterCandidates.some(member=>member.id==="ordinary-hunter"));
+  assert.ok(context.world.characterCandidates.some(member=>member.id==="rival-lord-1"));
+  assert.ok(context.world.partyCandidates.some(party=>party.id==="party-blue"));
+  assert.ok(context.interestCandidates.characters.includes("ordinary-hunter"));
+  assert.ok(context.interestCandidates.characters.includes("rival-lord-1"));
+  assert.ok(context.interestCandidates.parties.includes("party-blue"));
   assert.equal(context.world.canonicalStoryCharacters.length,2);
   assert.equal(context.world.countries[0].population,500000);
   assert.equal(context.world.totalPopulation,500000);
@@ -164,10 +172,11 @@ test("the validator rejects unknown targets, unbounded values, unsupported actio
 test("interest and objective expiry is deterministic and does not issue additional reviews",()=>{
   const {world,engineState}=fixture();
   const started=DM.beginReview(world,engineState,30,88);
-  DM.applyReview(world,engineState,started.requestId,{actions:[
+  const created=DM.applyReview(world,engineState,started.requestId,{actions:[
     action("interest_add",{targetType:"character",targetId:"ordinary-hunter",chainId:"short",reason:"Short watch.",expiresDay:31}),
     action("objective_add",{title:"Short objective",summary:"End soon.",targetIds:["ordinary-hunter"],expiresDay:31})
   ]},{day:30});
+  assert.equal(created.accepted,2,JSON.stringify(created.results));
   const day31=DM.tick(world,31);
   assert.equal(day31.expiredInterests,0);
   assert.equal(day31.expiredObjectives,0);
