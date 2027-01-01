@@ -2851,14 +2851,12 @@ window.addEventListener('message',async event=>{
          if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
          // A divine manifestation is an event-owned temporary defender, never a saved party or garrison.
          const battleTileId=String(context.battleTileId||context.targetSite?.tileId||context.destinationTileId||"");
-         const defenders=Array.isArray(context.defenderMembers)?context.defenderMembers.slice():[];
          const manifestation=window.DungeonMasterSystem?.buildDivineManifestationCombatant(
           state.world,battleTileId,reportedDay,raidEngine.catalogs?.units
          );
-         if(manifestation)defenders.push(manifestation);
          const eligibility=window.DungeonMasterSystem?.buildBattleEligibility(state.world,state.dungeonState,context,reportedDay)||null;
-         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,defenderMembers:defenders,
-          dungeonMasterEligibility:eligibility,day:reportedDay,maxCombatTurns:24,
+         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,
+          divineManifestation:manifestation,dungeonMasterEligibility:eligibility,day:reportedDay,maxCombatTurns:24,
           resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
         },
        onDemonLordSurrenderOffer:offer=>{
