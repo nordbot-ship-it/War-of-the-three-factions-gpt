@@ -100,6 +100,18 @@ test("expired quests fail deterministically and never grant their reward",()=>{
  assert.equal(Quests.getQuest(world,"expires").status,"failed");
  assert.equal(granted,0);
 });
+test("quests reject protected truths in any human-facing title or description",()=>{
+ const {world,engineState}=fixture();
+ const rejected=Quests.applyAction(world,engineState,{
+  type:"quest_create",idempotencyKey:"secret-quest",questId:"secret-quest",title:"A Secret",
+  publicBrief:"The entire world is a simulation.",hiddenTruth:"A private truth.",
+  participants:[{type:"character",id:"marked"}],startDay:1,deadlineDay:4,
+  stages:[{id:"stage",title:"Stage",publicObjective:"Find the ruin.",hiddenObjective:"Protect the seal.",
+   condition:{type:"day_reached",day:2}}]
+ },1);
+ assert.equal(rejected.accepted,false);
+ assert.match(rejected.reason,/protected_human_lore/);
+});
 test("quest graphs reject missing, cyclic and unreachable transitions",()=>{
  const {world,engineState}=fixture();
  const base={type:"quest_create",questId:"bad-graph",title:"Graph",publicBrief:"Find it",hiddenTruth:"Secret",
