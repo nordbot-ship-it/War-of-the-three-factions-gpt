@@ -14,7 +14,7 @@
 
 ### Hard exclusions
 
-No Phase 6 quests, agents, character destinies, story arcs, or empowerment; no AI battle outcome intervention; no arbitrary combat engine or new status/resource/formula; no save schema/version, IndexedDB, cloud-save, or migration changes; no merge of PR #85/#86 or this branch without explicit instruction.
+No Phase 6 quests, agents, character destinies, story arcs, or empowerment; no AI battle outcome intervention; no arbitrary combat engine or new status/resource/formula; no save schema-version bump, IndexedDB/cloud-save protocol changes, or migrations; additive optional state lives inside existing dungeon and Dungeon Master event records and must load safely when absent; no merge of PR #85/#86 or this branch without explicit instruction.
 
 ### Acceptance criteria
 
