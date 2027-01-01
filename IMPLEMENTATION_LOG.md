@@ -1,3 +1,42 @@
+**Current branch:** feat/dungeon-master-convergence-battle-20270101. **Latest implementation-group head:** 208c809a98a17f5226313518570644dc18e919a6. **Tests:** NOT RUN — deferred until final validation.
+
+## 2027-01-01 — Hardening group 4: quest event/objective prerequisite validation
+
+**Branch:** feat/dungeon-master-convergence-battle-20270101  
+**Starting head:** 1be6fcc38d2eef68133c409565c89aa7226a35d2.  
+**Implementation commit:** 208c809a98a17f5226313518570644dc18e919a6.  
+**PR:** #91, open draft, unmerged.
+
+### Implemented
+
+- Quest `event_resolved` stage conditions now require an existing event with an effect type that has a real resolver path: population disaster, population migration or treasure discovery.
+- An event prerequisite is valid only when the event is pending resolution within its end window or already resolved with `effectResolved === true`. General active events, expired/cancelled records, missing records and inconsistent resolved records are rejected.
+- Quest `objective_completed` stage conditions now require an existing active/non-expired or completed objective. Missing, cancelled and expired objective references are rejected.
+- Quest creation validates these references. Quest update revalidates all stored stages before mutation. Quest branching validates the current stage and all stages in the selected path before changing a transition.
+- Runtime progression remains authoritative: stages advance only from the actual resolved event receipt or completed objective state.
+- Added four regression tests covering valid/missing event and objective refs, unsupported/general and expired event records, objective statuses, and update/branch revalidation without partial mutation.
+- Reward behavior is unchanged: player currency/catalogue items and participant XP only, with existing exactly-once receipts.
+
+### Files changed
+
+- dungeon-master-quest-system.js
+- tests/dungeon-master-quests.test.cjs
+- CURRENT_HANDOFF.md
+- IMPLEMENTATION_SPEC.md
+- IMPLEMENTATION_LOG.md
+- SYSTEMS.md
+
+### Validation and persistence
+
+**Tests:** NOT RUN — deferred until final validation per user instruction. No syntax checks or CI were run.  
+**Save impact:** no new persistent fields or state namespace, no save version, IndexedDB, cloud protocol or migration change.
+
+### Remaining hardening group
+
+1. Deterministic fallback breadth: inspect the guide and available safe authored actions; extend only when permitted and supportable through the existing validators. Preserve observation-only fallback and explicitly record it if no additional safe behavior is warranted.
+
+---
+
 **Current branch:** feat/dungeon-master-convergence-battle-20270101. **Latest implementation-group head:** 240417d5dfecbb87a74882b424aca51c181575e3. **Tests:** NOT RUN — deferred until final validation.
 
 ## 2027-01-01 — Hardening group 3: temporary divine-agent termination and raid cleanup

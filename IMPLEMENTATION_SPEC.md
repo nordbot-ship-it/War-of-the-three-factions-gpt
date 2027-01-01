@@ -1,3 +1,18 @@
+## Hardening implementation progress — quest prerequisite reference validation (2027-01-01)
+
+- **Implemented:** `dungeon-master-quest-system.js` now verifies `event_resolved` references against an existing Dungeon Master event record and permits only the actual one-time event effect types that the engine can resolve (`population_disaster`, `population_migration`, `treasure_discovery`). It accepts an unresolved event only while it is `pending_resolution` and inside its end window; an already-resolved event must have `effectResolved === true`. General events, missing records, expired/cancelled events and inconsistent resolved records are rejected.
+- **Implemented:** `objective_completed` requires an existing objective record that is still active and not expired or is already completed. Cancelled/expired/missing objectives are rejected.
+- **Revalidation:** `quest_update` revalidates all stage references before mutating the quest. `quest_branch` validates the active stage and every stage on the selected branch path before changing the transition. Runtime progression still checks the authoritative resolved/completed status.
+- **Reward boundary:** unchanged. Currency/items remain on the supported player-inventory adapter; XP remains limited to an eligible participating character. No country or party inventory/treasury adapter was added; exactly-once reward receipts are unchanged.
+- **Regression coverage added, not run:** four new cases in `tests/dungeon-master-quests.test.cjs` cover existing/missing references, event resolvability and expiry, objective status/expiry, and update/branch revalidation with rejection atomicity.
+- **Implementation commit:** `208c809a98a17f5226313518570644dc18e919a6`.
+- **Files changed:** `dungeon-master-quest-system.js`, `tests/dungeon-master-quests.test.cjs`.
+- **Save impact:** no new state, persistence fields, save version, IndexedDB, cloud protocol or migration changes.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** assess the deterministic fallback requirement against the authoritative guide and existing validated low-risk action adapters.
+
+---
+
 ## Hardening implementation progress — temporary divine-agent termination and cleanup (2027-01-01)
 
 - **Implemented:** `agent_update` with `status:"ended"` and `agent_end` now share a termination helper. Non-raid agents end immediately; event-owned raiding parties first request cancellation from `WorldRaidScheduler.cancelDivineAgentRaid`. Explicit requests fail closed if the adapter is missing; deferred/in-flight cancellation keeps the expedition operation intact and records a cleanup target/reason while marking the agent unavailable.
