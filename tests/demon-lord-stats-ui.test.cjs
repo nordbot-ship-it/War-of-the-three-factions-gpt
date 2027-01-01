@@ -64,7 +64,7 @@ test("Vault gear selector shows six tiles in a scrollable two-column list", () =
 });
 
 test("Equipment transfer uses the current equip API and returns the replaced item", () => {
-  const equipStart = dev.indexOf("function statsEquipSelectedGear()");
+  const equipStart = dev.indexOf("function statsResolveVaultItem(");
   const equipEnd = dev.indexOf("\nfunction stats(){", equipStart);
   assert.ok(equipStart >= 0 && equipEnd > equipStart);
   const equip = dev.slice(equipStart, equipEnd);
