@@ -3620,3 +3620,46 @@ No Dungeon Master Phase A/4/5, quest, story, agent, public-lore, scheduler, batt
 ### Persistence / save impact
 
 New quest/story/agent/effect/directive data is additive beneath `world.dungeonMaster`. Character Trust/Bond consequences reuse the existing relationship object. Temporary-agent records are owner/event scoped and clean up through the existing world expedition/scheduler path. Rival dungeon mutations persist through canonical `rival-runner.js` / `lord-records.js` adapters. No save schema/version, IndexedDB migration, cloud-save protocol, save wipe, or migration was changed.
+
+
+---
+
+## Dungeon Master Phases C and D — implementation progress (2027-01-01)
+
+**Branch:** `feat/dungeon-master-phases-cd-20270101`  
+**PR:** [#89 — Dungeon Master Phases C and D](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/89) (draft; not merged)  
+**Baseline:** `main` commit `5baca46590e34b732f083639dab24cb11f8fb239`  
+**Save impact:** Additive state under `world.dungeonMaster`; no schema/version migration, IndexedDB version, cloud-save protocol, or save wipe.
+
+### Implemented in this branch
+
+- Selectively ported the Phase A / Phase 4 / Phase 5 foundation to a fresh branch based on the latest inspected `main`, including the independent world-director endpoint, 30-day review scheduler, deterministic fallback, action validation/idempotency, event lifecycle, population/economy/territory effects, supernatural fields, primary-lair dungeon mutation, event discovery, and canonical rival-record persistence adapters.
+- Added `dungeon-master-quest-system.js`: bounded multi-stage quest chains; stable IDs; stage graph validation; exact engine-verified conditions; deadlines; hidden truth/hidden stage objective fields; public projections; catalogue-backed item rewards; player-wallet currency rewards; XP rewards; and exactly-once receipts.
+- Added `dungeon-master-story-system.js`: participant restriction to the player, living canonical story identities and explicitly marked living interests; directional/mutual Trust/Bond updates through the existing engine API; friendship/protection locks; rivalry/obsession/hatred/betrayal vendetta effects in existing party state; expiry/death cleanup; story arcs; and canonical convergence-group records.
+- Connected story rivalry vendettas to the existing Demon Party Hunt decision path. The existing expedition routing, rank/distance eligibility and world autoresolver remain authoritative.
+- Added `dungeon-master-agent-system.js`: fixed-profile blessings/curses; explicit source-event ownership and lifetimes; temporary messengers, merchants, champions, avatars and raiding parties; real catalogue-only merchant offers; existing-template combatants; bounded political/party/rival/world-pacing directives; public prophecies; and cleanup/cancellation.
+- Temporary divine raiding parties use event-owned expedition snapshots and the existing World Raid Scheduler. They do not enter permanent Adventurer/Demon Lord rosters or consume an ordinary Demon Lord party slot. Their combat still uses the existing world autoresolver; temporary champions do not receive permanent battle XP/Veterancy.
+- Bounded divine modifiers are passed into the existing world autoresolver; the engine still calculates the seven outcomes, casualties, injuries, death/protection handling, kill credit, XP and Veterancy.
+- Added `dungeon-master-public-text.js` and public-facing event/quest/story/agent/prophecy validation to reject direct disclosure of protected game-world secrets. Hidden truths remain in private director records.
+- Added the public World Map panel for active quest stages, messengers, merchants, prophecies, story arcs and Alchemy opportunities. Alchemy opportunities must reference an existing recipe and are attempted through the existing crafting API with normal costs.
+- Added focused tests: `tests/dungeon-master-quests.test.cjs`, `tests/dungeon-master-story.test.cjs`, `tests/dungeon-master-agents.test.cjs`, and `tests/dungeon-master-public-text.test.cjs`; extended the world integration, world autoresolve and world raid scheduler test files. Added all DM phase tests and syntax checks to the configured Actions workflow.
+
+### Validation evidence and remaining failures
+
+The latest *completed* full CI run observed during this work reported **902 passed, 4 failed out of 906**; the two JavaScript syntax-check jobs passed. The four failures were unrelated existing main-branch expectations/assets:
+1. Creature asset-folder assertion.
+2. Demon Lord HP expectation of 125 versus the current implementation's 126.
+3. Missing Leon Kennedy portrait asset.
+4. Existing Unit Training error-message expectation.
+
+Earlier runs failed more extensively while test fixtures and integration were being corrected; those failures were addressed in subsequent commits. The 902/906 result predates the final recipe-backed Alchemy UI/validator changes appended to this branch. Do not treat it as a passing result for the final head. The final current-head run must be checked before PR #89 is marked ready.
+
+### Explicitly not complete in this PR
+
+- Phase E remote battle AI intervention is not implemented. The async boundary remains unresolved; this branch only passes bounded deterministic divine battle modifiers and temporary combatants into the existing resolver.
+- The named-character convergence implementation currently persists a restricted convergence group and provides a living canonical roster projection, but it does not yet deploy all nine story characters as a single functional world expedition/coalition. It intentionally does not bypass ordinary party size/deployment rules.
+- Alchemy opportunities are attached to existing recipe IDs and the player's existing craft API; they do not create new recipes or grant materials for free.
+- Religion/prophecy manipulation is currently represented by temporary, public-safe prophecy text, not a separate religion-belief subsystem.
+- Legendary crafting, broad political control and detailed Adventurer/rival simulation direction remain bounded nudges/opportunities using supported existing hooks, not arbitrary AI world-state writes.
+
+No merge to `main` has occurred.
