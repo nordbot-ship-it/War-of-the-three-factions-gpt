@@ -2969,7 +2969,7 @@ window.addEventListener('message',async event=>{
           divineManifestation:manifestation
          };
          const modifiers=agentSystem?.getBattleModifiers?.(state.world,battleContext,reportedDay)||null;
-         const eligibility=window.DungeonMasterSystem?.buildBattleEligibility?.(state.world,state.dungeonState,battleContext,reportedDay)||null;
+         const eligibility=window.DungeonMasterSystem?.buildBattleEligibility(state.world,state.dungeonState,battleContext,reportedDay)||null;
          const outcome=raidEngine.resolveWorldRaidBattle(state.dungeonState,{...battleContext,
           dungeonMasterEligibility:eligibility,dungeonMasterModifiers:modifiers,day:reportedDay,maxCombatTurns:24,
           resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
