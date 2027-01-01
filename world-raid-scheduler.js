@@ -3813,7 +3813,7 @@
         if(group.history.length>120)group.history.splice(0,group.history.length-120);
       }
       if(expedition){
-        purgeExpeditionEvents(ensure(world,day),expedition.id);
+        root.WorldExpeditions?.purgeExpeditionEvents?.(world,expedition.id,day);
         expedition.status="archived";expedition.missionStatus=success?"succeeded":"failed";
         expedition.resolvedDay=day;expedition.cleanupDay=day;delete expedition.membersSnapshot;
       }
@@ -3828,7 +3828,7 @@
         delete agent.roster;
       }
       if(expedition){
-        purgeExpeditionEvents(ensure(world,day),expedition.id);
+        root.WorldExpeditions?.purgeExpeditionEvents?.(world,expedition.id,day);
         expedition.status="archived";expedition.missionStatus=success?"succeeded":"failed";
         expedition.resolvedDay=day;expedition.cleanupDay=day;
         delete expedition.membersSnapshot;
