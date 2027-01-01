@@ -29,3 +29,15 @@ The world director is a separate serverless function at `POST /api/world-directo
 Configure `WORLD_DIRECTOR_API_KEY` (or the existing supported generic/Groq API key fallback) and optionally `WORLD_DIRECTOR_MODEL` on the deployment. Provider secrets remain server-side. The browser sends structured world-review context; the endpoint supplies the immutable director primer and phase-specific JSON action contracts. World-review proposals are validated by the engine before any effect is applied. Provider failure, timeout, malformed JSON and rate limiting are handled by the deterministic browser-side fallback.
 
 World/story reviews use the persisted 30-day cadence; battle review is a separate filtered contract and remote battle intervention is not yet enabled. Do not put provider keys in browser files or committed configuration.
+
+
+## Dungeon Master world director
+
+The separate `POST /api/world-director` endpoint supplies the stateless world/story director. It is distinct from the tactical `POST /api/dungeon-master` dialogue contract, which remains unchanged.
+
+Configure one server-side provider key:
+- `WORLD_DIRECTOR_API_KEY` (preferred), or reuse `GROQ_API_KEY`, or `AI_API_KEY`.
+- Optional `WORLD_DIRECTOR_MODEL`, falling back to `GROQ_MODEL` / `AI_MODEL`.
+- Optional `AI_BASE_URL` for a compatible provider.
+
+The endpoint returns bounded JSON proposals. Browser/engine validators still independently verify all targets and effects. Do not expose provider credentials in browser code or committed files. The immutable system primer is sent on every stateless request; public descriptions are separately checked against protected-lore rules before being persisted/displayed.
