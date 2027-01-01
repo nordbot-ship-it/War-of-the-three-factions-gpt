@@ -230,11 +230,12 @@ test("agent_update termination uses the same cleanup adapter and rejected update
   sourceEventId:"event-1",endDay:8,memberTemplateIds:["soldier-template"]
  }),1,{getUnit:()=>template,dispatchRaid:()=>({ok:true,expeditionId:"raid-update-exp",operationId:"raid-update-op"})});
  const agent=Agents.ensure(world).records.find(item=>item.id==="raid-update");
+ const initialPublicDescription=agent.publicDescription;
  const rejected=Agents.applyAction(world,engineState,action("agent_update","raid-update-invalid",{
   agentId:agent.id,status:"ended",publicDescription:"The entire world is a simulation."
  }),2,{cancelRaid:()=>{throw new Error("must not cancel an invalid update");}});
  assert.equal(rejected.accepted,false);assert.equal(agent.status,"deployed");
- assert.equal(agent.publicDescription,undefined);assert.equal(agent.cleanupPending,false);
+ assert.equal(agent.publicDescription,initialPublicDescription);assert.equal(agent.cleanupPending,false);
  let calls=0;
  const updated=Agents.applyAction(world,engineState,action("agent_update","raid-update-valid",{
   agentId:agent.id,status:"ended",publicDescription:"The divine envoy has withdrawn."
@@ -421,6 +422,7 @@ test("rival Demon Lord objectives select a named living opponent and expire clea
 test("political pressure targets an existing country and exposes only live bounded diplomacy directives",()=>{
  const {world,engineState}=fixture();
  const registry=registryForTest(engineState);
+ registry.countries=registry.countries||{};
  registry.countries["country-1"]={id:"country-1",name:"Test Country"};
  const valid=Agents.applyAction(world,engineState,action("strategic_direction","pressure-1",{
   directiveId:"pressure-1",direction:"political_pressure",targetType:"country",targetId:"country-1",

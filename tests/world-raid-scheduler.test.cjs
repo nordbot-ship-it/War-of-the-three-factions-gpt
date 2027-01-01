@@ -2759,6 +2759,7 @@ test("divine-agent raid cancellation archives only safe expeditions and defers a
     assert.equal(orphanState.pendingOperations["orphan-operation"].status,"in_transit");
     assert.equal(orphanWorld.expeditions.parties["orphan-expedition"].status,"in_transit");
 
+    global.WorldExpeditions=Expeditions;
     const staleWorld={seed:45,expeditions:{parties:{
       "stale-agent-expedition":{id:"stale-agent-expedition",kind:"npc",status:"in_transit",missionStatus:"in_transit",
         route:["A","B"],routeIndex:0,events:[]}
