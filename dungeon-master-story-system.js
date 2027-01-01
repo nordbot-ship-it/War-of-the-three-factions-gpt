@@ -1,8 +1,8 @@
 (function(root,factory){
-  const api=factory();
+  const api=factory(root);
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   if(root)root.DungeonMasterStorySystem=api;
-})(typeof window!=="undefined"?window:globalThis,function(){
+})(typeof window!=="undefined"?window:globalThis,function(root){
   "use strict";
   const MAX_RELATIONSHIPS=180,MAX_ARCS=60,MAX_CONVERGENCE=3,MAX_HISTORY=240;
   const TYPES=new Set(["friendship","alliance","rivalry","obsession","protection","betrayal","hatred","admiration","debt"]);
@@ -14,6 +14,7 @@
   const id=value=>/^[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/.test(String(value??""))?String(value):"";
   const int=(value,fallback=0)=>Number.isFinite(Number(value))?Math.floor(Number(value)):fallback;
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  const publicSafe=value=>!!root.DungeonMasterPublicText?.isSafe?.(value);
   function registry(engineState){return engineState?.world?.order?.namedAdventurers||{};}
   function resolveCharacter(engineState,idValue){
     const key=String(idValue||"");
@@ -155,15 +156,18 @@
         participantIds.length>9||participantIds.some(characterId=>!participant(world,engineState,"character",characterId,now))||
         (expiresDay!==null&&(expiresDay<now||expiresDay>now+730))||state.arcs.some(a=>a.id===arcId))
         return {accepted:false,reason:"invalid_story_arc"};
+      const progress=txt(action.progress||"Not yet begun.",240);
+      if(!publicSafe(title)||!publicSafe(summary)||!publicSafe(progress))
+        return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_story_text"};
       const arc={id:arcId,title,summary,status,participantIds:[...new Set(participantIds)],
-        createdDay:now,expiresDay,progress:txt(action.progress||"Not yet begun.",240),history:[],reason};
+        createdDay:now,expiresDay,progress,history:[],reason};
       state.arcs.push(arc);return finish(arc);
     }
     if(type==="story_arc_update"){
       const arcId=id(action.arcId,140),arc=state.arcs.find(a=>a.id===arcId&&["planning","active","paused"].includes(a.status));
       const status=txt(action.status||arc?.status,20);
       if(!arc||!["planning","active","paused","completed","abandoned"].includes(status))return {accepted:false,reason:"story_arc_not_found_or_invalid_status"};
-      if(action.progress!==undefined)arc.progress=txt(action.progress,240);
+      if(action.progress!==undefined){const progress=txt(action.progress,240);if(!publicSafe(progress))return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_story_text"};arc.progress=progress;}
       arc.status=status;arc.updatedDay=now;arc.history.push({day:now,status,reason});
       if(arc.history.length>40)arc.history.splice(0,arc.history.length-40);
       return finish(arc);
@@ -175,8 +179,12 @@
         return {accepted:false,reason:"convergence_group_not_available"};
       const available=canonical.filter(c=>live(c)&&c.availableForAdventure!==false&&c.status==="active");
       if(available.length<3)return {accepted:false,reason:"too_few_living_available_story_characters"};
-      const group={id:groupId,status:"assembling",title:txt(action.title||"The Convergence",100),
-        purpose:txt(action.purpose||"A threat has drawn the world's surviving heroes together.",360),
+      const publicTitle=txt(action.title||"The Convergence",100);
+      const publicPurpose=txt(action.purpose||"A threat has drawn the world's surviving heroes together.",360);
+      if(!publicSafe(publicTitle)||!publicSafe(publicPurpose))
+        return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_story_text"};
+      const group={id:groupId,status:"assembling",title:publicTitle,
+        purpose:publicPurpose,
         canonicalMemberIds:available.map(c=>String(c.id)),createdDay:now,updatedDay:now,
         linkedQuestId:id(action.linkedQuestId)||null,ordinaryPartySizeLimitUnchanged:true,history:[]};
       state.convergenceGroups.push(group);return finish(group);
