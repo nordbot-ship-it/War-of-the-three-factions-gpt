@@ -29,7 +29,7 @@ test("fixed divine profiles apply bounded non-dispellable battle modifiers and e
  const result=Agents.applyAction(world,engineState,action("divine_effect_create","effect-1",{
   effectId:"effect-1",profileId:"power_blessing_minor",targetType:"territory",targetId:"tile-a",endDay:4
  }),1,{});
- assert.equal(result.accepted,true);
+ assert.equal(result.accepted,true,JSON.stringify(result));
  const battle={battleTileId:"tile-a",targetSite:{id:"site-a"},attackerMembers:[],defenderMembers:[]};
  const modifiers=Agents.getBattleModifiers(world,battle,2);
  assert.equal(modifiers.defenderPower,1.1);
