@@ -97,6 +97,12 @@ test("one logical review request is created per due day and fallback does not ma
   assert.equal(DM.beginReview(world,engineState,30,88).status,"in_flight");
   const completed=DM.fallbackReview(world,engineState,started.requestId,30,"Provider offline.");
   assert.equal(completed.status,"completed_fallback");
+  assert.equal(completed.accepted,1,"the scripted fallback must pass its safe observation through the normal action validator");
+  assert.equal(world.dungeonMaster.memory.length,1);
+  assert.equal(world.dungeonMaster.memory[0].kind,"observation");
+  assert.equal(world.dungeonMaster.memory[0].importance,1);
+  assert.match(world.dungeonMaster.memory[0].text,/Day 30: the god observed/);
+  assert.equal(world.dungeonMaster.review.requests[started.requestId].fallback,true);
   assert.equal(world.dungeonMaster.review.lastAttemptedDay,30);
   assert.equal(world.dungeonMaster.review.lastResolvedDay,30);
   assert.equal(world.dungeonMaster.review.lastSuccessfulDay,0);
@@ -115,8 +121,21 @@ test("an interrupted pending review recovers through fallback instead of resubmi
   assert.equal(recovery.status,"recovery_required");
   const result=DM.fallbackReview(world,engineState,recovery.requestId,60,"Recovered pending request.");
   assert.equal(result.status,"completed_fallback");
+  assert.equal(result.accepted,1);
   assert.equal(world.dungeonMaster.review.lastSuccessfulDay,0);
   assert.equal(DM.beginReview(world,engineState,60,178).status,"already_resolved");
+});
+
+test("scripted fallback is deterministic, personality-weighted and uses only the memory action template",()=>{
+  const {world}=fixture();
+  const first=DM.scriptedFallbackActions(world,30);
+  const second=DM.scriptedFallbackActions(world,30);
+  assert.deepEqual(first,second);
+  assert.equal(first.length,1);
+  assert.equal(first[0].type,"memory_add");
+  assert.equal(first[0].kind,"observation");
+  assert.ok(first[0].text.length<=DM.CONFIG.maxMemoryTextLength);
+  assert.match(first[0].text,/the god observed/i);
 });
 
 test("valid review actions update individual favor, explicit interests, objectives, memory and story records",()=>{
