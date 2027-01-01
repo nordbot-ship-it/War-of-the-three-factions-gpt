@@ -2403,7 +2403,11 @@
         const floors=Math.max(1,Math.floor(number(site.floorCount||site.estimatedFloorCount,number(site.ownerDemonLordLevel,1))));
         const durationDays=dungeonAssaultDurationDays(floors);
         operation.status="awaiting_assault_completion";
-        operation.pendingBattleOutcome=clone(outcome);
+        operation.pendingBattleOutcome={
+          ...clone(outcome),
+          success:outcome.success===true,
+          battleReport:outcome.battleReport?clone(outcome.battleReport):null
+        };
         operation.assaultStartDay=day;
         operation.assaultDurationDays=durationDays;
         operation.assaultCompletionDay=day+durationDays;
