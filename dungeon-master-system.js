@@ -403,7 +403,7 @@
         return {accepted:false,reason:"objective_limit_reached"};
       const title=cleanText(action.title,100),summary=cleanText(action.summary,360);
       const expires=action.expiresDay==null?null:integer(action.expiresDay,-1);
-      const targetIds=array(action.targetIds).map(safeId).filter(Boolean);
+      const targetIds=array(action.targetIds).map(value=>safeId(value)).filter(Boolean);
       if(!title||!summary||!Array.isArray(action.targetIds)||targetIds.length!==action.targetIds.length||
         targetIds.some(id=>!allowedTarget(pending,"character",id)&&!allowedTarget(pending,"party",id))||
         (expires!==null&&(expires<day||expires>day+730)))
@@ -443,7 +443,7 @@
     if(type==="story_record"){
       const title=cleanText(action.title,100),summary=cleanText(action.summary,360);
       const status=cleanText(action.status||"active",20);
-      const targetIds=array(action.targetIds).map(safeId);
+      const targetIds=array(action.targetIds).map(value=>safeId(value));
       if(!title||!summary||!["planning","active","paused","completed","abandoned"].includes(status)||
         targetIds.some(id=>!id||(!allowedTarget(pending,"character",id)&&!allowedTarget(pending,"party",id))))
         return {accepted:false,reason:"invalid_story_record"};
