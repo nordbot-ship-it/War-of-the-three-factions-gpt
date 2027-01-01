@@ -4457,3 +4457,21 @@ Implement the End Turn iframe-to-parent error report and align the Worker cache 
 ### Next action
 
 Make the ORDER intelligence-report integration test deterministic by preventing unrelated countries' parties from consuming its daily dispatch allowance. Checkpoint before changing Unit Training.
+
+## PR #91 follow-up bug repairs — Group 3 checkpoint (2027-01-01)
+
+### Completed in this group
+
+- `tests/strategic-lifecycle-integration.test.cjs`: the ORDER intelligence-report dispatch test now marks every party other than the selected reporting ORDER party inactive for this isolated scenario, then asserts that the selected party is the only active party. This prevents owner-country parties, which are legitimately allowed to know their own dungeon, from consuming the shared daily dispatch quota before the ORDER party's post-report decision.
+- The test still performs the real ORDER scouting operation, waits for its due turn, verifies that the country-owned report and dossier make the dungeon known only to that country, and then runs the actual scheduler on the next eligible day to require dispatch by that same ORDER party.
+- No production scheduler, visibility, mission-selection, weighting or daily quota logic changed.
+- Commit: `86d78e42e2fc3a6dea1d218a1882752c0af6fa9c`.
+
+### Validation and compatibility
+
+- **Tests NOT RUN — deferred until all approved repair groups are complete, per user instruction.**
+- Test fixture only; no gameplay or save/persistence behavior changed.
+
+### Next action
+
+Reorder Unit Training duplicate-membership validation ahead of generic availability validation, preserve the remaining checks, then checkpoint before final testing.
