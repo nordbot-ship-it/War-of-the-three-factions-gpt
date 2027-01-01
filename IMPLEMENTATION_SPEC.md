@@ -1,3 +1,77 @@
+## Current task — Demon Lord Stats page redesign, Vault equipment selection, and skill selection controls (2027-01-01)
+
+**Status:** Requirements recorded before source implementation. Awaiting user approval of the exact source change set.
+**Baseline:** Latest inspected `main` commit `633bdffa713a8b1171a1acf4e217c45ea3654c2e`.
+**Visual references:** `character_refs/UI LAYOUT CHANGES/demonlord stat page.png` and `character_refs/UI LAYOUT CHANGES/demonlord stat page change equipment.png`. The two Adventurer screenshots in that folder were inspected but are outside this task's scope.
+
+### User requirements
+
+1. **Demon Lord Stats page layout**
+   - Rework the Stats tab to follow the supplied Demon Lord Stats reference.
+   - Header: player portrait/art area on the left; character name centered; Gender, Race, Level, and Total AP metadata; and the ten-star visual row shown in the reference. Use existing character/art data where available; do not add a portrait-selection field or invent a progression value for the stars.
+   - Follow with the three summary values: Total Territories, Total Vassals, and Total Units.
+   - Keep the existing Stats Allocation section, available SP balance, stat-rank/progress information, and Invest +1 SP actions.
+   - Put Active Skills and Equipment in adjacent panels below Stats Allocation. Put the existing Level Up Requirements panel below those panels.
+   - Preserve existing conditional race-choice and wound-treatment functionality; layout changes must not silently remove those actions. Keep development-only controls available in the test harness.
+   - Keep the page responsive and usable at narrow/mobile widths.
+
+2. **Active skill selection controls (UI selection only in this pass)**
+   - Populate the Active Skills panel from the Demon Lord's actual currently unlocked active combat skills, using the existing race-skill unlock data/API; do not show locked skills, passives, or generic placeholder rows.
+   - Allow the player to click a skill tile/row to highlight it.
+   - Provide a **Select Skill** button that confirms the highlighted skill as the current UI selection.
+   - Provide a number selector containing exactly slots **1–8**.
+   - This pass stops at the selection UI. Do not assign skills to combat execution, add an equipped-skill-slot save field, change combat skill selection, or persist a skill/slot mapping. The highlighted/confirmed selection and slot number may remain transient UI state only.
+
+3. **Change Equipment panel and Vault integration**
+   - Clicking **Change Equipment** opens an in-page equipment-selection panel matching the supplied reference; **Close** returns to the Stats page.
+   - Provide slot tabs in this order: **Weapon 1**, **Weapon 2**, **Helmet**, **Cuirass**, **Greaves**.
+   - Weapon 1 lists eligible primary-hand weapons and staffs; Weapon 2 lists eligible off-hand weapons and staffs. The armor tabs list only their corresponding armor slot.
+   - Populate the panel from the player's existing Vault inventory (`state.inventory.items`), respecting item stack counts and showing every eligible gear entry rather than a hard-coded sample set.
+   - Show six item tiles at a time in a two-column, three-row grid. When the selected category contains more than six entries, the gear list must scroll vertically so every item remains reachable.
+   - Clicking an item highlights it and updates its name, rank, and applicable rating details. Show both **Current Equipped Rating** and **Selected Item Rating** for the chosen slot.
+   - **Equip** equips the selected item into the chosen slot through the existing equipment rules. Move one item out of the Vault, return replaced equipment to the Vault, and preserve item identity/metadata/durability and stack counts. A successful equip must neither duplicate nor destroy an item.
+   - Use the existing equipment fields and `equipGear()` behavior: primary hand `weapon` or `staff`, off-hand `offHand`, and armor `Helmet`, `Cuirass`, or `Greaves`. Preserve weapon eligibility and equipment validation; do not invent new slots or combat rules.
+   - Equipment changes use the existing inventory/equipment state and do not introduce an AP cost unless the existing equipment API already requires one (it currently does not).
+
+### Proposed implementation scope
+
+- `dev.html`:
+  - Redesign the `stats()` renderer into the reference's header, summary, stat-allocation, skills/equipment, and level-requirements composition.
+  - Add responsive styles for the character header, summary row, two lower panels, skill highlight/selection state, equipment tabs, selected item details, and scrollable six-tile Vault grid.
+  - Add transient UI state and event handlers for selected skill, slot number 1–8, equipment panel visibility, selected equipment tab, and selected Vault item.
+  - Route actual gear equipping through the existing `E.equipGear()` API and perform a careful one-item Vault transfer that returns replaced gear without altering the save schema.
+- `index.html`: refresh only the embedded `dev.html` cache key so the deployed iframe loads the revised screen.
+- `SYSTEMS.md`: replace the obsolete Stats-page summary description with the new screen composition and explicitly note that skill-to-combat-slot assignment is deferred; do not describe the transient selector as a completed combat mechanic.
+- Add `tests/demon-lord-stats-ui.test.cjs` for:
+  - required Stats page sections and summary fields;
+  - unlocked-only Active Skills, click-to-highlight, Select Skill, and the exact 1–8 selector;
+  - the five equipment tabs and correct category filtering;
+  - display of all eligible Vault gear, six-tile viewport, and vertical scrolling beyond six items;
+  - equipping one item, returning replaced equipment, count/metadata/durability preservation, and no duplication/loss;
+  - unchanged level-up, race-choice, wound-treatment, and existing stats-investment controls.
+- Register the new test in `.github/workflows/tactical-skill-ai.yml`, whose current test command enumerates test files explicitly.
+- Update `IMPLEMENTATION_LOG.md` after implementation with exact changed files, validation results, commit IDs, and save compatibility.
+
+### Acceptance tests
+
+- The Stats tab visually follows the supplied page reference and retains the real player/stat/progression values.
+- Territories, Vassals, and Units show live values from the existing state.
+- Only currently unlocked active Demon Lord race skills appear; a row/tile can be highlighted, the Select Skill button confirms that choice, and the selector offers 1 through 8 only. No combat assignment or persisted slot mapping is created in this pass.
+- Change Equipment opens the supplied panel layout; each of the five tabs lists every eligible Vault gear entry for that position.
+- Six gear tiles are visible in the grid at once; entries beyond six are reachable by vertical scrolling.
+- Equipping a selected item updates the relevant player equipment field and Vault inventory exactly once; the previously equipped item is returned with its metadata/durability preserved.
+- Existing stat investments, level-up conditions, race selection, wound treatment, combat equipment validation, and save/load remain functional.
+
+### Compatibility boundaries
+
+- No save schema/version change, migration, or new persistent field.
+- Skill highlight/confirmation and the slot-number selector are transient UI state only; combat continues to use its current existing skill-selection behavior.
+- Gear movement uses the existing `state.player.equipment` and `state.inventory.items` data; do not create a parallel equipment store.
+- Do not change race-skill unlock thresholds, skill definitions, combat skill execution, AP costs, item definitions, or equipment eligibility rules.
+- The task is limited to the Demon Lord Stats/Change Equipment/skill-selection UI and its direct tests/documentation; the Adventurer reference screenshots are not part of this pass.
+
+---
+
 ## Current task — Known Adventurer 20-member registry, responsive 50-banner assets, and larger Dungeon portraits (2027-01-01)
 
 **Status:** Requirements recorded before source implementation. User approved this change set.
