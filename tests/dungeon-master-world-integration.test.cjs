@@ -52,17 +52,36 @@ test("a save loaded on a 30-day boundary resumes its unresolved review after eng
   assert.match(block,/rivalDemonLordProcessingPromise/);
 });
 
-test("the world autoresolver remains authoritative while Phase A only supplies an eligibility predicate",()=>{
+test("the world autoresolver remains authoritative while DMS supplies eligibility and bounded temporary battle inputs",()=>{
   const callback=html.indexOf("resolveBattle:context=>");
   const surrender=html.indexOf("onDemonLordSurrenderOffer:offer=>",callback);
   assert.ok(callback>=0&&surrender>callback);
   const resolverBlock=html.slice(callback,surrender);
-  assert.match(resolverBlock,/buildBattleEligibility\(state\.world,state\.dungeonState,context,reportedDay\)/);
+  assert.match(resolverBlock,/buildBattleEligibility\(state\.world,state\.dungeonState,battleContext,reportedDay\)/);
+  assert.match(resolverBlock,/getCombatants\?\.\(state\.world,context,reportedDay\)/);
+  assert.match(resolverBlock,/dungeonMasterModifiers:modifiers/);
   assert.match(resolverBlock,/resolveWorldRaidBattle\(state\.dungeonState/);
   assert.match(resolverBlock,/dungeonMasterEligibility:eligibility/);
+  assert.match(resolverBlock,/consumeCombatants/);
   assert.doesNotMatch(resolverBlock,/fetch\(|api\/world-director/);
 });
 
+test("quest story and divine agent modules load after the DMS foundation",()=>{
+  const foundation=html.indexOf("dungeon-master-system.js");
+  const quests=html.indexOf("dungeon-master-quest-system.js");
+  const stories=html.indexOf("dungeon-master-story-system.js");
+  const agents=html.indexOf("dungeon-master-agent-system.js");
+  assert.ok(foundation>=0&&quests>foundation&&stories>quests&&agents>stories);
+});
+test("quest story and divine-agent state lifecycles tick once on an outer world-day transition",()=>{
+  const dayUpdate=html.indexOf("const reportedDay=Math.max(previousDay");
+  const next=html.indexOf("let cohortCyclePromise=null",dayUpdate);
+  const block=html.slice(dayUpdate,next);
+  assert.match(block,/DungeonMasterQuestSystem.*tick/);
+  assert.match(block,/DungeonMasterStorySystem.*tick/);
+  assert.match(block,/DungeonMasterAgentSystem.*tick/);
+  assert.match(block,/grantDungeonMasterQuestReward/);
+});
 test("the separate world-director endpoint is used by the world review helper, not the tactical dialogue flow",()=>{
   const helper=html.indexOf("async function runDungeonMasterWorldReview");
   const ready=html.indexOf("function requestDungeonReady",helper);
