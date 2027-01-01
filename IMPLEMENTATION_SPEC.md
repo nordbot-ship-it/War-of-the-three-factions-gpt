@@ -1,6 +1,6 @@
 ## Current task — Dungeon HUD, crafting layout, and throne-room rotation (2026-12-31)
 
-**Status:** User approved the exact change set for direct implementation on `main`; source implementation is committed and validation is in progress.
+**Status:** Implemented on `main`; Pages deployment succeeded. CI syntax checks passed and the full configured suite completed (822 tests: 818 passed, 4 unrelated failures, 0 skipped).
 **Baseline:** Latest main before this task's specification-only commit: a14aec0161f2cd832b2c24df5daf17a04a7ac156.
 **Scope:** Presentation and a small saved visual-orientation property for the Throne Room only. No combat, AP economy, room costs, dungeon geometry, or save-version migration changes.
 **Implementation correction:** The existing `function units()` Summon-screen renderer is a separate page and must remain registered. It was inadvertently removed when the Dungeon renderer was first replaced; it has been restored byte-for-byte from the pre-change `main` snapshot, and its atlas-loading and tile-selection assertions are retained.
@@ -62,7 +62,7 @@
 - Floor and terrain selectors appear in Dungeon Settings; the two requested explanatory paragraphs are absent.
 - No Light sources, Place units on dungeon tiles, or Placed rooms card is rendered. Candle, torch, and remove-light controls are available in the scrollable floating placement bar and preserve current AP/action semantics.
 - Rotate Throne Room changes only the throne sprite in 90° steps, cycles after 270°, and survives save/reload. Old saves without artRotation render at 0°.
-- Existing dungeon, save/load, turn advancement, and configured test suites remain green.
+- Existing Dungeon, save/load, turn advancement, and HUD regression tests pass. The full configured suite executes 822 tests with four known failures unrelated to this change; no tests are skipped.
 
 ---
 

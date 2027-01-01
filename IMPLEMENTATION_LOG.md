@@ -1,3 +1,49 @@
+## 2026-12-31 — Dungeon HUD, crafting layout, and Throne Room rotation
+
+**Status:** Implemented directly on `main`. GitHub Pages deployment succeeded. Final CI JavaScript syntax checks passed; the configured test suite executed all 822 tests with 818 passed, 4 unrelated failures, and 0 skipped.
+
+### Implemented
+
+- `index.html`: removed the End Turn button from Your Territory and placed the same single button in the global header directly below Day/Turn. The existing `advanceTurn()` click handler and disabled-state logic remain in place. The parent iframe cache key is now `dev.html?v=dungeon-hud-throne-rotation-20261231-2`.
+- `dev.html`: removed XP and duplicate Day/Turn from the iframe resource row; widened the Dungeon map card; moved floor and terrain selectors into Dungeon Settings; removed the requested explanatory paragraphs and Dungeon-only cards; moved candle, wall-torch, and remove-light actions into the vertically scrollable floating placement bar; added a separate Rotate Throne Room action. The sprite rotates inside its tile button so the selection/border does not rotate. The engine script cache key is `engine.js?v=dungeon-throne-rotation-20261231-1`.
+- `engine.js`: added `rotateDungeonRoom`, restricted to the Throne Room, cycling 0°, 90°, 180°, 270°, then 0°. The value persists on the existing room record; it has no AP/DP cost and does not change position, collision, blocking, pathfinding, or battle behavior.
+- Restored the pre-existing `function units()` Summon-screen renderer from the pre-change `main` snapshot after finding that the first Dungeon-renderer replacement had accidentally removed it. The parent render registry still references `units: units`; without that function the game threw the exact runtime error `ReferenceError: units is not defined` before a screen could render. The renderer is restored byte-for-byte, its atlas/tile-selection assertions are active, and the iframe key was bumped to force browsers to fetch the repaired page.
+- Updated cache-key assertions in the existing Unit Training, body-part, character-creation, named-portrait, and named-story-raid tests.
+
+### Tests and validation
+
+- CI JavaScript syntax check: passed.
+- CI Dungeon UI script syntax check: passed.
+- Dungeon UI layout / card-removal / floating lighting controls / sprite-only rotation test: passed.
+- Throne Room 90° cycle, save/reload persistence, and legacy-save default test: passed.
+- Existing Summon-screen atlas renderer and tile-selection test: passed.
+- World-map / End Turn header placement test: passed.
+- Full configured suite: 822 tests, 818 passed, 4 failed, 0 skipped.
+- Remaining failures are outside this task:
+  1. Creature asset-folder inventory expects only the named-character directory.
+  2. Demon Lord HP regression expects 125 while engine returns 126.
+  3. Named-character portrait test cannot find `leon_kennedy`.
+  4. Unit Training fixture attempts a pair with a unit that is not alive/available at home.
+- Pages deployment workflow: succeeded.
+
+### Commits
+
+- Requirements-first specification: `54c6c9f8c1120948a31dd6d3bbf23f2e2642bd24`.
+- Initial implementation: `424078fdfe329bc51d40810ccee5d5885bc82789`.
+- Dungeon renderer syntax correction: `00c490951651810c654660bcd8611134cc69c4b6`.
+- Restored missing Units renderer: `112743ee4be9e7dc2d41f4235924663cf3c44aae`.
+- Refreshed iframe cache after renderer restoration: `eec9d468f75d9119785f72daa23e115c76b72492`.
+- Final cache-test correction: `42629a14e2056e1686e0da6d502a567914b146d4`.
+
+### Compatibility
+
+- No save schema/version change or migration.
+- Older rooms without `artRotation` display at 0° until first rotation.
+- Existing Dungeon room/unit engine APIs remain available; only the specified Dungeon page cards were removed.
+- Candle/torch AP costs and behavior, room placement, and world turn advancement are unchanged.
+
+---
+
 ## 2026-12-31 — Include lifetime Body SP in Demon Lord maximum HP
 
 **Status:** Implemented directly on `main`; final GitHub Actions validation pending.
