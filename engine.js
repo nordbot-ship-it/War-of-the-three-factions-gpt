@@ -15842,7 +15842,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
   }
   function save(s) {
     assertState(s);
-    const allowed=["schemaVersion","meta","player","dungeon","units","vassals","inventory","prisoners","dmRequests","events","world","relationships","combat","gameOver","vassalChallenge","pendingUrbanAssaultSettlement"];
+    const allowed=["schemaVersion","meta","player","dungeon","units","vassals","inventory","prisoners","dmRequests","events","world","relationships","unitTraining","combat","gameOver","vassalChallenge","pendingUrbanAssaultSettlement"];
     const out={format:"three-factions-dungeon-state",formatVersion:2,state:{}};
     for(const key of allowed)if(s[key]!==undefined)out.state[key]=clone(s[key]);
     // Unit identity and progression persist; their balance and presentation values
