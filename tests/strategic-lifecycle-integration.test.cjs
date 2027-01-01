@@ -636,7 +636,8 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
     tileId: "C",
     name: "Unmapped ORDER Target",
     ownerCountryId: "chaos-country",
-    ownerDemonLordId: "rival-lord",
+    // This case isolates intelligence-gated target visibility, not the
+    // independent pre-day-31 restriction on entering Demon Lord-owned tiles.
     ownerFaction: "chaos",
     rank: "E",
     resourceImpact: 0,
