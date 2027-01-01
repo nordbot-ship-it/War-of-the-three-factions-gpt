@@ -1322,7 +1322,7 @@ function applyRivalDemonLordDivineDungeonMutation(lord,engine,effect,eventId){
  lord.simulationState=saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim);
  return {ok:true,receipt:applied.receipt||{eventId:String(eventId),applied:0}};
 }
-function cleanupRivalDemonLordDivineDungeonMutation(lord,engine,eventId){
+function cleanupRivalDemonLordDivineDungeonMutation(lord,engine,effect,eventId){
  if(!lord?.id||!engine?.cleanupDivineDungeonMutation)throw new Error("The rival Demon Lord dungeon cleanup bridge is unavailable.");
  const raid=lord.playerRaidDungeon,homeTile=String(lord.homeTerritoryId||lord.territoryIds?.[0]||"");
  if(String(effect?.territoryGroupId||"main")!=="main"||String(effect?.tileId||"")!==homeTile)
