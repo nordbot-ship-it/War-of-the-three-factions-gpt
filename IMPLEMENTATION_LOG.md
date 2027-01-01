@@ -1,3 +1,34 @@
+## 2027-01-01 — Final validation attempt 1 and hardening test fixture corrections
+
+**Workflow run:** 53211332920  
+**Run head:** 4c6c9235af78e355a95e8e82de98cbdfa92df046  
+**Correction commit:** 05acf63400e68496487e0d0eb2fd71587832ced1  
+**PR:** #91, open draft, unmerged.
+
+### Actual validation result
+
+- JavaScript syntax stage: PASS.
+- Embedded page script syntax stage: PASS.
+- Registered Node suite: **981 total; 971 passed; 10 failed**.
+
+### In-scope fixture failures corrected
+
+1. Agent-update rejection test now compares publicDescription with the actual initial normalized value (empty string), rather than assuming it is undefined.
+2. Political-pressure test initializes the countries map in its local registry fixture.
+3. Scheduler cleanup test now sets, clears and restores both global.WorldExpeditions and window.WorldExpeditions so the scheduler's captured root always sees the intended adapter.
+
+These were test-fixture corrections; product behavior was not relaxed.
+
+### Other failures requiring classification / rerun confirmation
+
+Seven failures were outside the approved Dungeon Master scope: body-part asset directory contents, portrait asset inventory, combat-turn page wiring/cache assertion, Demon Lord starting HP/resource expectation, rival worker/shared runner cache key, ORDER scheduler dispatch after intelligence report, and unit-training validation wording. Some corresponding unrelated failures were present in the older PR #91 run as well; do not modify those systems under this approved scope. Rerun the current branch after the fixture corrections to determine the final exact remaining failures.
+
+### Next validation action
+
+Trigger and inspect a new full workflow run on commit 05acf63400e68496487e0d0eb2fd71587832ced1 (or the subsequent documentation checkpoint head if updated). Do not call tests green or merge PR #91 until the second run's exact results are known.
+
+---
+
 **Current branch:** feat/dungeon-master-convergence-battle-20270101. **Latest implementation head:** 58b72ffbc99c4bf5f8e676ceb398644b8696b82b. **Tests:** NOT RUN — final validation pending.
 
 ## 2027-01-01 — Final-gate correction: canonical convergence records and duplicate-day result

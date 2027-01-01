@@ -1,3 +1,18 @@
+## Final validation attempt 1 — results and fixture follow-up (2027-01-01)
+
+The first current-head GitHub Actions run (53211332920, head 4c6c9235af78e355a95e8e82de98cbdfa92df046) completed the two syntax jobs successfully, then the Node suite reported **981 tests: 971 passed, 10 failed**.
+
+Three failures were in the new hardening regression fixtures, not product logic:
+- The agent-update test expected an undefined publicDescription; agent creation normalizes the field to an empty string. It now asserts the unchanged initial value.
+- The political-pressure test assumed the fixture already had a countries map. It now initializes that fixture-owned map.
+- The scheduler cleanup test cleared the global expedition adapter but not window.WorldExpeditions; it now preserves/sets/restores both root references.
+
+Seven other failures were outside this approved Dungeon Master scope: two asset/portrait directory expectations, one combat-turn page/cache assertion, Demon Lord starting HP/resource expectation, rival world-raid worker/shared-runner cache key, ORDER scheduling after intelligence report, and unit-training validation wording.
+
+The historical Dungeon Master convergence/duplicate-day failures are fixed in source and no longer appeared in this run. The fixture fixes are committed at 05acf63400e68496487e0d0eb2fd71587832ced1. **Rerun the registered workflow on the corrected head before deciding whether any in-scope failure remains.**
+
+---
+
 ## Final-gate source corrections — historical Dungeon Master workflow failures (2027-01-01)
 
 - **Canonical convergence member identity:** DungeonMasterStorySystem.getConvergenceRoster deliberately returns safe snapshots. WorldRaidScheduler.dispatchStoryConvergenceRaid previously mutated those snapshots, so canonical saved members could remain unavailable/rally-locked after settlement. The scheduler now resolves every snapshot ID back to the authoritative registry.adventurers or registry.governmentHeads record, validates the live record and mutates only those canonical records. Existing convergence integration assertions cover convergenceGroupId, support membership and post-assault release/death preservation.
