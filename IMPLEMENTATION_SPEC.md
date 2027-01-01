@@ -1,6 +1,6 @@
 ## Current task — Dungeon HUD, crafting layout, and throne-room rotation (2026-12-31)
 
-**Status:** Requirements studied on latest main; proposed implementation is awaiting explicit user approval.
+**Status:** User approved the exact change set for direct implementation on `main`; source implementation is committed and validation is in progress.
 **Baseline:** Latest main before this task's specification-only commit: a14aec0161f2cd832b2c24df5daf17a04a7ac156.
 **Scope:** Presentation and a small saved visual-orientation property for the Throne Room only. No combat, AP economy, room costs, dungeon geometry, or save-version migration changes.
 
