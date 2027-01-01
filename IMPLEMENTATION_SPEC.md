@@ -1,6 +1,10 @@
 ## Current task — Demon Lord Stats page redesign, Vault equipment selection, and skill selection controls (2027-01-01)
 
-**Status:** Requirements recorded before source implementation. Awaiting user approval of the exact source change set.
+**Status:** Implemented directly on `main`. Final validation completed on implementation/test revision `d55cd8b23886e8da8a1f11e6f0881b550e0e2633`; the focused Stats UI regressions passed. The configured suite completed with 841 tests: 837 passed and 4 unrelated existing failures. GitHub Pages build and deployment succeeded.
+**Requirements-first specification commit:** [`1d63c49`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/1d63c497724a38518dad70ddc76d81acde1295d7).
+**Source implementation and follow-up commits:** [`0fa9499`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/0fa94995eb788e2a559e05533dd394d4772326ba), [`01e702e`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/01e702ed1757da2051b92d4b18daa56bd90d3907).
+**Regression assertion corrections:** [`5b1a86f`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/5b1a86f2b8159c363b6d571d1299eb819c633d2a), [`2fc91bb`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/2fc91bbe35541e965b5498b5aad9a49c3913f780), [`d2818f7`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/d2818f72eabd7f782e2a0b28cc35c0da374e11f4), [`a61bded`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/a61bded91b0dad24102ab36d76f9ebb5f8efbb6f), [`d55cd8b`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/d55cd8b23886e8da8a1f11e6f0881b550e0e2633).
+
 **Baseline:** Latest inspected `main` commit `633bdffa713a8b1171a1acf4e217c45ea3654c2e`.
 **Visual references:** `character_refs/UI LAYOUT CHANGES/demonlord stat page.png` and `character_refs/UI LAYOUT CHANGES/demonlord stat page change equipment.png`. The two Adventurer screenshots in that folder were inspected but are outside this task's scope.
 
