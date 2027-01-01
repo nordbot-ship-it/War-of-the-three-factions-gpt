@@ -5,20 +5,20 @@ Use this prompt at the beginning of every new AI development session. The reposi
 ---
 
 
-## 0. Retrieve the documentation branch if these files are not in your checkout
+## 0. Canonical documentation location — always use main
 
-The three recovery documents were initially committed on branch `docs/context-recovery-handoff-20270101` and may not yet be present on `main` or your active feature branch.
+The canonical copies of `CURRENT_HANDOFF.md`, `DEVELOPMENT_DOCUMENTATION_WORKFLOW.md`, and `AGENT_STARTUP_PROMPT.md` are maintained on the repository's `main` branch.
 
-If the files are absent locally, fetch that branch and read the exact committed versions without resetting or replacing your active branch:
+At the beginning of every session, fetch the latest `main` and read these three files from the main checkout:
 
 ```bash
-git fetch origin docs/context-recovery-handoff-20270101
-git show origin/docs/context-recovery-handoff-20270101:CURRENT_HANDOFF.md
-git show origin/docs/context-recovery-handoff-20270101:DEVELOPMENT_DOCUMENTATION_WORKFLOW.md
-git show origin/docs/context-recovery-handoff-20270101:AGENT_STARTUP_PROMPT.md
+git fetch origin main
+git show origin/main:CURRENT_HANDOFF.md
+git show origin/main:DEVELOPMENT_DOCUMENTATION_WORKFLOW.md
+git show origin/main:AGENT_STARTUP_PROMPT.md
 ```
 
-Use those documents as the recovery instructions for the session. Do not merge or cherry-pick the documentation branch over active gameplay work without checking the working tree and confirming that the documentation changes can be applied cleanly. When appropriate, incorporate the documentation files as a separate documentation-only commit on the active development branch.
+If your local working tree is on a feature branch, do not reset it or overwrite gameplay work. Read the authoritative documentation directly from `origin/main`, then update the documentation files on your working branch only after reconciling the branch's existing versions and changes. The current handoff on `main` is the default starting point for every new agent.
 
 You are continuing development of the existing **War of the Three Factions** project.
 
