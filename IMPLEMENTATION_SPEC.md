@@ -10442,3 +10442,61 @@ No save schema/version migration or database change. Leon uses the existing name
 - Candidate selection and search are transient local UI state only.
 - Do not call Veterancy APIs that initialize/mutate records merely to render candidate tiles; display only already-existing saved Veterancy fields and clamp to the supported 0–10 range.
 - Existing race-specific eligibility, Vassal Process, Domination challenge, ceremony, equipment, Release, deployment, stack leadership/order, save/load, and combat behavior remain unchanged.
+
+## Current task — Clear the seven remaining PR #91 validation failures (2027-01-01)
+
+**Status:** APPROVED by the user in this conversation (“go ahead and fix the remaining bugs so we can merge to main”). Scope is limited to the seven failures recorded in GitHub Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137), with test-fixture corrections allowed where the recorded failure is caused by stale or nondeterministic test assumptions rather than a gameplay defect.
+
+**Baseline:** PR #91 head `f4ffba615ede29ba4d69cc4041f6a3ba59afdc73`; base/latest main `933652065b29bcce9670ce125b557393bafa9e22`. Work remains on `feat/dungeon-master-convergence-battle-20270101`; do not edit main or merge until final validation is complete.
+
+### Approved repairs and acceptance criteria
+
+1. **Creature asset / portrait assertions**
+   - Keep committed creature sprites that remain referenced by the live game. Do not delete assets to satisfy an assertion that the top-level creature folder must be empty.
+   - Correct `tests/body-part-inspection-removal.test.cjs` so it validates removal of the obsolete inspection support (including the deleted `creature_zones.js`) while retaining live game art, and preserve checks that known live assets exist.
+   - Correct the Leon portrait filename expectation to the documented canonical `assets/creatures/named_characters/leon_kennedy.png`.
+   - Acceptance: test assertions match actual runtime asset references and canonical portrait mapping; no gameplay asset is removed.
+
+2. **World End Turn error propagation and page/Worker cache coherence**
+   - Keep the existing single authoritative `E.endTurn(state)` path in `dev.html` and the parent `advanceTurn()` path in `index.html`.
+   - When the iframe catches an End Turn exception, send a structured failure message to the parent. The parent must report it with the `World End Turn failed:` prefix without treating the turn as successful or advancing parent-side day/turn state.
+   - Align the `rival-worker.js` query version in `index.html` with the page's `rival-runner.js` and the Worker import's runner version.
+   - Acceptance: the existing controls still call the single engine path; parent receives/report errors; all three cache keys match.
+
+3. **Demon Lord Body investment HP expectation**
+   - Preserve the implemented HP calculation: rank multiplier × race-base HP × (1 + 0.003 × lifetime Body investment), followed by the existing flat level/Veterancy HP terms and rounding.
+   - Correct the stale regression expectation in `tests/demon-lord-races.test.cjs` to reflect the actual rounded result (126 max HP and 106 current HP after preserving the prior absolute missing HP).
+   - Acceptance: tests encode the source formula; do not alter base HP or investment scaling to satisfy the old 125/105 expectation.
+
+4. **ORDER intelligence-report dispatch integration fixture**
+   - Keep the real lifecycle: the ORDER party cannot target the hidden dungeon before its own report; after the report/dossier makes it known, the same party can dispatch on a subsequent scheduler day.
+   - Make `tests/strategic-lifecycle-integration.test.cjs` isolate the scenario from unrelated Chaos/Neutral parties that can legitimately act on their own visible sites and consume the daily dispatch quota.
+   - Acceptance: the regression continues to exercise real `startAdventurerIntelOperation`, `tickIntelOperations`, country-owned report/dossier visibility and `WorldRaidScheduler.processDay`; it proves pre-report denial, post-report actionability and actual ORDER dispatch without relying on other countries being idle by chance.
+   - Do not weaken country visibility, ownership rules, mission selection or the daily dispatch limit.
+
+5. **Unit Training duplicate-pair validation**
+   - In `engine.js` `assignUnitTraining`, check whether either valid selected unit already belongs to a training pair before the broader availability/deployment check.
+   - Preserve all other validation for different IDs, existing summoned-unit/Vassal records, life/status, deployment, home availability and battle restrictions.
+   - Acceptance: attempting to assign a member already paired reports the specific one-pair rule; unavailable unrelated members still receive the availability error.
+
+### In-scope files
+
+- `index.html`, `dev.html`: parent/iframe End Turn error handoff and Worker cache key.
+- `engine.js`: Unit Training validation order only.
+- `tests/body-part-inspection-removal.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/strategic-lifecycle-integration.test.cjs`: corrected/expanded regression coverage.
+- `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md`: approval, checkpoints, final status.
+- `tests/rival-world-raid-integration.test.cjs` remains unchanged unless a further assertion is needed; its expected cache contract is already correct.
+
+### Explicit non-goals and compatibility
+
+- Do not remove existing creature sprites or named-character portrait assets.
+- Do not change Demon Lord HP formulas, base resources, stat-investment policy or race modifiers.
+- Do not change ORDER intelligence ownership/visibility or dispatch quotas.
+- Do not redesign the End Turn flow or add a second engine turn path.
+- Do not alter save schemas/versions, IndexedDB, cloud saves, database records, persistence formats or migrations.
+- Do not change unrelated PR #91 Dungeon Master work or unrelated branch content.
+- No changes to `SYSTEMS.md` or `DESIGN_DECISIONS.md` unless implementation reveals a confirmed durable gameplay rule change.
+
+### Deferred final validation
+
+Per the user's instruction, do not execute tests or manually trigger CI until every implementation group and documentation checkpoint is complete. At the final gate, run both configured syntax stages, all affected focused tests and the configured full repository suite. PR #91 is not ready to merge until the final current-head workflow is green and the result is recorded in the handoff/log.
