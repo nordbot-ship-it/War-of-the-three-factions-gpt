@@ -243,6 +243,13 @@
         faction:cleanText(country.factionAlignment||country.faction||"unknown",24),
         population:Math.max(0,integer(country.currentPopulation??country.population)),
         territoryCount:Math.max(0,integer(country.territoryCount)),
+        treasury:{
+          gold:Math.max(0,integer(country.intelTreasury)),
+          silver:Math.max(0,integer(country.intelSilver)),
+          copper:Math.max(0,integer(country.intelCopper))
+        },
+        guildCount:Math.max(0,integer(country.guildCount||array(country.guildIds).length)),
+        lastGuildIncomeDay:Math.max(0,integer(country.lastGuildIncomeDay)),
         leaderId:cleanText(country.leaderId,100)||null
       }));
     const factionPopulation={order:0,neutral:0,chaos:0,other:0};
