@@ -2959,6 +2959,23 @@ window.addEventListener('message',async event=>{
     }catch(error){console.error('World raid scheduler failed:',error);}
    }
   }
+  if(reportedDay>previousDay){
+   try{
+    window.DungeonMasterQuestSystem?.ensure?.(state.world);
+    window.DungeonMasterStorySystem?.ensure?.(state.world);
+    window.DungeonMasterAgentSystem?.ensure?.(state.world);
+    const questTick=window.DungeonMasterQuestSystem?.tick?.(state.world,state.dungeonState,reportedDay,{
+     grantReward:(reward,receiptKey)=>grantDungeonMasterQuestReward(reward,receiptKey)
+    });
+    const storyTick=window.DungeonMasterStorySystem?.tick?.(state.world,state.dungeonState,reportedDay);
+    const agentTick=window.DungeonMasterAgentSystem?.tick?.(state.world,state.dungeonState,reportedDay,{
+     cancelRaid:agent=>window.WorldRaidScheduler?.cancelDivineAgentRaid?.(state.world,agent.id,reportedDay)||
+      {cancelled:false,deferred:true,reason:"world_scheduler_unavailable"}
+    });
+    if(questTick?.results?.length||storyTick?.expiredRelationships||agentTick?.expiredAgents||agentTick?.expiredEffects||agentTick?.expiredDirectives)
+     console.info("Dungeon Master story and divine-agent lifecycles advanced.",{questTick,storyTick,agentTick});
+   }catch(error){console.warn("Dungeon Master quest/story/agent day processing failed safely.",error);}
+  }
   let cohortCyclePromise=null;
   if(state.globalTurn>previousGlobalTurn&&state.world?.demonLordCohorts?.ready){
    cohortCyclePromise=Promise.resolve(processRivalDemonLordCohorts(state.globalTurn)).catch(error=>{
