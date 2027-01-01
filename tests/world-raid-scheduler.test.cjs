@@ -2714,6 +2714,42 @@ test("an asynchronous eligible battle review is awaited once before scheduler se
   assert.ok(settled.events.some(event=>event.type==="dungeon_assault_started"));
 });
 
+test("divine-agent raid cancellation archives only safe expeditions and defers authoritative settlement",()=>{
+  const previous=global.WorldExpeditions;global.WorldExpeditions=Expeditions;
+  try{
+    const world={seed:41,expeditions:{parties:{
+      "agent-expedition":{id:"agent-expedition",kind:"npc",status:"in_transit",missionStatus:"in_transit",
+        partyId:"divine-agent-1",route:["A","B"],routeIndex:0,events:[]}
+    },events:[],encounters:[],notices:[],lastProcessedDay:1},tileSets:{}};
+    const state=Scheduler.ensure(world,1);
+    state.pendingOperations["agent-operation"]={id:"agent-operation",operationType:"divine_agent_raid",
+      agentId:"divine-agent-1",expeditionId:"agent-expedition",status:"in_transit",eventOwned:true};
+    const cancelled=Scheduler.cancelDivineAgentRaid(world,"divine-agent-1",2,"explicit agent termination");
+    assert.equal(cancelled.cancelled,true);
+    assert.equal(state.pendingOperations["agent-operation"].status,"cancelled");
+    assert.equal(state.pendingOperations["agent-operation"].cancelReason,"explicit agent termination");
+    assert.equal(world.expeditions.parties["agent-expedition"].status,"archived");
+    assert.equal(world.expeditions.parties["agent-expedition"].cancelReason,"explicit agent termination");
+    const repeated=Scheduler.cancelDivineAgentRaid(world,"divine-agent-1",3,"duplicate cleanup");
+    assert.equal(repeated.cancelled,true);
+    assert.equal(state.pendingOperations["agent-operation"].cancelReason,"explicit agent termination");
+
+    const pendingWorld={seed:42,expeditions:{parties:{
+      "settling-expedition":{id:"settling-expedition",kind:"npc",status:"arrived",missionStatus:"ready",
+        dungeonAssaultCommitted:true,route:["A","B"],routeIndex:1,events:[]}
+    },events:[],encounters:[],notices:[],lastProcessedDay:1}};
+    const pendingState=Scheduler.ensure(pendingWorld,1);
+    pendingState.pendingOperations["settling-operation"]={id:"settling-operation",operationType:"divine_agent_raid",
+      agentId:"divine-agent-2",expeditionId:"settling-expedition",status:"awaiting_assault_completion",eventOwned:true};
+    const deferred=Scheduler.cancelDivineAgentRaid(pendingWorld,"divine-agent-2",2,"agent ended during settlement");
+    assert.equal(deferred.cancelled,false);assert.equal(deferred.deferred,true);
+    assert.equal(pendingState.pendingOperations["settling-operation"].status,"awaiting_assault_completion");
+    assert.equal(pendingWorld.expeditions.parties["settling-expedition"].status,"arrived");
+  }finally{
+    if(previous===undefined)delete global.WorldExpeditions;else global.WorldExpeditions=previous;
+  }
+});
+
 test("named-story convergence rallies separate parties by legal route and dispatches an event-owned group expedition", async () => {
   const game=fixture({partyNextDecisionDay:999});
   const rallyTileId="C",day=31;

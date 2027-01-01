@@ -3825,11 +3825,14 @@
       const agent=world?.dungeonMaster?.agents?.records?.find(record=>
         record&&String(record.id)===String(operation.agentId||"")&&String(record.expeditionId||"")===String(operation.expeditionId));
       if(agent){
-        agent.status=success?"completed":"ended";
+        const deferredTermination=agent.cleanupPending===true||agent.eventUnavailable===true;
+        agent.status=deferredTermination?(agent.cleanupTargetStatus==="expired"?"expired":"ended"):(success?"completed":"ended");
         agent.endedDay=day;
-        agent.endReason="temporary_world_battle_settled";
-        agent.cleanupPending=false;
-        delete agent.roster;
+        agent.endReason=deferredTermination?(agent.cleanupReason||"Termination completed after authoritative world-battle settlement.")
+          :"temporary_world_battle_settled";
+        agent.cleanupPending=false;agent.eventUnavailable=false;
+        delete agent.cleanupTargetStatus;delete agent.cleanupRequestedDay;
+        delete agent.cleanupReason;delete agent.cleanupAdapterReason;delete agent.roster;
       }
       if(expedition){
         root.WorldExpeditions?.purgeExpeditionEvents?.(world,expedition.id,day);
@@ -5370,17 +5373,19 @@
     appendHistory(state,{day:currentDay,type:"divine_agent_party_dispatched",agentId,operationId,expeditionId:expedition.id,targetSiteId:site.id});
     return {ok:true,operationId,expeditionId:String(expedition.id),arrivalDay:expedition.arrivalDay};
   }
-  function cancelDivineAgentRaid(world,agentId,day=1){
+  function cancelDivineAgentRaid(world,agentId,day=1,reason="temporary_divine_agent_expired"){
     const currentDay=Math.max(1,Math.floor(number(day,1))),state=ensure(world,currentDay),key=String(agentId||"");
+    const cancelReason=String(reason||"temporary_divine_agent_expired").slice(0,240);
     const operation=Object.values(state.pendingOperations).find(item=>item&&item.operationType==="divine_agent_raid"&&
       String(item.agentId)===key&&!["resolved","completed","cancelled"].includes(String(item.status||"")));
     if(!operation)return {cancelled:true,reason:"no_pending_operation"};
     if(["awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")))
       return {cancelled:false,deferred:true,reason:"battle_or_assault_settlement_in_progress"};
-    const result=root.WorldExpeditions?.cancelExpedition?.(world,operation.expeditionId,currentDay,"Dungeon Master temporary agent expired");
+    const result=root.WorldExpeditions?.cancelExpedition?.(world,operation.expeditionId,currentDay,cancelReason);
     if(result?.cancelled===false)return {cancelled:false,deferred:true,reason:result.reason||"expedition_cannot_be_cancelled"};
-    operation.status="cancelled";operation.completedDay=currentDay;operation.cancelReason="temporary_divine_agent_expired";
-    appendHistory(state,{day:currentDay,type:"divine_agent_party_cancelled",agentId:key,operationId:operation.id,expeditionId:operation.expeditionId});
+    operation.status="cancelled";operation.completedDay=currentDay;operation.cancelReason=cancelReason;
+    appendHistory(state,{day:currentDay,type:"divine_agent_party_cancelled",agentId:key,operationId:operation.id,
+      expeditionId:operation.expeditionId,reason:cancelReason});
     return {cancelled:true,operationId:operation.id};
   }
   return Object.freeze({

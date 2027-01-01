@@ -62,6 +62,37 @@
     const end=int(endDay,0);
     return end>=day&&end<=day+MAX_DURATION?end:null;
   }
+  function finalizeAgentTermination(agent,day,status,reason){
+    agent.status=status==="expired"?"expired":"ended";agent.endedDay=day;
+    agent.endReason=txt(reason,240)||"The divine agent's assignment ended.";
+    agent.cleanupPending=false;agent.eventUnavailable=false;
+    delete agent.cleanupTargetStatus;delete agent.cleanupRequestedDay;
+    delete agent.cleanupReason;delete agent.cleanupAdapterReason;
+    if(agent.kind==="raiding_party")delete agent.roster;
+    return {accepted:true,cancelled:true,deferred:false,status:agent.status};
+  }
+  function requestAgentTermination(agent,day,status,reason,options={},deferWithoutAdapter=false){
+    const targetStatus=status==="expired"?"expired":"ended";
+    const safeReason=txt(reason,240)||"The divine agent's assignment ended.";
+    if(agent.kind!=="raiding_party"||!agent.expeditionId)
+      return finalizeAgentTermination(agent,day,targetStatus,safeReason);
+    let result=null;
+    if(typeof options.cancelRaid==="function"){
+      try{result=options.cancelRaid(agent,safeReason);}
+      catch(error){result={cancelled:false,deferred:true,reason:txt(error?.message||error,180)};}
+    }else if(!deferWithoutAdapter){
+      return {accepted:false,cancelled:false,deferred:false,reason:"temporary_raid_cleanup_adapter_unavailable"};
+    }
+    if(result?.cancelled===true)return finalizeAgentTermination(agent,day,targetStatus,safeReason);
+    if(result?.deferred===true||result?.cancelled===false||deferWithoutAdapter){
+      agent.cleanupPending=true;agent.eventUnavailable=true;agent.cleanupTargetStatus=targetStatus;
+      agent.cleanupRequestedDay=Number(agent.cleanupRequestedDay)||day;
+      agent.cleanupReason=safeReason;agent.cleanupAdapterReason=txt(result?.reason,180)||null;
+      return {accepted:true,cancelled:false,deferred:true,status:agent.status,
+        reason:agent.cleanupAdapterReason||"temporary_raid_cleanup_deferred"};
+    }
+    return {accepted:false,cancelled:false,deferred:false,reason:"temporary_raid_cleanup_not_confirmed"};
+  }
   function applyAction(world,engineState,action,day,options={}){
     const state=ensure(world),now=Math.max(1,int(day,1)),type=txt(action?.type,48),
       actionKey=id(action?.idempotencyKey,180),reason=txt(action?.reason,240);
@@ -150,7 +181,9 @@
       const agentId=id(action.agentId,140),agent=state.records.find(item=>item.id===agentId&&
         ["active","deployed","arrived"].includes(item.status)&&now<=item.endDay);
       const interaction=txt(action.interaction,32);
-      if(!agent||!activeEvent(world,agent.sourceEventId,now))return {accepted:false,reason:"active_agent_not_found_or_source_event_ended"};
+      if(!agent||agent.eventUnavailable===true||agent.cleanupPending===true||
+        !activeEvent(world,agent.sourceEventId,now))
+        return {accepted:false,reason:"active_agent_not_found_or_source_event_ended"};
       if(agent.kind==="messenger"&&interaction==="receive_message"){
         agent.interactions.push({day:now,kind:"message_received"});
         return {...commit(agent),publicMessage:agent.message||agent.publicDescription};
@@ -162,28 +195,35 @@
       return {accepted:false,reason:"agent_interaction_not_supported"};
     }
     if(type==="agent_update"){
-      const agentId=id(action.agentId,140),agent=state.records.find(a=>a.id===agentId&&["active","deployed","arrived"].includes(a.status));
-      if(!agent)return {accepted:false,reason:"active_agent_not_found"};
+      const agentId=id(action.agentId,140),agent=state.records.find(a=>a.id===agentId&&
+        ["active","deployed","arrived"].includes(a.status));
+      if(!agent||agent.eventUnavailable===true)return {accepted:false,reason:"active_agent_not_found"};
+      let nextPublicDescription,hasPublicDescription=false,nextEndDay,hasEndDay=false;
       if(action.publicDescription!==undefined){
-        const publicDescription=txt(action.publicDescription,360);
-        if(!publicSafe(publicDescription))return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_agent_text"};
-        agent.publicDescription=publicDescription;
+        nextPublicDescription=txt(action.publicDescription,360);hasPublicDescription=true;
+        if(!publicSafe(nextPublicDescription))return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_agent_text"};
       }
       if(action.endDay!==undefined){
-        const endDay=validateDuration(now,action.endDay);
-        if(endDay===null||endDay>agent.endDay)return {accepted:false,reason:"agent_lifetime_can_only_be_shortened"};
-        agent.endDay=endDay;
+        nextEndDay=validateDuration(now,action.endDay);hasEndDay=true;
+        if(nextEndDay===null||nextEndDay>agent.endDay)return {accepted:false,reason:"agent_lifetime_can_only_be_shortened"};
       }
-      if(action.status==="ended"){agent.status="ended";agent.endedDay=now;agent.endReason=reason;}
-      return commit(agent);
+      if(action.status==="ended"){
+        const terminated=requestAgentTermination(agent,now,"ended",reason||"Ended by world director.",options,false);
+        if(!terminated.accepted)return {accepted:false,reason:terminated.reason||"temporary_raid_cleanup_failed"};
+      }
+      if(hasPublicDescription)agent.publicDescription=nextPublicDescription;
+      if(hasEndDay)agent.endDay=nextEndDay;
+      const committed=commit(agent);
+      return {...committed,cleanupPending:agent.cleanupPending===true};
     }
     if(type==="agent_end"){
-      const agentId=id(action.agentId,140),agent=state.records.find(a=>a.id===agentId&&["active","deployed","arrived"].includes(a.status));
-      if(!agent||!reason)return {accepted:false,reason:"active_agent_not_found_or_missing_reason"};
-      agent.status="ended";agent.endedDay=now;agent.endReason=reason;
-      if(agent.kind==="raiding_party"&&typeof options.cancelRaid==="function")
-        options.cancelRaid(agent);
-      return commit(agent);
+      const agentId=id(action.agentId,140),agent=state.records.find(a=>a.id===agentId&&
+        ["active","deployed","arrived"].includes(a.status));
+      if(!agent||agent.eventUnavailable===true||!reason)return {accepted:false,reason:"active_agent_not_found_or_missing_reason"};
+      const terminated=requestAgentTermination(agent,now,"ended",reason,options,false);
+      if(!terminated.accepted)return {accepted:false,reason:terminated.reason||"temporary_raid_cleanup_failed"};
+      const committed=commit(agent);
+      return {...committed,cleanupPending:agent.cleanupPending===true};
     }
     if(type==="strategic_direction"){
       const directiveId=id(action.directiveId,140),direction=txt(action.direction,40),
@@ -341,7 +381,8 @@
     const state=ensure(world),tileId=String(battle?.battleTileId||battle?.battleTile?.id||battle?.targetSite?.tileId||"");
     const result={attacker:[],defender:[]};
     for(const agent of state.records){
-      if(!["active","arrived"].includes(agent.status)||day>agent.endDay||!activeEvent(world,agent.sourceEventId,day)||
+      if(!["active","arrived"].includes(agent.status)||agent.eventUnavailable===true||agent.cleanupPending===true||
+        day>agent.endDay||!activeEvent(world,agent.sourceEventId,day)||
         String(agent.tileId)!==tileId||!agent.combatant)continue;
       result[agent.side==="attacker"?"attacker":"defender"].push(clone(agent.combatant));
     }
@@ -405,21 +446,21 @@
         delete lord.dungeonMasterObjective;
     }
     for(const agent of state.records){
-      if(["active","arrived","deployed"].includes(agent.status)&&
-        (now>agent.endDay||!sourceIsActive(agent.sourceEventId))){
-        if(agent.kind==="raiding_party"&&typeof options.cancelRaid==="function"){
-          const result=options.cancelRaid(agent);
-          if(result?.deferred===true){agent.cleanupPending=true;agent.eventUnavailable=true;continue;}
-        }
-        agent.status=now>agent.endDay?"expired":"ended";
-        agent.endedDay=now;agent.endReason=now>agent.endDay?"scheduled_lifetime_expired":"source_event_ended";expiredAgents++;
-      }
+      const lifetimeExpired=now>agent.endDay,sourceEnded=!sourceIsActive(agent.sourceEventId);
+      const cleanupDue=agent.cleanupPending===true;
+      if(!["active","arrived","deployed"].includes(agent.status)||(!cleanupDue&&!lifetimeExpired&&!sourceEnded))continue;
+      const targetStatus=cleanupDue?(agent.cleanupTargetStatus==="expired"?"expired":"ended")
+        :(lifetimeExpired?"expired":"ended");
+      const reason=cleanupDue?(agent.cleanupReason||"Deferred divine-agent cleanup completed.")
+        :(lifetimeExpired?"scheduled_lifetime_expired":"source_event_ended");
+      const terminated=requestAgentTermination(agent,now,targetStatus,reason,options,true);
+      if(terminated.accepted&&!terminated.deferred)expiredAgents++;
     }
     return {processed:true,day:now,expiredEffects,expiredAgents,expiredDirectives,expiredProphecies};
   }
   function purchaseMerchantOffer(world,engineState,agentId,itemId,day,options={}){
     const agent=ensure(world).records.find(a=>a.id===String(agentId)&&a.kind==="merchant"&&a.status==="active"&&
-      day<=a.endDay&&activeEvent(world,a.sourceEventId,day));
+      a.eventUnavailable!==true&&a.cleanupPending!==true&&day<=a.endDay&&activeEvent(world,a.sourceEventId,day));
     const offer=agent?.itemOffers?.find(o=>o.itemId===String(itemId)&&o.stock>0);
     if(!offer||!options.getItem||!options.addItem||!options.spendCopper)return {ok:false,reason:"merchant_offer_unavailable"};
     const item=options.getItem(itemId);if(!item)return {ok:false,reason:"catalogue_item_missing"};
@@ -480,7 +521,8 @@
   function getDirectorContext(world,day){
     const state=ensure(world),now=Math.max(1,int(day,1));
     return {effects:state.effects.filter(e=>e.status==="active"&&now<=e.endDay).map(clone),
-      agents:state.records.filter(a=>["active","deployed","arrived"].includes(a.status)&&now<=a.endDay&&activeEvent(world,a.sourceEventId,now)).map(a=>({
+      agents:state.records.filter(a=>["active","deployed","arrived"].includes(a.status)&&
+        a.eventUnavailable!==true&&a.cleanupPending!==true&&now<=a.endDay&&activeEvent(world,a.sourceEventId,now)).map(a=>({
         id:a.id,kind:a.kind,tileId:a.tileId,startDay:a.startDay,endDay:a.endDay,status:a.status,
         publicTitle:a.publicTitle,publicDescription:a.publicDescription,publicMessage:a.kind==="messenger"?a.message:null,
         sourceEventId:a.sourceEventId,

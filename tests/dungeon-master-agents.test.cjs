@@ -175,11 +175,86 @@ test("temporary raiding parties clean up after expiry but defer while an authori
  const first=Agents.tick(world,engineState,4,{cancelRaid:()=>{cancelCalls++;return {cancelled:false,deferred:true};}});
  assert.equal(first.expiredAgents,0);
  assert.equal(Agents.ensure(world).records[0].cleanupPending,true);
+ assert.equal(Agents.ensure(world).records[0].eventUnavailable,true);
  const second=Agents.tick(world,engineState,5,{cancelRaid:()=>{cancelCalls++;return {cancelled:true};}});
  assert.equal(second.expiredAgents,1);
  assert.equal(Agents.ensure(world).records[0].status,"expired");
+ assert.equal(Agents.ensure(world).records[0].eventUnavailable,false);
  assert.equal(cancelCalls,2);
 });
+test("explicit agent_end cancels an event-owned raid before making the agent terminal",()=>{
+ const {world,engineState}=fixture();
+ const template={id:"soldier-template",name:"Divine Scout",rank:"B",hp:50,maxHp:50,damage:8,role:"ranged",size:1};
+ Agents.applyAction(world,engineState,action("agent_create","raid-explicit",{
+  agentId:"raid-explicit",agentKind:"raiding_party",tileId:"tile-a",targetSiteId:"site-b",
+  sourceEventId:"event-1",endDay:8,memberTemplateIds:["soldier-template"]
+ }),1,{getUnit:()=>template,dispatchRaid:()=>({ok:true,expeditionId:"raid-explicit-exp",operationId:"raid-explicit-op"})});
+ let calls=0,cancelReason="";
+ const result=Agents.applyAction(world,engineState,action("agent_end","raid-explicit-end",{agentId:"raid-explicit"}),2,{
+  cancelRaid:(agent,reason)=>{calls++;cancelReason=reason;assert.equal(agent.expeditionId,"raid-explicit-exp");
+   return {cancelled:true,operationId:"raid-explicit-op"};}
+ });
+ const agent=Agents.ensure(world).records.find(item=>item.id==="raid-explicit");
+ assert.equal(result.accepted,true);assert.equal(result.cleanupPending,false);assert.equal(calls,1);
+ assert.match(cancelReason,/requires this/);assert.equal(agent.status,"ended");
+ assert.equal(agent.cleanupPending,false);assert.equal(agent.eventUnavailable,false);assert.equal(agent.roster,undefined);
+});
+
+test("agent_end defers deployed raid cleanup during battle and daily tick completes it after settlement",()=>{
+ const {world,engineState}=fixture(),template={id:"soldier-template",name:"Divine Scout",rank:"B",hp:50,maxHp:50,damage:8,role:"ranged",size:1};
+ Agents.applyAction(world,engineState,action("agent_create","raid-deferred",{
+  agentId:"raid-deferred",agentKind:"raiding_party",tileId:"tile-a",targetSiteId:"site-b",
+  sourceEventId:"event-1",endDay:8,memberTemplateIds:["soldier-template"]
+ }),1,{getUnit:()=>template,dispatchRaid:()=>({ok:true,expeditionId:"raid-deferred-exp",operationId:"raid-deferred-op"})});
+ let calls=0;
+ const pending=Agents.applyAction(world,engineState,action("agent_end","raid-deferred-end",{agentId:"raid-deferred"}),2,{
+  cancelRaid:()=>{calls++;return {cancelled:false,deferred:true,reason:"battle_or_assault_settlement_in_progress"};}
+ });
+ const agent=Agents.ensure(world).records.find(item=>item.id==="raid-deferred");
+ assert.equal(pending.accepted,true);assert.equal(pending.cleanupPending,true);
+ assert.equal(agent.status,"deployed");assert.equal(agent.cleanupPending,true);assert.equal(agent.eventUnavailable,true);
+ assert.equal(Agents.getDirectorContext(world,2).agents.some(item=>item.id===agent.id),false);
+ assert.equal(Agents.applyAction(world,engineState,action("agent_interact","raid-deferred-interact",{
+  agentId:agent.id,interaction:"inspect_offers"
+ }),2,{}).accepted,false);
+ const result=Agents.tick(world,engineState,3,{cancelRaid:()=>{calls++;return {cancelled:true,operationId:"raid-deferred-op"};}});
+ assert.equal(result.expiredAgents,1);assert.equal(calls,2);
+ assert.equal(agent.status,"ended");assert.equal(agent.cleanupPending,false);
+ assert.equal(agent.eventUnavailable,false);assert.equal(agent.roster,undefined);
+});
+
+test("agent_update termination uses the same cleanup adapter and rejected updates do not mutate",()=>{
+ const {world,engineState}=fixture(),template={id:"soldier-template",name:"Divine Scout",rank:"B",hp:50,maxHp:50,damage:8,role:"ranged",size:1};
+ Agents.applyAction(world,engineState,action("agent_create","raid-update",{
+  agentId:"raid-update",agentKind:"raiding_party",tileId:"tile-a",targetSiteId:"site-b",
+  sourceEventId:"event-1",endDay:8,memberTemplateIds:["soldier-template"]
+ }),1,{getUnit:()=>template,dispatchRaid:()=>({ok:true,expeditionId:"raid-update-exp",operationId:"raid-update-op"})});
+ const agent=Agents.ensure(world).records.find(item=>item.id==="raid-update");
+ const rejected=Agents.applyAction(world,engineState,action("agent_update","raid-update-invalid",{
+  agentId:agent.id,status:"ended",publicDescription:"The entire world is a simulation."
+ }),2,{cancelRaid:()=>{throw new Error("must not cancel an invalid update");}});
+ assert.equal(rejected.accepted,false);assert.equal(agent.status,"deployed");
+ assert.equal(agent.publicDescription,undefined);assert.equal(agent.cleanupPending,false);
+ let calls=0;
+ const updated=Agents.applyAction(world,engineState,action("agent_update","raid-update-valid",{
+  agentId:agent.id,status:"ended",publicDescription:"The divine envoy has withdrawn."
+ }),2,{cancelRaid:()=>{calls++;return {cancelled:false,deferred:true,reason:"battle_or_assault_settlement_in_progress"};}});
+ assert.equal(updated.accepted,true);assert.equal(updated.cleanupPending,true);assert.equal(calls,1);
+ assert.equal(agent.status,"deployed");assert.equal(agent.publicDescription,"The divine envoy has withdrawn.");
+ assert.equal(agent.eventUnavailable,true);
+});
+
+test("explicit raid termination fails closed when the scheduler cleanup adapter is unavailable",()=>{
+ const {world,engineState}=fixture(),template={id:"soldier-template",name:"Divine Scout",rank:"B",hp:50,maxHp:50,damage:8,role:"ranged",size:1};
+ Agents.applyAction(world,engineState,action("agent_create","raid-no-adapter",{
+  agentId:"raid-no-adapter",agentKind:"raiding_party",tileId:"tile-a",targetSiteId:"site-b",
+  sourceEventId:"event-1",endDay:8,memberTemplateIds:["soldier-template"]
+ }),1,{getUnit:()=>template,dispatchRaid:()=>({ok:true,expeditionId:"raid-no-adapter-exp",operationId:"raid-no-adapter-op"})});
+ const agent=Agents.ensure(world).records.find(item=>item.id==="raid-no-adapter");
+ const result=Agents.applyAction(world,engineState,action("agent_end","raid-no-adapter-end",{agentId:agent.id}),2,{});
+ assert.equal(result.accepted,false);assert.equal(agent.status,"deployed");assert.equal(agent.cleanupPending,false);
+});
+
 test("rival objectives and Alchemy opportunities influence existing scheduler decisions",()=>{
  const {world,engineState,party}=fixture();
  world.expeditions.scheduler.rivalDemonLords=[{id:"rival-1",status:"active"}];
