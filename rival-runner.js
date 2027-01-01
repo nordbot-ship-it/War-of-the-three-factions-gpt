@@ -17,7 +17,7 @@ const WORLD_RAID_MEMBER_FIELDS = Object.freeze([
  "creatureSkillPools","skillPools","evolution","evolutionMilestones","evolutionHistory","evolutionRootId",
  "stackUnitId","stackGroupId","stackLeader","stackRootId","vassalLeaderId","vassalIds","attachedVassalId",
   "territoryId","stationTerritoryId","assignedTerritoryId","homeTerritoryId","territoryGroupId","assignedGroupCommanderId","groupCommandPosture","isTerritoryOverseer",
- "injuries","wounds","statusEffects","availableForAdventure"
+ "injuries","wounds","statusEffects","divineEffects","availableForAdventure"
 ]);
 function snapshotWorldRaidMember(member, raidType) {
  const snapshot = {};
@@ -521,6 +521,7 @@ function syncRivalDemonLordRecordFromState(lord,sim,live=false){
  lord.sp=Math.max(0,Number(p.sp)||0);
  lord.equipment=copy((p.equipment||{}));
  lord.injuries=copy((p.injuries||[]));
+ lord.divineEffects=copy((p.divineEffects||lord.divineEffects||[]));
  lord.skills=copy((p.skills||[]));
  lord.relationships=copy((sim.relationships||{}));
  lord.intelligence=copy((sim.world?.intelligence?.demonLord||lord.intelligence||{knownTargets:[],reports:[]}));
@@ -917,6 +918,7 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
   sim.player.dpUsed=rooms.reduce((sum,room)=>sum+Math.max(0,Number(room.dp)||0),0)+
    conditions.reduce((sum,item)=>sum+Math.max(0,Number(item.dp)||0),0);
  }
+ sim.player.divineEffects=cloneRivalData(lord.divineEffects||sim.player.divineEffects||[]);
  if(Number.isFinite(Number(lord.maxHp)))sim.player.maxHp=Math.max(1,Number(lord.maxHp));
  if(Number.isFinite(Number(lord.hp)))sim.player.hp=Math.max(0,Math.min(sim.player.maxHp,Number(lord.hp)));
  if(String(lord.status||"").toLowerCase()==="dead"||sim.player.hp<=0)sim.player.status="dead";
