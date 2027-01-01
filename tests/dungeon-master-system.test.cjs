@@ -188,6 +188,7 @@ test("battle eligibility includes the player, matching canonical story identity,
   assert.equal(DM.isCanonicalStoryCharacter(engineState,impostor),false);
   assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{id:"player"}]},30).eligible,true);
   assert.equal(DM.buildBattleEligibility(world,engineState,{defenderMembers:[story]},30).eligible,true);
+  assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{...story,hp:0}]},30).eligible,false);
   assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[impostor]},30).eligible,false);
   assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{id:"ordinary-hunter"}]},30).eligible,false);
 
