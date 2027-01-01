@@ -2495,8 +2495,12 @@ async function cleanupDungeonMasterExpiredMutations(day){
   const floors=Array.isArray(layout.floors)?layout.floors:[];
   window.WorldRaidScheduler?.registerDungeon?.(state.world,{...site,isDemonLordLair:true,dungeonLayoutGenerated:true,
    territoryGroupId:"main",floorCount:Math.max(1,floors.length),estimatedFloorCount:Math.max(1,floors.length),
-   floorIds:floors.map(floor=>String(floor.id)),rooms:(layout.rooms||[]).slice(0,200),
-   dungeon:{floors:floors.map(floor=>({id:floor.id,name:floor.name,level:floor.level})),rooms:(layout.rooms||[]).slice(0,200)}
+   floorIds:floors.map(floor=>String(floor.id)),
+   hiddenFloorIds:(layout.hiddenFloors||[]).map(floor=>String(floor.id)).slice(0,30),
+   hiddenEntranceCandidates:(layout.hiddenEntrances||[]).slice(0,30),
+   rooms:(layout.rooms||[]).slice(0,200),
+   dungeon:{floors:floors.map(floor=>({id:floor.id,name:floor.name,level:floor.level})),
+    hiddenFloors:(layout.hiddenFloors||[]).slice(0,30).map(floor=>({id:floor.id,name:floor.name})),rooms:(layout.rooms||[]).slice(0,200)}
   });
  };
  const result=system.cleanupExpiredDungeonMutations(state.world,state.dungeonState,day,{
@@ -2604,8 +2608,11 @@ async function runDungeonMasterWorldReview(day,globalTurn){
      isDemonLordLair:true,dungeonLayoutGenerated:true,territoryGroupId:"main",
      floorCount:Math.max(1,floors.length),estimatedFloorCount:Math.max(1,floors.length),
      floorIds:floors.map(floor=>String(floor.id)),
+     hiddenFloorIds:(layout.hiddenFloors||[]).map(floor=>String(floor.id)).slice(0,30),
+     hiddenEntranceCandidates:(layout.hiddenEntrances||[]).slice(0,30),
      rooms:(layout.rooms||[]).slice(0,200),
-     dungeon:{floors:floors.map(floor=>({id:floor.id,name:floor.name,level:floor.level})),rooms:(layout.rooms||[]).slice(0,200)}
+     dungeon:{floors:floors.map(floor=>({id:floor.id,name:floor.name,level:floor.level})),
+    hiddenFloors:(layout.hiddenFloors||[]).slice(0,30).map(floor=>({id:floor.id,name:floor.name})),rooms:(layout.rooms||[]).slice(0,200)}
     });
    };
    const applyDungeonMutation=(effect,eventId)=>{
