@@ -512,3 +512,23 @@ test("divine dungeon mutations preserve AP, conceal hidden content, and clean te
   assert.equal(state.dungeon.hiddenEntrances.some(entry=>entry.id===entranceId),false);
   assert.equal(state.dungeon.floors[0].lightLevel,light);
 });
+
+test("Mana Surge applies fixed magic, mana regeneration, and mana-cost modifiers only during its event",()=>{
+  const f=makeFixture(),player=f.engineState.player;
+  const created=review(f,[createEvent("mana-surge-test","mana_surge",{
+    type:"divine_field",profile:"mana_surge",tileIds:["demon-tile"],access:"hazard"
+  })]);
+  assert.equal(created.accepted,1);
+  const effect=player.divineEffects.find(item=>item.eventId==="mana-surge-test");
+  assert.ok(effect);
+  assert.equal(effect.magicMultiplier,1.1);
+  const baseline={...player,divineEffects:[]};
+  assert.ok(E.magicStatMultiplier(player)>E.magicStatMultiplier(baseline));
+  assert.ok(E.manaCostForSpell(player,{strength:10})<E.manaCostForSpell(baseline,{strength:10}));
+  const surgeUnit={...player,mana:0},baseUnit={...baseline,mana:0};
+  const surgeGain=E.regenerateMana(surgeUnit,.1),baseGain=E.regenerateMana(baseUnit,.1);
+  assert.ok(surgeGain>baseGain);
+  DM.tick(f.world,61);
+  DM.syncDivineFieldEffects(f.world,f.engineState,61);
+  assert.equal(player.divineEffects.some(item=>item.eventId==="mana-surge-test"),false);
+});
