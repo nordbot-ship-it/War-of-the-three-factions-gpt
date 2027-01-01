@@ -4499,3 +4499,31 @@ Reorder Unit Training duplicate-membership validation ahead of generic availabil
 - Next action is to run the final affected syntax and focused tests, then the configured full repository workflow. Record exact tested head and all results before making any merge recommendation.
 - No save schema/version, IndexedDB, cloud-save protocol, persistence format or migration changes were made.
 
+## PR #91 follow-up bug repairs — final validation findings and additional corrections (2027-01-01)
+
+### First final-gate run
+
+GitHub Actions run [#53214047756](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53214047756), tested PR head `200e50be7a5a0f0aacd34eaed0851ba6b9115272`:
+
+- JavaScript syntax stage: PASSED.
+- Embedded dungeon UI script syntax stage: PASSED.
+- Full Node suite: **979 passed / 981 total; 2 failed**.
+- The previous asset/portrait, Demon Lord HP, End Turn source contract/cache key, and duplicate-pair validation failures no longer failed.
+- Two additional issues were exposed:
+  1. The ORDER integration target still specified `ownerDemonLordId`, which correctly activates the independent pre-day-31 ORDER travel restriction. The test is intended to isolate intelligence-gated visibility, so its target must be Chaos-owned without being a Demon Lord-owned tile. No production travel rule is changed.
+  2. The existing `unitTraining` runtime state was not in the engine save allowlist. This prevented the already-documented persistent training assignments from surviving save/load. The fix adds the existing optional state key to the format-version-2 save payload; format version remains 2, and older saves without this field continue to load with an empty pair list. No migration is introduced.
+
+### Additional corrections after run #53214047756
+
+- `engine.js`: added the already-existing `unitTraining` field to the `save(s)` allowed state keys.
+- `tests/unit-training.test.cjs`: assert the serialized format-version-2 payload contains the active pair, then load it and verify persistence.
+- `tests/strategic-lifecycle-integration.test.cjs`: removed `ownerDemonLordId` from the synthetic target so its route is legal for an early-game ORDER party; retains Chaos ownership and report-specific knowledge. The test also isolates the country-level contract path and includes concise scheduler/party diagnostics if it still fails.
+- `SYSTEMS.md`: documented the optional field and the backward behavior for old saves.
+- `IMPLEMENTATION_SPEC.md`: updated the approved repair scope and compatibility description to explicitly allow this optional field without a version bump/migration.
+- Commits: `fa010fe91299162acfe66fb5412e1cf67534d2e5`, `023a0dcd842811894d0a6d99e6951c9f06376c0a`, `edbafa8f3b147babf966f26d9e618cca99b62399`, `3d6b7d57360736f51b5d4db92a2f2357d3d2bd05`, `3a9079b681b05f0da7535b66c84fa3e718796288`, `26ac70ac8d0523560a4c69e254cc1cd535ffa269`.
+
+### Current validation state
+
+- The first validation attempt is not the final result. The additional corrections above have not yet been tested.
+- Next action: checkpoint the current files, then run the full PR workflow again on the new head and inspect any remaining failures.
+- Compatibility: no version bump, IndexedDB/cloud protocol change, migration, or deletion of existing fields. `unitTraining` is now a backward-compatible optional member in the existing version-2 state object; older saves remain valid and initialize no active pairs.
