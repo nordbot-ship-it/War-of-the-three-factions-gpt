@@ -167,6 +167,9 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-expeditions.js?v=divine-war-redirect-20261227-2"></script>
 <script src="world-raid-scheduler.js?v=forced-party-departure-20261227-1"></script>
 <script src="dungeon-master-system.js?v=dungeon-master-cd-20270101-1"></script>
+<script src="dungeon-master-quest-system.js?v=quests-20270101-1"></script>
+<script src="dungeon-master-story-system.js?v=story-20270101-1"></script>
+<script src="dungeon-master-agent-system.js?v=agents-20270101-1"></script>
 <script src="demon-lord-simulation.js?v=creature-breeding-20261230-1"></script>
 <script src="rival-runner.js?v=creature-breeding-20261230-1"></script>
 <script src="rival-worker-transfer.js?v=rival-worker-handoff-20261227-1"></script>
@@ -2464,6 +2467,47 @@ function sendDungeonInit(){
   adventurerCountries
  },'*');
 }
+function getDungeonMasterPublicQuests(){
+ return window.DungeonMasterQuestSystem?.getPublicQuests?.(state?.world)||[];
+}
+function grantDungeonMasterQuestReward(reward,receiptKey){
+ const engine=state?.dungeonState,frame=$("dungeonFrame")?.contentWindow?.GameEngine;
+ if(!engine||!frame||!reward||!receiptKey)return {ok:false,reason:"quest_reward_engine_unavailable"};
+ engine.inventory=engine.inventory||{items:[],materials:{},gold:0,silver:0,copper:0};
+ engine.inventory.items=Array.isArray(engine.inventory.items)?engine.inventory.items:[];
+ const receiptRoot=state.world.dungeonMaster.quests.rewardReceipts||{};
+ if(receiptRoot[receiptKey])return {ok:true,receipt:receiptRoot[receiptKey]};
+ if(reward.type==="currency"){
+  engine.inventory.gold=Math.max(0,Number(engine.inventory.gold)||0)+Math.max(0,Number(reward.gold)||0);
+  engine.inventory.silver=Math.max(0,Number(engine.inventory.silver)||0)+Math.max(0,Number(reward.silver)||0);
+  engine.inventory.copper=Math.max(0,Number(engine.inventory.copper)||0)+Math.max(0,Number(reward.copper)||0);
+  return {ok:true,receipt:{type:"currency",gold:reward.gold||0,silver:reward.silver||0,copper:reward.copper||0,receiptKey}};
+ }
+ if(reward.type==="item"){
+  const definition=frame.getCatalogItem?.(String(reward.itemId||""));
+  if(!definition)return {ok:false,reason:"quest_reward_item_missing_from_catalogue"};
+  const item=frame.createCatalogItem?.(definition.id);
+  if(!item)return {ok:false,reason:"quest_reward_item_instantiation_failed"};
+  const existing=engine.inventory.items.find(entry=>String(entry.catalogId||entry.key||entry.id)===String(definition.id));
+  if(existing)existing.count=Math.max(0,Number(existing.count)||0)+Number(reward.count||1);
+  else engine.inventory.items.push({...item,key:definition.id,catalogId:definition.id,count:Number(reward.count||1)});
+  return {ok:true,receipt:{type:"item",itemId:definition.id,count:Number(reward.count||1),receiptKey}};
+ }
+ if(reward.type==="xp"){
+  const targetId=String(reward.targetId||"");
+  const registry=engine.world?.order?.namedAdventurers||{};
+  const character=targetId==="player"?engine.player:
+   engine.units?.find(x=>String(x.id)===targetId)||engine.vassals?.find(x=>String(x.id)===targetId)||
+   registry.adventurers?.[targetId]||registry.governmentHeads?.[targetId];
+  if(!character||["dead","defeated","captured","retired"].includes(String(character.status||"active").toLowerCase())||Number(character.hp??1)<=0)
+   return {ok:false,reason:"quest_reward_character_unavailable"};
+  const type=targetId==="player"?"demonLord":(engine.vassals||[]).some(x=>x===character)?"vassal":(character.xpProgressionType||"adventurer");
+  const result=frame.grantCharacterXP?.(character,Number(reward.amount)||0,{type,stack:false});
+  return result?{ok:true,receipt:{type:"xp",targetId,amount:Number(reward.amount)||0,level:result.level,receiptKey}}:{ok:false,reason:"quest_reward_xp_adapter_unavailable"};
+ }
+ return {ok:false,reason:"unsupported_quest_reward"};
+}
+window.getDungeonMasterPublicQuests=getDungeonMasterPublicQuests;
 async function cleanupDungeonMasterExpiredMutations(day){
  const system=window.DungeonMasterSystem,frameEngine=$("dungeonFrame")?.contentWindow?.GameEngine;
  if(!system||!state?.world||!state?.dungeonState||!frameEngine)return {cleaned:0};
@@ -2548,6 +2592,9 @@ async function runDungeonMasterWorldReview(day,globalTurn){
  const frameEngineForContext=$("dungeonFrame")?.contentWindow?.GameEngine;
  const itemCandidates=frameEngineForContext?.listCatalogItems?.({})||[];
  const rankOrder={S:0,A:1,B:2,C:3,D:4,E:5,F:6};
+ start.context.world.divineAgentCharacterTemplates=Object.entries(frameEngineForContext?.catalogs?.characterTemplates||{})
+  .slice(0,120).map(([idValue,template])=>({id:String(idValue),name:String(template?.name||idValue),
+   rank:String(template?.rank||"F"),role:String(template?.role||template?.className||"")}));
  start.context.world.treasureItemCandidates=itemCandidates.slice().sort((left,right)=>
   (rankOrder[String(left.rank||"").toUpperCase()]??9)-(rankOrder[String(right.rank||"").toUpperCase()]??9)||
   String(left.name||left.id).localeCompare(String(right.name||right.id))
@@ -2652,9 +2699,22 @@ async function runDungeonMasterWorldReview(day,globalTurn){
     if(cleaned?.ok){modifiedRecords.add(ownerId);refreshDungeonSite(effect,lord.playerRaidDungeon?.layout);}
     return cleaned||{ok:false,reason:"The rival dungeon cleanup adapter is unavailable."};
    };
+   const questSystem=window.DungeonMasterQuestSystem,storySystem=window.DungeonMasterStorySystem,agentSystem=window.DungeonMasterAgentSystem;
    const applied=system.applyReview(state.world,state.dungeonState,start.requestId,result,{
     day,itemCatalog,applyDungeonMutation,cleanupDungeonMutation,
-    addHiddenEventSignal:signal=>frameEngine?.addHiddenWorldEventSignal?.(state.dungeonState,signal)
+    addHiddenEventSignal:signal=>frameEngine?.addHiddenWorldEventSignal?.(state.dungeonState,signal),
+    applyQuestAction:(action)=>questSystem?.applyAction?.(state.world,state.dungeonState,action,day)||{accepted:false,reason:"quest_system_unavailable"},
+    applyStoryAction:(action)=>storySystem?.applyAction?.(state.world,state.dungeonState,action,day,{
+     adjustRelationship:(fromId,toId,changes,reason)=>frameEngine?.adjustRelationship?.(state.dungeonState,fromId,toId,changes,reason)
+    })||{accepted:false,reason:"story_system_unavailable"},
+    applyAgentAction:(action)=>agentSystem?.applyAction?.(state.world,state.dungeonState,action,day,{
+     getItem:itemId=>frameEngine?.getCatalogItem?.(itemId)||null,
+     getUnit:templateId=>frameEngine?.catalogs?.characterTemplates?.[String(templateId)]||null,
+     dispatchRaid:(agent,roster,sourceAction)=>window.WorldRaidScheduler?.dispatchDivineAgentRaid?.(
+      state.world,state.dungeonState,tiles,day,{agentId:agent.id,sourceEventId:agent.sourceEventId,
+       targetSiteId:sourceAction?.targetSiteId,originTileId:agent.tileId,name:agent.publicTitle,members:roster})||{ok:false,reason:"world_scheduler_unavailable"},
+     cancelRaid:agent=>window.WorldRaidScheduler?.cancelDivineAgentRaid?.(state.world,agent.id,day)||{cancelled:false,deferred:true,reason:"world_scheduler_unavailable"}
+    })
    });
    if(modifiedRecords.size){
     try{await saveDemonLordCohort(databaseId,[...modifiedRecords].map(id=>recordsById.get(id)));}
