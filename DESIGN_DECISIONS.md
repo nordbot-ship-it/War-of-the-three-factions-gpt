@@ -1,3 +1,8 @@
+## Dungeon Throne Room visual orientation — 2026-12-31
+
+- The player-owned Throne Room artwork can be rotated clockwise in 90-degree steps, cycling through 0°, 90°, 180°, and 270°. Rotation is a visual orientation property of the existing room record; it does not move the room or change its tile occupancy, collision, blocking, pathfinding, AP/DP costs, or battle behavior.
+- The orientation is saved with the Throne Room's existing record. Older saves without the optional field display at 0° until the player rotates the artwork; no save-version change or migration is required.
+
 ## Dragon summon roster and Primordial Dragon apex — 2027-01-01
 
 - Each of the eleven Demon Lord race summon groups has twelve race-restricted base summon roots; eight universal starter roots are shared by all races. Thus every race has twenty base summon choices at full S-rank Creation, with each root gated by its catalogue Creation rank. Evolution forms are progression outcomes, not additional summon selections.
