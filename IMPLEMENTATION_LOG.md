@@ -1,3 +1,52 @@
+## 2027-01-01 — Vassals subtabs and per-vassal Change Equipment
+
+**Status:** Implemented directly on `main`. Final source/test revision [`e6abe6c`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/e6abe6ca3dc9e51047dd927f39a1dd9413c84ddf) passed JavaScript syntax checks and all eight Vassals-specific regression tests. Full configured CI completed with 849 tests: **844 passed, 5 failed, 0 skipped**. GitHub Pages build and deployment succeeded.
+**Requirements-first specification:** [`9ae5c97`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/9ae5c97fc611387d4701674088fdccd5fcd78c93).
+**Recruitment-scope clarification:** [`7b2abeb`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/7b2abeb71514bf58a23a478120ddd0126e1946bb).
+**Primary implementation:** [`c98dbef`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/c98dbef77195a558b19ff6d9d6fdd912197c432a).
+**Test/cache updates:** [`2a9661b`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/2a9661b6f6a5e80cc7f309e1c412614dd9ab909b), [`e6abe6c`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/e6abe6ca3dc9e51047dd927f39a1dd9413c84ddf).
+**Final full CI run:** [`53123227389`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53123227389).
+**Build and Pages deployment:** [`53123225449`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53123225449) — all jobs succeeded.
+
+### Implemented
+
+- `dev.html`: split the Vassals screen into **Current Vassals** and **Recruitment** subtabs. The screen opens to Current Vassals by default, shows the vassal capacity count and Close button, and Close returns to Dungeon.
+- `dev.html`: Current Vassals retains the existing roster information, Release action, stack assignment, Lead stack, standing orders, and Deploy controls. Each vassal row now has a Change Equipment action when the vassal can equip at least one supported gear category; otherwise the row shows a grey, disabled **Unable to Equip** button.
+- `dev.html`: Recruitment is explicitly the existing race-specific Vassal Process only. It lists the already-eligible allied/captured candidates under the same race-specific filtering rules, keeps the Vassalize / Start Domination / Resume Vassal Process actions and existing challenge/process/ceremony/result screens, and adds a Unit Name search field that filters the displayed candidates without changing eligibility. It does not add normal unit recruitment, summoning, or Vault purchases.
+- `dev.html`: generalized the existing Stats-page Change Equipment helper to work with either the player or a selected vassal. The Vassal editor uses the same shared markup, five equipment tabs (Weapon 1, Weapon 2, Helmet, Cuirass, Greaves), selected-item details, Current Equipped Rating and Selected Item Rating panels, six-tile two-column viewport, and vertical scrolling.
+- `dev.html`: equipment category eligibility uses existing capabilities only. Weapon/staff categories require `E.unitCanUseWeapons(vassal)`; armor categories require `vassal.isHumanoid === true`. The shared `E.equipGear(target, slot, item)` API retains all existing engine validation.
+- `dev.html`: successful equipment transfers modify the selected vassal's existing `equipment` object, decrement or remove exactly one Vault inventory unit, return replaced gear to the existing Vault with its metadata/durability/enchantments intact, and mirror the updated equipment object to an existing deployed `state.units` vassal proxy. It does not create a proxy or alter stack/deployment assignments.
+- `index.html`: refreshed the embedded Dungeon page cache key to `vassal-subtabs-equipment-20270101-1`.
+- `SYSTEMS.md`: documented the two subtabs, Vassal Process-only Recruitment, name search, per-vassal shared-Vault equipment, disabled Unable to Equip state, and proxy synchronization.
+- Added `tests/vassal-equipment-ui.test.cjs` and registered it in `.github/workflows/tactical-skill-ai.yml`.
+- Updated old embedded-page cache expectations in `tests/body-part-inspection-removal.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/dungeon-tiles.test.cjs`, `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, `tests/unit-training.test.cjs`, and `tests/player-character-creation.test.cjs`.
+- Updated `tests/demon-lord-stats-ui.test.cjs` to verify the generalized shared equipment editor and target-aware transfer helper.
+
+### Validation
+
+- Final GitHub Actions run [`53123227389`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53123227389):
+  - JavaScript syntax check: **passed**.
+  - Embedded Dungeon UI script syntax check: **passed**.
+  - All eight tests in `tests/vassal-equipment-ui.test.cjs`: **passed**.
+  - Updated Stats/equipment regression tests: **passed**.
+  - Full configured suite: **849 tests — 844 passed, 5 failed, 0 skipped**.
+- Remaining five failures are outside this UI task:
+  1. `tests/body-part-inspection-removal.test.cjs:38` — legacy active-creature asset inventory assertion conflicts with existing non-named image files in the directory.
+  2. `tests/body-part-inspection-removal.test.cjs:46` — legacy named-character portrait inventory assertion is stale relative to the current portrait assets.
+  3. `tests/creature-evolution.test.cjs:491` — existing creature active-skill combat damage expectation.
+  4. `tests/demon-lord-races.test.cjs:174` — existing Demon Lord resource test expects 125 HP where the current engine calculates 126.
+  5. `tests/unit-training.test.cjs:46` — existing fixture fails the engine's alive/available-at-home eligibility check before reaching its duplicate-training assertion.
+- GitHub Pages run [`53123225449`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53123225449): build, report-build-status, and deploy all succeeded.
+
+### Compatibility
+
+- No save schema/version changes, migrations, new persistent UI fields, or new inventory stores.
+- Current Vassals / Recruitment subtab, search text, and selected equipment target are transient UI state.
+- Vassal equipment continues to use the existing `vassal.equipment` data. Existing deployed proxies are synchronized through their current `equipment` property; no extra vassal records or deployment links are created.
+- Inventory continues to use the existing `state.inventory.items` array. No changes were made to item definitions, AP costs, combat formulas, race-specific Vassal Process rules, vassal eligibility, or engine equipment validation.
+
+---
+
 ## 2027-01-01 — Demon Lord Stats redesign, Vault equipment selector, and Active Skill selection UI
 
 **Status:** Implemented directly on `main`. GitHub Pages build and deployment succeeded. The final configured CI suite ran against the implementation/test revision `d55cd8b23886e8da8a1f11e6f0881b550e0e2633` and completed with 841 tests: **837 passed, 4 failed, 0 skipped**. All tests added or updated for this Stats/UI task passed.

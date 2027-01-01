@@ -1,6 +1,12 @@
 ## Current task — Vassals subtabs and per-vassal Change Equipment (2027-01-01)
 
-**Status:** References inspected and requirements recorded before source implementation. Awaiting approval of the exact source change set.
+**Status:** Implemented directly on `main`. Final revision `e6abe6ca3dc9e51047dd927f39a1dd9413c84ddf` passed both JavaScript syntax checks and all eight Vassals-specific regression tests. The full configured suite completed with 849 tests: 844 passed and 5 unrelated tests failed. GitHub Pages build and deployment succeeded.
+**Requirements-first specification:** [`9ae5c97`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/9ae5c97fc611387d4701674088fdccd5fcd78c93); clarification that Recruitment means Vassal Process only: [`7b2abeb`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/7b2abeb71514bf58a23a478120ddd0126e1946bb).
+**Implementation:** [`c98dbef`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/c98dbef77195a558b19ff6d9d6fdd912197c432a).
+**Test/cache expectation updates:** [`2a9661b`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/2a9661b6f6a5e80cc7f309e1c412614dd9ab909b), [`e6abe6c`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/e6abe6ca3dc9e51047dd927f39a1dd9413c84ddf).
+**Final CI run:** [`53123227389`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53123227389).
+**Build and Pages deployment:** [`53123225449`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53123225449) — build, report-build-status, and deploy succeeded.
+
 **Baseline:** Latest inspected `main` commit `dadb8b881cfa9944ae111f54bdb66f112fbe0a7c`.
 **Uploaded visual references:**
 - `character_refs/UI LAYOUT CHANGES/vassal tab - current vassals.png`
