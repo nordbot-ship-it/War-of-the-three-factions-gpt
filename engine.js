@@ -8935,7 +8935,7 @@ function blockRatingFor(unit,category="melee") {
   function addHiddenWorldEventSignal(s,event={}){
     const root=ensureIntelligenceSystems(s),id=String(event.id||uid("world-signal"));
     if(root.hiddenSignals.some(signal=>signal.id===id))throw new Error("That hidden world-event signal already exists.");
-    const signal={id,eventId:event.eventId?String(event.eventId):null,targetType:event.targetType||"world",targetId:event.targetId||null,regionId:event.regionId||null,startsOnDay:Math.max(0,Math.floor(Number(event.startsOnDay)||0)),durationDays:Math.max(1,Math.floor(Number(event.durationDays)||1)),clue:String(event.clue||"A change in the world's conditions may be approaching."),publicTitle:event.publicTitle||"Unusual world conditions reported",createdTurn:s.meta?.turn||1,discoveredTurn:null};
+    const signal={id,eventId:event.eventId?String(event.eventId):null,targetType:event.targetType||"world",targetId:event.targetId||null,regionId:event.regionId||null,startsOnDay:Math.max(0,Math.floor(Number(event.startsOnDay)||0)),durationDays:Math.max(1,Math.floor(Number(event.durationDays)||1)),clue:String(event.clue||"A change in the world's conditions may be approaching."),publicTitle:event.publicTitle||"Unusual world conditions reported",createdTurn:s.meta?.turn||1,discoveredTurn:null,discoveredByOwners:{}};
     root.hiddenSignals.push(signal);return {id,stored:true,hidden:true};
   }
   function recordDungeonMasterEventDiscovery(s,discovery={}){
