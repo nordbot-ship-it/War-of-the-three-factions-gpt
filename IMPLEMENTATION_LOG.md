@@ -4,7 +4,7 @@
 **Baseline:** Latest inspected `main` before this task; most recent observed baseline commit `43077f6d42fac1e97fb7a1d8db4abe45684e4ac1`.
 **Target:** `main`.
 **Code/test head:** `ecb420fe6766af18d5e498aad50f8e5a4971eaec`.
-**Final documentation head:** `32ee771728366a0c5faaa4678e0bf5a41ce1fe23`.
+**Documentation commits before this result record:** `b1bc88040d3b766ff80f81de25207061c7b11f75` (`DESIGN_DECISIONS.md`) and `32ee771728366a0c5faaa4678e0bf5a41ce1fe23` (`SYSTEMS.md`).
 
 ### Implemented changes
 
