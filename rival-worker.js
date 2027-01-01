@@ -76,9 +76,9 @@ async function loadDependencies(){
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/demon_lord_race_skills.js?v=demon-lord-race-skills-20261231-1',
    'breeding-system.js?v=creature-breeding-20261230-1',
-   'engine.js?v=demon-lord-race-skills-20261231-1',
+   'engine.js?v=dungeon-master-convergence-20270101-1',
    'demon-lord-simulation.js?v=creature-breeding-20261230-1',
-   'rival-runner.js?v=creature-breeding-20261230-1');
+   'rival-runner.js?v=dungeon-master-convergence-20270101-1');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();
