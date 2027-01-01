@@ -3128,3 +3128,45 @@ test("a blocked ORDER convergence rendezvous rolls back earlier neutral-party di
     .filter(expedition=>expedition.kind==="dungeon_master_story_rally");
   assert.ok(rallyExpeditions.every(expedition=>["cancelled","archived"].includes(expedition.status)));
 });
+
+
+test("abandoned convergence releases waiting support members and cancels stale rally locks",async()=>{
+  const game=fixture({partyNextDecisionDay:90});
+  const day=45,groupId="abandoned-convergence-cleanup";
+  const canonical=game.registry.adventurers.m1;
+  const support=game.registry.adventurers.m2;
+  canonical.storyCharacterKey="vlad_soara";
+  game.registry.storyCharacters={vlad_soara:"m1"};
+  canonical.status="dead";canonical.hp=0;canonical.availableForAdventure=false;
+  canonical.convergenceRallyGroupId=groupId;
+  support.availableForAdventure=false;support.convergenceSupportGroupId=groupId;
+  game.party.worldRaidExpeditionId=null;
+  game.party.worldRaidOperationId="convergence-rally:"+groupId;
+  game.party.worldRaidStatus="convergence_rally";
+  game.world.dungeonMaster={story:{version:1,relationships:[],arcs:[],convergenceGroups:[{
+    id:groupId,status:"abandoned",canonicalMemberIds:[],history:[]
+  }]}};
+  const scheduler=Scheduler.ensure(game.world,day);
+  scheduler.pendingOperations["rally-abandoned"]={
+    id:"rally-abandoned",operationType:"story_convergence_rendezvous",groupId,
+    expeditionId:"rally-expedition-abandoned",partyId:game.party.id,
+    status:"completed",completedDay:day-1
+  };
+  game.world.expeditions.parties["rally-expedition-abandoned"]={
+    id:"rally-expedition-abandoned",kind:"dungeon_master_story_rally",partyId:game.party.id,
+    memberIds:["m1","m2"],originTileId:"A",destinationTileId:"C",currentTileId:"C",
+    status:"archived",missionStatus:"rendezvous_complete",eventOwned:true
+  };
+  const result=await Scheduler.processDay(game.world,game.engineState,game.tiles,day,game.schedulerOptions(716));
+  assert.ok(result.events.some(event=>event.type==="story_convergence_abandoned_cleanup"));
+  assert.equal(canonical.status,"dead");
+  assert.equal(canonical.hp,0);
+  assert.equal(canonical.availableForAdventure,false);
+  assert.equal(canonical.convergenceRallyGroupId,undefined);
+  assert.equal(support.availableForAdventure,true);
+  assert.equal(support.convergenceSupportGroupId,undefined);
+  assert.equal(game.party.worldRaidOperationId,null);
+  assert.equal(game.party.worldRaidExpeditionId,null);
+  assert.equal(game.party.worldRaidStatus,"idle");
+  assert.equal(game.party.nextWorldDecisionDay,day+3);
+});
