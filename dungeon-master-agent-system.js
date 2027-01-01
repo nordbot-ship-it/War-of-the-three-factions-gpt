@@ -143,7 +143,7 @@
       const agentId=id(action.agentId,140),agent=state.records.find(item=>item.id===agentId&&
         ["active","deployed","arrived"].includes(item.status)&&now<=item.endDay);
       const interaction=txt(action.interaction,32);
-      if(!agent)return {accepted:false,reason:"active_agent_not_found"};
+      if(!agent||!activeEvent(world,agent.sourceEventId,now))return {accepted:false,reason:"active_agent_not_found_or_source_event_ended"};
       if(agent.kind==="messenger"&&interaction==="receive_message"){
         agent.interactions.push({day:now,kind:"message_received"});
         return {...commit(agent),publicMessage:agent.message||agent.publicDescription};
@@ -180,6 +180,12 @@
       const validDirections=new Set(["adventurer_motivation","political_pressure","rival_objective","prophecy","world_pacing","alchemy_opportunity"]);
       if(!directiveId||!validDirections.has(direction)||!targetId||endDay===null||!reason||
         state.directives.some(d=>d.id===directiveId))return {accepted:false,reason:"invalid_strategic_direction"};
+      const validMissions=new Set(["exploration","grinding","looting","questing","dungeon_clear","dungeon_sabotage","demon_party_hunt","vengeance","dungeon_snipe"]);
+      if((direction==="adventurer_motivation"||direction==="alchemy_opportunity"||direction==="political_pressure"||direction==="world_pacing")&&
+        action.mission!=null&&!validMissions.has(txt(action.mission,40)))
+        return {accepted:false,reason:"unsupported_existing_mission"};
+      if(direction==="prophecy"&&(targetType!=="world"||targetId!=="world"))
+        return {accepted:false,reason:"prophecy_requires_world_target"};
       if(direction==="adventurer_motivation"&&!eligible(world,engineState,"party",targetId,now))
         return {accepted:false,reason:"adventurer_direction_requires_marked_party"};
       if(direction==="political_pressure"&&!obj(registryFor(engineState).countries)[targetId])
@@ -244,7 +250,8 @@
     const state=ensure(world),tileId=String(battle?.battleTileId||battle?.battleTile?.id||battle?.targetSite?.tileId||"");
     const result={attacker:[],defender:[]};
     for(const agent of state.records){
-      if(!["active","arrived"].includes(agent.status)||day>agent.endDay||String(agent.tileId)!==tileId||!agent.combatant)continue;
+      if(!["active","arrived"].includes(agent.status)||day>agent.endDay||!activeEvent(world,agent.sourceEventId,day)||
+        String(agent.tileId)!==tileId||!agent.combatant)continue;
       result[agent.side==="attacker"?"attacker":"defender"].push(clone(agent.combatant));
     }
     return result;
@@ -263,7 +270,7 @@
     const siteId=String(battle?.targetSite?.id||"");
     let attackerPower=1,defenderPower=1,attackerDefense=1,defenderDefense=1;
     for(const effect of state.effects){
-      if(effect.status!=="active"||day<effect.startDay||day>effect.endDay)continue;
+      if(effect.status!=="active"||day<effect.startDay||day>effect.endDay||!activeEvent(world,effect.sourceEventId,day))continue;
       const profile=PROFILES[effect.profileId];if(!profile)continue;
       const matches=effect.targetType==="character"?characterIds.has(effect.targetId):
         effect.targetType==="party"?partyIds.has(effect.targetId):
@@ -309,7 +316,8 @@
     return {processed:true,day:now,expiredEffects,expiredAgents,expiredDirectives,expiredProphecies};
   }
   function purchaseMerchantOffer(world,engineState,agentId,itemId,day,options={}){
-    const agent=ensure(world).records.find(a=>a.id===String(agentId)&&a.kind==="merchant"&&a.status==="active"&&day<=a.endDay);
+    const agent=ensure(world).records.find(a=>a.id===String(agentId)&&a.kind==="merchant"&&a.status==="active"&&
+      day<=a.endDay&&activeEvent(world,a.sourceEventId,day));
     const offer=agent?.itemOffers?.find(o=>o.itemId===String(itemId)&&o.stock>0);
     if(!offer||!options.getItem||!options.addItem||!options.spendCopper)return {ok:false,reason:"merchant_offer_unavailable"};
     const item=options.getItem(itemId);if(!item)return {ok:false,reason:"catalogue_item_missing"};
@@ -343,14 +351,14 @@
   function getDirectorContext(world,day){
     const state=ensure(world),now=Math.max(1,int(day,1));
     return {effects:state.effects.filter(e=>e.status==="active"&&now<=e.endDay).map(clone),
-      agents:state.records.filter(a=>["active","deployed","arrived"].includes(a.status)&&now<=a.endDay).map(a=>({
+      agents:state.records.filter(a=>["active","deployed","arrived"].includes(a.status)&&now<=a.endDay&&activeEvent(world,a.sourceEventId,now)).map(a=>({
         id:a.id,kind:a.kind,tileId:a.tileId,startDay:a.startDay,endDay:a.endDay,status:a.status,
         publicTitle:a.publicTitle,publicDescription:a.publicDescription,publicMessage:a.kind==="messenger"?a.message:null,
         sourceEventId:a.sourceEventId,
         itemOffers:arr(a.itemOffers).map(o=>({itemId:o.itemId,priceCopper:o.priceCopper,stock:o.stock}))
       })),
-      directives:state.directives.filter(d=>d.status==="active"&&now<=d.endDay).map(d=>clone(d)),
-      prophecies:state.prophecies.filter(p=>p.status==="active"&&now<=p.endDay).map(p=>({id:p.id,publicText:p.publicText,createdDay:p.createdDay,endDay:p.endDay}))};
+      directives:state.directives.filter(d=>d.status==="active"&&now<=d.endDay&&activeEvent(world,d.sourceEventId,now)).map(d=>clone(d)),
+      prophecies:state.prophecies.filter(p=>p.status==="active"&&now<=p.endDay&&activeEvent(world,p.sourceEventId,now)).map(p=>({id:p.id,publicText:p.publicText,createdDay:p.createdDay,endDay:p.endDay}))};
   }
   function publicAgents(world,day){
     return getDirectorContext(world,day).agents;
