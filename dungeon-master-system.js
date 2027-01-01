@@ -1,0 +1,514 @@
+(function(root,factory){
+  const api=factory();
+  if(root)root.DungeonMasterSystem=api;
+  if(typeof module!=="undefined"&&module.exports)module.exports=api;
+})(typeof window!=="undefined"?window:globalThis,function(){
+  "use strict";
+
+  const VERSION=1;
+  const LORE_PRIMER_VERSION="2026-12-31-v1";
+  const CONFIG=Object.freeze({
+    favorMinimum:0,favorMaximum:100,neutralFavor:50,maxFavorDeltaPerAction:15,
+    maxActionsPerReview:30,maxActiveInterests:100,maxInterestDurationDays:365,
+    maxActiveObjectives:100,maxMemoryEntries:60,maxMemoryTextLength:500,
+    maxReviewHistory:60,maxRequests:90,maxAuditEntries:200,
+    maxAppliedActionIds:600,maxStoryRecords:100,maxEventRecords:100,
+    maxCharacterCandidates:36,maxPartyCandidates:24,maxCountryCandidates:30,
+    maxSummaryLength:1200,
+    personality:Object.freeze({
+      sadistic:70,manipulative:82,chaotic:55,strategic:65,greedy:45,
+      favoritist:72,vengeful:68,theatrical:70,indifferent:35
+    })
+  });
+  const ACTIVE_STATUS=new Set(["active","available","loyal","ready","arrived","in_transit"]);
+  const DEAD_STATUS=new Set(["dead","defeated","captured","retired","absorbed","surrendered","inactive"]);
+  const activeRequestIds=new Set();
+
+  function clamp(value,min,max){return Math.max(min,Math.min(max,Number(value)||0));}
+  function integer(value,fallback=0){const n=Number(value);return Number.isFinite(n)?Math.floor(n):fallback;}
+  function cleanText(value,max=240){
+    return String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
+  }
+  function object(value){return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}
+  function array(value){return Array.isArray(value)?value:[];}
+  function clone(value){return value==null?value:JSON.parse(JSON.stringify(value));}
+  function safeId(value,max=120){
+    const id=cleanText(value,max);
+    return /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(id)?id:"";
+  }
+  function listPushBounded(list,value,max){
+    list.push(value);
+    if(list.length>max)list.splice(0,list.length-max);
+  }
+  function makeEmptyState(){
+    return {
+      version:VERSION,
+      lore:{primerVersion:LORE_PRIMER_VERSION,initializationStatus:"pending",initializedAtDay:null,lastSentVersion:null},
+      personality:{...CONFIG.personality},
+      favor:{neutralValue:CONFIG.neutralFavor,targets:{}},
+      memory:[],
+      interests:[],
+      objectives:[],
+      eventRecords:[],
+      storyRecords:[],
+      review:{
+        lastTickDay:0,lastAttemptedDay:0,lastResolvedDay:0,lastSuccessfulDay:0,
+        pendingRequest:null,requests:{},history:[]
+      },
+      appliedActionIds:[],
+      audit:[]
+    };
+  }
+  function ensure(world,options={}){
+    if(!world||typeof world!=="object")throw new TypeError("A persistent world object is required.");
+    if(typeof options==="number")options={day:options};
+    let state=object(world.dungeonMaster);
+    if(!world.dungeonMaster||typeof world.dungeonMaster!=="object"||Array.isArray(world.dungeonMaster)){
+      state=makeEmptyState();
+      world.dungeonMaster=state;
+    }
+    state.version=VERSION;
+    state.lore=object(state.lore);
+    state.lore.primerVersion=LORE_PRIMER_VERSION;
+    state.lore.initializationStatus=["pending","installed"].includes(state.lore.initializationStatus)?state.lore.initializationStatus:"pending";
+    state.lore.initializedAtDay=Number.isFinite(Number(state.lore.initializedAtDay))?Math.max(1,integer(state.lore.initializedAtDay)):null;
+    state.lore.lastSentVersion=cleanText(state.lore.lastSentVersion,80)||null;
+    state.personality=object(state.personality);
+    for(const [key,initial] of Object.entries(CONFIG.personality))state.personality[key]=Math.round(clamp(state.personality[key]??initial,0,100));
+    for(const key of Object.keys(state.personality))if(!Object.prototype.hasOwnProperty.call(CONFIG.personality,key))delete state.personality[key];
+    state.favor=object(state.favor);state.favor.neutralValue=CONFIG.neutralFavor;state.favor.targets=object(state.favor.targets);
+    for(const [key,record] of Object.entries(state.favor.targets)){
+      const item=object(record);
+      item.targetType=item.targetType==="party"?"party":"character";
+      item.targetId=safeId(item.targetId||key.split(":").slice(1).join(":"));
+      item.value=clamp(item.value,CONFIG.favorMinimum,CONFIG.favorMaximum);
+      item.updatedDay=Math.max(0,integer(item.updatedDay));
+      item.reason=cleanText(item.reason,240);
+      if(!item.targetId)delete state.favor.targets[key];else state.favor.targets[key]=item;
+    }
+    state.memory=array(state.memory).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxMemoryEntries);
+    state.interests=array(state.interests).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxActiveInterests*2);
+    state.objectives=array(state.objectives).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxActiveObjectives*2);
+    state.eventRecords=array(state.eventRecords).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxEventRecords);
+    state.storyRecords=array(state.storyRecords).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxStoryRecords);
+    state.review=object(state.review);
+    for(const field of ["lastTickDay","lastAttemptedDay","lastResolvedDay","lastSuccessfulDay"])
+      state.review[field]=Math.max(0,integer(state.review[field]));
+    state.review.pendingRequest=state.review.pendingRequest&&typeof state.review.pendingRequest==="object"?state.review.pendingRequest:null;
+    state.review.requests=object(state.review.requests);
+    const requestEntries=Object.entries(state.review.requests).slice(-CONFIG.maxRequests);
+    state.review.requests=Object.fromEntries(requestEntries);
+    state.review.history=array(state.review.history).slice(-CONFIG.maxReviewHistory);
+    state.appliedActionIds=array(state.appliedActionIds).map(value=>cleanText(value,180)).filter(Boolean).slice(-CONFIG.maxAppliedActionIds);
+    state.audit=array(state.audit).slice(-CONFIG.maxAuditEntries);
+    world.dungeonMaster=state;
+    tick(world,Math.max(1,integer(options.day,1)));
+    return state;
+  }
+  function registryOf(engineState){
+    return object(engineState?.world?.order?.namedAdventurers||engineState?.world?.namedAdventurers);
+  }
+  function canonicalStoryEntries(registry){
+    const ids=object(registry?.storyCharacters),adventurers=object(registry?.adventurers),heads=object(registry?.governmentHeads),out=[];
+    for(const [key,idValue] of Object.entries(ids)){
+      const id=String(idValue||"");
+      const member=adventurers[id]||heads[id];
+      if(!member||String(member.storyCharacterKey||"")!==key||String(member.id||"")!==id||DEAD_STATUS.has(String(member.status||"active").toLowerCase()))continue;
+      out.push({key,id,member});
+    }
+    return out.sort((a,b)=>a.key.localeCompare(b.key));
+  }
+  function characterRecord(engineState,id){
+    const key=String(id||"");
+    if(!key)return null;
+    if(String(engineState?.player?.id||"player")===key)return engineState.player||{id:"player",name:"Demon Lord",status:"active"};
+    const registry=registryOf(engineState);
+    return registry.adventurers?.[key]||registry.governmentHeads?.[key]||null;
+  }
+  function partyRecord(engineState,id){return registryOf(engineState).parties?.[String(id||"")]||null;}
+  function isLiveRecord(record){
+    if(!record)return false;
+    const status=String(record.status||"active").toLowerCase();
+    return !DEAD_STATUS.has(status)&&Number(record.hp??1)>0;
+  }
+  function isCanonicalStoryCharacter(engineState,memberOrId){
+    const id=typeof memberOrId==="object"?String(memberOrId?.id||""):String(memberOrId||"");
+    const member=typeof memberOrId==="object"?memberOrId:characterRecord(engineState,id);
+    if(!id||!member)return false;
+    return canonicalStoryEntries(registryOf(engineState)).some(entry=>
+      entry.id===id&&String(member.storyCharacterKey||"")===entry.key
+    );
+  }
+  function interestIsActive(interest,day){
+    return interest&&interest.status==="active"&&
+      (interest.expiresDay==null||integer(day,1)<=integer(interest.expiresDay));
+  }
+  function allowedTargetSets(engineState,world,day){
+    const characters=new Set(),parties=new Set(),registry=registryOf(engineState);
+    const addCharacter=id=>{const record=characterRecord(engineState,id);if(record&&isLiveRecord(record))characters.add(String(id));};
+    const addParty=id=>{const record=partyRecord(engineState,id);if(record&&!DEAD_STATUS.has(String(record.status||"active").toLowerCase()))parties.add(String(id));};
+    addCharacter(engineState?.player?.id||"player");
+    for(const entry of canonicalStoryEntries(registry))addCharacter(entry.id);
+    for(const interest of array(world?.dungeonMaster?.interests)){
+      if(!interestIsActive(interest,day))continue;
+      if(interest.targetType==="party")addParty(interest.targetId);else addCharacter(interest.targetId);
+    }
+    const humanCandidates=Object.values(registry.adventurers||{}).filter(isLiveRecord)
+      .sort((a,b)=>(Number(b.fame)||0)-(Number(a.fame)||0)||(Number(b.renown)||0)-(Number(a.renown)||0)||
+        String(a.id).localeCompare(String(b.id)));
+    for(const member of humanCandidates.slice(0,CONFIG.maxCharacterCandidates))addCharacter(member.id);
+    const leaders=Object.values(registry.governmentHeads||{}).filter(isLiveRecord)
+      .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    for(const member of leaders.slice(0,CONFIG.maxCountryCandidates))addCharacter(member.id);
+    const partiesList=Object.values(registry.parties||{}).filter(party=>!DEAD_STATUS.has(String(party.status||"active").toLowerCase()))
+      .sort((a,b)=>(Number(b.fame)||0)-(Number(a.fame)||0)||(Number(b.renown)||0)-(Number(a.renown)||0)||
+        String(a.id).localeCompare(String(b.id)));
+    for(const party of partiesList.slice(0,CONFIG.maxPartyCandidates))addParty(party.id);
+    for(const lord of array(world?.expeditions?.scheduler?.rivalDemonLords).slice()
+      .sort((a,b)=>(Number(b.level)||0)-(Number(a.level)||0)||String(a.id).localeCompare(String(b.id))).slice(0,12)){
+      if(isLiveRecord(lord))addCharacter(lord.id);
+    }
+    return {characters:[...characters].sort(),parties:[...parties].sort()};
+  }
+  function publicCharacter(member){
+    return {
+      id:String(member.id),name:cleanText(member.name||member.displayName||member.id,100),
+      rank:cleanText(member.overallRank||member.rank||"",8)||null,
+      level:Math.max(1,integer(member.level,1)),
+      countryId:cleanText(member.countryId,100)||null,
+      partyId:cleanText(member.partyId,100)||null,
+      storyCharacterKey:cleanText(member.storyCharacterKey,80)||null,
+      fame:Math.max(0,integer(member.fame)),renown:Math.max(0,integer(member.renown)),
+      status:cleanText(member.status||"active",24)
+    };
+  }
+  function buildReviewContext(world,engineState,day,globalTurn,requestId){
+    const state=ensure(world,{day}),registry=registryOf(engineState),allowed=allowedTargetSets(engineState,world,day);
+    const characters=allowed.characters.map(id=>characterRecord(engineState,id)).filter(Boolean)
+      .map(publicCharacter);
+    const parties=allowed.parties.map(id=>partyRecord(engineState,id)).filter(Boolean).map(party=>({
+        id:String(party.id),name:cleanText(party.name||party.id,100),countryId:cleanText(party.countryId,100)||null,
+        memberCount:array(party.memberIds).length,fame:Math.max(0,integer(party.fame)),renown:Math.max(0,integer(party.renown)),
+        reputation:Math.round(clamp(party.reputation??50,0,100)),morality:Math.round(clamp(party.morality??50,0,100)),
+        status:cleanText(party.status||"active",24)
+      }));
+    const countries=Object.values(registry.countries||{}).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)))
+      .slice(0,CONFIG.maxCountryCandidates).map(country=>({
+        id:String(country.id),name:cleanText(country.name||country.id,100),
+        faction:cleanText(country.factionAlignment||country.faction||"unknown",24),
+        population:Math.max(0,integer(country.currentPopulation??country.population)),
+        territoryCount:Math.max(0,integer(country.territoryCount)),
+        leaderId:cleanText(country.leaderId,100)||null
+      }));
+    const review=state.review;
+    const interests=state.interests.filter(item=>interestIsActive(item,day)).map(item=>clone(item));
+    const activeObjectives=state.objectives.filter(item=>item.status==="active"&&
+      (item.expiresDay==null||day<=item.expiresDay)).slice(-50).map(item=>clone(item));
+    const request={
+      schemaVersion:1,event:"world_review",requestId,day:Math.max(1,integer(day,1)),
+      globalTurn:Math.max(1,integer(globalTurn,((day-1)*3)+1)),
+      firstReview:review.lastSuccessfulDay===0,
+      lorePrimerVersion:LORE_PRIMER_VERSION,
+      world:{
+        countryCount:Object.keys(registry.countries||{}).length,
+        partyCount:Object.keys(registry.parties||{}).length,
+        adventurerCount:Object.keys(registry.adventurers||{}).length,
+        countries,characterCandidates:characters,partyCandidates:parties,
+        canonicalStoryCharacters:canonicalStoryEntries(registry).map(entry=>({
+          id:entry.id,key:entry.key,name:cleanText(entry.member.name||entry.key,100),
+          countryId:cleanText(entry.member.countryId,100)||null,
+          partyId:cleanText(entry.member.partyId,100)||null,
+          status:cleanText(entry.member.status||"active",24)
+        })),
+        activeEventRecords:state.eventRecords.slice(-40).map(item=>clone(item)),
+        storyRecords:state.storyRecords.slice(-40).map(item=>clone(item)),
+        activeObjectives,activeInterests:interests
+      },
+      dungeonMaster:{
+        personality:{...state.personality},
+        neutralFavor:CONFIG.neutralFavor,
+        favor:Object.values(state.favor.targets).slice(0,100).map(item=>clone(item)),
+        compactMemory:state.memory.slice(-30).map(item=>clone(item)),
+        recentReviewHistory:review.history.slice(-6).map(item=>clone(item))
+      },
+      allowedTargets:allowed
+    };
+    return request;
+  }
+  function dueReviewDay(day){const n=Math.max(1,integer(day,1));return n%30===0;}
+  function beginReview(world,engineState,day,globalTurn){
+    const state=ensure(world,{day}),d=Math.max(1,integer(day,1));
+    if(!dueReviewDay(d))return {status:"not_due",day:d};
+    const requestId="dungeon-master-world-review-day-"+d;
+    const previous=state.review.requests[requestId];
+    if(previous&&["completed_ai","completed_fallback"].includes(previous.status))return {status:"already_resolved",day:d,requestId};
+    if(previous?.status==="pending"){
+      if(activeRequestIds.has(requestId))return {status:"in_flight",day:d,requestId};
+      state.review.pendingRequest=previous;
+      return {status:"recovery_required",day:d,requestId};
+    }
+    if(state.review.pendingRequest?.status==="pending"){
+      const old=state.review.pendingRequest;
+      if(old.requestId!==requestId){
+        old.status="abandoned";
+        old.resolvedDay=d;
+      }
+    }
+    if(state.review.lastResolvedDay>=d)return {status:"already_resolved",day:d,requestId};
+    const context=buildReviewContext(world,engineState,d,globalTurn,requestId);
+    const pending={
+      requestId,day:d,globalTurn:Math.max(1,integer(globalTurn,((d-1)*3)+1)),
+      status:"pending",allowedTargets:clone(context.allowedTargets),startedDay:d,
+      primerVersion:LORE_PRIMER_VERSION
+    };
+    state.review.pendingRequest=pending;
+    state.review.requests[requestId]=pending;
+    state.review.lastAttemptedDay=d;
+    activeRequestIds.add(requestId);
+    return {status:"ready",day:d,requestId,context};
+  }
+  function finishInFlight(requestId){activeRequestIds.delete(String(requestId||""));}
+  function audit(state,entry){
+    listPushBounded(state.audit,{
+      day:Math.max(1,integer(entry.day,1)),requestId:cleanText(entry.requestId,160)||null,
+      type:cleanText(entry.type,60),status:cleanText(entry.status,24),
+      targetType:cleanText(entry.targetType,20)||null,targetId:cleanText(entry.targetId,120)||null,
+      reason:cleanText(entry.reason,240)||null
+    },CONFIG.maxAuditEntries);
+  }
+  function allowedTarget(pending,type,id){
+    const key=type==="party"?"parties":"characters";
+    return array(pending?.allowedTargets?.[key]).includes(String(id));
+  }
+  function targetExists(engineState,type,id){
+    if(type==="party")return partyRecord(engineState,id);
+    if(type==="character")return characterRecord(engineState,id);
+    return null;
+  }
+  function favorKey(type,id){return type+":"+id;}
+  function currentFavor(state,type,id){
+    const entry=state.favor.targets[favorKey(type,id)];
+    return entry?clamp(entry.value,0,100):CONFIG.neutralFavor;
+  }
+  function getFavor(world,type,id){
+    const state=ensure(world);
+    if(!["character","party"].includes(type)||!safeId(id))return CONFIG.neutralFavor;
+    return currentFavor(state,type,String(id));
+  }
+  function applyAction(state,engineState,pending,action,index,day,requestId){
+    if(!action||typeof action!=="object"||Array.isArray(action))return {accepted:false,reason:"action_not_object"};
+    const actionId=requestId+":"+index;
+    if(state.appliedActionIds.includes(actionId))return {accepted:false,reason:"duplicate_action"};
+    const type=cleanText(action.type,48),reason=cleanText(action.reason||action.summary,240);
+    const targetType=action.targetType==="party"?"party":"character";
+    const targetId=safeId(action.targetId);
+    const markApplied=()=>listPushBounded(state.appliedActionIds,actionId,CONFIG.maxAppliedActionIds);
+    if(type==="favor_adjust"){
+      if(!targetId||!allowedTarget(pending,targetType,targetId)||!targetExists(engineState,targetType,targetId))
+        return {accepted:false,reason:"target_not_allowed"};
+      const delta=Number(action.delta);
+      if(!Number.isInteger(delta)||Math.abs(delta)>CONFIG.maxFavorDeltaPerAction||delta===0||!reason)
+        return {accepted:false,reason:"invalid_favor_adjustment"};
+      const key=favorKey(targetType,targetId),existing=state.favor.targets[key]||{
+        targetType,targetId,value:CONFIG.neutralFavor,updatedDay:0,reason:"Neutral starting favor."
+      };
+      const before=currentFavor(state,targetType,targetId);
+      existing.value=clamp(before+delta,CONFIG.favorMinimum,CONFIG.favorMaximum);
+      existing.updatedDay=day;existing.reason=reason;
+      state.favor.targets[key]=existing;
+      markApplied();audit(state,{day,requestId,type,status:"applied",targetType,targetId,reason});
+      return {accepted:true,type,targetType,targetId,value:existing.value};
+    }
+    if(type==="interest_add"){
+      if(!targetId||!allowedTarget(pending,targetType,targetId)||!isLiveRecord(targetExists(engineState,targetType,targetId)))
+        return {accepted:false,reason:"target_not_allowed"};
+      const chainId=safeId(action.chainId,100),expires=action.expiresDay==null?null:integer(action.expiresDay,-1);
+      const releaseCondition=cleanText(action.releaseCondition,180);
+      if(!chainId||!reason||(!releaseCondition&&(expires===null||expires<day||expires>day+CONFIG.maxInterestDurationDays))||
+        (expires!==null&&(expires<day||expires>day+CONFIG.maxInterestDurationDays)))
+        return {accepted:false,reason:"invalid_interest_lifecycle"};
+      const key=targetType+":"+targetId+":"+chainId;
+      const existing=state.interests.find(item=>item.id===key&&item.status==="active");
+      if(existing)return {accepted:false,reason:"interest_already_active"};
+      if(state.interests.filter(item=>item.status==="active"&&interestIsActive(item,day)).length>=CONFIG.maxActiveInterests)
+        return {accepted:false,reason:"interest_limit_reached"};
+      const interest={id:key,targetType,targetId,chainId,reason,startedDay:day,expiresDay:expires,
+        releaseCondition:releaseCondition||null,status:"active",sourceRequestId:requestId,linkedEventId:safeId(action.linkedEventId)||null};
+      listPushBounded(state.interests,interest,CONFIG.maxActiveInterests*2);
+      markApplied();audit(state,{day,requestId,type,status:"applied",targetType,targetId,reason});
+      return {accepted:true,type,interestId:key};
+    }
+    if(type==="interest_release"){
+      const interestId=safeId(action.interestId,240);
+      const interest=state.interests.find(item=>item.status==="active"&&(
+        interestId?item.id===interestId:
+        item.targetType===targetType&&item.targetId===targetId&&item.chainId===safeId(action.chainId,100)
+      ));
+      if(!interest||!reason)return {accepted:false,reason:"active_interest_not_found"};
+      interest.status="released";interest.endedDay=day;interest.endReason=reason;
+      markApplied();audit(state,{day,requestId,type,status:"applied",targetType:interest.targetType,targetId:interest.targetId,reason});
+      return {accepted:true,type,interestId:interest.id};
+    }
+    if(type==="objective_add"){
+      if(state.objectives.filter(item=>item.status==="active").length>=CONFIG.maxActiveObjectives)
+        return {accepted:false,reason:"objective_limit_reached"};
+      const title=cleanText(action.title,100),summary=cleanText(action.summary,360);
+      const expires=action.expiresDay==null?null:integer(action.expiresDay,-1);
+      const targetIds=array(action.targetIds).map(safeId).filter(Boolean);
+      if(!title||!summary||!Array.isArray(action.targetIds)||targetIds.length!==action.targetIds.length||
+        targetIds.some(id=>!allowedTarget(pending,"character",id)&&!allowedTarget(pending,"party",id))||
+        (expires!==null&&(expires<day||expires>day+730)))
+        return {accepted:false,reason:"invalid_objective"};
+      const objectiveId="dm-objective-"+requestId.replace(/[^A-Za-z0-9-]/g,"-")+"-"+index;
+      const objective={id:objectiveId,title,summary,targetIds,status:"active",createdDay:day,expiresDay:expires,
+        progress:cleanText(action.progress,180)||"Not started.",sourceRequestId:requestId};
+      listPushBounded(state.objectives,objective,CONFIG.maxActiveObjectives*2);
+      markApplied();audit(state,{day,requestId,type,status:"applied",reason:title});
+      return {accepted:true,type,objectiveId};
+    }
+    if(type==="objective_update"){
+      const id=safeId(action.objectiveId,180),objective=state.objectives.find(item=>item.id===id&&item.status==="active");
+      const status=cleanText(action.status,20);
+      if(!objective||!["active","completed","cancelled"].includes(status))
+        return {accepted:false,reason:"objective_not_found_or_invalid_status"};
+      const progress=cleanText(action.progress,180);
+      if(!progress&&!reason)return {accepted:false,reason:"objective_update_requires_progress_or_reason"};
+      objective.status=status;objective.updatedDay=day;
+      if(progress)objective.progress=progress;
+      if(status!=="active"){objective.endedDay=day;objective.endReason=reason||progress;}
+      markApplied();audit(state,{day,requestId,type,status:"applied",reason:reason||progress});
+      return {accepted:true,type,objectiveId:id,status};
+    }
+    if(type==="memory_add"){
+      const text=cleanText(action.text,CONFIG.maxMemoryTextLength),kind=cleanText(action.kind||"observation",30);
+      const importance=integer(action.importance,2);
+      if(!text||!["observation","promise","grievance","insight","secret","preference"].includes(kind)||importance<1||importance>3)
+        return {accepted:false,reason:"invalid_memory_entry"};
+      const memory={id:"dm-memory-"+requestId+"-"+index,kind,text,importance,createdDay:day,
+        targetType:allowedTarget(pending,targetType,targetId)?targetType:null,
+        targetId:allowedTarget(pending,targetType,targetId)?targetId:null,sourceRequestId:requestId};
+      listPushBounded(state.memory,memory,CONFIG.maxMemoryEntries);
+      markApplied();audit(state,{day,requestId,type,status:"applied",targetType:memory.targetType,targetId:memory.targetId,reason:text});
+      return {accepted:true,type,memoryId:memory.id};
+    }
+    if(type==="story_record"){
+      const title=cleanText(action.title,100),summary=cleanText(action.summary,360);
+      const status=cleanText(action.status||"active",20);
+      const targetIds=array(action.targetIds).map(safeId);
+      if(!title||!summary||!["planning","active","paused","completed","abandoned"].includes(status)||
+        targetIds.some(id=>!id||(!allowedTarget(pending,"character",id)&&!allowedTarget(pending,"party",id))))
+        return {accepted:false,reason:"invalid_story_record"};
+      const entry={id:"dm-story-"+requestId+"-"+index,title,summary,status,targetIds,createdDay:day,
+        linkedObjectiveId:safeId(action.objectiveId,180)||null,sourceRequestId:requestId};
+      listPushBounded(state.storyRecords,entry,CONFIG.maxStoryRecords);
+      markApplied();audit(state,{day,requestId,type,status:"applied",reason:title});
+      return {accepted:true,type,storyRecordId:entry.id};
+    }
+    return {accepted:false,reason:"unsupported_action"};
+  }
+  function applyReview(world,engineState,requestId,response,options={}){
+    const state=ensure(world,{day:options.day||1}),request=state.review.requests[String(requestId||"")];
+    const fallback=options.fallback===true,day=Math.max(1,integer(options.day,request?.day||1));
+    if(!request||request.status!=="pending")return {applied:false,reason:"request_not_pending",accepted:0,rejected:0};
+    if(!fallback&&(!response||typeof response!=="object"||Array.isArray(response)||!Array.isArray(response.actions)))
+      throw new TypeError("A world-director response must contain an actions array.");
+    const actions=fallback?[]:response.actions;
+    let accepted=0,rejected=0;const results=[];
+    for(let index=0;index<Math.min(actions.length,CONFIG.maxActionsPerReview);index++){
+      const result=applyAction(state,engineState,request,actions[index],index,day,requestId);
+      if(result.accepted)accepted++;else rejected++;
+      results.push(result);
+      if(!result.accepted)audit(state,{day,requestId,type:cleanText(actions[index]?.type,48)||"invalid_action",status:"rejected",
+        targetType:actions[index]?.targetType,targetId:actions[index]?.targetId,reason:result.reason});
+    }
+    if(actions.length>CONFIG.maxActionsPerReview){
+      rejected+=actions.length-CONFIG.maxActionsPerReview;
+      audit(state,{day,requestId,type:"action_limit",status:"rejected",reason:"Actions beyond the per-review limit were discarded."});
+    }
+    const summary=cleanText(fallback?options.fallbackReason||"The world director was unavailable; the god observed the world without issuing new commands.":response.summary,CONFIG.maxSummaryLength);
+    request.status=fallback?"completed_fallback":"completed_ai";
+    request.resolvedDay=day;request.acceptedActions=accepted;request.rejectedActions=rejected;
+    request.summary=summary;request.fallback=fallback;
+    state.review.requests[requestId]=request;
+    state.review.pendingRequest=null;
+    state.review.lastResolvedDay=Math.max(state.review.lastResolvedDay,day);
+    if(!fallback){
+      state.review.lastSuccessfulDay=Math.max(state.review.lastSuccessfulDay,day);
+      state.lore.initializationStatus="installed";
+      state.lore.initializedAtDay=state.lore.initializedAtDay||day;
+      state.lore.lastSentVersion=LORE_PRIMER_VERSION;
+    }
+    listPushBounded(state.review.history,{requestId,day,status:request.status,summary,
+      acceptedActions:accepted,rejectedActions:rejected,firstReview:request.day===30&&state.review.lastSuccessfulDay===day},CONFIG.maxReviewHistory);
+    audit(state,{day,requestId,type:"world_review",status:fallback?"fallback":"completed",reason:summary});
+    finishInFlight(requestId);
+    return {applied:true,requestId,status:request.status,accepted,rejected,results,summary};
+  }
+  function fallbackReview(world,engineState,requestId,day,reason){
+    return applyReview(world,engineState,requestId,{actions:[]},{fallback:true,day,fallbackReason:reason});
+  }
+  function tick(world,day){
+    const state=world?.dungeonMaster;
+    if(!state||typeof state!=="object")return {processed:false,day:Math.max(1,integer(day,1))};
+    const current=Math.max(1,integer(day,1));
+    if(current<=integer(state.review?.lastTickDay,0))return {processed:false,day:current};
+    let expiredInterests=0,expiredObjectives=0;
+    for(const interest of array(state.interests)){
+      if(interest.status==="active"&&interest.expiresDay!=null&&current>integer(interest.expiresDay)){
+        interest.status="expired";interest.endedDay=current;interest.endReason="Scheduled expiry";expiredInterests++;
+      }
+    }
+    for(const objective of array(state.objectives)){
+      if(objective.status==="active"&&objective.expiresDay!=null&&current>integer(objective.expiresDay)){
+        objective.status="expired";objective.endedDay=current;objective.endReason="Scheduled expiry";expiredObjectives++;
+      }
+    }
+    state.review=object(state.review);state.review.lastTickDay=current;
+    if(expiredInterests||expiredObjectives)audit(state,{day:current,type:"expiry_tick",status:"completed",
+      reason:expiredInterests+" interest(s) and "+expiredObjectives+" objective(s) expired."});
+    return {processed:true,day:current,expiredInterests,expiredObjectives};
+  }
+  function buildBattleEligibility(world,engineState,battle,day){
+    const state=ensure(world,{day}),d=Math.max(1,integer(day,1)),registry=registryOf(engineState);
+    const members=[...array(battle?.attackerMembers),...array(battle?.defenderMembers),
+      ...array(battle?.attackerRoster),...array(battle?.defenderRoster)];
+    const partyIds=new Set([
+      battle?.attackerPartyId,battle?.defenderPartyId,battle?.attackerParty?.id,battle?.defenderParty?.id,
+      battle?.operation?.partyId,battle?.operation?.attackerPartyId,battle?.operation?.defenderPartyId
+    ].filter(Boolean).map(String));
+    for(const member of members)if(member?.partyId)partyIds.add(String(member.partyId));
+    const reasons=[],eligibleCharacterIds=[],eligiblePartyIds=[];
+    const playerId=String(engineState?.player?.id||"player");
+    for(const member of members){
+      const id=String(member?.id||"");
+      if(!id)continue;
+      if(id===playerId&&!eligibleCharacterIds.includes(id)){eligibleCharacterIds.push(id);reasons.push("player_demon_lord");}
+      if(isCanonicalStoryCharacter(engineState,member)&&!eligibleCharacterIds.includes(id)){
+        eligibleCharacterIds.push(id);reasons.push("canonical_story_character");
+      }
+      const interest=state.interests.find(item=>item.status==="active"&&interestIsActive(item,d)&&
+        item.targetType==="character"&&item.targetId===id);
+      if(interest&&!eligibleCharacterIds.includes(id)){eligibleCharacterIds.push(id);reasons.push("marked_character_interest");}
+    }
+    for(const partyId of partyIds){
+      const interest=state.interests.find(item=>item.status==="active"&&interestIsActive(item,d)&&
+        item.targetType==="party"&&item.targetId===partyId);
+      if(interest){eligiblePartyIds.push(partyId);reasons.push("marked_party_interest");}
+    }
+    return {eligible:eligibleCharacterIds.length>0||eligiblePartyIds.length>0,
+      reasons:[...new Set(reasons)],characterIds:eligibleCharacterIds,partyIds:eligiblePartyIds,day:d};
+  }
+  function describe(world){
+    const state=ensure(world);
+    return {
+      version:state.version,lore:clone(state.lore),personality:clone(state.personality),
+      interests:state.interests.map(item=>clone(item)),objectives:state.objectives.map(item=>clone(item)),
+      review:clone(state.review),memoryCount:state.memory.length,auditCount:state.audit.length
+    };
+  }
+  return Object.freeze({
+    VERSION,LORE_PRIMER_VERSION,CONFIG,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
+    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,describe,
+    _resetInFlightForTests:()=>activeRequestIds.clear()
+  });
+});
