@@ -426,6 +426,15 @@ Only the Demon Lord can capture an invading human, and the target must be downed
 
 ## Persistent named adventurers and parties
 
+### Diplomacy Known Adventurer presentation
+
+The Diplomacy Known Adventurer Parties tab opens a dossier-backed party registry when a party banner is selected. Its layout groups the country/origin and Head of Government header, a three-item National Registry row, the party guild/name/intelligence/leader information beside the existing wide party banner, ten compact party metrics, and a four-column desktop member portrait roster. Tablet and mobile layouts reduce the roster columns and banner width without changing the data available.
+
+Selecting an individually identified member opens a separate character profile over the party registry. The profile places portrait, morality and ordered five-stat ranks at left; name, Veterancy, class/rank, Active Skills and Ultimate Skills in the center; and Equipment plus Passive Skills at right. Closing the character profile returns to the same party registry. Summary-only members without identity facts remain non-interactive.
+
+All country, party and member values displayed by these screens come from the existing intelligence dossiers. The UI does not hydrate unknown details from live registry records. It reuses the current saved party banner and named-character portrait resolver. These layouts do not create persistence fields, change intelligence facts or visibility, or require save migration.
+
+
 The dungeon engine now initializes a persistent country adventurer registry from the world map's national Order + Neutral adventurer population. The current test setting materializes a field roster equal to **0.05% of each country's starting adventurer population** (rounded down; a one-person result is suppressed so no solo party is formed). The remaining population is kept as aggregate reserves; reserve recruits are materialized only when needed.
 
 Each populated country also receives one level-one S-rank government head. The head's two top ranked attributes are S, so the existing overall-rank rule gives the character actual S rank; the head remains in government and is not deployable until day 366. Field characters start at level 1, receive F–A class ranks from the configured 45/25/14/8/5/3 weighting, and never receive an S class rank at creation or reserve recruitment. Class rank is separate from the existing overall rank calculation based on the character's two highest ranked attributes.

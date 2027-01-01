@@ -1,3 +1,170 @@
+## Current task — Fix combat turn advancement, Leon Kennedy portrait loading, and Known Adventurer profile / registry presentation (2026-12-31)
+
+**Status:** Implemented on `main`. Tactical, eighth-turn, and turn-3-to-turn-4 day-boundary combat regressions pass. The exact undefined-`turn` runtime error has not reproduced in direct engine/UI-path regression tests. Embedded-page / engine cache keys have been refreshed together, and full error stacks are logged at both child-action and parent End Turn boundaries.
+**Portrait finding:** The original Leon artwork was already present at `assets/creatures/named_characters/leon kennedy.png`; its filename used a space instead of the underscore required by the existing resolver. The exact existing blob was renamed to `leon_kennedy.png` without altering image bytes.
+**UI implementation:** Profile, party registry and Head of Government display corrections are implemented and covered by focused regressions.
+**Baseline:** Latest inspected `main` commit `5b59b0bc589b4bd114670b6f98599c8548bafa55`.
+**Authorization:** The user approved the complete proposed change set in this conversation.
+**Save impact:** No save schema/version changes, migrations, or destructive save modifications are authorized or expected. Preserve existing combat/equipment behavior and all existing save fields.
+
+### User-specified requirements
+
+1. **Combat turn failure**
+   - Reproduce the current in-game error `turn is not defined` when the user tries to end/pass a turn during an active combat.
+   - Trace the actual click path and call stack, fix the undefined reference at its source, and ensure the requested action advances the correct turn.
+   - Preserve the existing distinction between tactical Battle Turns and the global world-turn action, including existing BP/AP costs, automatic actions, and turn timing. Do not add a second turn-advance mechanism.
+
+2. **Leon Kennedy portrait**
+   - Fix Leon Kennedy's portrait, which the user reports does not load in-game despite retries.
+   - Preserve the existing supplied `assets/creatures/named_characters/leon_kennedy.png` artwork and stable `leon_kennedy` story identity.
+   - Trace the central portrait resolver and every affected image-loading/cache path. Verify asset presence, resolved path, and all relevant in-game call sites; do not solve this by adding a duplicate identity mapping or unrelated portrait replacement.
+
+3. **Known Adventurer individual profile**
+   - Center the selected Adventurer's name in its heading area.
+   - Make the Veterancy stars substantially larger and remove the numeric `x/10` counter; the stars alone represent the ten-star scale.
+   - Remove the redundant `Ace · Human` race line and `Condition · active` line.
+   - Replace numerical Morality with a descriptive moral-alignment word. A value of 90 must display **GOOD** in bold. Keep the underlying numerical dossier value and intelligence limits unchanged.
+   - Display class/rank as `C Rank · High Medic`; use the middle dot separator, never an asterisk.
+
+4. **Head of Government block**
+   - Remove the yellow surrounding box/border.
+   - Keep the `Head of Government` label gold.
+   - Render the government character's name and rank/class line in white.
+
+5. **Known Adventurer party detail cleanup**
+   - Remove the unnecessary `Guild Name` label while preserving any actual confirmed guild name if it remains useful as party information.
+   - Do not display the internal `AutoOffHandClassId` equipment bookkeeping value (example: `swordsman`). Preserve its engine behavior and saved/internal data; this is a presentation cleanup only.
+
+### Implementation and acceptance plan
+
+- Inspect the real combat click/parent-message path and combat engine call graph; add a focused regression that exercises the same action while tactical combat is active and asserts the turn advances without a ReferenceError.
+- Verify Leon's supplied image asset and path in the central named-character portrait resolver; add a regression for the asset and resolved URL/cache reference, and confirm the affected portrait renderers use the resolver.
+- Update `diplomacy-ui.js` and `diplomacy.css` for the individual member profile and Head of Government/party registry presentation.
+- Update/add focused coverage in `tests/diplomacy-party-roster.test.cjs`, `tests/named-character-portraits.test.cjs`, and a combat-turn regression test. Include the new test in the configured GitHub Actions workflow.
+- Refresh only the relevant asset cache keys after source changes.
+- Record exact files, root cause, tests and results, and the commit SHA in `IMPLEMENTATION_LOG.md` after implementation.
+- Update `SYSTEMS.md` / `DESIGN_DECISIONS.md` only if source verification shows a durable system rule needs recording; do not add a speculative game-design rule for a UI correction.
+
+### Non-goals and compatibility boundary
+
+- Do not change combat formulas, tactical BP, AP/global-turn timing, auto-battle decisions, or world simulation rules beyond the exact undefined-reference correction.
+- Do not alter Leon's identity, portrait artwork, story spawn, class, weapons, progression, or morality data.
+- Do not reveal undiscovered dossier facts or bypass existing intelligence visibility.
+- Do not delete or rewrite `AutoOffHandClassId` internal state; hide it from user-facing equipment output only.
+- No save schema/version change, migration, save conversion, destructive persistence edit, or parallel state store.
+
+## Current task — Dungeon HUD, crafting layout, and throne-room rotation (2026-12-31)
+
+**Status:** Implemented on `main`; Pages deployment succeeded. CI syntax checks passed and the full configured suite completed (822 tests: 818 passed, 4 unrelated failures, 0 skipped).
+**Baseline:** Latest main before this task's specification-only commit: a14aec0161f2cd832b2c24df5daf17a04a7ac156.
+**Scope:** Presentation and a small saved visual-orientation property for the Throne Room only. No combat, AP economy, room costs, dungeon geometry, or save-version migration changes.
+**Implementation correction:** The existing `function units()` Summon-screen renderer is a separate page and must remain registered. It was inadvertently removed when the Dungeon renderer was first replaced; it has been restored byte-for-byte from the pre-change `main` snapshot, and its atlas-loading and tile-selection assertions are retained.
+
+### Requested behavior
+
+1. **Top HUD and world turn**
+   - Remove the XP chip from the Dungeon iframe's top resource row. Keep the existing HP and AP display (and the other non-XP resource readouts).
+   - Remove the iframe-local Day/Turn text from that row; use the parent game's existing top-right Day/Turn status.
+   - Move the existing End Turn control from the World screen's Your Territory panel into the parent header directly below that top-right Day/Turn status. Keep the existing advanceTurn behavior, disabled states, and click handler; do not add a second turn action.
+
+2. **Dungeon crafting map**
+   - Remove the map card's “Dungeon floor”, selected tile/light readout, floor selector, terrain/tileset selector, and “Current atlas” text.
+   - Put the map at the top of its card and expand the 10×10 grid to the full available card width (remove the current 520px width cap).
+   - Keep the atlas-loading and invasion notices when present.
+
+3. **Dungeon Settings**
+   - Rename “Floor lighting” to “Dungeon Settings”.
+   - Move the floor selector and the Automatic (terrain)/manual terrain selector from the map card into this settings card.
+   - Retain the light-level selector, Set Lighting action, and current-default readout.
+   - Remove the lighting explanatory/cost paragraph and the stealth/entrance explanatory paragraph exactly as requested.
+
+4. **Light placement tools**
+   - Remove the separate Light sources card and its placed-source listing.
+   - Add Place Candle, Place Wall Torch, and Remove Light Source actions to the existing floating dungeon tile-placement bar (.dungeon-pad), retaining the existing AP costs, selected-tile behavior, and one-source-per-tile behavior.
+   - Make that bar vertically scrollable on short screens so the existing Place/Remove/room selector and new lighting actions remain reachable.
+
+5. **Dungeon markers and cleanup**
+   - Add a Rotate Throne Room action to Dungeon Markers. Each press rotates only the Throne Room sprite 90° clockwise and cycles 0° → 90° → 180° → 270° → 0°.
+   - Keep Move Throne Room as a separate marker action.
+   - Remove the “Place units on dungeon tiles” and “Placed rooms” cards from the Dungeon page. Do not remove the underlying engine room/unit APIs or their existing gameplay behavior.
+
+### Proposed implementation files
+
+- dev.html: update the iframe resource header, map/settings card composition, floating placement bar, light controls, marker action, and click handlers; add an inner sprite layer so rotating the Throne Room artwork does not rotate tile borders/selection. Refresh the engine script cache key.
+- index.html: move the existing End Turn button into the global header below topStatus; preserve its existing handler and disabled-state logic. Refresh the embedded Dungeon page cache key to `dungeon-hud-throne-rotation-20261231-2` after the Units renderer restoration.
+- engine.js: add a narrow room-art rotation helper for the Throne Room. Rotation is an additive artRotation field on the existing room record, defaults to 0 when absent, and increments by 90 modulo 360. Existing saves without the field continue to load without migration or version change.
+- tests/dungeon-tiles.test.cjs: test the four-step rotation cycle, save/reload persistence, backward compatibility when old rooms lack artRotation, map/settings markup, light-placement control placement, removed cards, and sprite-only rotation CSS/markup. Add parent-HUD assertions for the top-right status and relocated single End Turn button.
+- tests/world-map-mobile-layout.test.cjs: assert that the World map controls remain in the world section while the single End Turn button sits beneath the global Day/Turn status in the header.
+- tests/unit-training.test.cjs: keep the Unit Training engine-export regression current with the refreshed Dungeon iframe and engine cache keys.
+- tests/body-part-inspection-removal.test.cjs, tests/player-character-creation.test.cjs, and tests/named-character-portraits.test.cjs: refresh existing assertions that reference the embedded Dungeon iframe cache key.
+- tests/named-story-character-raid.test.cjs: refresh its remaining embedded Dungeon iframe cache-key assertion.
+- IMPLEMENTATION_LOG.md: after approval and implementation, record exact changes, tests, commit, and save compatibility.
+- SYSTEMS.md / DESIGN_DECISIONS.md: update only if the new Throne Room orientation behavior is confirmed as a lasting design rule; no dungeon-system gameplay descriptions need changing.
+
+### Save and gameplay constraints
+
+- This adds only an optional visual artRotation value to the existing Throne Room record. It does not change schemaVersion, introduce a migration, or alter any other save records. Old saves default to 0°.
+- Rotation has no AP/DP cost and does not alter room position, collision/blocking, pathfinding, room template, or battle behavior.
+- Candle/torch placement and removal keep their existing AP costs and engine functions.
+- The End Turn button continues to call the current parent advanceTurn handler; only its location changes.
+
+### Acceptance tests
+
+- No XP or iframe-local Day/Turn appears in the Dungeon resource row; HP and AP remain.
+- The parent top-right Day/Turn status is paired with the single existing End Turn control immediately below it.
+- The parent iframe and Dungeon engine script use fresh cache keys for the modified files.
+- The Dungeon map card begins with the 10×10 map and expands to the full card width without the selected-tile/atlas/floor header.
+- Floor and terrain selectors appear in Dungeon Settings; the two requested explanatory paragraphs are absent.
+- No Light sources, Place units on dungeon tiles, or Placed rooms card is rendered. Candle, torch, and remove-light controls are available in the scrollable floating placement bar and preserve current AP/action semantics.
+- Rotate Throne Room changes only the throne sprite in 90° steps, cycles after 270°, and survives save/reload. Old saves without artRotation render at 0°.
+- Existing Dungeon, save/load, turn advancement, and HUD regression tests pass. The full configured suite executes 822 tests with four known failures unrelated to this change; no tests are skipped.
+
+---
+
+## Current task — Match Known Adventurer party and member detail layouts to supplied references (2026-12-31)
+
+**Status:** Implemented directly on main; focused party/member layout and dossier-boundary tests pass.
+**Source and test implementation commit:** 165be4cc180ce7d1030c25562019430d0154e233.
+**Baseline:** Latest `main` commit `20db824e9f489e1720bbabda9f7659a15bff4688`.
+**Reference images:**
+- `character_refs/UI LAYOUT CHANGES/adventurer party more info screen.png`
+- `character_refs/UI LAYOUT CHANGES/adventurer more info screen.png`
+**Target:** `main`.
+**Save impact:** Presentation-only. Use existing intelligence dossier facts and existing persistent party banner metadata. No new persisted fields, save schema/version change, migration, or save rewrite.
+
+### Confirmed layout requirements
+
+1. **Known Adventurer party detail screen** — when a party banner is clicked in Diplomacy > Known Adventurer Parties:
+   - Keep the country name and origin at the upper left; show the Head of Government name, rank/level and class in a compact panel at the upper right on that same header row.
+   - Put National Registry directly below the header, with Population, Field Roster and Reserves in a compact three-column row.
+   - Put party information and the existing assigned party banner in the next row. On the left show the guild name when confirmed, party name, dossier intelligence level/confidence, and leader name/rank/level/class. Place a large horizontal banner on the right, substantially wider than the previous 40% layout.
+   - Put the compact party metrics below the party/banner row: Rank, Members, Renown, Fame, Infamy, Raids Completed, Raids Failed, Demon Lords Killed, Vassals Killed and Member Losses. Guild information belongs in the party identity block, not a duplicate metric.
+   - Show Known Party Members below the metrics as a four-column desktop portrait roster with the member name under each portrait. Preserve usable tablet/mobile layouts.
+
+2. **Known Adventurer member detail screen** — when an individually identified member portrait is clicked:
+   - Open a separate, layered character-detail overlay rather than expanding a detail panel underneath the roster. Closing it returns to the still-open party registry.
+   - Follow the reference's three-column composition: large portrait, morality and the five attributes in the left column; character name, Veterancy stars and rank/class heading across the upper center/right; Active Skills and Ultimate Skills in the middle column; Equipment and Passive Skills in the right column.
+   - Keep a visible close control. On narrow screens, stack the columns without clipping content.
+   - Member summaries without an individual identity dossier remain non-interactive.
+
+3. **Information boundary and behavior**
+   - Render only information confirmed in the selected party/member intelligence dossier. Do not fill unknown facts from the live character or party registry. Continue using the existing named-character portrait resolver and saved party banner assignment.
+   - Preserve the existing banner click target, search behavior, roster identity mapping, and modal dismissal behavior. Closing member detail must not close the party registry.
+   - This is a presentation change; do not alter party generation, intelligence acquisition/visibility, facts, combat, progression, banner assignment, or save state.
+
+### Implementation and acceptance
+
+- `diplomacy-ui.js`: reorganize the party registry header and metrics; render the separate member detail overlay with separate Active/Ultimate/Passive skill groups while continuing to use dossier-backed member facts.
+- `diplomacy.css`: implement the reference-aligned party hierarchy, expanded banner proportions, portrait roster, member three-column overlay and responsive breakpoints.
+- `index.html`: bump the Diplomacy stylesheet and script cache tokens.
+- `tests/diplomacy-party-roster.test.cjs`: update/add assertions for the country/government header, three National Registry values, guild/party/banner row, ten metrics, portrait roster, separate member overlay layout, close-to-party behavior, dossier-only facts and the updated cache tokens. Retain the existing search, identity, banner-persistence and reveal-all regressions.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: record the new presentation hierarchy and the dossier-only information boundary.
+- `IMPLEMENTATION_LOG.md`: record changed files, exact focused/full test and CI results, commit SHA and no-save-impact statement after validation.
+
+**Acceptance:** The banner opens the party registry in the supplied party layout; clicking a dossier-identified member opens the supplied character layout; closing the member view returns to the party registry. Existing intelligence limits and persistence remain unchanged.
+
+---
+
 ## Current task — Apply lifetime Body SP investment to Demon Lord maximum HP (2026-12-31)
 
 **Status:** User approved the HP-only change for direct implementation on `main`.

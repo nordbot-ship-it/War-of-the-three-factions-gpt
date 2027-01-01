@@ -148,7 +148,7 @@ function openPartyMember(content, memberId) {
   });
 }
 
-test("Known Parties cards place party details above a full-width banner and open the expanded intelligence-backed registry", () => {
+test("Known Parties cards match the supplied party layout and open a separate character profile", () => {
   const { state, registry, vlad, party } = createWorld();
   assert.equal(Object.values(registry.adventurers).filter(member => member.storyCharacterKey === "vlad_soara").length, 1);
   const leader = registry.adventurers[party.leaderId] || registry.governmentHeads[party.leaderId];
@@ -157,6 +157,9 @@ test("Known Parties cards place party details above a full-width banner and open
   vlad.veterancyRecord = vlad.veterancyRecord || {};
   vlad.veterancyRecord.stars = 3;
   vlad.veterancyStars = 3;
+  vlad.morality = 90;
+  vlad.equipment = vlad.equipment || {};
+  vlad.equipment.autoOffHandClassId = "swordsman";
   const reveal = E.debugRevealAllWorldIntel(state);
   assert.ok(reveal.partyCount > 0);
   const dossier = state.world.intelligence.demonLord.dossiers.parties[party.id];
@@ -171,10 +174,7 @@ test("Known Parties cards place party details above a full-width banner and open
   assert.equal(fact("member_" + vlad.id + "_level"), "1");
   assert.equal(fact("member_" + vlad.id + "_veterancy_stars"), "3");
   assert.equal(fact("member_" + vlad.id + "_story_character_key"), "vlad_soara");
-  assert.ok(
-    fact("member_" + vlad.id + "_active_skills") || fact("member_" + vlad.id + "_passive_skills"),
-    "Known Party member dossier facts include unlocked skills when the class has them"
-  );
+  assert.ok(fact("member_" + vlad.id + "_active_skills") || fact("member_" + vlad.id + "_passive_skills"));
   assert.match(party.bannerId, /^banner_\d{2}_[a-z0-9_]+\.png$/);
 
   const view = renderDiplomacyTab(state, registry, "parties");
@@ -184,7 +184,7 @@ test("Known Parties cards place party details above a full-width banner and open
   const listHtml = view.content.innerHTML;
   assert.ok(listHtml.includes(party.name));
   assert.ok(listHtml.includes(party.bannerId));
-  assert.ok(listHtml.includes(String(party.memberIds.length) + " members · " + party.country + " · Intel Level 5 · Confidence 100%"));
+  assert.match(listHtml, /members · .*Intel Level 5 · Confidence 100%/);
   assert.doesNotMatch(listHtml, /Vlad Soara|Party leader:|dip-party-member/);
   assert.match(listHtml, /data-dip-party-banner=/);
   assert.match(listHtml, /assets\/party%20banners\//);
@@ -192,64 +192,70 @@ test("Known Parties cards place party details above a full-width banner and open
   const headingAt = listHtml.indexOf('class="dip-party-card-heading"');
   const metaAt = listHtml.indexOf('class="dip-party-card-meta"');
   const bannerAt = listHtml.indexOf('class="dip-party-banner-button"');
-  assert.ok(headingAt >= 0 && headingAt < metaAt && metaAt < bannerAt,
-    "party name and intelligence metadata must appear above the banner");
-  assert.ok(diplomacyCss.includes(".dip-party-card-compact{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden}"),
-    "party cards use a vertical, edge-to-edge banner layout");
-  assert.ok(diplomacyCss.includes(".dip-party-banner-button{display:block;box-sizing:border-box;width:100%"),
-    "the full card width is the clickable banner target");
-  assert.equal(diplomacyCss.includes(".dip-party-banner-button{grid-column:2"), false,
-    "the former small right-column thumbnail layout is removed");
+  assert.ok(headingAt >= 0 && headingAt < metaAt && metaAt < bannerAt);
+  assert.ok(diplomacyCss.includes(".dip-party-card-compact{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden}"));
+  assert.ok(diplomacyCss.includes(".dip-party-banner-button{display:block;box-sizing:border-box;width:100%"));
+
   openPartyBanner(view.content, party.id);
   const modalHtml = view.content.innerHTML;
   assert.match(modalHtml, /Adventurer Registry/);
   assert.match(modalHtml, /Head of Government/);
+  assert.match(modalHtml, /National Registry/);
+  assert.doesNotMatch(modalHtml, /Guild Name/);
   assert.match(modalHtml, /Known Party Members/);
   assert.match(modalHtml, /Vlad Soara/);
-  assert.match(modalHtml, /Swordsman/);
-  assert.match(modalHtml, /E:1/);
-  assert.match(modalHtml, /3\/10/);
-  assert.match(modalHtml, /Members \/ Capacity/);
+  assert.match(modalHtml, /Members/);
   assert.match(modalHtml, /Raids Completed/);
-  assert.match(modalHtml, /Demon Lords Defeated/);
+  assert.match(modalHtml, /Demon Lords Killed/);
+  assert.match(modalHtml, /Vassals Killed/);
   assert.ok(modalHtml.includes(party.bannerId));
-  const summaryAt = modalHtml.indexOf('class="dip-registry-party-summary"');
-  const modalTitleAt = modalHtml.indexOf('class="dip-registry-party-title"', summaryAt);
-  const modalBannerAt = modalHtml.indexOf('class="dip-party-modal-banner-wrap"', summaryAt);
-  const modalStatsAt = modalHtml.indexOf('class="dip-registry-stats"', summaryAt);
-  assert.ok(summaryAt >= 0 && modalTitleAt > summaryAt && modalBannerAt > modalTitleAt && modalStatsAt > modalBannerAt,
-    "selected-party details and right-side banner share one summary row above the statistics");
-  assert.ok(diplomacyCss.includes(".dip-party-modal{box-sizing:border-box;width:100%;max-width:none"),
-    "the registry modal expands to the available viewport width");
-  assert.ok(diplomacyCss.includes(".dip-party-banner-button img{display:block;width:100%;height:88px;object-fit:cover;object-position:center}"),
-    "the desktop list banner is a short horizontal strip");
-  assert.ok(diplomacyCss.includes(".dip-party-banner-button img{height:68px;max-height:none}"),
-    "the mobile list banner stays short");
-  assert.ok(diplomacyCss.includes(".dip-registry-party-summary{display:flex;align-items:center;gap:12px;min-height:96px}"),
-    "selected-party information and banner use a shared side-by-side row");
-  assert.ok(diplomacyCss.includes(".dip-party-modal-banner-wrap{box-sizing:border-box;display:block;flex:0 0 40%;width:40%;max-width:40%;height:96px;margin:0 -12px 0 0"),
-    "the detail banner takes the right-side column and reaches the section edge");
-  assert.ok(diplomacyCss.includes(".dip-party-modal-banner{display:block;box-sizing:border-box;width:100%;height:96px;max-height:none;object-fit:cover"),
-    "the detail banner uses a fixed horizontal aspect rather than a tall natural image");
-  assert.ok(diplomacyCss.includes(".dip-party-modal-banner-wrap{flex-basis:34%;width:34%;max-width:34%;height:78px}"),
-    "the right-side banner remains compact on mobile");
-  assert.equal(diplomacyCss.includes("max-height:340px"), false, "the former tall list banner is removed");
-  assert.equal(diplomacyCss.includes("max-height:360px"), false, "the former tall detail banner is removed");
+  assert.ok(diplomacyCss.includes(".dip-party-national-registry .dip-registry-stats{grid-template-columns:repeat(3,minmax(0,1fr))}"));
+  assert.ok(diplomacyCss.includes(".dip-party-identity-section .dip-party-modal-banner-wrap{flex:0 0 68%;width:68%;max-width:68%;height:104px"));
+  assert.ok(diplomacyCss.includes(".dip-party-roster-grid{grid-template-columns:repeat(4,minmax(0,1fr))"));
+  assert.ok(diplomacyCss.includes(".dip-party-metrics{display:grid;grid-template-columns:repeat(10,minmax(0,1fr))"));
+  assert.ok(diplomacyCss.includes(".dip-member-profile-grid{display:grid;grid-template-columns:minmax(210px,.92fr) minmax(250px,1fr) minmax(210px,.92fr)"));
   assert.match(modalHtml, new RegExp('data-dip-party-member="' + vlad.id + '"'));
+
   openPartyMember(view.content, vlad.id);
-  const memberDetailHtml=view.content.innerHTML;
-  assert.match(memberDetailHtml,/Known Adventurer/);
-  assert.match(memberDetailHtml,/Attributes/);
-  assert.match(memberDetailHtml,/Equipment/);
-  assert.match(memberDetailHtml,/Active and Ultimate Skills/);
-  assert.match(memberDetailHtml,/Passive Skills/);
-  assert.match(memberDetailHtml,/Vlad Soara/);
-  assert.match(memberDetailHtml,/data-dip-party-member-close/);
-  assert.match(indexHtml, /diplomacy\.css\?v=known-party-details-20261231-1/);
-  assert.match(indexHtml, /diplomacy-ui\.js\?v=known-party-details-20261231-1/);
+  const memberHtml = view.content.innerHTML;
+  assert.match(memberHtml, /data-dip-member-profile-backdrop/);
+  assert.match(memberHtml, /dip-member-profile-modal/);
+  assert.match(memberHtml, /Vlad Soara/);
+  assert.match(memberHtml, /Morality: <strong>GOOD<\/strong>/);
+  assert.doesNotMatch(memberHtml, /STATUS|Race ·|Condition · active|Morality: 90/);
+  assert.match(memberHtml, /Power/);
+  assert.match(memberHtml, /Body/);
+  assert.match(memberHtml, /Magic/);
+  assert.match(memberHtml, /Mana/);
+  assert.match(memberHtml, /Knowledge/);
+  assert.match(memberHtml, /ACTIVE SKILLS/);
+  assert.match(memberHtml, /ULTIMATE SKILLS/);
+  assert.match(memberHtml, /EQUIPMENT/);
+  assert.match(memberHtml, /PASSIVE SKILLS/);
+  assert.match(memberHtml, /E Rank · Swordsman/);
+  assert.doesNotMatch(memberHtml, / Rank \* |3\/10|AutoOffHandClassId/);
+  assert.match(memberHtml, /★★★☆☆☆☆☆☆☆/);
+  assert.ok(diplomacyCss.includes(".dip-member-profile-main h2{margin:0 0 4px;color:#fff;font-size:26px;line-height:1.18;text-align:center}"));
+  assert.ok(diplomacyCss.includes("font-size:32px;line-height:1.2;letter-spacing:3px"));
+  assert.ok(diplomacyCss.includes(".dip-party-government-head{box-sizing:border-box;min-width:0;margin:0;padding:10px 0;border:0;background:transparent;text-align:right}"));
+  assert.ok(diplomacyCss.includes(".dip-party-government-head h3{margin:0 0 4px;color:#d4c17d"));
+  assert.ok(diplomacyCss.includes(".dip-party-government-head strong{display:block;color:#fff"));
+  assert.ok(diplomacyCss.includes(".dip-party-government-head p{margin:3px 0 0;color:#fff"));
+  assert.match(memberHtml, /data-dip-party-member-close/);
+
+  view.content.onclick({
+    target: { closest(selector) {
+      return selector === "[data-dip-party-member-close]" ? { dataset: {} } : null;
+    }}
+  });
+  assert.match(view.content.innerHTML, /Known Party Members/);
+  assert.doesNotMatch(view.content.innerHTML, /data-dip-member-profile-backdrop/);
+  assert.match(view.content.innerHTML, /data-dip-party-backdrop/);
+
+  assert.match(indexHtml, /diplomacy\.css\?v=adventurer-profile-cleanup-20270101-2/);
+  assert.match(indexHtml, /diplomacy-ui\.js\?v=adventurer-profile-cleanup-20270101-2/);
   assert.doesNotMatch(modalHtml, /Country Parties/);
 });
-
 test("Known Party member summaries are shown only after opening the banner modal", () => {
   const { state, registry, party } = createWorld();
   E.debugRevealAllWorldIntel(state);
@@ -272,9 +278,8 @@ test("Known Party member summaries are shown only after opening the banner modal
   assert.doesNotMatch(view.content.innerHTML, /Vlad Soara|Swordsman|Party leader:/);
   openPartyBanner(view.content, party.id);
   assert.match(view.content.innerHTML, /Vlad Soara/);
-  assert.match(view.content.innerHTML, /Swordsman/);
-  assert.match(view.content.innerHTML, /E:1/);
-  assert.match(view.content.innerHTML, /Veterancy unknown/);
+  assert.match(view.content.innerHTML, /Known Party Members/);
+  assert.match(view.content.innerHTML, /Vlad Soara/);
   assert.doesNotMatch(view.content.innerHTML, /data-dip-party-member=/,
     "summary-only roster entries without an individual identity dossier remain non-interactive");
   assert.doesNotMatch(view.content.innerHTML, /party_members|party_identity|member_story-vlad-soara_identity|story-vlad-soara/);
@@ -366,7 +371,9 @@ test("Reveal All shows level-50 characters in the banner-opened party registry",
   const view = renderDiplomacyTab(state, registry, "parties");
   assert.doesNotMatch(view.content.innerHTML, /Vlad Soara|Aura Knight/);
   openPartyBanner(view.content, party.id);
-  assert.match(view.content.innerHTML, /E:50|S\+:50/);
+  assert.match(view.content.innerHTML, /<strong>Vlad Soara<\/strong>/);
+  openPartyMember(view.content, vlad.id);
+  assert.match(view.content.innerHTML, /S\+ Rank.*Level 50/);
   assert.match(view.content.innerHTML, /Aura Knight/);
   assert.ok(view.content.innerHTML.includes(party.bannerId));
 });
@@ -388,7 +395,8 @@ test("a later Reveal All replaces stale Known Parties level and class facts in t
   const view = renderDiplomacyTab(state, registry, "parties");
   openPartyBanner(view.content, party.id);
   assert.match(view.content.innerHTML, /<strong>Vlad Soara<\/strong>/);
-  assert.match(view.content.innerHTML, /S\+:50/);
+  openPartyMember(view.content, vlad.id);
+  assert.match(view.content.innerHTML, /S\+ Rank.*Level 50/);
   assert.match(view.content.innerHTML, /Aura Knight/);
 });
 

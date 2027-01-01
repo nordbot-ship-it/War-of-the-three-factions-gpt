@@ -189,15 +189,43 @@ test("new room placement, room movement, and marker movement assign valid varian
   assertVariant(entranceCell.artVariant, "moved entrance artVariant");
 });
 
+
+test("the Throne Room sprite rotates in 90-degree steps and persists through save/reload", () => {
+  const state = newState();
+  const throne = state.dungeon.rooms.find(room => room.template === "throne_room");
+  assert.ok(throne);
+  assert.equal(throne.artRotation, 0);
+  const initialPosition = { x: throne.x, y: throne.y };
+  const initialVariant = throne.artVariant;
+  const initialAP = state.player.ap;
+  assert.equal(E.rotateDungeonRoom(state, throne.id).artRotation, 90);
+  assert.equal(E.rotateDungeonRoom(state, throne.id).artRotation, 180);
+  assert.equal(throne.artRotation, 180);
+  assert.deepEqual({ x: throne.x, y: throne.y }, initialPosition);
+  assert.equal(throne.artVariant, initialVariant);
+  assert.equal(state.player.ap, initialAP);
+  const restored = E.load(E.save(state));
+  const restoredThrone = restored.dungeon.rooms.find(room => room.template === "throne_room");
+  assert.equal(restoredThrone.artRotation, 180, "rotation persists with the existing room record");
+  assert.equal(E.rotateDungeonRoom(restored, restoredThrone.id).artRotation, 270);
+  assert.equal(E.rotateDungeonRoom(restored, restoredThrone.id).artRotation, 0, "rotation cycles back to the original orientation");
+  const otherRoom = { id: "not-a-throne", template: "chamber", artRotation: 0 };
+  restored.dungeon.rooms.push(otherRoom);
+  assert.throws(() => E.rotateDungeonRoom(restored, otherRoom.id), /Only the Throne Room can be rotated/);
+});
+
 test("legacy saves without art-variant fields still load without a save migration", () => {
   const state = newState();
   state.dungeon.floors[0].cells.forEach(cell => { delete cell.artVariant; });
-  state.dungeon.rooms.forEach(room => { delete room.artVariant; });
+  state.dungeon.rooms.forEach(room => { delete room.artVariant; delete room.artRotation; });
   delete state.player.territory.terrain;
 
   const loaded = E.load(state);
   assert.equal(loaded.dungeon.floors[0].cells[0].artVariant, undefined);
   assert.equal(loaded.dungeon.rooms[0].artVariant, undefined);
+  const legacyThrone = loaded.dungeon.rooms.find(room => room.template === "throne_room");
+  assert.equal(legacyThrone.artRotation, undefined, "legacy saves do not require an artRotation migration");
+  assert.equal(E.rotateDungeonRoom(loaded, legacyThrone.id).artRotation, 90, "a legacy throne defaults to 0 degrees before its first rotation");
   assert.equal(E.catalogs.getDungeonTileset(loaded), "forest", "legacy saves with no terrain still display a valid fallback atlas");
 });
 
@@ -239,6 +267,51 @@ test("legacy or incomplete player states without terrain metadata still render a
   assert.equal(E.catalogs.getDungeonTileset(state), null, "Ocean remains invalid and is not assigned a tileset");
 });
 
+
+test("the Dungeon page uses the compact map/settings layout, floating light tools, and sprite-only throne rotation", () => {
+  const dev = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
+  const parent = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const newline = String.fromCharCode(10);
+  const dungeonStart = dev.indexOf("function dungeon(){");
+  const dungeonEnd = dev.indexOf("function units(){", dungeonStart + 1);
+  assert.ok(dungeonStart >= 0 && dungeonEnd > dungeonStart, "the Dungeon renderer is present");
+  const dungeonSource = dev.slice(dungeonStart, dungeonEnd);
+  const resourceHeaderStart = dev.indexOf("function header(){");
+  const resourceHeaderEnd = dev.indexOf(newline + "const pages=", resourceHeaderStart);
+  const resourceHeader = dev.slice(resourceHeaderStart, resourceHeaderEnd);
+  assert.ok(resourceHeader.includes("Lv "));
+  assert.ok(resourceHeader.includes(" HP "));
+  assert.ok(resourceHeader.includes(" AP "));
+  assert.ok(!resourceHeader.includes("XP ") && !resourceHeader.includes("Day "));
+  assert.ok(dungeonSource.includes('<div class="card dungeon-map-card"><div class="roomgrid">'));
+  assert.ok(!dungeonSource.includes("<h3>Dungeon floor</h3>") && !dungeonSource.includes("Selected tile:") && !dungeonSource.includes("Current atlas:"));
+  assert.ok(dungeonSource.includes('for="dungeonFloorSelect">Dungeon floor'), "the floor selector remains in Dungeon Settings");
+  assert.ok(dungeonSource.includes("<h3>Dungeon Settings</h3>"));
+  assert.ok(dungeonSource.indexOf('id="dungeonFloorSelect"') > dungeonSource.indexOf("<h3>Dungeon Settings</h3>"));
+  assert.ok(dungeonSource.indexOf('id="dungeonThemeSelect"') > dungeonSource.indexOf("<h3>Dungeon Settings</h3>"));
+  for (const removed of ["First configuration costs", "Pitch Darkness", "Light sources", "Place units on dungeon tiles", "Placed rooms"]) {
+    assert.ok(!dungeonSource.includes(removed), removed + " should not be rendered on the Dungeon page");
+  }
+  assert.ok(dungeonSource.includes('id="floorLightLevel"') && dungeonSource.includes('id="setFloorLighting"'));
+  const padStart = dungeonSource.indexOf('<div class="dungeon-pad"');
+  const padSource = dungeonSource.slice(padStart);
+  const candleAt = padSource.indexOf('id="placeCandle"'), torchAt = padSource.indexOf('id="placeTorch"'), removeLightAt = padSource.indexOf('id="removeCandle"');
+  assert.ok(padStart >= 0 && candleAt >= 0 && torchAt > candleAt && removeLightAt > torchAt, "all light actions live in the floating placement bar");
+  assert.ok(dungeonSource.includes('id="rotateThroneRoom"') && dungeonSource.includes('<span class="tile-sprite"'));
+  assert.ok(dungeonSource.includes("transform:rotate(") && dungeonSource.includes('<span class="tile-label">'));
+  assert.ok(dev.includes("grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;width:100%;max-width:none;margin:0"));
+  assert.ok(dev.includes(".roomgrid .tile-sprite{") && dev.includes("transform-origin:center center"));
+  assert.ok(dev.includes(".roomgrid .tile-label{") && dev.includes("z-index:1"));
+  assert.ok(dev.includes("max-height:min(62dvh,520px);overflow-y:auto"));
+  assert.equal((parent.match(/id="endTurn"/g) || []).length, 1, "there is only one End Turn button");
+  const headerStart = parent.indexOf("<header>"), headerEnd = parent.indexOf("</header>", headerStart), parentHeader = parent.slice(headerStart, headerEnd);
+  assert.ok(parentHeader.indexOf('id="topStatus"') < parentHeader.indexOf('id="endTurn"'), "End Turn follows Day/Turn status in the header");
+  const territoryStart = parent.indexOf('<div class="panel"><h2>Your Territory</h2>'), territoryEnd = parent.indexOf("</section>", territoryStart);
+  assert.ok(territoryStart >= 0 && territoryEnd > territoryStart);
+  assert.ok(!parent.slice(territoryStart, territoryEnd).includes('id="endTurn"'), "End Turn is no longer in Your Territory");
+  assert.ok(parent.includes("$('endTurn').onclick=()=>advanceTurn()"), "the existing turn handler is preserved");
+});
+
 test("the dungeon screen exposes the full manual theme list and resolves cache-busted asset URLs from its own document", () => {
   const dev = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
   const parent = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
@@ -265,4 +338,6 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
   assert.match(dev,/Choose a parent/,
     "hybrid breeding starts with unselected parent controls");
   assert.match(parent, /dev\.html\?v=[^\"']+/);
+  assert.ok(parent.includes("dev.html?v=combat-turn-engine-refresh-20270101-2"),"the embedded Dungeon page uses a fresh cache key");
+  assert.ok(dev.includes("engine.js?v=combat-turn-global-20270101-1"),"the updated Throne Room engine API is not served from the old engine cache");
 });

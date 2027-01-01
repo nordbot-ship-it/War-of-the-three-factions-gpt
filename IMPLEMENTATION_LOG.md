@@ -1,3 +1,117 @@
+## 2027-01-01 — Rename existing Leon Kennedy portrait to resolver filename
+
+**Status:** Completed on `main`.
+
+The original portrait was not missing. A recursive Git tree inspection found the existing image at `assets/creatures/named_characters/leon kennedy.png`. Its filename contained a space, while the central portrait resolver expected `leon_kennedy.png`.
+
+- Renamed `assets/creatures/named_characters/leon kennedy.png` to `assets/creatures/named_characters/leon_kennedy.png`.
+- Reused the original Git blob SHA `945a1ed40b3dae202ece8060b80961c2fd9132a5` (899,451 bytes); the artwork itself was not altered, converted, regenerated, or re-uploaded.
+- Verified the new path exists and the old path no longer exists; the new file resolves to the exact same blob SHA.
+- Existing `tests/named-character-portraits.test.cjs` already asserts the canonical path exists and uses the central resolver. The rename directly satisfies that regression.
+
+**Rename commit:** `ac65bdefe4b3774e3b7e4ae845a380bfd3eb5a27`.
+
+---
+
+## 2026-12-31 — Combat End Turn diagnostics, named portrait fallback, and Adventurer profile cleanup
+
+**Status:** User-approved implementation committed directly to `main`. The tactical and world End Turn regression paths pass, including the daily boundary while combat is active. The exact in-game `turn is not defined` message was not reproducible against the fresh source in the test environment; stale embedded page / engine cache keys were identified and refreshed together. **Leon portrait filename corrected:** the original image was present with a space in its filename and was renamed without changing its binary contents.
+
+### Implemented
+
+- `index.html`: refreshed the embedded Dungeon iframe cache key to `dev.html?v=combat-turn-engine-refresh-20270101-2`. The parent End Turn handoff now logs the complete exception stack before showing the error message, without changing the existing postMessage action or turn rules.
+- `dev.html`: refreshed the engine script cache key to `engine.js?v=combat-turn-global-20270101-1`, so the current UI loads the current engine instead of reusing the older cached script. Failed Dungeon actions now log their full exception stack. Added graceful initial-letter fallbacks for named-character portraits in combat and Adventurer rosters when an image request fails.
+- `diplomacy-ui.js`: centered the selected member's name; displayed large ten-star Veterancy without an `x/10` counter; removed the redundant race and condition lines; rendered Morality as a descriptive word (90 = bold **GOOD**, null / undiscovered = **UNKNOWN**); changed the rank/class separator to `·`; removed the `Guild Name` label while retaining an actual recorded guild name; filtered `autoOffHandClassId` from equipment details only. Internal equipment metadata remains unchanged.
+- `diplomacy.css`: enlarged and centered the Veterancy stars and member name; removed the Head of Government surrounding box; retained its heading in gold and changed the name / rank / class line to white; styled the missing-portrait fallbacks.
+- `index.html`: refreshed Diplomacy UI script and stylesheet cache tokens after the profile rendering changes.
+- `IMPLEMENTATION_SPEC.md`: records the approved scope, findings, and unresolved portrait asset dependency.
+- Added `tests/combat-turn-regression.test.cjs` and included it in `.github/workflows/tactical-skill-ai.yml`. It checks Next Battle Turn, global End Turn, the eighth tactical turn, the turn-3-to-turn-4 day boundary during combat, current parent/iframe button paths, and fresh embedded asset cache keys.
+- Updated focused party-profile, portrait-loader, Dungeon cache, Unit Training cache, and character-creation cache assertions.
+
+### Root-cause findings and remaining dependency
+
+- The current `engine.js` and `dev.html` button paths did not reproduce the reported exception with the direct combat regression states. Those tests now cover both tactical and world turn advancement, including the daily processing boundary.
+- The embedded page and engine script previously retained older cache tokens. Both are now refreshed, and the parent and iframe action handlers log full exception stacks if the same error recurs. Because the user's live in-browser state and original error stack were not available in this run, the precise original throw site cannot be claimed as proven.
+- `named-character-portraits.js` already maps the stable key `leon_kennedy` to `assets/creatures/named_characters/leon_kennedy.png`. Inspection of the complete recursive Git tree found the existing 899,451-byte image at `assets/creatures/named_characters/leon kennedy.png` (space before `kennedy`). The asset was renamed to the resolver's expected underscore filename by creating a new tree that reuses the exact original blob SHA `945a1ed40b3dae202ece8060b80961c2fd9132a5`; verification confirms the old path is gone and the new path has the same blob SHA and size. No re-upload or image regeneration was needed.
+- The initial diagnosis that Leon's PNG was absent was incorrect because it checked only the target filename rather than listing the directory. The rename corrects that mistake.
+
+### Tests and validation
+
+GitHub Actions run [#2814](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53109023124):
+
+- JavaScript syntax check: **passed**.
+- Embedded Dungeon UI script syntax check: **passed**.
+- Focused combat regression tests: **passed**, including `Next Battle Turn`, eighth-turn global advance, and world End Turn at the day boundary during an active battle.
+- Combat / world End Turn UI wiring and cache-token regression: **passed**.
+- Known Adventurer profile / registry presentation regression: **passed**.
+- Full configured suite: **827 tests — 822 passed, 5 failed, 0 skipped**.
+- The five failures were outside this task's changed behavior: creature asset-folder inventory, an Uncaring Slime AI preference assertion, the existing Demon Lord HP expectation, the missing Leon portrait file, and the Unit Training availability fixture. A preceding full run (#2813) had **822 passed / 4 failed**; the additional Slime AI assertion failed only in the later run.
+
+### Compatibility
+
+- No save schema/version, IndexedDB, serialization, migration, or persistent game-state format changes.
+- No combat formulas, BP/AP costs, combat turn timing, automatic battle decisions, or world simulation rules were changed.
+- `AutoOffHandClassId` remains available internally; only user-facing rendering suppresses it.
+- The morality text and portrait fallbacks are presentation-only. Unknown dossier values remain unknown.
+- No `SYSTEMS.md` or `DESIGN_DECISIONS.md` update was needed; no new gameplay rule was introduced.
+
+### Key commits
+
+- Requirements-first spec: `776567049d37d7478ec939f085e7d3a2d6b0fb54`.
+- Adventurer member-profile rendering: `46e6b2a592f183b3b8d2eae80188dfa3b11af50d`.
+- Adventurer registry styling: `e08647380f7af19becc33a0c5076f5562935ee1f`.
+- Combat regression test and CI registration: `4700fb72719632c440659aec3a6f3ad0808857d8`, `ba8f58f11f00c0f7531dd55f78ac91af1e04f603`.
+- Embedded engine cache refresh: `41c41ddfe786ae56d9d7d0a7860fa4626943c621`.
+- Day-boundary combat regression: `eadeaccc0236a0ef05b310da8eed8a9669ec5b7c`.
+
+---
+
+## 2026-12-31 — Dungeon HUD, crafting layout, and Throne Room rotation
+
+**Status:** Implemented directly on `main`. GitHub Pages deployment succeeded. Final CI JavaScript syntax checks passed; the configured test suite executed all 822 tests with 818 passed, 4 unrelated failures, and 0 skipped.
+
+### Implemented
+
+- `index.html`: removed the End Turn button from Your Territory and placed the same single button in the global header directly below Day/Turn. The existing `advanceTurn()` click handler and disabled-state logic remain in place. The parent iframe cache key is now `dev.html?v=dungeon-hud-throne-rotation-20261231-2`.
+- `dev.html`: removed XP and duplicate Day/Turn from the iframe resource row; widened the Dungeon map card; moved floor and terrain selectors into Dungeon Settings; removed the requested explanatory paragraphs and Dungeon-only cards; moved candle, wall-torch, and remove-light actions into the vertically scrollable floating placement bar; added a separate Rotate Throne Room action. The sprite rotates inside its tile button so the selection/border does not rotate. The engine script cache key is `engine.js?v=dungeon-throne-rotation-20261231-1`.
+- `engine.js`: added `rotateDungeonRoom`, restricted to the Throne Room, cycling 0°, 90°, 180°, 270°, then 0°. The value persists on the existing room record; it has no AP/DP cost and does not change position, collision, blocking, pathfinding, or battle behavior.
+- Restored the pre-existing `function units()` Summon-screen renderer from the pre-change `main` snapshot after finding that the first Dungeon-renderer replacement had accidentally removed it. The parent render registry still references `units: units`; without that function the game threw the exact runtime error `ReferenceError: units is not defined` before a screen could render. The renderer is restored byte-for-byte, its atlas/tile-selection assertions are active, and the iframe key was bumped to force browsers to fetch the repaired page.
+- Updated cache-key assertions in the existing Unit Training, body-part, character-creation, named-portrait, and named-story-raid tests.
+
+### Tests and validation
+
+- CI JavaScript syntax check: passed.
+- CI Dungeon UI script syntax check: passed.
+- Dungeon UI layout / card-removal / floating lighting controls / sprite-only rotation test: passed.
+- Throne Room 90° cycle, save/reload persistence, and legacy-save default test: passed.
+- Existing Summon-screen atlas renderer and tile-selection test: passed.
+- World-map / End Turn header placement test: passed.
+- Full configured suite: 822 tests, 818 passed, 4 failed, 0 skipped.
+- Remaining failures are outside this task:
+  1. Creature asset-folder inventory expects only the named-character directory.
+  2. Demon Lord HP regression expects 125 while engine returns 126.
+  3. Named-character portrait test cannot find `leon_kennedy`.
+  4. Unit Training fixture attempts a pair with a unit that is not alive/available at home.
+- Pages deployment workflow: succeeded.
+
+### Commits
+
+- Requirements-first specification: `54c6c9f8c1120948a31dd6d3bbf23f2e2642bd24`.
+- Initial implementation: `424078fdfe329bc51d40810ccee5d5885bc82789`.
+- Dungeon renderer syntax correction: `00c490951651810c654660bcd8611134cc69c4b6`.
+- Restored missing Units renderer: `112743ee4be9e7dc2d41f4235924663cf3c44aae`.
+- Refreshed iframe cache after renderer restoration: `eec9d468f75d9119785f72daa23e115c76b72492`.
+- Final cache-test correction: `42629a14e2056e1686e0da6d502a567914b146d4`.
+
+### Compatibility
+
+- No save schema/version change or migration.
+- Older rooms without `artRotation` display at 0° until first rotation.
+- Existing Dungeon room/unit engine APIs remain available; only the specified Dungeon page cards were removed.
+- Candle/torch AP costs and behavior, room placement, and world turn advancement are unchanged.
+
+---
+
 ## 2026-12-31 — Include lifetime Body SP in Demon Lord maximum HP
 
 **Status:** Implemented directly on `main`; final GitHub Actions validation pending.
@@ -3553,3 +3667,35 @@ GitHub Actions run [#53059352066](https://github.com/nordbot-ship-it/War-of-the-
 - No save schema/version, migration, database, IndexedDB version, cloud-save protocol or new persistent table was added. Leon uses existing named Adventurer, `storyCharacters`, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields.
 - The existing supplied Leon portrait was reused.
 - Changes were pushed directly to `main`; no PR was opened.
+
+
+## 2026-12-31 — Known Adventurer party and member reference layouts
+
+**Status:** Implemented directly on main.
+
+### Changed files
+
+- diplomacy-ui.js — rebuilt the banner-opened party registry hierarchy and added a separate member profile overlay. The member close action returns to the still-open party registry; summary-only members remain non-interactive.
+- diplomacy.css — added the reference-aligned country/government header, three-card National Registry, wider party banner, ten compact party metrics, four-column portrait roster, three-column member profile and responsive tablet/mobile layouts.
+- index.html — refreshed the Diplomacy CSS/JS cache tokens.
+- tests/diplomacy-party-roster.test.cjs — added coverage for the two reference layouts, member profile close behavior, summary-only roster entries and updated dossier facts.
+- SYSTEMS.md and DESIGN_DECISIONS.md — documented the screen hierarchy and the dossier-only information boundary.
+
+### Validation
+
+- GitHub Actions JavaScript syntax check: passed.
+- GitHub Actions dungeon UI script syntax check: passed.
+- Focused tests passed: “Known Parties cards match the supplied party layout and open a separate character profile”, “Known Party member summaries are shown only after opening the banner modal”, “Reveal All shows level-50 characters in the banner-opened party registry”, and “a later Reveal All replaces stale Known Parties level and class facts in the opened registry”.
+- Full suite on the code/test head (165be4cc180ce7d1030c25562019430d0154e233), workflow run [#2750](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53101224856): **816 passed / 820 total**. Its four failures were identical to the baseline run on the user's original main head (20db824e9f489e1720bbabda9f7659a15bff4688), workflow [#2744](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53100405306):
+  1. the active creature asset folder contains no non-named image files;
+  2. every new Demon Lord starts at 100 HP and Body/Magic rank-ups expand resource pools immediately (expected 125, actual 126);
+  3. all currently supplied static named-character portraits map to their exact assets (missing leon_kennedy image asset);
+  4. training pairs persist and award 2 XP plus 5% nonlethal HP strain to each member for 15 AP.
+- The final documentation-head workflow [#2752](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53101246744) was retried. The first attempt reported 815/820 with an additional creature combat-skill test failure; the retry reported 814/820 with two different combat/AI failures (`Uncaring Slimes prefer Devour...` and `allied human Adventurers can execute unlocked class skills...`). The four baseline failures above remained. These extra combat/AI failures varied between attempts, while the focused Diplomacy tests and both syntax checks passed consistently.
+
+### Compatibility and delivery
+
+- No save fields, save version, migration, game-state schema or persistent record was added or changed. The presentation reads the current country/party/member intelligence dossier facts and reuses the existing party banner assignment and named-character portrait resolver.
+- No intelligence visibility or acquisition rules were changed.
+- Implementation was committed directly to main, with no PR.
+

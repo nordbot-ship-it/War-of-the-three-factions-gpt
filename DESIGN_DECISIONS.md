@@ -1,3 +1,8 @@
+## Dungeon Throne Room visual orientation — 2026-12-31
+
+- The player-owned Throne Room artwork can be rotated clockwise in 90-degree steps, cycling through 0°, 90°, 180°, and 270°. Rotation is a visual orientation property of the existing room record; it does not move the room or change its tile occupancy, collision, blocking, pathfinding, AP/DP costs, or battle behavior.
+- The orientation is saved with the Throne Room's existing record. Older saves without the optional field display at 0° until the player rotates the artwork; no save-version change or migration is required.
+
 ## Dragon summon roster and Primordial Dragon apex — 2027-01-01
 
 - Each of the eleven Demon Lord race summon groups has twelve race-restricted base summon roots; eight universal starter roots are shared by all races. Thus every race has twenty base summon choices at full S-rank Creation, with each root gated by its catalogue Creation rank. Evolution forms are progression outcomes, not additional summon selections.
@@ -516,12 +521,16 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Banner assignment is presentation metadata only. It does not affect party generation, intelligence, gameplay, rank, or combat, and does not require a save schema/version bump or migration.
 
 
-## Known Parties compact banner layout (2026-12-30)
+## Known Adventurer party and member detail layouts (2026-12-31)
 
-- Known Parties cards show the party name and compact intelligence metadata above a short horizontal banner spanning the card width. Keep the image strip about 88px tall on desktop and 68px on mobile; use a cover crop so wide cards do not make each party occupy excessive vertical space. The banner remains the full-width click target for opening that party's registry.
-- In the selected-party Adventurer Registry, the “Selected Adventurer Party” label, party name, intelligence level/confidence, and leader details form one left-side information block. A compact banner sits beside it on the right, occupying about 40% of the section width, around 96px tall on desktop, flush with the section's right edge. On narrow mobile layouts, use a narrower 34% banner around 78px tall.
-- Party statistics and member details remain below the combined information/banner row.
-- This is a presentation rule only: it does not broaden intelligence visibility, change dossier facts, or modify persistent party/banner data.
+- Known Adventurer party cards in Diplomacy retain their compact presentation: party name and intelligence metadata above the full-width clickable banner (88px desktop / 68px mobile).
+- Opening a party banner uses a country header with origin on the left and the Head of Government profile on the right. The National Registry directly below is a three-card row: Population, Field Roster and Reserves.
+- The selected party section shows its guild name, party name, intelligence level/confidence and leader details in the left column, with the party's already-assigned wide horizontal banner on the right (about 68% of the row on desktop and 42% on narrow mobile). The ten compact party metrics sit below this row: Rank, Members, Renown, Fame, Infamy, Raids Completed, Raids Failed, Demon Lords Killed, Vassals Killed and Members Lost.
+- Known Party Members appear below the metrics in a four-column desktop portrait grid (three columns on tablet and two on narrow mobile). Each individually identified member is clickable; summary-only roster entries remain non-interactive.
+- Clicking an individually identified member opens a separate, layered character profile. It uses a three-column composition: portrait, morality and ordered Power/Body/Magic/Mana/Knowledge ranks on the left; name, Veterancy stars, class/rank, Active Skills and Ultimate Skills in the middle; Equipment and Passive Skills on the right. Narrow screens stack the profile columns.
+- The member profile is closed independently and returns to the party registry beneath it. Closing the party registry continues to return to Known Adventurer Parties.
+- All displayed country, party and member facts remain intelligence-dossier-backed. The view must not supplement unknown facts from live country, party, or character registry records. Existing named-character portrait resolution and saved party banner assignments are reused.
+- This is a presentation and navigation change only. It does not change intelligence acquisition or visibility, party/member generation, the dossier facts, persistence, banner assignment, combat, progression, save schema/version, or migrations.
 
 
 ## Adventurer class starting-stat rank balance (2026-12-30)

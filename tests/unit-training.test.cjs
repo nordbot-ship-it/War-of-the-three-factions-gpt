@@ -34,9 +34,11 @@ function setup() {
 }
 
 
-test("Units screen loads a fresh engine build that exposes the player training read APIs", () => {
+test("Units screen loads the current engine build and embedded Dungeon page cache keys", () => {
   const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
-  assert.ok(devHtml.includes("engine.js?v=unit-training-api-20261231-1"));
+  const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.ok(devHtml.includes("engine.js?v=combat-turn-global-20270101-1"));
+  assert.ok(indexHtml.includes("dev.html?v=combat-turn-engine-refresh-20270101-2"));
   assert.equal(typeof E.getPlayerUnitTrainingPairs, "function");
   assert.equal(typeof E.getPlayerUnitTrainingMemberIds, "function");
 });
