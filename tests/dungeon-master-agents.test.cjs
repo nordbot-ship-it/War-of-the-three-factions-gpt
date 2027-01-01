@@ -210,6 +210,24 @@ test("world pacing directives influence bounded mission selection globally",()=>
  assert.ok(Agents.getMissionBias(world,"party","party-1","exploration",2)>1);
  assert.equal(Agents.getMissionBias(world,"party","party-1","looting",2),1);
 });
+test("same-day event cancellation immediately hides agents and blocks their interactions and effects",()=>{
+ const {world,engineState}=fixture();
+ Agents.applyAction(world,engineState,action("divine_effect_create","same-day-effect",{
+  effectId:"same-day-effect",sourceEventId:"event-1",profileId:"power_blessing_minor",
+  targetType:"territory",targetId:"tile-a",endDay:9
+ }),1,{});
+ Agents.applyAction(world,engineState,action("agent_create","same-day-messenger",{
+  agentId:"same-day-messenger",agentKind:"messenger",tileId:"tile-a",sourceEventId:"event-1",
+  endDay:9,message:"A warning."
+ }),1,{});
+ world.dungeonMaster.events[0].status="cancelled";
+ assert.equal(Agents.publicAgents(world,1).length,0);
+ assert.equal(Agents.getCombatants(world,{battleTileId:"tile-a"},1).attacker.length,0);
+ assert.equal(Agents.applyAction(world,engineState,action("agent_interact","same-day-read",{
+  agentId:"same-day-messenger",interaction:"receive_message"
+ }),1,{}).accepted,false);
+ assert.equal(Agents.getBattleModifiers(world,{battleTileId:"tile-a"},1).attackerPower,1);
+});
 test("strategic direction can influence only bounded existing party goals and rejects arbitrary objectives",()=>{
  const {world,engineState,party}=fixture();
  const result=Agents.applyAction(world,engineState,action("strategic_direction","party-goal",{
