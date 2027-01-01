@@ -433,7 +433,7 @@ test("political pressure targets an existing country and exposes only live bound
   directiveId:"pressure-1",countryId:"country-1",diplomaticAction:"trade_agreement",
   strength:27,startDay:1,endDay:8
  }]);
- const invalid=Agents.applyAction(world,engineState,action("pressure-invalid","pressure-invalid",{
+ const invalid=Agents.applyAction(world,engineState,action("strategic_direction","pressure-invalid",{
   directiveId:"pressure-invalid",direction:"political_pressure",targetType:"country",targetId:"country-1",
   diplomaticAction:"declare_war",sourceEventId:"event-1",endDay:8,strength:30
  }),1,{});
