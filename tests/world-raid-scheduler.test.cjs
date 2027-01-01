@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 const Scheduler = require("../world-raid-scheduler.js");
 const Expeditions = require("../world-expeditions.js");
 const { buildRivalDemonLordWorldRaidActor } = require("../rival-runner.js");
+require("../dungeon-master-public-text.js");
+const Story = require("../dungeon-master-story-system.js");
 
 function hash(value) {
   let result = 2166136261;
@@ -2658,4 +2660,150 @@ test("idle tracked human Adventurers and government heads recover but stale/non-
   assert.equal(game.members.m2.hp, 80);
   assert.equal(game.registry.governmentHeads["head-c1"].hp, 50);
   assert.equal(game.registry.governmentHeads["head-c2"].hp, undefined);
+});
+
+test("an asynchronous eligible battle review is awaited once before scheduler settlement", async () => {
+  const game=fixture({
+    partyNextDecisionDay:1,
+    dungeonSites:[{id:"async-battle-site",tileId:"C",name:"Async Review Lair",
+      ownerCountryId:"c2",rank:"E",resourceImpact:100,xpZone:true,lootPotential:35,
+      publicKnowledge:true,isDemonLordLair:true,floorCount:1,estimatedFloorCount:1}]
+  });
+  const first=await Scheduler.processDay(game.world,game.engineState,game.tiles,1,game.schedulerOptions(711));
+  assert.equal(first.dispatches.length,1);
+  const expeditionId=first.dispatches[0].expeditionId;
+  const expedition=game.world.expeditions.parties[expeditionId];
+  const arrivalDay=expedition.arrivalDay;
+  game.setDay(arrivalDay);
+  Expeditions.processDay(game.world,game.tiles,arrivalDay,{});
+
+  let releaseReview,markReviewStarted;
+  const reviewGate=new Promise(resolve=>{releaseReview=resolve;});
+  const reviewStarted=new Promise(resolve=>{markReviewStarted=resolve;});
+  let resolveCalls=0,reviewCompleted=false;
+  const resolveBattle=async context=>{
+    resolveCalls++;
+    assert.equal(context.targetSite.id,"async-battle-site");
+    markReviewStarted();
+    await reviewGate;
+    reviewCompleted=true;
+    return {success:true,outcome:"success",day:arrivalDay,combatRecordsApplied:true,
+      battleReport:{type:"async-review-test",winner:"attacker"}};
+  };
+  const firstRun=Scheduler.processDay(game.world,game.engineState,game.tiles,arrivalDay,{
+    ...game.schedulerOptions(711),resolveBattle
+  });
+  await reviewStarted;
+  assert.equal(reviewCompleted,false,"battle settlement must wait for the asynchronous review");
+  const duplicateRun=Scheduler.processDay(game.world,game.engineState,game.tiles,arrivalDay,{
+    ...game.schedulerOptions(711),resolveBattle
+  });
+  releaseReview();
+  const [settled,duplicate]=await Promise.all([firstRun,duplicateRun]);
+  assert.equal(resolveCalls,1,"concurrent world-day calls must not settle the same battle twice");
+  assert.equal(reviewCompleted,true);
+  const operation=Object.values(Scheduler.ensure(game.world,arrivalDay).pendingOperations)
+    .find(item=>String(item.expeditionId)===String(expeditionId));
+  assert.equal(operation.status,"awaiting_assault_completion");
+  assert.equal(operation.pendingBattleOutcome.success,true);
+  assert.equal(operation.pendingBattleOutcome.battleReport.type,"async-review-test");
+  assert.equal(duplicate.skipped,true);
+  assert.ok(settled.events.some(event=>event.type==="dungeon_assault_started"));
+});
+
+test("named-story convergence rallies separate parties by legal route and dispatches an event-owned group expedition", async () => {
+  const game=fixture({partyNextDecisionDay:999});
+  const rallyTileId="C",day=31;
+  const member1=game.registry.adventurers.m1;
+  const member2=game.registry.adventurers.m2;
+  const member3=makeMember("m3","c2","p2");
+  member1.storyCharacterKey="vlad_soara";
+  member2.storyCharacterKey="sung_jinwoo";
+  member3.storyCharacterKey="holo";
+  game.registry.adventurers.m3=member3;
+  game.registry.storyCharacters={vlad_soara:"m1",sung_jinwoo:"m2",holo:"m3"};
+  game.party.worldTileId="A";
+  game.party.lastWorldTileId="A";
+  const party2=makeParty("p2","c2",["m3"],{worldTileId:"B",lastWorldTileId:"B",nextWorldDecisionDay:999});
+  game.registry.parties.p2=party2;
+  game.target.partyIds.push("p2");
+  game.target.adventurerIds.push("m3");
+  const originalPartyMemberships={
+    p1:game.party.memberIds.slice(),
+    p2:party2.memberIds.slice()
+  };
+  const groupId="named-convergence-integration";
+  const begin=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_begin",idempotencyKey:"convergence-integration-begin",
+    groupId,title:"The Last Alliance",purpose:"The surviving heroes gather against a growing threat."
+  },day,{});
+  assert.equal(begin.accepted,true);
+  const getMemberLocation=member=>{
+    const party=game.registry.parties[String(member.partyId||"")];
+    return String(party?.worldTileId||party?.lastWorldTileId||member.worldTileId||"");
+  };
+  const rally=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_rally",idempotencyKey:"convergence-integration-rally",
+    groupId,rallyTileId,reason:"Gather at the old frontier."
+  },day,{
+    getMemberLocation,
+    dispatchConvergenceRendezvous:request=>Scheduler.dispatchStoryConvergenceRendezvous(
+      game.world,game.engineState,game.tiles,day,{
+        groupId:request.group.id,rallyTileId:request.rallyTileId,
+        countryAnchor:countryId=>countryId==="c1"?"A":"B"
+      })
+  });
+  assert.equal(rally.accepted,true);
+  assert.equal(rally.group.status,"assembling");
+  const schedulerState=Scheduler.ensure(game.world,day);
+  const rendezvousOperations=Object.values(schedulerState.pendingOperations)
+    .filter(operation=>operation.operationType==="story_convergence_rendezvous");
+  assert.equal(rendezvousOperations.length,2);
+  assert.ok(rendezvousOperations.every(operation=>operation.status==="awaiting_tactical_resolution"));
+  assert.deepEqual(game.party.memberIds,originalPartyMemberships.p1);
+  assert.deepEqual(party2.memberIds,originalPartyMemberships.p2);
+  const rallyExpeditions=rendezvousOperations.map(operation=>game.world.expeditions.parties[operation.expeditionId]);
+  assert.ok(rallyExpeditions.every(expedition=>expedition.eventOwned===true));
+  assert.ok(rallyExpeditions.every(expedition=>Array.isArray(expedition.route?.path)&&
+    expedition.route.path[expedition.route.path.length-1]===rallyTileId),
+    "rendezvous must use the existing route planner rather than teleporting characters");
+  const arrivalDay=Math.max(...rallyExpeditions.map(expedition=>Number(expedition.arrivalDay)||day+1));
+  game.setDay(arrivalDay);
+  Expeditions.processDay(game.world,game.tiles,arrivalDay,{});
+  const processed=await Scheduler.processDay(game.world,game.engineState,game.tiles,arrivalDay,game.schedulerOptions(712));
+  assert.ok(processed.events.some(event=>event.type==="story_convergence_rendezvous_arrived"));
+  assert.ok(rendezvousOperations.every(operation=>operation.status==="completed"));
+  assert.equal(game.party.worldTileId,rallyTileId);
+  assert.equal(party2.worldTileId,rallyTileId);
+  const refresh=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_refresh",idempotencyKey:"convergence-integration-refresh",groupId
+  },arrivalDay,{getMemberLocation});
+  assert.equal(refresh.accepted,true);
+  assert.equal(refresh.group.status,"ready");
+  assert.equal(refresh.group.assembledAtTileId,rallyTileId);
+  schedulerState.dungeonSites.push({
+    id:"convergence-target-lair",tileId:"D",name:"The Broken Citadel",
+    isDemonLordLair:true,ownerDemonLordId:"rival-demon-lord",ownerFaction:"chaos",
+    ownerCountryId:null,rank:"S",floorCount:5,estimatedFloorCount:5
+  });
+  const dispatch=Story.applyAction(game.world,game.engineState,{
+    type:"convergence_dispatch",idempotencyKey:"convergence-integration-dispatch",
+    groupId,targetSiteId:"convergence-target-lair"
+  },arrivalDay,{
+    getMemberLocation,
+    dispatchConvergenceGroup:request=>Scheduler.dispatchStoryConvergenceRaid(
+      game.world,game.engineState,game.tiles,arrivalDay,{
+        groupId:request.group.id,targetSiteId:request.site.id,
+        originTileId:request.originTileId,getMemberLocation
+      })
+  });
+  assert.equal(dispatch.accepted,true);
+  assert.equal(dispatch.group.status,"in_transit");
+  assert.ok(dispatch.group.expeditionId);
+  assert.deepEqual(game.party.memberIds,originalPartyMemberships.p1);
+  assert.deepEqual(party2.memberIds,originalPartyMemberships.p2);
+  for(const member of [member1,member2,member3]){
+    assert.equal(member.availableForAdventure,false);
+    assert.equal(member.convergenceGroupId,groupId);
+  }
 });

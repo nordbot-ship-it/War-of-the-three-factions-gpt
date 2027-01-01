@@ -161,3 +161,26 @@ test("convergence groups contain only living canonical identities without changi
  assert.equal(roster.some(c=>c.id==="sung"),false);
  assert.equal(roster.some(c=>c.id==="leon"),false,"dead characters are never restored into the group");
 });
+
+test("a convergence storyline can operate with the remaining living canonical character without resurrection",()=>{
+ const {world,engineState}=fixture();
+ const registry=engineState.world.order.namedAdventurers;
+ registry.adventurers.vlad.status="active";registry.adventurers.vlad.hp=80;
+ registry.adventurers.holo.status="dead";registry.adventurers.holo.hp=0;
+ registry.adventurers.sung.status="dead";registry.adventurers.sung.hp=0;
+ const begin=Story.applyAction(world,engineState,{type:"convergence_begin",
+  idempotencyKey:"one-survivor-convergence",groupId:"last-survivor-convergence",
+  title:"The Last Light",purpose:"One hero remains to confront the final threat."},8,{});
+ assert.equal(begin.accepted,true);
+ assert.deepEqual(begin.group.canonicalMemberIds,["vlad"]);
+ const refresh=Story.applyAction(world,engineState,{type:"convergence_refresh",
+  idempotencyKey:"one-survivor-refresh",groupId:"last-survivor-convergence"},8,{
+   getMemberLocation:()=> "tile-rally"
+  });
+ assert.equal(refresh.accepted,true);
+ assert.equal(refresh.group.status,"ready");
+ const roster=Story.getConvergenceRoster(world,engineState,"last-survivor-convergence");
+ assert.deepEqual(roster.map(member=>member.id),["vlad"]);
+ assert.equal(registry.adventurers.holo.status,"dead");
+ assert.equal(registry.adventurers.sung.status,"dead");
+});
