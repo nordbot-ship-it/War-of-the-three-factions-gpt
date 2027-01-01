@@ -11,6 +11,7 @@ global.window={
     }]))
   }
 };
+window.DungeonMasterPublicText=require("../dungeon-master-public-text.js");
 require("../items.js");
 require("../data/monster_catalogue.js");
 require("../data/race_monster_catalogue.js");
