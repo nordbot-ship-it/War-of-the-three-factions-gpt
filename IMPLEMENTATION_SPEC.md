@@ -1,3 +1,56 @@
+## Current task — Dungeon Master convergence completion and Phase E integration (2027-01-01)
+
+**Status:** User authorized implementation on 2027-01-01. Testing is explicitly deferred until the end of the implementation work; do not run focused or full test suites during implementation. At the final integration checkpoint, run the complete relevant suite once and record actual results.
+**Baseline:** latest inspected `main` commit `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`.
+**Implementation branch:** `feat/dungeon-master-convergence-battle-20270101`.
+**Requirements authority:** `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` on the still-unmerged documentation branch for PR #84, plus the user's attached `prev chat.txt`.
+**Scope boundary:** This is the continuation of Dungeon Master Phases A–F. PR #90 (Bronze starter weapons / F-rank party progression) is unrelated and is not part of this task.
+
+### Verified handoff state
+
+- Phase A/B foundations and world-event manipulation exist on older unmerged Dungeon Master feature branches; they are not on current `main`.
+- Phase C/D were implemented in PR #89 (`feat/dungeon-master-phases-cd-20270101`), which remains an open draft PR and is substantially behind/diverged from current `main`.
+- A later orphan branch `feat/dungeon-master-phases-ef-20270101` contains additional convergence-rally and filtered world-battle intervention work, but it is also behind/diverged from current `main` and is not an approved merge target.
+- The attached handoff identifies the remaining work as: (1) make the named-character convergence a complete functional story-group lifecycle, (2) connect asynchronous filtered AI battle intervention to the authoritative existing world-battle resolver, and (3) complete final integration/persistence/documentation. The later branch contains candidate implementations for (1) and (2), which must be reconciled with current-main entry points and hard rules rather than copied wholesale.
+- No Dungeon Master gameplay modules or world-director endpoint are present on current `main` at this baseline. The existing tactical `/api/dungeon-master` endpoint and its contract must remain unchanged.
+
+### User requirements and acceptance criteria
+
+1. Implement the full approved Dungeon Master feature on a fresh branch based on current `main`; selectively port required Phase A–E implementation from the prior branches while preserving newer unrelated main changes.
+2. A convergence storyline is optional per playthrough, but when created it must assemble every living, available canonical named story character into a real, separately represented story group. It must have lawful world travel/rendezvous, actual battle participation against an existing supported serious threat, outcome settlement, member availability restoration, recovery/cleanup, persistence and death handling. Never resurrect a dead character, duplicate a story identity, teleport a member, bypass travel restrictions, or increase ordinary party-size limits.
+3. The special convergence group may exceed ordinary party size only through a narrowly scoped, event-owned story-group representation. It must participate in the existing world expedition and authoritative world-autoresolve pipeline; it must not become a duplicate ordinary party or occupy ordinary party slots.
+4. World-battle AI review is asynchronous and strictly filtered. Only battles involving the player Demon Lord, a live canonical named story character, or a character/party with a currently active explicit Dungeon Master interest may be sent to the world director. All other battles resolve normally without an AI request.
+5. The AI receives a compact baseline battle summary after deterministic engine preview but before casualty/progression settlement. It may decline or propose one of the seven existing outcomes. The existing engine alone determines casualties, injuries, deaths, XP, Veterancy, reports and roster writeback; the AI never dictates casualty counts or writes state.
+6. Preserve deterministic battle resolution: preview and final settlement must use the same random sequence/tape so intervention does not consume or shift unrelated battle randomness. Provider timeout, invalid response, missing configuration or network failure must fall back to the baseline outcome without stalling the world scheduler or losing the battle.
+7. Preserve the existing tactical `/api/dungeon-master` behavior. Use a separate server-side `/api/world-director` endpoint with server-only credentials, immutable lore, bounded structured output and engine-side validation.
+8. All Dungeon Master state remains additive under the existing world save payload. Do not change IndexedDB schema/version, save schema/version, cloud-save protocol, or perform destructive migrations.
+9. Port phases selectively: no unrelated party-banner, portrait, diplomacy UI, asset, Bronze starter gear, party-rank, or other feature changes.
+10. Do not merge to `main` without explicit user authorization. Keep the implementation log accurate and distinguish code-integrated work from untested work.
+
+### Planned source change set
+
+- Add the four Dungeon Master modules from the reviewed feature implementation: `dungeon-master-system.js`, `dungeon-master-quest-system.js`, `dungeon-master-story-system.js`, `dungeon-master-agent-system.js`, plus the public text sanitizer `dungeon-master-public-text.js`.
+- Add `api/world-director.js` and extend `api/README.md` without changing `api/dungeon-master.js`.
+- Reconcile only required integration hunks into current-main `index.html`, `engine.js`, `world-raid-scheduler.js`, `world-expeditions.js`, and, only where required by validated Phase D rival objectives, `rival-runner.js`.
+- Update `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and `SYSTEMS.md` with the reconciled scope and actual implementation status.
+- Add or port relevant integration/regression tests during the final integration pass; do not execute tests until all implementation work is complete.
+
+### Implementation order
+
+A. Reconcile and integrate prior Phase A–D code against current-main files, preserving unrelated current-main behavior and the existing save contract.
+B. Complete convergence group lifecycle: begin/refresh/rally, multi-party travel, readiness checks, special-group dispatch, battle participation, resolution, member writeback/availability, death handling, and clean return/recovery.
+C. Connect filtered asynchronous battle review to the scheduler and resolver with deterministic preview/final random parity and safe baseline fallback.
+D. Reconcile Phase D agent lifecycle and strategic integrations only where required by the active modules and the authoritative guide.
+E. Update current systems/API documentation and prepare comprehensive tests; only after implementation is complete, run the full relevant test suite and report all results.
+
+### Test gate
+
+**No tests are to be run during steps A–D.** At step E, run the complete relevant test suite once, including convergence end-to-end, eligible/ineligible battle filtering, deterministic random parity, provider outage/invalid response fallback, casualties/progression/roster persistence, save/load and existing world-expedition/autoresolve regressions. Record exact pass/fail counts and failures; do not claim success without actual runs.
+
+### Save impact
+
+Additive world-payload namespaces only. No format/version changes, migrations, save deletion or cloud-save protocol changes are authorized.
+
 ## Current task — Adventurer Bronze starter weapons and independent F-rank party progression (2027-01-01)
 
 **Status:** Approved for implementation by the user on 2027-01-01.
