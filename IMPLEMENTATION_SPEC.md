@@ -10445,7 +10445,7 @@ No save schema/version migration or database change. Leon uses the existing name
 
 ## Current task — Clear the seven remaining PR #91 validation failures (2027-01-01)
 
-**Status:** APPROVED by the user in this conversation (“go ahead and fix the remaining bugs so we can merge to main”). Scope is limited to the seven failures recorded in GitHub Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137), with test-fixture corrections allowed where the recorded failure is caused by stale or nondeterministic test assumptions rather than a gameplay defect.
+**Status:** APPROVED by the user in this conversation (“go ahead and fix the remaining bugs so we can merge to main”). All five approved repair groups are implemented; the deferred final validation pass is now due. Scope is limited to the seven failures recorded in GitHub Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137), with test-fixture corrections allowed where the recorded failure is caused by stale or nondeterministic test assumptions rather than a gameplay defect.
 
 **Baseline:** PR #91 head `f4ffba615ede29ba4d69cc4041f6a3ba59afdc73`; base/latest main `933652065b29bcce9670ce125b557393bafa9e22`. Work remains on `feat/dungeon-master-convergence-battle-20270101`; do not edit main or merge until final validation is complete.
 
