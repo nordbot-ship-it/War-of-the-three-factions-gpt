@@ -1,12 +1,12 @@
 ## Current task — Dungeon Master / Evil God system architecture (2026-12-31)
 
-**Status:** Documentation and architecture inspection completed. Phase A implementation is proposed but not yet approved. No gameplay code, save format, or runtime behavior has been changed for this task.
+**Status:** Phase A implementation completed following explicit user approval. Draft PR #85 is open for review and is not merged. The implementation adds deterministic Dungeon Master state/validation, a separate world-director endpoint, a bounded 30-day review, save-load resume, scripted fallback, and a battle-eligibility filter. It does not implement world events, consequential quests, population/economy mutation, or AI battle intervention.
 
 **Baseline:** Latest inspected `main` commit `195cc3655e03bc2a36743e119893b90991a294aa`.
 
 **Authoritative feature guide:** PR #84, `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md`, branch `docs/dungeon-master-system-implementation-guide`, head `c774c505807058d3ff1248d6e26c8e740069218d`. PR #84 remains open and is not part of `main`; its guide must be read from that PR branch. Existing behavior must be derived from current `main`, while the PR guide governs new Dungeon Master behavior.
 
-**Critical scope gate:** Implement in separately testable phases. Do not touch gameplay implementation until the user approves the exact Phase A change set. Do not merge a PR without authorization. Do not change save schema/version, introduce migrations, or change IndexedDB/cloud-save protocols without explicit approval. Keep `api/dungeon-master.js` and its tactical dialogue response contract working.
+**Scope gate:** Phase A was approved and is implemented. Phase B–E gameplay remains out of scope and requires separate authorization. Do not merge PR #85 without the user's instruction. Do not change save schema/version, add migrations, or change IndexedDB/cloud-save protocols. Keep `api/dungeon-master.js` and its tactical dialogue response contract unchanged.
 
 ### Confirmed architecture findings from current main
 
@@ -33,7 +33,7 @@
 - Character-destiny control is limited to the player, canonical named story characters, and characters/parties explicitly marked as god interests.
 - The AI is a creative director only. It cannot execute code, mutate saved state directly, bypass ownership/population/movement/battle rules, invent resources/effects, or bypass engine validation.
 
-### Proposed Phase A — foundations (awaiting user approval)
+### Phase A — foundations (implemented)
 
 **State owner and cadence**
 - Add a standalone deterministic `dungeon-master-system.js` module used by the outer world runtime. It owns default-state hydration, versioned initial-lore metadata, god personality, compact persistent memory, individual favor, active interests/watchlists, objectives, event/story records, request/idempotency ledgers, and bounded audit history.
@@ -46,15 +46,16 @@
 - Define one bounded structured response contract for world reviews and a separate battle-intervention request/response shape. Validate each proposed action independently against an allowlist, target identity, state bounds, supported values, expiry, and idempotency key. Reject invalid proposals without rejecting unrelated valid proposals.
 - Implement a deterministic scripted fallback for provider timeout, unavailable credentials, rate limiting, malformed JSON, and invalid proposals. It uses the exact same validator and must not halt the turn.
 
-**Exact proposed Phase A file set**
+**Implemented Phase A file set**
 - `dungeon-master-system.js` — new deterministic state, lore-version, cadence, watchlist, favor, eligibility, validation, idempotency, fallback and audit module.
 - `api/world-director.js` — new serverless world-director endpoint; keeps provider credentials server-side and preserves the existing tactical endpoint.
 - `index.html` — load the new module; run the day-30 review after existing daily world processing; build bounded request context; call the separate endpoint; validate/apply only Phase A foundation actions or fallback; sync and retain outer world state.
 - `api/README.md` — document the separate endpoint, request/response contract, environment requirements and safety boundary.
 - `tests/dungeon-master-system.test.cjs` — new unit/integration coverage for state defaults, persistence, cadence, idempotency, interests, favor, battle filtering, validation and fallback.
-- `tests/world-director-api.test.cjs` — new mocked-provider tests for valid/invalid JSON, provider outages/rate limits, secret isolation and response contract.
+- `tests/world-director-api.test.cjs` — mocked-provider tests for valid/invalid JSON, provider outages/rate limits, secret isolation and response contract.
+- `tests/dungeon-master-world-integration.test.cjs` — script load order, scheduler ordering, save-load review resume, battle-eligibility hook and tactical endpoint separation.
 - `.github/workflows/tactical-skill-ai.yml` — syntax-check the new module/endpoint and include the new tests in the existing full Node test command.
-- `IMPLEMENTATION_SPEC.md` — maintain this task's confirmed requirements, active constraints and acceptance criteria. `IMPLEMENTATION_LOG.md` and `SYSTEMS.md` are updated only after actual implementation and tests; `DESIGN_DECISIONS.md` changes only if a lasting project-wide rule is confirmed.
+- `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`, and `DESIGN_DECISIONS.md` — record the approved requirements, implementation, validation, current architecture and lasting decisions.
 
 **Order**
 1. Add the deterministic domain module and test its defaults, validation and helper contracts in isolation.
@@ -76,12 +77,24 @@
 - Existing tactical `/api/dungeon-master` behavior and its response contract remain unchanged.
 - Run the full configured test suite; report actual counts and failures. No test result is presumed.
 
-### Technical blockers and assumptions to resolve during Phase A
+
+
+### Implemented behavior and current validation
+
+- The deterministic module stores bounded god personality, compact memory, neutral individual favor, active interests, objectives/story records, review/idempotency markers and audit history at state.world.dungeonMaster. Old saves receive defaults additively.
+- The outer world runtime performs a review on days divisible by 30 after existing expedition/raid schedulers and the due rival Demon Lord cohort simulation. A loaded save already on a review day resumes its unresolved review. A request pending across a reload is closed by the scripted fallback rather than resubmitted.
+- Eligible targets are the player, live canonical story identities from the current registry, and explicitly active character/party interests. Generated Adventurers, leaders, Vassals, parties and rival Demon Lords appear only in a bounded candidate list until the god marks an interest. Target liveness is checked again when actions are applied; Vassal proxy battles match by stable vassalId.
+- Review context contains country/faction population, treasury/guild balances and read-only income projections, selected registered-dungeon metadata, active expeditions/wars, recent activity, and compact eligible/candidate character data. It does not include the full map or full dungeon layouts.
+- The separate /api/world-director endpoint receives immutable lore on every stateless request. Provider credentials remain server-side. It can propose only favor, interest, objective, memory and story-record foundation actions. All proposals pass through the deterministic validator. The scripted fallback adds one low-risk observation using that same validator.
+- Phase A only calculates and passes a battle-eligibility predicate to the existing world-battle callback; it makes no AI battle request and does not alter the existing autoresolve result/casualty settlement.
+- Successful final-head validation: GitHub Actions run #53065550388, retry attempt 2 on source/test head e17e19b84216abc7495301cdf58d19192f08ad67: JavaScript syntax checks passed; embedded dev.html syntax check passed; full configured Node suite **827 passed / 827 total, 0 failed**.
+
+### Remaining limitations and later-phase design constraints
 
 - **Cross-device exactly-once API delivery:** The current world-director endpoint would be stateless, while cloud saves are snapshot-based. The game can guarantee one logical request/attempt per saved review day with persistent request IDs and in-flight locks, but strict exactly-once provider execution across simultaneous devices or a crash between remote acceptance and local persistence requires a durable server-side idempotency store. That would likely require an approved backend persistence change. Phase A must not add a database migration; use a persisted logical-attempt ledger and safe fallback, and report the remaining distributed crash window honestly.
 - **Asynchronous battle intervention:** Current `WorldRaidScheduler.processDay` and `GameEngine.resolveWorldRaidBattle` are synchronous. Phase A only implements and tests eligibility/context filtering. Before Phase E, design a promise-aware scheduler or a two-stage preview/settlement adapter so the remote model is called after the baseline result but before casualty settlement, without moving network I/O into the engine resolver.
 - **Population/economic adapters:** Do not implement Phase B population/economy effects until each authoritative current-population field and territory/settlement owner is traced with focused tests. `reservePopulation` and Adventurer reserve counts must not be assumed to be the civilian population total.
-- **No gameplay implementation is authorized by this architecture checkpoint alone.** Await approval of the Phase A file list and behavior before changing gameplay code.
+- **Phase A is implemented.** The draft PR remains unmerged. Phase B–E changes (events, population/economy effects, consequential quests, agents, and battle intervention) remain out of scope until separately requested.
 
 ---
 

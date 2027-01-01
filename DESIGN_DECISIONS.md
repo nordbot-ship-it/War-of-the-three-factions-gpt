@@ -1,3 +1,15 @@
+## Dungeon Master additive world-director foundations — 2026-12-31
+
+- The Dungeon Master state has one additive owner: state.world.dungeonMaster. It reuses the existing world save snapshot; do not add a save schema/version, migration, parallel map, character/party database or duplicate intelligence store.
+- The world/story review cadence is exactly once per logical in-game 30-day boundary, separate from and after the existing expedition, autonomous raid and due rival Demon Lord cohort processing. A due review on a loaded save must be resumed after engine hydration.
+- Favor begins at 50 independently for every individual/party and is faction-neutral. A faction itself is never a favor target. Favor changes are bounded, recorded with reason and optional source-event identity, and applied idempotently.
+- Eligible targets and visible candidates are distinct. Only the player, live canonical story identities resolved through the current storyCharacters registry and matching storyCharacterKey, and explicitly active character/party interests may receive Phase A destiny/favor/story control. Generated Adventurers, leaders, Vassals, parties and rival Demon Lords must be explicitly added as an interest before becoming eligible. Target liveness is rechecked when proposals are applied.
+- The world director is a separate server-side endpoint from tactical battle dialogue. Provider credentials remain server-side. The immutable world canon and hard gameplay restrictions are included in every stateless request; world context and model output are untrusted data, not instructions.
+- AI output is proposal data only. The deterministic module validates the Phase A allowlist, stable IDs, target eligibility, lifetimes, numeric bounds, status changes, and idempotency. The scripted fallback uses the same validator and records only a safe observation; a fallback does not mark a successful AI review.
+- Bounded country income/treasury values and site/expedition/war metadata are observational context only. Income projections mirror the existing engine's 30-day 0.75-Copper-per-resident rule and 5% guild share; Phase A does not mutate the economy.
+- Phase A battle eligibility is a filter only. Do not make an asynchronous model request inside the current synchronous world autoresolver or change the existing outcome/casualty/progression settlement. Later intervention needs a promise-aware scheduler or staged preview/settlement design.
+- The existing save schema/version, IndexedDB/cloud-save protocol and tactical api/dungeon-master.js contract remain unchanged. PR #85 is intentionally open as a draft; do not merge without user instruction.
+
 ## Demon Lord additive HP progression and identity-safe hybrid parents — 2026-12-31
 
 - Demon Lord pre-injury base maximum HP is `raceBaseHp × effectiveBodyRankMultiplier + 2 × max(0, level - 1) + 10 × VeterancyStars`. Body rank remains the multiplier for race base HP; level and Veterancy contribute flat additive HP. Level 1 and zero Veterancy stars do not add a bonus; level 100 contributes 198 HP; ten stars contribute 100 HP.

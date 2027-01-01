@@ -1,3 +1,27 @@
+## 2026-12-31 — Dungeon Master / Evil God Phase A foundations
+
+**Status:** Implemented on the feature branch. Draft PR [#85](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/85) is open and not merged.
+**Baseline:** main at 195cc3655e03bc2a36743e119893b90991a294aa.
+**Branch:** feat/dungeon-master-phase-a-20261231.
+**Final validated head:** e17e19b84216abc7495301cdf58d19192f08ad67 (GitHub Actions retry attempt 2).
+**Scope:** User-approved Phase A foundations only. Later world events, consequential quests, population/economy changes, agents, and actual AI battle intervention are not implemented.
+
+### Implemented changes
+
+- Added dungeon-master-system.js: additive state at state.world.dungeonMaster; bounded god personality, compact memory, individual faction-neutral favor, explicit character/party interests, objectives, story records, review/request idempotency, audit history, expiry, action validation, deterministic fallback and live-identity battle eligibility.
+- Added api/world-director.js: separate world/story endpoint with server-side credentials, immutable lore and hard-rule primer on every stateless request, bounded structured world/battle review contracts, provider timeout/error handling and no credential disclosure. The existing tactical api/dungeon-master.js endpoint and dialogue contract were not changed.
+- Updated index.html: load the new module; run the day-30/60/90 review after existing expedition/raid processing and the due rival Demon Lord cohort cycle; resume an unprocessed review when a save loads on a review day; apply validated output or a deterministic fallback; and pass a battle-eligibility predicate to the existing resolver callback without invoking AI or changing the battle.
+- The bounded request snapshot separates allowedTargets from interestCandidates. It includes current player/story/interest profiles, visible candidate Adventurers/country leaders/Vassals/rival Lords/parties, country/faction population and treasury, read-only 30-day income projections, selected registered dungeons, active expeditions/wars and recent activity.
+- Added tests/dungeon-master-system.test.cjs, tests/world-director-api.test.cjs and tests/dungeon-master-world-integration.test.cjs. Updated .github/workflows/tactical-skill-ai.yml and api/README.md.
+- Save schema/version, IndexedDB, cloud-save protocol and migration behavior remain unchanged. No engine.js or tactical dialogue gameplay changes were made.
+
+### Validation
+
+GitHub Actions [run #53065550388](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53065550388), retry attempt 2 on final head e17e19b84216abc7495301cdf58d19192f08ad67:
+- JavaScript syntax checks: passed.
+- Embedded dev.html inline script syntax check: passed.
+- Full configured Node integration suite: **827 passed / 827 total, 0 failures**.
+
 ## 2026-12-31 — Known Party details, Demon Lord HP progression, Summon atlas, and hybrid parent validation
 
 **Status:** Implemented on a fresh branch from current `main`. Draft PR #83 is open for review/testing and is not merged.

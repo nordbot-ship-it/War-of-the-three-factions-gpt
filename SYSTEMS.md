@@ -1,5 +1,24 @@
 # War of the Three Factions — Systems Prototype
 
+## Dungeon Master / world director — Phase A (2026-12-31)
+
+The persistent Dungeon Master foundation is stored additively at state.world.dungeonMaster in the existing outer world save. Old saves lazily receive defaults; the engine save schema/version, outer save format, IndexedDB version and cloud-save protocol are unchanged. No parallel world map, character registry, party registry, country intelligence owner, population ledger or Demon Lord database is created.
+
+The outer world runtime conducts a world review only on in-game days divisible by 30 (days 30, 60, 90, ...). It runs after the existing expedition and autonomous raid schedulers and after the due rival Demon Lord cohort simulation. A loaded save already on a review day checks for a pending review after the embedded dungeon engine is hydrated. Persisted request IDs and day markers prevent duplicate logical reviews; a pending request found after reload is closed via the fallback rather than blindly resubmitted.
+
+dungeon-master-system.js owns bounded personality values, compact memory, individual faction-neutral favor (default 50), active character/party interests, objectives, director story records, idempotency ledgers, review history, audit records and validation. The request snapshot deliberately distinguishes eligible targets (the player, live canonical story characters identified by the current registry/key, and currently active explicit interests) from interest candidates (bounded generated Adventurers, country leaders, Vassals, rival Demon Lords and parties). A candidate is not controllable just because it exists or appears in context; the interest_add action is required to mark it. Target liveness is checked again during action application, and Vassal world-battle proxies are matched by their stable vassalId.
+
+The bounded world snapshot contains faction/country population, current country treasury and guild balances, a read-only projection of the existing 30-day country income and 5% guild allocation, selected registered-dungeon metadata, active expeditions, pending operations, active wars and recent world activity. It does not send the complete 20,000-territory map or full dungeon layouts. Income projections are informational only; the Dungeon Master does not pay, debit, tax or otherwise mutate any treasury during Phase A.
+
+POST /api/world-director is separate from the existing tactical POST /api/dungeon-master. Server-side provider keys are not sent to the browser. The stateless world-review request receives the immutable lore/hard-rule primer every time. The Phase A action allowlist is favor_adjust, interest_add, interest_release, objective_add, objective_update, memory_add and story_record. All AI actions pass the same deterministic validator. Provider failure, timeout, missing configuration or invalid response closes the review with one safe low-risk observation recorded through the same validator, without marking the AI review successful.
+
+Phase A only calculates a stable-ID battle-eligibility predicate for battles involving the player, a live canonical story character or an explicit character/party interest. The existing GameEngine.resolveWorldRaidBattle remains authoritative: Phase A does not call the AI during battle resolution, decide an outcome, change casualty rates, or alter injuries, XP, Veterancy, intelligence or roster settlement. Actual intervention belongs to the later asynchronous battle phase.
+
+Hard constraints are repeated in the immutable prompt: faction-neutral favor; the current registered canonical story identities and their first-year autoresolve protection; Demon Lord personal movement restriction below level 10; ORDER's day-1-to-30 exclusion from Demon Lord territory; protected human secrets; ORDER population ceiling/no inward migration; exact transfer for eligible non-ORDER population migration; permanent death; and no free-roaming ordinary wild monsters.
+
+**Known distributed-systems limitation:** Saved request IDs prevent duplicate logical reviews in the same saved world, but the current snapshot-based cloud-save service is not a server-side exactly-once API ledger. A process crash or two devices submitting the same unresolved review at once still has a narrow remote-call duplication window. Phase A does not add a backend database or cloud-save migration. The current synchronous scheduler/resolver also means actual asynchronous AI battle intervention is deferred rather than placing network I/O inside the engine resolver.
+
+
 ## Screens
 - Dungeon: 10×10 room placement and floor expansion.
 - Units: summoning and standing orders.
