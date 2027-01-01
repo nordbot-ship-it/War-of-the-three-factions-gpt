@@ -4527,3 +4527,25 @@ GitHub Actions run [#53214047756](https://github.com/nordbot-ship-it/War-of-the-
 - The first validation attempt is not the final result. The additional corrections above have not yet been tested.
 - Next action: checkpoint the current files, then run the full PR workflow again on the new head and inspect any remaining failures.
 - Compatibility: no version bump, IndexedDB/cloud protocol change, migration, or deletion of existing fields. `unitTraining` is now a backward-compatible optional member in the existing version-2 state object; older saves remain valid and initialize no active pairs.
+
+## Final validation — PR #91 remaining bug repairs (2027-01-01)
+
+GitHub Actions run [#53214777996](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53214777996), tested feature head `cfdb218a641770958bc20f47930c148d85157494`:
+
+- **JavaScript syntax:** PASS.
+- **Embedded dungeon UI script syntax:** PASS.
+- **Full configured Node test suite:** **981 passed / 981 total; 0 failed** (65.6 seconds).
+- Workflow job `tactical-skill-ai`: SUCCESS.
+
+### Cleared issues
+
+All seven failures from historical run #53212033137 and both issues exposed on the intermediate run #53214047756 are clear. This includes protected live creature asset assertions and canonical portrait filename; Demon Lord HP expectation consistent with the unchanged formula; child-to-parent End Turn error reporting; matching Worker/runner cache keys; legal/intel-only ORDER dispatch fixture; duplicate Unit Training validation order; and persistence of active Unit Training pairs through the existing version-2 save payload.
+
+### Final compatibility and delivery state
+
+- `unitTraining` is an optional field in the existing format-version-2 state payload. The format version did not change. Old saves lacking this optional field continue to load; no migration is required.
+- No IndexedDB schema/version change, cloud-save protocol change, existing field deletion, or destructive migration.
+- No existing creature sprites or named-character portrait assets were removed.
+- No production Demon Lord HP formula, ORDER travel/visibility restrictions, or daily dispatch quota was weakened.
+- PR #91 is still open and draft, based on `main` at `933652065b29bcce9670ce125b557393bafa9e22`. It has not been merged; no write to `main` was made.
+- **Merge readiness:** The configured required workflow is green on the current PR head. Await the user's explicit merge authorization before merging.
