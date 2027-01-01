@@ -34,6 +34,7 @@
     magical_anomaly:Object.freeze({magicMultiplier:1.25,manaRegenMultiplier:1.2,manaCostMultiplier:0.85,routeMultiplier:1,description:"A localized distortion that changes magical output and Mana efficiency."})
   });
   const DIVINE_DUNGEON_MUTATION_TYPES=new Set(["add_room","remove_room","move_room","set_lighting","add_hidden_floor","hide_floor","reveal_floor","add_hidden_entrance","hide_entrance","reveal_entrance"]);
+  const DIVINE_MANIFESTATION_TEMPLATES=new Set(["demonic_pitlord","oni_calamity","human_hero","slime_primordial","beast_ancientking","fairy_queen"]);
   const ACTIVE_STATUS=new Set(["active","available","loyal","ready","arrived","in_transit"]);
   const DEAD_STATUS=new Set(["dead","defeated","captured","retired","absorbed","surrendered","inactive","disbanded","dissolved"]);
   const activeRequestIds=new Set();
@@ -544,7 +545,7 @@
       prosperity:"income_modifier",population_migration:"population_migration",
       treasure_discovery:"treasure_discovery",territorial_condition:"territory_state",
       mana_surge:"divine_field",cursed_land:"divine_field",demonic_corruption:"divine_field",
-      magical_anomaly:"divine_field",dungeon_mutation:"dungeon_mutation"}[String(category||"")];
+      magical_anomaly:"divine_field",dungeon_mutation:"dungeon_mutation",divine_manifestation:"divine_manifestation"}[String(category||"")];
     if(!requiredType||type!==requiredType)return {ok:false,reason:"event_category_effect_mismatch"};
     if(type==="population_disaster"){
       const tile=territoryInfo(world,source.tileId),severity=cleanText(source.severity,24).toLowerCase();
@@ -639,6 +640,14 @@
         routeMultiplier:profile.routeMultiplier,magicMultiplier:profile.magicMultiplier,
         manaRegenMultiplier:profile.manaRegenMultiplier,manaCostMultiplier:profile.manaCostMultiplier}};
     }
+    if(type==="divine_manifestation"){
+      const tileId=safeId(source.tileId,120),templateId=safeId(source.monsterTemplateId,100);
+      const tile=territoryInfo(world,tileId);
+      if(!tile||!tileId||!DIVINE_MANIFESTATION_TEMPLATES.has(templateId))
+        return {ok:false,reason:"divine_manifestation_requires_an_existing_land_tile_and_approved_s_rank_template"};
+      if(tile.owner==="order")return {ok:false,reason:"divine_manifestation_cannot_target_order_territory"};
+      return {ok:true,effect:{type,tileId,monsterTemplateId:templateId}};
+    }
     if(type==="dungeon_mutation"){
       const siteId=safeId(source.dungeonSiteId,140),ownerId=safeId(source.ownerDemonLordId,140);
       const sites=[...array(world?.expeditions?.scheduler?.dungeonSites),...array(world?.dungeonSites)];
@@ -692,14 +701,16 @@
     const category=cleanText(action.category,40).toLowerCase(),title=cleanText(action.title,100);
     const summary=cleanText(action.summary,360),hiddenTruth=cleanText(action.hiddenTruth,500);
     const startDay=integer(action.startDay,day),endDay=integer(action.endDay,day+30);
-    const categories=new Set(["natural_disaster","economic_disruption","prosperity","population_migration","treasure_discovery","territorial_condition","mana_surge","cursed_land","demonic_corruption","magical_anomaly","dungeon_mutation"]);
+    const categories=new Set(["natural_disaster","economic_disruption","prosperity","population_migration","treasure_discovery","territorial_condition","mana_surge","cursed_land","demonic_corruption","magical_anomaly","dungeon_mutation","divine_manifestation"]);
     if(!eventId||!idempotencyKey||!categories.has(category)||!title||!summary||!hiddenTruth||
       startDay<day||endDay<startDay||endDay>day+CONFIG.maxEventDurationDays)
       return {ok:false,reason:"invalid_event_identity_or_lifecycle"};
     const effectResult=validateEventEffect(world,engineState,category,action.effects,day,options);
     if(!effectResult.ok)return effectResult;
-    if(effectResult.effect.type==="dungeon_mutation"&&startDay!==day)
-      return {ok:false,reason:"divine_dungeon_mutations_must_start_on_the_current_review_day"};
+    if(["dungeon_mutation","divine_manifestation"].includes(effectResult.effect.type)&&startDay!==day)
+      return {ok:false,reason:"divine_dungeon_mutations_and_manifestations_must_start_on_the_current_review_day"};
+    if(effectResult.effect.type==="divine_manifestation"&&endDay-startDay>14)
+      return {ok:false,reason:"divine_manifestation_lifetime_cannot_exceed_14_days"};
     const targetCountryIds=array(action.targetCountryIds).map(value=>safeId(value)).filter(Boolean);
     const targetTileIds=array(action.targetTileIds).map(value=>safeId(value)).filter(Boolean);
     if(targetCountryIds.length!==array(action.targetCountryIds).length||targetTileIds.length!==array(action.targetTileIds).length||
