@@ -3534,3 +3534,19 @@ GitHub Actions [run #53065550388](https://github.com/nordbot-ship-it/War-of-the-
 - JavaScript syntax checks: passed.
 - Embedded dev.html inline script syntax check: passed.
 - Full configured Node integration suite: **827 passed / 827 total, 0 failures**.
+
+## 2026-12-31 — Dungeon Master Phase 5 (in progress)
+
+**Branch:** `feat/dungeon-master-phase-5-20270102`
+**Approval:** User approved the Phase 5 scope and exact proposed gameplay file list.
+**Baseline note:** The feature branch began from main commit `8351d458f95d80e9b9fcd80986088a9ba323859e`. Main has since advanced to `5baca46590e34b732f083639dab24cb11f8fb239`; reconcile those 16 main commits before treating this branch as ready.
+**Implemented so far:**
+- `dungeon-master-system.js`: fixed supernatural profile validation, strict primary/home lair mutation validation, bounded divine manifestation template allowlist, active manifestation lookup and ephemeral combatant builder.
+- `engine.js`: divine dungeon mutation/cleanup adapters, hidden-floor/entrance reveal and cleanup support, hidden metadata in dungeon-site summaries.
+- `index.html`: owner-specific player/rival mutation orchestration, canonical rival record save/rollback, daily field-effect sync and temporary mutation cleanup, ephemeral manifestation injection into the existing world battle resolver.
+- `world-raid-scheduler.js`: hidden-floor and hidden-entrance metadata retained in registered site summaries.
+- `dev.html`: discovered alternate entrances rendered in the dungeon view.
+- `api/world-director.js`: Phase 5 field, mutation and bounded divine manifestation proposal restrictions.
+- `tests/dungeon-master-events.test.cjs`: initial manifestation ownership/expiry and catalogue-derived combatant coverage.
+**Not yet complete:** current-main reconciliation, remaining dungeon mutation/field tests, local/CI validation, final implementation log, draft PR creation. No PR has been merged and no save schema/protocol change was made.
+**Validation:** Not yet run for this Phase 5 branch. Do not infer test success from earlier PR #85/#86 runs.
