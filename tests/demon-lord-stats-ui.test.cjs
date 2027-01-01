@@ -158,5 +158,5 @@ test("Stat investment, race choice and level-up actions remain wired", () => {
 });
 
 test("Embedded Stats page cache is refreshed for the corrected reference layout", () => {
-  assert.match(index, /dev\.html\?v=stats-reference-corrections-20270101-1/);
+  assert.match(index, /dev\.html\?v=vassal-subtabs-equipment-20270101-1-stats-reference-corrections-20270101-1/);
 });

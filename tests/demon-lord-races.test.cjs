@@ -531,7 +531,7 @@ test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks"
   assert.ok(ui.includes("Invest +1 SP"));
   assert.ok(ui.includes("SP invested"));
   const allocationStart = ui.indexOf('<h3>Stats Allocation</h3>');
-  const allocationEnd = ui.indexOf('<h3>Development controls</h3>', allocationStart);
+  const allocationEnd = ui.indexOf("const equipmentEditor=", allocationStart);
   const allocation = ui.slice(allocationStart, allocationEnd);
   const requirementsStart = ui.indexOf("const levelRequirements=");
   const requirementsEnd = ui.indexOf("const skillRows=", requirementsStart);
