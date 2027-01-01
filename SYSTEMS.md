@@ -954,3 +954,12 @@ Training resolves once at the daily boundary (three 8-hour global turns). Both m
 A character does not passively recover for a day in which they were deployed on a world raid/expedition or participated in a world autoresolve. The player's entire owned roster receives no passive HP recovery on a daily boundary while an active tactical battle is taking place in the Combat screen. This same-day lockout also applies after a tactical battle started and finished within that day. Recovery requires an existing finite HP and max-HP record; it never invents missing health values or a parallel health database.
 
 Training pairs, per-member deployment-day markers and battle-day markers are additive fields in existing state/character records. No save-format/schema version, IndexedDB version, cloud-save protocol or destructive migration is introduced.
+
+
+## Vassals screen reference layout (2027-01-01)
+
+The Vassals tab opens with the existing Current Vassals and Recruitment subtabs, capacity indicator, and Close action. The Current Vassals roster follows the supplied reference: each card shows only the Vassal name, race/level/rank/status, HP/DMG/SPD, five stat ranks, and evolution milestones. Change Equipment and Release sit together in the upper-right action row; stack/tile assignment, Lead stack, standing order, and Deploy sit together below them in the lower-right area. Narrow screens reflow these regions vertically.
+
+Recruitment is the existing race-specific Vassal Process, not ordinary unit recruitment or summoning. Its reference layout uses a full-width name search, a two-column candidate grid with three visible rows before vertical scrolling, and a separate right-side action column with Vassalize and Resume Vassal Process. Candidate tiles display only name (and stack count when greater than one), rank, level, and the already-recorded Veterancy stars out of ten. Selecting a tile only sets transient interface state; it does not create a saved recruitment target or change candidate eligibility. Vassalize continues through the existing race-specific recruitment APIs, and Resume continues through the existing paused Domination challenge API.
+
+Both screens use the game's dark rounded card/button styling, subtle neutral borders, and restrained gold selected-state accent. White/black rectangular outlines in the supplied Recruitment reference are placement placeholders, not literal component styling. These presentation changes do not alter Vassal eligibility, challenges, costs, ceremonies, equipment, Release, deployment, or saves.
