@@ -154,6 +154,28 @@ test("temporary raiding parties clean up after expiry but defer while an authori
  assert.equal(Agents.ensure(world).records[0].status,"expired");
  assert.equal(cancelCalls,2);
 });
+test("rival objectives and Alchemy opportunities influence existing scheduler decisions",()=>{
+ const {world,engineState,party}=fixture();
+ world.expeditions.scheduler.rivalDemonLords=[{id:"rival-1",status:"active"}];
+ const rival=Agents.applyAction(world,engineState,action("strategic_direction","rival-war",{
+  directiveId:"rival-directive",direction:"rival_objective",targetType:"rival",targetId:"rival-1",
+  mission:"divine_war",strength:30,endDay:6
+ }),1,{});
+ assert.equal(rival.accepted,true);
+ assert.ok(Agents.getMissionBias(world,"rival","rival-1","divine_war",2)>1);
+ const invalid=Agents.applyAction(world,engineState,action("strategic_direction","rival-invalid",{
+  directiveId:"rival-invalid",direction:"rival_objective",targetType:"rival",targetId:"rival-1",
+  mission:"rewrite_victory_rules",strength:30,endDay:6
+ }),1,{});
+ assert.equal(invalid.accepted,false);
+ const alchemy=Agents.applyAction(world,engineState,action("strategic_direction","alchemy",{
+  directiveId:"alchemy-directive",direction:"alchemy_opportunity",targetType:"party",targetId:"party-1",
+  mission:"looting",strength:20,endDay:6
+ }),1,{});
+ assert.equal(alchemy.accepted,true);
+ assert.equal(party.worldGoals.primaryGoal,"looting");
+ assert.ok(Agents.getMissionBias(world,"party","party-1","looting",2)>1);
+});
 test("strategic direction can influence only bounded existing party goals and rejects arbitrary objectives",()=>{
  const {world,engineState,party}=fixture();
  const result=Agents.applyAction(world,engineState,action("strategic_direction","party-goal",{
