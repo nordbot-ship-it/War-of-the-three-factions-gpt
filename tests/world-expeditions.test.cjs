@@ -578,5 +578,5 @@ test("ORDER NPC expeditions cannot enter Demon Lord-owned territory before Day 3
   originTileId:"A",destinationTileId:"D",members:[{id:"order-hero",speed:10}]
  });
  assert.equal(permitted.destinationTileId,"D");
- assert.equal(permitted.dispatchDay,31);
+ assert.equal(permitted.departureDay,31);
 });
