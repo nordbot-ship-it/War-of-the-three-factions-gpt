@@ -97,7 +97,7 @@
         status:"active",owner:"dungeon_master",reason,publicTitle:txt(action.publicTitle||kind.replace(/_/g," "),100),
         publicDescription:txt(action.publicDescription,360),hiddenPurpose:txt(action.hiddenPurpose,500),
         combatant:null,memberTemplates:[],itemOffers:[],side:action.side==="attacker"?"attacker":"defender",
-        expeditionId:null,operationId:null,interactions:[],cleanupPending:false};
+        targetSiteId:id(action.targetSiteId)||null,expeditionId:null,operationId:null,interactions:[],cleanupPending:false};
       if(["champion","avatar"].includes(kind)||kind==="raiding_party"){
         const templateIds=kind==="raiding_party"?arr(action.memberTemplateIds).map(id):[id(action.templateId)];
         const limit=kind==="raiding_party"?5:1;
@@ -113,7 +113,9 @@
           record.roster=templates.map((template,index)=>makeTemporaryCombatant(template,agentId+"-member-"+(index+1),"raiding_party","attacker"));
           if(record.roster.some(member=>!member))return {accepted:false,reason:"invalid_temporary_raid_roster"};
           if(typeof options.dispatchRaid!=="function")return {accepted:false,reason:"temporary_raid_dispatch_adapter_unavailable"};
-          const dispatched=options.dispatchRaid(record,clone(record.roster));
+          if(!record.targetSiteId||!arr(world?.expeditions?.scheduler?.dungeonSites).some(site=>String(site.id)===record.targetSiteId))
+            return {accepted:false,reason:"divine_raid_requires_registered_target_dungeon"};
+          const dispatched=options.dispatchRaid(record,clone(record.roster),action);
           if(!dispatched?.ok||!dispatched.expeditionId||!dispatched.operationId)
             return {accepted:false,reason:dispatched?.reason||"temporary_raid_dispatch_failed"};
           record.expeditionId=String(dispatched.expeditionId);record.operationId=String(dispatched.operationId);record.status="deployed";
