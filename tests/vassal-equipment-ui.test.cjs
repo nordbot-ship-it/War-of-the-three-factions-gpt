@@ -25,19 +25,59 @@ test("Vassals screen has Current Vassals and Recruitment subtabs, defaults to Cu
   assert.match(vassals, /data-vassal-subtab="recruitment"/);
   assert.match(vassals, /aria-selected=/);
   assert.match(vassals, /id="closeVassalsTab"/);
-  assert.match(dev, /vassalSubtab='current';vassalRecruitSearch=''/);
+  assert.match(dev, /vassalSubtab='current';vassalRecruitSearch='';vassalRecruitSelectedId=''/);
   assert.match(dev, /tab='dungeon';message='';render\(\)/);
 });
 
-test("Recruitment is only the existing race-specific Vassal Process and search filters its candidates", () => {
-  assert.match(vassals, /E\.vassalRecruitmentStatus\(state,u\)/);
-  assert.match(vassals, /data-open-vassal-process=/);
-  assert.match(vassals, /data-start-vassal-challenge=/);
+test("Recruitment is the existing Vassal Process with a selectable candidate grid and separate actions", () => {
+  assert.match(vassals, /E\.vassalRecruitmentStatus\(state,selectedRecruitCandidate\)/);
+  assert.match(vassals, /data-vassal-candidate=/);
+  assert.match(vassals, /data-vassalize-selected/);
   assert.match(vassals, /data-resume-vassal-challenge/);
   assert.match(vassals, /id="vassalRecruitSearch"/);
   assert.match(vassals, /visibleRecruitable=searchTerm\?recruitable\.filter/);
   assert.match(dev, /vassalRecruitSearch=vassalSearch\.value/);
+  assert.match(dev, /vassalRecruitSelectedId=button\.dataset\.vassalCandidate/);
+  assert.match(dev, /status\.method==='dragon_domination'/);
+  assert.match(dev, /vassalProcessTargetId=target\.id/);
+  assert.match(dev, /E\.startVassalChallenge\(state,target\.id\)/);
+  assert.match(dev, /E\.resumeVassalChallenge\(state\)/);
+  assert.match(dev, /vassalRecruitSelectedId=''/);
   assert.doesNotMatch(vassals, /summonUnit|data-summon|purchaseCatalogItem|catalogItems/);
+});
+
+test("Current Vassals uses exactly the five reference information lines and right-side controls", () => {
+  const detailsStart = vassals.indexOf('class="vassal-current-details"');
+  const detailsEnd = vassals.indexOf('</div><div class="vassal-row-actions">', detailsStart);
+  assert.ok(detailsStart >= 0 && detailsEnd > detailsStart);
+  const details = vassals.slice(detailsStart, detailsEnd);
+  for (const token of ["v.name", "hybridDisplayName||v.race", "HP ", "DMG ", "SPD ", "statSummary", "Evolution milestones:"]) {
+    assert.ok(details.includes(token), "Missing Current Vassals detail " + token);
+  }
+  assert.doesNotMatch(details, /SP |XP |Trust|Bond|to next level|Elven Covenant|Beast Sympathy|Throne Room|deployment/i);
+  assert.doesNotMatch(vassals, /Current Vassals<\/h3>/);
+  assert.match(vassals, /class="vassal-current-row"><div class="vassal-current-details"/);
+  assert.match(vassals, /class="vassal-row-actions"/);
+  assert.match(vassals, /class="vassal-deployment-controls"/);
+  assert.match(dev, /\.vassal-current-row\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(310px,365px\)/);
+  assert.match(dev, /\.vassal-deployment-controls\{grid-column:2;grid-row:2/);
+});
+
+test("Recruitment tiles display only name, rank, level, and existing Veterancy with reference styling", () => {
+  const tileStart = vassals.indexOf("const recruitmentTiles=");
+  const tileEnd = vassals.indexOf("const recruitmentCard=", tileStart);
+  assert.ok(tileStart >= 0 && tileEnd > tileStart);
+  const tileBuilder = vassals.slice(tileStart, tileEnd);
+  assert.match(tileBuilder, /veterancyRecord\?\.stars\?\?u\.veterancyStars\?\?u\.veterancyLevel/);
+  assert.match(tileBuilder, /Veterancy '\+veterancyStars\+'\/10/);
+  assert.match(tileBuilder, /u\.count>1/);
+  assert.doesNotMatch(tileBuilder, /u\.race|u\.status|req\.reason|Captured|Allied|eligib/i);
+  assert.match(dev, /\.vassal-candidate-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);grid-auto-rows:minmax\(76px,auto\);gap:8px;max-height:244px;overflow-y:auto/);
+  assert.match(dev, /\.vassal-recruitment-layout\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(145px,180px\)/);
+  assert.match(dev, /\.vassal-recruit-actions\{display:flex;flex-direction:column/);
+  assert.match(dev, /\.vassal-search-input\{display:block;width:100%/);
+  assert.match(dev, /\.vassal-candidate-tile\.selected\{border:2px solid #[0-9a-f]{6};background:/i);
+  assert.doesNotMatch(dev, /border:3px solid #e6e6e6|border-radius:0;background:#171717/);
 });
 
 test("Every capable Current Vassal has Change Equipment; creatures with neither capability show disabled Unable to Equip", () => {
