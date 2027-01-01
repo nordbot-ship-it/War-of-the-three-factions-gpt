@@ -260,7 +260,7 @@
     const pending={
       requestId,day:d,globalTurn:Math.max(1,integer(globalTurn,((d-1)*3)+1)),
       status:"pending",allowedTargets:clone(context.allowedTargets),startedDay:d,
-      primerVersion:LORE_PRIMER_VERSION
+      firstReview:context.firstReview===true,primerVersion:LORE_PRIMER_VERSION
     };
     state.review.pendingRequest=pending;
     state.review.requests[requestId]=pending;
@@ -440,7 +440,7 @@
       state.lore.lastSentVersion=LORE_PRIMER_VERSION;
     }
     listPushBounded(state.review.history,{requestId,day,status:request.status,summary,
-      acceptedActions:accepted,rejectedActions:rejected,firstReview:request.day===30&&state.review.lastSuccessfulDay===day},CONFIG.maxReviewHistory);
+      acceptedActions:accepted,rejectedActions:rejected,firstReview:request.firstReview===true},CONFIG.maxReviewHistory);
     audit(state,{day,requestId,type:"world_review",status:fallback?"fallback":"completed",reason:summary});
     finishInFlight(requestId);
     return {applied:true,requestId,status:request.status,accepted,rejected,results,summary};
