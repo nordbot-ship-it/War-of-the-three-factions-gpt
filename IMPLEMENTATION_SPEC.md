@@ -10198,7 +10198,7 @@ No save schema/version migration or database change. Leon uses the existing name
    - Resolve its battles through the existing world scheduler and authoritative world autoresolver. Release participants and clean temporary expeditions/operations safely after completion, cancellation, death, or failure.
    - Respect the ORDER day 1–30 restriction on every route tile; day 31 is the first eligible day.
 2. Complete Phase E asynchronous battle intervention:
-   - Only review battles involving the player Demon Lord, a canonical registered named story character, or a currently active marked story/event interest.
+   - Only review battles involving the player Demon Lord, a canonical registered named story character, a currently active marked story/event interest, or an event-owned temporary divine agent combatant whose source event and assignment are both still active.
    - Do not call the world-director battle endpoint for ordinary untracked battles.
    - Preview on a clone, send a bounded battle snapshot to the separate `POST /api/world-director` battle-review contract, validate only one of the existing seven outcomes, and then call the normal engine resolver.
    - Preserve ordinary battle randomness through deterministic random-tape replay; keep the engine authoritative for all casualties, injury, protection, kill-credit, XP, Veterancy, intelligence, and roster writeback.
@@ -10215,7 +10215,7 @@ No save schema/version migration or database change. Leon uses the existing name
 - Reconcile current-main integration points: `engine.js`, `index.html`, `world-expeditions.js`, `world-raid-scheduler.js`, and `rival-runner.js`. Preserve newer main-only engine, scheduler, iframe/cache, Stats and Vassals work; do not replace `dev.html` wholesale from the older feature branch.
 - Update `api/README.md`, `SYSTEMS.md`, `IMPLEMENTATION_LOG.md`, this specification, and the CI workflow. Update `DESIGN_DECISIONS.md` only for a newly confirmed durable project-wide decision.
 - Add/port the DMS quest, story, agent, public-text, world-director API, battle-intervention, world-integration, scheduler, expedition, and strategic-lifecycle tests. Reconcile shared test files with the current-main earned-party-rank tests.
-- Final validation, only after implementation is complete: JavaScript and embedded-page syntax checks; focused DMS tests; full configured repository suite; save/load round-trip with old saves missing `world.dungeonMaster`; unavailable-provider and timeout fallback; exactly-once review/reward behavior; untracked-battle suppression; day-30/day-31 ORDER routes; convergence rally-to-coalition-to-settlement; and the integrated 30-day story/battle lifecycle.
+- Final validation, only after implementation is complete: JavaScript and embedded-page syntax checks; focused DMS tests; full configured repository suite; save/load round-trip with old saves missing `world.dungeonMaster`; unavailable-provider and timeout fallback; exactly-once review/reward behavior; untracked-battle suppression; temporary divine-agent battle eligibility/expiry; day-30/day-31 ORDER routes; convergence rally-to-coalition-to-settlement; and the integrated 30-day story/battle lifecycle.
 
 ### Save/persistence impact
 
