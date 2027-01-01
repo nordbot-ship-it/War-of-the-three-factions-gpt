@@ -2464,6 +2464,72 @@ function sendDungeonInit(){
   adventurerCountries
  },'*');
 }
+async function cleanupDungeonMasterExpiredMutations(day){
+ const system=window.DungeonMasterSystem,frameEngine=$("dungeonFrame")?.contentWindow?.GameEngine;
+ if(!system||!state?.world||!state?.dungeonState||!frameEngine)return {cleaned:0};
+ const pending=(state.world.dungeonMaster?.events||[]).filter(event=>
+  event?.effects?.type==="dungeon_mutation"&&["expired","ended","cancelled"].includes(event.status)&&
+  event.mutationsCleaned!==true&&!(state.world.dungeonMaster.cleanedDivineEventIds||[]).includes(event.id));
+ if(!pending.length)return {cleaned:0};
+ const ownerIds=[...new Set(pending.map(event=>String(event.effects?.ownerDemonLordId||""))
+  .filter(id=>id&&id!=="player"))];
+ const cohortIndex=state.world.demonLordCohorts||{},databaseId=cohortIndex.databaseId||cohortIndex.storageSetId||null;
+ let records=[];
+ try{
+  if(ownerIds.length){
+   if(!databaseId)throw new Error("The rival Demon Lord database is unavailable for divine dungeon cleanup.");
+   records=await loadDemonLordRecordsByIds(databaseId,ownerIds);
+  }
+ }catch(error){
+  console.warn("Dungeon Master temporary rival dungeon cleanup is waiting for its canonical Lord records.",error);
+  return {cleaned:0,error:String(error?.message||error)};
+ }
+ const byId=new Map(records.map(record=>[String(record.id),record]));
+ const original=new Map(records.map(record=>[String(record.id),JSON.parse(JSON.stringify(record))]));
+ const cleanedIdsBefore=[...(state.world.dungeonMaster.cleanedDivineEventIds||[])];
+ const cleanedEventIds=new Set();
+ const modified=new Set();
+ const refreshSite=(effect,layout)=>{
+  const site=(state.world.expeditions?.scheduler?.dungeonSites||[]).find(item=>String(item.id)===String(effect.dungeonSiteId));
+  if(!site||!layout)return;
+  const floors=Array.isArray(layout.floors)?layout.floors:[];
+  window.WorldRaidScheduler?.registerDungeon?.(state.world,{...site,isDemonLordLair:true,dungeonLayoutGenerated:true,
+   territoryGroupId:"main",floorCount:Math.max(1,floors.length),estimatedFloorCount:Math.max(1,floors.length),
+   floorIds:floors.map(floor=>String(floor.id)),rooms:(layout.rooms||[]).slice(0,200),
+   dungeon:{floors:floors.map(floor=>({id:floor.id,name:floor.name,level:floor.level})),rooms:(layout.rooms||[]).slice(0,200)}
+  });
+ };
+ const result=system.cleanupExpiredDungeonMutations(state.world,state.dungeonState,day,{
+  cleanupDungeonMutation:(effect,eventId)=>{
+   const ownerId=String(effect?.ownerDemonLordId||"");
+   if(ownerId==="player"){
+    const cleaned=frameEngine.cleanupDivineDungeonMutation?.(state.dungeonState,eventId);
+    if(cleaned?.ok){cleanedIdsBefore.push;cleanedEventIds.add(String(eventId));refreshSite(effect,state.dungeonState.dungeon);}
+    return cleaned||{ok:false,reason:"The player dungeon cleanup adapter is unavailable."};
+   }
+   const lord=byId.get(ownerId);
+   if(!lord||typeof window.cleanupRivalDemonLordDivineDungeonMutation!=="function")
+    return {ok:false,reason:"The canonical rival Demon Lord dungeon record is unavailable."};
+   const cleaned=window.cleanupRivalDemonLordDivineDungeonMutation(lord,frameEngine,eventId);
+   if(cleaned?.ok){modified.add(ownerId);cleanedEventIds.add(String(eventId));refreshSite(effect,lord.playerRaidDungeon?.layout);}
+   return cleaned||{ok:false,reason:"The rival dungeon cleanup adapter is unavailable."};
+  }
+ });
+ if(modified.size){
+  try{await saveDemonLordCohort(databaseId,[...modified].map(id=>byId.get(id)));}
+  catch(error){
+   for(const id of modified){const live=byId.get(id),snapshot=original.get(id);if(live&&snapshot)Object.assign(live,snapshot);}
+   state.world.dungeonMaster.cleanedDivineEventIds=cleanedIdsBefore;
+   for(const event of pending)if(cleanedEventIds.has(String(event.id))){
+    event.mutationsCleaned=false;delete event.mutationsCleanedDay;
+   }
+   console.warn("Dungeon Master temporary dungeon cleanup was rolled back because the canonical Lord records could not be saved.",error);
+   return {cleaned:0,error:String(error?.message||error)};
+  }
+ }
+ return result;
+}
+
 async function runDungeonMasterWorldReview(day,globalTurn){
  const system=window.DungeonMasterSystem;
  if(!state?.started||!state.world||!state.dungeonState||!system)return {status:"unavailable"};
