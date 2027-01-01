@@ -475,3 +475,40 @@ test("divine manifestation combatants use existing S-rank monster combat data wi
   assert.equal((f.engineState.units||[]).some(unit=>unit.id===monster.id),false);
   assert.equal((f.engineState.vassals||[]).some(unit=>unit.id===monster.id),false);
 });
+
+test("divine dungeon mutations preserve AP, conceal hidden content, and clean temporary changes",()=>{
+  const state=E.createInitialState({id:"divine-dungeon-test",country:"Chaos",lat:0,lng:0});
+  const ap=state.player.ap,dp=state.player.dpUsed,light=state.dungeon.floors[0].lightLevel;
+  const applied=E.applyDivineDungeonMutation(state,{
+    eventId:"divine-layout-test",
+    mutations:[
+      {type:"add_room",floorId:"floor-1",templateId:"vault",x:1,y:1,temporary:true},
+      {type:"add_hidden_floor",name:"The Veiled Archive"},
+      {type:"add_hidden_entrance",floorId:"floor-1",x:2,y:2},
+      {type:"set_lighting",floorId:"floor-1",level:1,temporary:true}
+    ]
+  });
+  assert.equal(applied.ok,true);
+  assert.equal(state.player.ap,ap);
+  assert.equal(state.player.dpUsed,dp);
+  assert.equal(state.dungeon.floors.length,1);
+  assert.equal(state.dungeon.hiddenFloors.length,1);
+  assert.equal(state.dungeon.hiddenFloors[0].hidden,true);
+  assert.equal(state.dungeon.hiddenEntrances[0].hidden,true);
+  assert.equal(state.dungeon.floors[0].additionalEntrances,undefined);
+  assert.equal(state.dungeon.floors[0].lightLevel,1);
+  const hiddenFloorId=state.dungeon.hiddenFloors[0].id;
+  const entranceId=state.dungeon.hiddenEntrances[0].id;
+  assert.ok(E.discoverDivineHiddenFloor(state,hiddenFloorId));
+  assert.ok(E.discoverDivineHiddenEntrance(state,entranceId));
+  assert.ok(state.dungeon.floors.some(floor=>floor.id===hiddenFloorId));
+  assert.ok(state.dungeon.floors[0].additionalEntrances.some(entry=>entry.id===entranceId));
+  const cleanup=E.cleanupDivineDungeonMutation(state,"divine-layout-test");
+  assert.equal(cleanup.ok,true);
+  assert.equal(state.player.ap,ap);
+  assert.equal(state.player.dpUsed,dp);
+  assert.equal(state.dungeon.rooms.some(room=>room.divineEventId==="divine-layout-test"),false);
+  assert.equal(state.dungeon.hiddenFloors.some(floor=>floor.id===hiddenFloorId),false);
+  assert.equal(state.dungeon.hiddenEntrances.some(entry=>entry.id===entranceId),false);
+  assert.equal(state.dungeon.floors[0].lightLevel,light);
+});
