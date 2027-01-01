@@ -13,6 +13,7 @@ global.window={
 };
 require("../items.js");
 require("../data/monster_catalogue.js");
+require("../data/race_monster_catalogue.js");
 require("../skill-system.js");
 require("../engine.js");
 const E=window.GameEngine;
@@ -455,3 +456,19 @@ test("divine manifestations are temporary event-owned S-rank defenders and canno
   assert.match(rejected.results[0].reason,/ORDER territory/);
 });
 
+
+test("divine manifestation combatants use existing S-rank monster combat data without joining saved rosters",()=>{
+  const f=makeFixture();
+  const created=review(f,[createEvent("manifest-combat","divine_manifestation",{
+    type:"divine_manifestation",tileId:"neutral-source",monsterTemplateId:"demonic_pitlord"
+  },{endDay:44,targetTileIds:["neutral-source"]})]);
+  assert.equal(created.accepted,1);
+  const monster=DM.buildDivineManifestationCombatant(f.world,"neutral-source",30,E.catalogs.units);
+  assert.equal(monster.rank,"S");
+  assert.equal(monster.eventOwned,true);
+  assert.equal(monster.canMigrate,false);
+  assert.equal(monster.hp,E.catalogs.units.demonic_pitlord.hp);
+  assert.ok(monster.unlockedActiveSkillIds.length>0);
+  assert.equal((f.engineState.units||[]).some(unit=>unit.id===monster.id),false);
+  assert.equal((f.engineState.vassals||[]).some(unit=>unit.id===monster.id),false);
+});
