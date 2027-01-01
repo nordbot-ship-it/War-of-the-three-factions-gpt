@@ -203,6 +203,9 @@
     const key=type==="party"?"parties":"characters";
     return array(pending?.interestCandidates?.[key]).some(item=>String(typeof item==="object"?item.id:item)===String(id));
   }
+  function isLiveEligibleTarget(state,pending,engineState,world,type,id,day){
+    return isEligibleTarget(state,pending,type,id,day)&&isLiveRecord(targetExists(engineState,type,id,world));
+  }
   function publicCharacter(member,registry={}){
     const country=object(registry.countries)[String(member.countryId||"")];
     return {
@@ -225,6 +228,15 @@
     const candidates=interestCandidateSets(engineState,world,day,allowed);
     const characters=candidates.characters;
     const parties=candidates.parties;
+    const eligibleCharacters=allowed.characters.map(id=>characterRecord(engineState,id,world))
+      .filter(isLiveRecord).map(member=>publicCharacter(member,registry));
+    const eligibleParties=allowed.parties.map(id=>partyRecord(engineState,id)).filter(isLiveRecord).map(party=>({
+      id:String(party.id),name:cleanText(party.name||party.id,100),countryId:cleanText(party.countryId,100)||null,
+      faction:cleanText(registry.countries?.[String(party.countryId||"")]?.factionAlignment||"unknown",24),
+      memberCount:array(party.memberIds).length,fame:Math.max(0,integer(party.fame)),renown:Math.max(0,integer(party.renown)),
+      reputation:Math.round(clamp(party.reputation??50,0,100)),morality:Math.round(clamp(party.morality??50,0,100)),
+      status:cleanText(party.status||"active",24)
+    }));
     const countryRecords=Object.values(registry.countries||{}).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
     const countries=countryRecords.slice(0,CONFIG.maxCountryCandidates).map(country=>({
         id:String(country.id),name:cleanText(country.name||country.id,100),
@@ -310,7 +322,8 @@
         partyCount:Object.keys(registry.parties||{}).length,
         adventurerCount:Object.keys(registry.adventurers||{}).length,
         totalPopulation,factionPopulation,
-        countries,characterCandidates:characters,partyCandidates:parties,
+        countries,eligibleCharacters,eligibleParties,
+        characterCandidates:characters,partyCandidates:parties,
         dungeonSiteCount:siteMap.size,dungeonSites,
         activeExpeditions,pendingOperations,activeWars,recentWorldActivity,
         canonicalStoryCharacters:canonicalStoryEntries(registry).map(entry=>({
@@ -413,8 +426,12 @@
         targetType,targetId,value:CONFIG.neutralFavor,updatedDay:0,reason:"Neutral starting favor."
       };
       const before=currentFavor(state,targetType,targetId);
+      if(!isLiveRecord(targetExists(engineState,targetType,targetId,world)))
+        return {accepted:false,reason:"target_not_live"};
       existing.value=clamp(before+delta,CONFIG.favorMinimum,CONFIG.favorMaximum);
       existing.updatedDay=day;existing.reason=reason;
+      existing.sourceEventId=safeId(action.sourceEventId||action.linkedEventId,140)||null;
+      existing.sourceRequestId=requestId;
       state.favor.targets[key]=existing;
       markApplied();audit(state,{day,requestId,type,status:"applied",targetType,targetId,reason});
       return {accepted:true,type,targetType,targetId,value:existing.value};
@@ -456,7 +473,7 @@
       const expires=action.expiresDay==null?null:integer(action.expiresDay,-1);
       const targetIds=array(action.targetIds).map(value=>safeId(value)).filter(Boolean);
       if(!title||!summary||!Array.isArray(action.targetIds)||targetIds.length!==action.targetIds.length||
-        targetIds.some(id=>!isEligibleTarget(state,pending,"character",id,day)&&!isEligibleTarget(state,pending,"party",id,day))||
+        targetIds.some(id=>!isLiveEligibleTarget(state,pending,engineState,world,"character",id,day)&&!isLiveEligibleTarget(state,pending,engineState,world,"party",id,day))||
         (expires!==null&&(expires<day||expires>day+730)))
         return {accepted:false,reason:"invalid_objective"};
       const objectiveId="dm-objective-"+requestId.replace(/[^A-Za-z0-9-]/g,"-")+"-"+index;
@@ -485,8 +502,8 @@
       if(!text||!["observation","promise","grievance","insight","secret","preference"].includes(kind)||importance<1||importance>3)
         return {accepted:false,reason:"invalid_memory_entry"};
       const memory={id:"dm-memory-"+requestId+"-"+index,kind,text,importance,createdDay:day,
-        targetType:isEligibleTarget(state,pending,targetType,targetId,day)?targetType:null,
-        targetId:isEligibleTarget(state,pending,targetType,targetId,day)?targetId:null,sourceRequestId:requestId};
+        targetType:targetId&&targetType&&isLiveEligibleTarget(state,pending,engineState,world,targetType,targetId,day)?targetType:null,
+        targetId:targetId&&targetType&&isLiveEligibleTarget(state,pending,engineState,world,targetType,targetId,day)?targetId:null,sourceRequestId:requestId};
       listPushBounded(state.memory,memory,CONFIG.maxMemoryEntries);
       markApplied();audit(state,{day,requestId,type,status:"applied",targetType:memory.targetType,targetId:memory.targetId,reason:text});
       return {accepted:true,type,memoryId:memory.id};
@@ -496,7 +513,7 @@
       const status=cleanText(action.status||"active",20);
       const targetIds=array(action.targetIds).map(value=>safeId(value));
       if(!title||!summary||!["planning","active","paused","completed","abandoned"].includes(status)||
-        targetIds.some(id=>!id||(!isEligibleTarget(state,pending,"character",id,day)&&!isEligibleTarget(state,pending,"party",id,day))))
+        targetIds.some(id=>!id||(!isLiveEligibleTarget(state,pending,engineState,world,"character",id,day)&&!isLiveEligibleTarget(state,pending,engineState,world,"party",id,day))))
         return {accepted:false,reason:"invalid_story_record"};
       const entry={id:"dm-story-"+requestId+"-"+index,title,summary,status,targetIds,createdDay:day,
         linkedObjectiveId:safeId(action.objectiveId,180)||null,sourceRequestId:requestId};
