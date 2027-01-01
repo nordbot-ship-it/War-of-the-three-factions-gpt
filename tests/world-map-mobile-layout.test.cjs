@@ -91,7 +91,7 @@ test("mobile landscape changes do not replace portrait or desktop responsive rul
 
 test("starting-territory demon marker keeps its face and has a centered bottom point", () => {
   const markerMatch = html.match(
-    /<button type="button" id="claimTerritoryBtn"[^>]*>([\\s\\S]*?)<\\/button>/
+    /<button type="button" id="claimTerritoryBtn"[^>]*>([\s\S]*?)<\/button>/
   );
   assert.ok(markerMatch, "the starting-territory marker must remain in the setup map");
   const svg = markerMatch[1];
@@ -100,7 +100,7 @@ test("starting-territory demon marker keeps its face and has a centered bottom p
   assert.match(svg, /fill="#57377e"/, "the dark-purple demon face must remain");
   assert.match(
     svg,
-    /22\\.7 60\\.6L34 73l11\\.3-12/,
+    /22\.7 60\.6L34 73l11\.3-12/,
     "the marker outline must converge symmetrically on its centered bottom tip"
   );
   assert.doesNotMatch(svg, /L27 73/, "the old left-offset point must be removed");
