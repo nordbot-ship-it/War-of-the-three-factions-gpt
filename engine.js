@@ -6366,6 +6366,11 @@ function blockRatingFor(unit,category="melee") {
     intelligence_supplier:{name:"Intelligence Supplier Agreement",description:"One ruler supplies newly acquired intelligence to the other for weekly payment over three months.",dailyTrust:0,dailyBond:0},
     vassalage:{name:"Political Vassalage",description:"Places the country under Chaos sovereignty and changes its political faction alignment to Chaos.",dailyTrust:.08,dailyBond:.03}
   });
+  const DIPLOMACY_POLITICAL_ACTIONS=new Set([
+    "request_protection","covert_trade","trade_agreement","open_borders","cultural_exchange",
+    "mutual_assistance","protection_pact","intelligence_supplier","vassalage"
+  ]);
+  const diplomacyPoliticalPressureByState=new WeakMap();
   function normalizeDiplomacyFaction(value){
     const faction=String(value||"neutral").toLowerCase().replace(/[ _-]/g,"");
     if(["chaos","demonlord","you"].includes(faction))return "chaos";
@@ -6611,6 +6616,37 @@ function blockRatingFor(unit,category="melee") {
     if(entry.text)addEvent(s,"diplomacy",entry.text,{countryId,countryName:dc?.name||null,action:entry.action||null});
     return record;
   }
+  function normalizeDiplomacyPoliticalPressure(s,modifiers,day){
+    const countries=diplomacyState(s).countries||{},now=Math.max(1,Math.floor(Number(day)||1)),seen=new Set(),clean=[];
+    for(const item of (Array.isArray(modifiers)?modifiers:[]).slice(0,80)){
+      const countryId=String(item?.countryId||"");
+      const diplomaticAction=item?.diplomaticAction==null||item.diplomaticAction===""?null:String(item.diplomaticAction);
+      const strength=Math.max(0,Math.min(30,Math.floor(Number(item?.strength)||0)));
+      const startDay=Math.max(1,Math.floor(Number(item?.startDay)||1));
+      const endDay=Math.max(0,Math.floor(Number(item?.endDay)||0));
+      const directiveId=String(item?.directiveId||"");
+      if(!/^[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/.test(countryId)||!countries[countryId]||
+        !directiveId||seen.has(directiveId)||strength<1||now<startDay||now>endDay||
+        diplomaticAction&&!DIPLOMACY_POLITICAL_ACTIONS.has(diplomaticAction))continue;
+      seen.add(directiveId);
+      clean.push({directiveId,countryId,diplomaticAction,strength,startDay,endDay});
+    }
+    return clean;
+  }
+  function diplomacyPoliticalPressureAdjustment(s,countryId,decisionType,leader,trust,fear){
+    const modifiers=diplomacyPoliticalPressureByState.get(s)||[];
+    const strength=Math.min(30,modifiers.filter(item=>item.countryId===String(countryId)&&
+      (!item.diplomaticAction||item.diplomaticAction===String(decisionType||"")))
+      .reduce((total,item)=>total+item.strength,0));
+    if(strength<1)return 0;
+    const traits=leader?.nationalLeadership?.traits||{};
+    const trait=value=>clamp(Number.isFinite(Number(value))?Number(value):50,0,100);
+    const trustValue=clamp(Number.isFinite(Number(trust))?Number(trust):50,0,100);
+    const fearValue=clamp(Number.isFinite(Number(fear))?Number(fear):0,0,100);
+    const receptivity=clamp(.35+trait(traits.diplomacy)*.0025+trait(traits.pragmatism)*.002+
+      trustValue*.001+fearValue*.00075-trait(traits.independence)*.0015,.25,1.15);
+    return Math.min(12,Math.max(0,Math.round(strength*.4*receptivity)));
+  }
   function diplomacyOfferChance(s,countryId,type){
     ensureDiplomacy(s);const registry=adventurerWorld(s),country=registry.countries[String(countryId)],dc=diplomacyState(s).countries[String(countryId)];
     if(!country||!dc)return 0;
@@ -6630,7 +6666,8 @@ function blockRatingFor(unit,category="melee") {
       if(type==="protection_pact"&&alignment==="neutral"&&goals.includes("seek_chaos_protection"))chance+=12;
       if(type==="covert_trade")chance+=(Number(traits.deceitfulness)||50)*.10;
     }
-    return clamp(Math.round(chance),0,100);
+    const politicalPressure=diplomacyPoliticalPressureAdjustment(s,countryId,type,leader,relation.trust,fear);
+    return clamp(Math.round(chance+politicalPressure),0,100);
   }
   function diplomacyResolutionRoll(s,countryId,type){
     const d=diplomacyState(s);d.resolutionSequence++;
@@ -6707,7 +6744,10 @@ function blockRatingFor(unit,category="melee") {
   }
   function processDiplomacyTurn(s,options={}){
     const initialized=ensureDiplomacy(s);if(!initialized.initialized)return {processed:false};
-    const d=diplomacyState(s),day=Math.max(1,Math.floor(Number(s.meta?.day)||1));if(d.lastProcessedDay===day)return {processed:false,day};
+    const d=diplomacyState(s),day=Math.max(1,Math.floor(Number(s.meta?.day)||1));
+    diplomacyPoliticalPressureByState.set(s,normalizeDiplomacyPoliticalPressure(
+      s,options.dungeonMasterPoliticalPressureModifiers,day));
+    if(d.lastProcessedDay===day)return {processed:false,day};
     d.lastProcessedDay=day;processCountryEconomy(s,day,options.dungeonMasterIncomeModifiers);const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
     if(!s.player?.isRivalDemonLord)processDiplomaticDeceptions(s,registry,d,day);
     for(const treaty of d.treaties){
@@ -6751,6 +6791,10 @@ function blockRatingFor(unit,category="melee") {
         proposalType="covert_trade";proposalChance=6+(rivalFear-playerRelation.fear)*.55+(Number(traits.pragmatism)||50)*.14;
       }
       if(!proposalType)continue;
+      // Pressure may only adjust a decision that passed all existing leader, faction,
+      // relationship and neighboring-threat prerequisites above.
+      proposalChance+=diplomacyPoliticalPressureAdjustment(
+        s,country.id,proposalType,leader,playerRelation.trust,playerRelation.fear);
       dc.lastAiProposalDayByActor[actorId]=day;
       if(actorId==="player")dc.lastAiProposalDay=day;
       const roll=diplomacySeed(s,country.id+"|ai-proposal|"+day)%100;if(roll>=clamp(proposalChance,0,80))continue;
@@ -10989,7 +11033,7 @@ function blockRatingFor(unit,category="melee") {
       return countries.some(id=>witnesses.includes(id)&&!p.statusIntelByCountries?.[id]);
     }).map(p=>({id:p.id,capturedFromId:p.capturedFromId,name:p.name,countryId:p.countryId,countryName:p.countryName,status:p.actualStatus||p.status,day:p.capturedDay||p.capturedAtDay||null})).sort((a,b)=>(Number(a.day)||0)-(Number(b.day)||0));
   }
-  function advanceGlobalTurn(s) {s.meta.turn++;processPrisonCellRescue(s);if(s.meta.turn%3===1){s.meta.day++;processPrisonerDaily(s,s.meta.day);tickPrisonerFateUncertainty(s,s.meta.day);processPrisonerTruces(s,s.meta.day);}updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);tickIntelOperations(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s);}
+  function advanceGlobalTurn(s,options={}) {s.meta.turn++;processPrisonCellRescue(s);if(s.meta.turn%3===1){s.meta.day++;processPrisonerDaily(s,s.meta.day);tickPrisonerFateUncertainty(s,s.meta.day);processPrisonerTruces(s,s.meta.day);}updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);tickIntelOperations(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s,options);}
   function syncPersistentRaidOutcome(s,b){
     const registry=s.world?.order?.namedAdventurers;
     if(!registry?.initialized)return {tracked:0,deaths:0,wipedParties:[]};

@@ -16,6 +16,7 @@
     vulnerability_curse_major:{power:1,defense:.80,description:"A major temporary reduction to defensive world-battle strength."}
   });
   const AGENT_KINDS=new Set(["messenger","merchant","champion","avatar","raiding_party"]);
+  const POLITICAL_ACTIONS=new Set(["request_protection","covert_trade","trade_agreement","open_borders","cultural_exchange","mutual_assistance","protection_pact","intelligence_supplier","vassalage"]);
   const clone=value=>value==null?value:JSON.parse(JSON.stringify(value));
   const arr=value=>Array.isArray(value)?value:[];
   const obj=value=>value&&typeof value==="object"&&!Array.isArray(value)?value:{};
@@ -240,8 +241,11 @@
           !registryFor(engineState).parties?.[targetId]||!registryFor(engineState).parties?.[rivalPartyId])
           return {accepted:false,reason:"party_rivalry_requires_two_distinct_marked_parties"};
       }
-      if(direction==="political_pressure"&&!obj(registryFor(engineState).countries)[targetId])
+      if(direction==="political_pressure"&&(targetType!=="country"||!obj(registryFor(engineState).countries)[targetId]))
         return {accepted:false,reason:"political_target_country_not_found"};
+      if(action.diplomaticAction!=null&&
+        (direction!=="political_pressure"||!POLITICAL_ACTIONS.has(txt(action.diplomaticAction,40))))
+        return {accepted:false,reason:"unsupported_political_diplomacy_action"};
       if(direction==="rival_objective"){
         const lord=arr(world?.expeditions?.scheduler?.rivalDemonLords).find(l=>String(l.id)===targetId&&l.status==="active");
         if(!lord)return {accepted:false,reason:"rival_demon_lord_target_not_found"};
@@ -288,7 +292,9 @@
         rivalPartyId,objectiveTargetId,
         createdDay:now,startDay:now,endDay,status:"active",
         strength:clamp(int(action.strength,20),1,30),
-        mission:direction==="party_rivalry"?"demon_party_hunt":txt(action.mission,40),reason,publicText};
+        mission:direction==="party_rivalry"?"demon_party_hunt":txt(action.mission,40),
+        diplomaticAction:direction==="political_pressure"?(txt(action.diplomaticAction,40)||null):null,
+        reason,publicText};
       state.directives.push(directive);
       if(direction==="adventurer_motivation"){
         const party=registryFor(engineState).parties?.[targetId];
@@ -483,6 +489,21 @@
       directives:state.directives.filter(d=>d.status==="active"&&now<=d.endDay&&activeEvent(world,d.sourceEventId,now)).map(d=>clone(d)),
       prophecies:state.prophecies.filter(p=>p.status==="active"&&now<=p.endDay&&activeEvent(world,p.sourceEventId,now)).map(p=>({id:p.id,publicText:p.publicText,createdDay:p.createdDay,endDay:p.endDay}))};
   }
+  function getPoliticalPressureModifiers(world,day){
+    const now=Math.max(1,int(day,1)),state=ensure(world);
+    return state.directives.filter(directive=>directive&&directive.direction==="political_pressure"&&
+      directive.targetType==="country"&&directive.status==="active"&&now>=int(directive.startDay,1)&&
+      now<=int(directive.endDay,0)&&activeEvent(world,directive.sourceEventId,now))
+      .map(directive=>({
+        directiveId:String(directive.id),countryId:String(directive.targetId),
+        diplomaticAction:directive.diplomaticAction||null,
+        strength:clamp(int(directive.strength,20),1,30),
+        startDay:int(directive.startDay,1),endDay:int(directive.endDay,now)
+      }))
+      .sort((a,b)=>a.countryId.localeCompare(b.countryId)||
+        String(a.diplomaticAction||"").localeCompare(String(b.diplomaticAction||""))||
+        a.directiveId.localeCompare(b.directiveId)).slice(0,MAX_DIRECTIVES);
+  }
   function publicReligiousMessages(world,day){
     return getDirectorContext(world,day).directives.filter(d=>d.direction==="religion").map(d=>({
       id:d.id,targetName:d.targetName||d.targetId,publicText:d.publicText,
@@ -500,5 +521,5 @@
       }));
   }
   return Object.freeze({VERSION:1,PROFILES,AGENT_KINDS,ensure,applyAction,tick,getCombatants,consumeCombatants,getBattleModifiers,
-    purchaseMerchantOffer,getMissionBias,getTargetBias,completeAlchemyOpportunity,getDirectorContext,publicAgents,publicAlchemyOpportunities,publicReligiousMessages});
+    purchaseMerchantOffer,getMissionBias,getTargetBias,completeAlchemyOpportunity,getDirectorContext,publicAgents,publicAlchemyOpportunities,publicReligiousMessages,getPoliticalPressureModifiers});
 });

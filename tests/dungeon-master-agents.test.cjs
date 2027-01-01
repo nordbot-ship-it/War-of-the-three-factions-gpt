@@ -22,6 +22,7 @@ function fixture(){
  },governmentHeads:{},parties:{"party-1":party}}}}};
  return {world,engineState,party};
 }
+function registryForTest(engineState){return engineState?.world?.order?.namedAdventurers||{};}
 function action(type,idValue,extra={}){
  return {type,idempotencyKey:"idem-"+idValue,reason:"A divine event requires this.",...extra};
 }
@@ -340,4 +341,28 @@ test("rival Demon Lord objectives select a named living opponent and expire clea
   targetType:"rival",targetId:"rival-1",objectiveTargetId:"rival-dead",mission:"divine_war",endDay:7
  }),1,{getDemonLordById:()=>null});
  assert.equal(invalid.accepted,false);
+});
+
+test("political pressure targets an existing country and exposes only live bounded diplomacy directives",()=>{
+ const {world,engineState}=fixture();
+ const registry=registryForTest(engineState);
+ registry.countries["country-1"]={id:"country-1",name:"Test Country"};
+ const valid=Agents.applyAction(world,engineState,action("political-pressure","pressure-1",{
+  directiveId:"pressure-1",direction:"political_pressure",targetType:"country",targetId:"country-1",
+  diplomaticAction:"trade_agreement",sourceEventId:"event-1",endDay:8,strength:27
+ }),1,{});
+ assert.equal(valid.accepted,true);
+ assert.deepEqual(Agents.getPoliticalPressureModifiers(world,2),[{
+  directiveId:"pressure-1",countryId:"country-1",diplomaticAction:"trade_agreement",
+  strength:27,startDay:1,endDay:8
+ }]);
+ const invalid=Agents.applyAction(world,engineState,action("pressure-invalid","pressure-invalid",{
+  directiveId:"pressure-invalid",direction:"political_pressure",targetType:"country",targetId:"country-1",
+  diplomaticAction:"declare_war",sourceEventId:"event-1",endDay:8,strength:30
+ }),1,{});
+ assert.equal(invalid.accepted,false);
+ assert.match(invalid.reason,/unsupported_political_diplomacy_action/);
+ assert.deepEqual(Agents.getPoliticalPressureModifiers(world,9),[]);
+ world.dungeonMaster.events[0].status="cancelled";
+ assert.deepEqual(Agents.getPoliticalPressureModifiers(world,2),[]);
 });
