@@ -97,13 +97,38 @@
     const value=TERRAIN_COST[String(tile?.terrain||"plains").toLowerCase()];
     return value===Infinity?Infinity:(Number.isFinite(value)?value:1.25);
   }
+  function activeTerritoryRouteState(world,tileId){
+    const state=world?.dungeonMaster,current=Math.max(1,Math.floor(Number(state?.currentDay||state?.review?.lastTickDay)||1));
+    let multiplier=1,blocked=false;
+    for(const event of state?.events||[]){
+      if(!["active","scheduled"].includes(event?.status)||current<Number(event.startDay||1)||current>Number(event.endDay||current))continue;
+      if(event.effects?.type==="territory_state"){
+        for(const effect of event.effects.states||[]){
+          if(String(effect.tileId)!==String(tileId))continue;
+          if(effect.impassable===true){blocked=true;continue;}
+          const value=Number(effect.costMultiplier);
+          if(!Number.isFinite(value))continue;
+          if(value>=1)multiplier=Math.max(multiplier,value);
+          else if(multiplier<=1)multiplier=Math.min(multiplier,value);
+        }
+      }else if(event.effects?.type==="divine_field"&&
+        Array.isArray(event.effects.tileIds)&&event.effects.tileIds.map(String).includes(String(tileId))){
+        if(event.effects.access==="inaccessible"){blocked=true;continue;}
+        const value=Number(event.effects.routeMultiplier);
+        if(Number.isFinite(value)&&value>=1)multiplier=Math.max(multiplier,Math.min(5,value));
+      }
+    }
+    return {multiplier:Math.max(0.5,Math.min(5,multiplier)),blocked};
+  }
   function edgeCost(world,from,to){
     if(!from||!to)return Infinity;
+    const routeState=activeTerritoryRouteState(world,to.id);
+    if(routeState.blocked)return Infinity;
     const cost=Math.max(0.25,terrainCost(to));
     if(!Number.isFinite(cost))return Infinity;
     const roads=world?.tileSets||{};
     const fromRoad=roads[from.id]==="road",toRoad=roads[to.id]==="road";
-    return cost*(fromRoad&&toRoad?0.68:(fromRoad||toRoad?0.82:1));
+    return cost*(fromRoad&&toRoad?0.68:(fromRoad||toRoad?0.82:1))*routeState.multiplier;
   }
   class MinHeap{
     constructor(){this.items=[];}
