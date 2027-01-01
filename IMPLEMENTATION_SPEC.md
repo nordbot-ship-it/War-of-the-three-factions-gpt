@@ -10470,8 +10470,8 @@ No save schema/version migration or database change. Leon uses the existing name
 
 4. **ORDER intelligence-report dispatch integration fixture**
    - Keep the real lifecycle: the ORDER party cannot target the hidden dungeon before its own report; after the report/dossier makes it known, the same party can dispatch on a subsequent scheduler day.
-   - Make `tests/strategic-lifecycle-integration.test.cjs` isolate the scenario from unrelated Chaos/Neutral parties that can legitimately act on their own visible sites and consume the daily dispatch quota.
-   - Acceptance: the regression continues to exercise real `startAdventurerIntelOperation`, `tickIntelOperations`, country-owned report/dossier visibility and `WorldRaidScheduler.processDay`; it proves pre-report denial, post-report actionability and actual ORDER dispatch without relying on other countries being idle by chance.
+   - Make `tests/strategic-lifecycle-integration.test.cjs` isolate the scenario from unrelated Chaos/Neutral parties that can legitimately act on their own visible sites and consume the daily dispatch quota. Do not mark the test target Demon Lord-owned, because that is an independent pre-day-31 ORDER travel prohibition and would confound the intel-only test.
+   - Acceptance: the regression continues to exercise real `startAdventurerIntelOperation`, `tickIntelOperations`, country-owned report/dossier visibility and `WorldRaidScheduler.processDay`; it proves pre-report denial, post-report actionability and actual ORDER dispatch without relying on other countries being idle by chance or violating other travel restrictions.
    - Do not weaken country visibility, ownership rules, mission selection or the daily dispatch limit.
 
 5. **Unit Training duplicate-pair validation**
