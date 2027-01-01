@@ -36,7 +36,7 @@ function createQuest(world,engineState,extra={}){
 test("quest creation validates canonical living participants, bounded stages and stable IDs",()=>{
  const {world,engineState}=fixture();
  const result=createQuest(world,engineState);
- assert.equal(result.accepted,true);
+ assert.equal(result.accepted,true,JSON.stringify(result));
  assert.equal(result.questId,"quest-1");
  assert.equal(Quests.getQuest(world,"quest-1").stages.length,2);
  assert.equal(createQuest(world,engineState).reason,"duplicate_idempotency_key");
