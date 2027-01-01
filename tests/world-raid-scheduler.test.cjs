@@ -2715,7 +2715,9 @@ test("an asynchronous eligible battle review is awaited once before scheduler se
 });
 
 test("divine-agent raid cancellation archives only safe expeditions and defers authoritative settlement",()=>{
-  const previous=global.WorldExpeditions;global.WorldExpeditions=Expeditions;
+  const previous=global.WorldExpeditions,previousWindow=global.window?.WorldExpeditions;
+  global.WorldExpeditions=Expeditions;
+  if(global.window)global.window.WorldExpeditions=Expeditions;
   try{
     const world={seed:41,expeditions:{parties:{
       "agent-expedition":{id:"agent-expedition",kind:"npc",status:"in_transit",missionStatus:"in_transit",
@@ -2754,12 +2756,14 @@ test("divine-agent raid cancellation archives only safe expeditions and defers a
     orphanState.pendingOperations["orphan-operation"]={id:"orphan-operation",operationType:"divine_agent_raid",
       agentId:"divine-agent-3",expeditionId:"orphan-expedition",status:"in_transit",eventOwned:true};
     global.WorldExpeditions=undefined;
+    if(global.window)global.window.WorldExpeditions=undefined;
     const missingAdapter=Scheduler.cancelDivineAgentRaid(orphanWorld,"divine-agent-3",2,"explicit end");
     assert.equal(missingAdapter.cancelled,false);assert.equal(missingAdapter.deferred,true);
     assert.equal(orphanState.pendingOperations["orphan-operation"].status,"in_transit");
     assert.equal(orphanWorld.expeditions.parties["orphan-expedition"].status,"in_transit");
 
     global.WorldExpeditions=Expeditions;
+    if(global.window)global.window.WorldExpeditions=Expeditions;
     const staleWorld={seed:45,expeditions:{parties:{
       "stale-agent-expedition":{id:"stale-agent-expedition",kind:"npc",status:"in_transit",missionStatus:"in_transit",
         route:["A","B"],routeIndex:0,events:[]}
@@ -2798,6 +2802,10 @@ test("divine-agent raid cancellation archives only safe expeditions and defers a
     assert.equal(settledWorld.expeditions.parties["settled-expedition"].status,"archived");
   }finally{
     if(previous===undefined)delete global.WorldExpeditions;else global.WorldExpeditions=previous;
+    if(global.window){
+      if(previousWindow===undefined)delete global.window.WorldExpeditions;
+      else global.window.WorldExpeditions=previousWindow;
+    }
   }
 });
 
