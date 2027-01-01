@@ -21,8 +21,8 @@
 
 **Current main:** 933652065b29bcce9670ce125b557393bafa9e22 (PR #92 mandatory documentation-workflow merge).  
 **Feature branch:** feat/dungeon-master-convergence-battle-20270101.  
-**Last implementation-group head before this documentation checkpoint:** 208c809a98a17f5226313518570644dc18e919a6.  
-**PR #91:** open draft, unmerged, based on current main; 92 commits, 36 changed files; GitHub currently reports mergeable.  
+**Last implementation-group head before this documentation checkpoint:** eeb04557ab98bc477450cd2bb18be3de4e6d16ad.  
+**PR #91:** open draft, unmerged, based on current main; 95 commits, 36 changed files; GitHub currently reports mergeable.  
 **Working-tree source changes in this session:** none. The only commits made in this session so far are documentation sync/checkpoint commits.
 
 ### Current Dungeon Master integration PR
@@ -32,7 +32,7 @@
 - URL: https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91
 - State: open; draft: yes; merged: no.
 - Base branch / SHA: main / 933652065b29bcce9670ce125b557393bafa9e22.
-- Head branch / SHA before this checkpoint: feat/dungeon-master-convergence-battle-20270101 / 208c809a98a17f5226313518570644dc18e919a6.
+- Head branch / SHA before this checkpoint: feat/dungeon-master-convergence-battle-20270101 / eeb04557ab98bc477450cd2bb18be3de4e6d16ad.
 - The feature branch now includes the three mandatory PR #92 documents as a second-parent merge from current main; gameplay diffs from PR #91 were not overwritten.
 - Not merged. Not finally validated.
 
@@ -44,7 +44,7 @@ PR #91's actual source has been inspected. Treat these as source-level findings,
 
 - Verified integrated: additive world.dungeonMaster persistence and 30-day cadence; separate immutable-lore world-director endpoint and deterministic provider-failure fallback; bounded event validation; population disaster and migration reconciliation; existing country-income and expedition-route hooks; quest/story/agent modules; story relationship changes through the existing directional Trust/Bond engine; rival and party scheduling hooks; lawful named-character rally and event-owned convergence expedition; filtered asynchronous battle review with the existing seven-outcome resolver retaining casualty/progression authority.
 - **Completed at source level in this session:** event_update protected-public-lore validation; bounded political-pressure integration with existing diplomacy probabilities; safe explicit temporary-agent termination with deferred authoritative-settlement cleanup; quest event/objective prerequisite reference validation.
-- **Remaining hardening gap:** provider-free fallback currently records a deterministic observation only. The final implementation group will assess the authoritative guide for safe authored low-risk fallback actions and route any selected action through the same validators/idempotency/lifecycle. No major intervention or validator bypass is allowed.
+- **All five approved hardening groups are implemented at source level.** Scripted fallback retains a provenance-tagged deterministic observation and may occasionally create one authored, bounded prosperity event for an existing Neutral country. The event is selected using world seed/day plus personality/category weights, lasts 30 days, adds only 5% income, is skipped when an overlapping income event exists, and passes the same event validator/idempotency/lifecycle. It never targets ORDER/Chaos and never changes battle outcomes.
 - **Reward boundary retained:** quest currency/item rewards remain player-inventory-only; XP rewards may target an eligible participating character. No country/party inventory or treasury support was added.
 - **Not runtime-verified:** convergence lifecycle, battle intervention, save/load, provider failure and the new hardening behavior remain untested in this session. PR #91 had a failed Actions run on an earlier head; inspect the exact failure during final validation.
 
@@ -192,8 +192,8 @@ These are active constraints, not optional suggestions:
 - [x] Wire bounded political-pressure directives into existing diplomacy probability inputs and add deferred regression cases.
 - [x] Fix explicit termination/cleanup for deployed temporary divine-agent raids; cancellation, deferral, resolver settlement and stale-operation recovery are source-integrated with deferred regression coverage.
 - [x] Validate real event/objective references for quest prerequisites during quest creation and revalidate stored references before quest update/branch mutations; add deferred regression cases.
-- [ ] Extend deterministic fallback with bounded authored low-risk validator-routed actions.
-- [ ] Only after all implementation groups are complete, run the complete deferred syntax, unit, integration, save/load, provider-failure and regression validation; inspect the prior failed Actions logs and record exact outcomes.
+- [x] Extend deterministic fallback with a bounded authored low-risk prosperity template that passes the normal event validator and records scripted-fallback provenance.
+- [ ] Run the final deferred validation once: complete workflow syntax checks and registered Node test suite, inspect the prior failed Actions logs, and address any genuine failures before merge.
 - [ ] Merge only after all requirements and final validation are complete and the required user approval is explicit.
 
 ### Approved gameplay hardening scope — implementation in progress
@@ -205,7 +205,7 @@ These are active constraints, not optional suggestions:
 5. Extend deterministic fallback with only bounded, authored low-risk behavior permitted by the guide; do not permit fallback to bypass validators or produce major intervention.
 6. Update regression coverage and documentation for the approved behavior. No tests are to be run until final integration.
 
-**Approval state:** APPROVED by the user in this conversation (2027-01-01: “yes go ahead”). The five-part hardening scope in IMPLEMENTATION_SPEC.md is authorized. Event-update public-text validation, political-pressure diplomacy integration, temporary divine-agent termination/cleanup, and quest prerequisite validation are implemented and checkpointed. Only deterministic fallback breadth remains before the final test gate.
+**Approval state:** APPROVED by the user in this conversation (2027-01-01: “yes go ahead”). The five-part hardening scope in IMPLEMENTATION_SPEC.md is authorized. All five approved hardening groups are implemented and checkpointed at source level. The next milestone is final validation; tests have not yet been run.
 
 ## 6. Live status (keep this section current)
 
@@ -213,11 +213,11 @@ These are active constraints, not optional suggestions:
 **Latest main:** 933652065b29bcce9670ce125b557393bafa9e22.  
 **Feature branch:** feat/dungeon-master-convergence-battle-20270101; current hardening head before this documentation checkpoint: 208c809a98a17f5226313518570644dc18e919a6.  
 **PR:** [#91](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91), open draft, unmerged, base updated to current main.  
-**Code status:** Major A–F integrations are present at source level. Hardening groups 1–4 are implemented at source level: event-update public-text protection; bounded, non-forcing political pressure; explicit temporary-agent termination and authoritative deferred cleanup; real quest event/objective prerequisite validation. The only remaining approved implementation group is bounded deterministic fallback breadth.  
-**Files changed in this session:** mandatory-doc synchronization and approval/checkpoint work changed AGENT_STARTUP_PROMPT.md, CURRENT_HANDOFF.md, DEVELOPMENT_DOCUMENTATION_WORKFLOW.md, IMPLEMENTATION_SPEC.md and IMPLEMENTATION_LOG.md. Group 1 changed dungeon-master-system.js and tests/dungeon-master-events.test.cjs. Group 2 changed dungeon-master-agent-system.js, engine.js, index.html, dev.html, api/world-director.js, tests/dungeon-master-agents.test.cjs and tests/diplomacy.test.cjs. Group 3 changed dungeon-master-agent-system.js, world-raid-scheduler.js, index.html, api/world-director.js, tests/dungeon-master-agents.test.cjs and tests/world-raid-scheduler.test.cjs. Group 4 changed dungeon-master-quest-system.js and tests/dungeon-master-quests.test.cjs. Checkpoints update SYSTEMS.md, CURRENT_HANDOFF.md, IMPLEMENTATION_SPEC.md and IMPLEMENTATION_LOG.md. No save or migration files changed.  
-**Testing:** NOT RUN — deferred until final validation. Group 1 added event-update atomic/public-text cases. Group 2 added political-pressure validation/expiry and diplomacy probability/prerequisite cases. Group 3 added immediate cancellation, deferred termination/retry, agent_update termination, missing-adapter fail-closed, safe expedition cancellation, stale-operation recovery and authoritative settlement final-state cases. Group 4 added event/objective prerequisite existence, resolvability, expiry/status, update and branch revalidation cases. No tests, syntax checks or CI have been run on this new head. PR #91's earlier head had a failed Actions run; exact failure analysis remains deferred to final validation.  
+**Code status:** Major A–F integrations and all five approved hardening groups are present at source level. Scripted fallback supports a deterministic observation and a rare validated, low-risk Neutral prosperity event. Runtime behavior is not yet verified; final validation is now the only remaining project milestone.  
+**Files changed in this session:** mandatory-doc synchronization and approval/checkpoint work changed AGENT_STARTUP_PROMPT.md, CURRENT_HANDOFF.md, DEVELOPMENT_DOCUMENTATION_WORKFLOW.md, IMPLEMENTATION_SPEC.md and IMPLEMENTATION_LOG.md. Group 1 changed dungeon-master-system.js and tests/dungeon-master-events.test.cjs. Group 2 changed dungeon-master-agent-system.js, engine.js, index.html, dev.html, api/world-director.js, tests/dungeon-master-agents.test.cjs and tests/diplomacy.test.cjs. Group 3 changed dungeon-master-agent-system.js, world-raid-scheduler.js, index.html, api/world-director.js, tests/dungeon-master-agents.test.cjs and tests/world-raid-scheduler.test.cjs. Group 4 changed dungeon-master-quest-system.js and tests/dungeon-master-quests.test.cjs. Group 5 changed dungeon-master-system.js and tests/dungeon-master-system.test.cjs. Checkpoints update SYSTEMS.md, CURRENT_HANDOFF.md, IMPLEMENTATION_SPEC.md and IMPLEMENTATION_LOG.md. No save or migration files changed.  
+**Testing:** NOT RUN — all groups are implemented and the final validation gate is now open. Deferred regression coverage includes event-update validation/atomicity; political-pressure targeting/expiry/prerequisites; temporary-agent cancellation, deferral and authoritative cleanup; quest prerequisite references and revalidation; and deterministic fallback selection, validator rejection, provenance, persistence and duplicate retry. No tests, syntax checks or CI have yet been run on this final implementation head. PR #91's earlier head had a failed Actions run; exact failure analysis remains deferred to final validation.  
 **Save impact:** None in this session; no save schema, version, IndexedDB, cloud-save or migration changes.  
-**Exact next action:** Inspect scriptedFallbackActions and the approved Dungeon Master guide for deterministic, authored low-risk templates. Implement only bounded validator-routed behavior if the guide and existing event/quest adapters support it; otherwise preserve safe observation-only fallback and document the unsupported behavior explicitly.
+**Exact next action:** Perform the single final validation pass using the registered workflow commands and complete Node test list; inspect current-head Actions and the prior failed run, then record exact results and any failures. Do not merge PR #91 until every failure is resolved and final approval is obtained.
 
 ## Mandatory checkpoint rule for every future agent
 

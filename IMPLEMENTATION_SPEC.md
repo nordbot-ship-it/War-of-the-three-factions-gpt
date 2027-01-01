@@ -1,3 +1,18 @@
+## Hardening implementation progress — deterministic scripted fallback (2027-01-01)
+
+- **Implemented:** `scriptedFallbackActions(world, day, engineState)` continues to create a provenance-tagged low-importance observation using the configured god personality. It may occasionally add one authored `prosperity` event for an existing Neutral country when the deterministic world-seed/day selection roll and configured personality/category weights choose it.
+- **Event template:** +5% income modifier for 30 days; targets an existing Neutral country with a canonical engine country record; skipped if an active/scheduled/pending income modifier already targets that country. It never targets ORDER or Chaos.
+- **Validation boundary:** fallback only proposes actions. `fallbackReview` sends them through the same `applyReview` / `applyAction` pipeline as provider actions, including event text/effect/target validation, action idempotency, event idempotency and lifecycle. Event and observation records carry `scripted_fallback` provenance, and the review remains marked `fallback`; `lastSuccessfulDay` is not advanced.
+- **No major interventions:** fallback cannot create divine manifestations, dungeon mutations, disasters, migration, battle intervention, or casualty directives.
+- **Regression coverage added, not run:** `tests/dungeon-master-system.test.cjs` now checks deterministic selection, memory-only behavior when no eligible target exists, Neutral-only restriction, overlap suppression, validator rejection of an invalid target, provenance, save/load persistence and duplicate retry prevention.
+- **Implementation commits:** `4a0b0493745e351af2ec1a8f93a36b9dc3c36630`, `eeb04557ab98bc477450cd2bb18be3de4e6d16ad`.
+- **Files changed:** `dungeon-master-system.js`, `tests/dungeon-master-system.test.cjs`, `SYSTEMS.md`.
+- **Save impact:** no new schema or persistent state shape; the authored event uses the existing `world.dungeonMaster.events` record and standard event lifecycle.
+- **Testing:** NOT RUN — all implementation groups are finished; final validation is now authorized by the user’s “testing until the very end” instruction.
+- **Next:** run the final syntax and registered test workflow once, then record actual pass/fail results before any merge decision.
+
+---
+
 ## Hardening implementation progress — quest prerequisite reference validation (2027-01-01)
 
 - **Implemented:** `dungeon-master-quest-system.js` now verifies `event_resolved` references against an existing Dungeon Master event record and permits only the actual one-time event effect types that the engine can resolve (`population_disaster`, `population_migration`, `treasure_discovery`). It accepts an unresolved event only while it is `pending_resolution` and inside its end window; an already-resolved event must have `effectResolved === true`. General events, missing records, expired/cancelled events and inconsistent resolved records are rejected.
