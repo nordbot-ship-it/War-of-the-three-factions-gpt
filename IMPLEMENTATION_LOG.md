@@ -1,3 +1,55 @@
+## 2026-12-31 — Combat End Turn diagnostics, named portrait fallback, and Adventurer profile cleanup
+
+**Status:** User-approved implementation committed directly to `main`. The tactical and world End Turn regression paths pass, including the daily boundary while combat is active. The exact in-game `turn is not defined` message was not reproducible against the fresh source in the test environment; stale embedded page / engine cache keys were identified and refreshed together. The original Leon portrait artwork remains unavailable because the expected image file is missing.
+
+### Implemented
+
+- `index.html`: refreshed the embedded Dungeon iframe cache key to `dev.html?v=combat-turn-engine-refresh-20270101-2`. The parent End Turn handoff now logs the complete exception stack before showing the error message, without changing the existing postMessage action or turn rules.
+- `dev.html`: refreshed the engine script cache key to `engine.js?v=combat-turn-global-20270101-1`, so the current UI loads the current engine instead of reusing the older cached script. Failed Dungeon actions now log their full exception stack. Added graceful initial-letter fallbacks for named-character portraits in combat and Adventurer rosters when an image request fails.
+- `diplomacy-ui.js`: centered the selected member's name; displayed large ten-star Veterancy without an `x/10` counter; removed the redundant race and condition lines; rendered Morality as a descriptive word (90 = bold **GOOD**, null / undiscovered = **UNKNOWN**); changed the rank/class separator to `·`; removed the `Guild Name` label while retaining an actual recorded guild name; filtered `autoOffHandClassId` from equipment details only. Internal equipment metadata remains unchanged.
+- `diplomacy.css`: enlarged and centered the Veterancy stars and member name; removed the Head of Government surrounding box; retained its heading in gold and changed the name / rank / class line to white; styled the missing-portrait fallbacks.
+- `index.html`: refreshed Diplomacy UI script and stylesheet cache tokens after the profile rendering changes.
+- `IMPLEMENTATION_SPEC.md`: records the approved scope, findings, and unresolved portrait asset dependency.
+- Added `tests/combat-turn-regression.test.cjs` and included it in `.github/workflows/tactical-skill-ai.yml`. It checks Next Battle Turn, global End Turn, the eighth tactical turn, the turn-3-to-turn-4 day boundary during combat, current parent/iframe button paths, and fresh embedded asset cache keys.
+- Updated focused party-profile, portrait-loader, Dungeon cache, Unit Training cache, and character-creation cache assertions.
+
+### Root-cause findings and remaining dependency
+
+- The current `engine.js` and `dev.html` button paths did not reproduce the reported exception with the direct combat regression states. Those tests now cover both tactical and world turn advancement, including the daily processing boundary.
+- The embedded page and engine script previously retained older cache tokens. Both are now refreshed, and the parent and iframe action handlers log full exception stacks if the same error recurs. Because the user's live in-browser state and original error stack were not available in this run, the precise original throw site cannot be claimed as proven.
+- `named-character-portraits.js` already maps the stable key `leon_kennedy` to `assets/creatures/named_characters/leon_kennedy.png`. That image file is absent at the expected path in current `main`; it was also not present in the accessible reference archives. The new UI fallback prevents a broken-image glyph, but it cannot substitute for Leon's actual artwork. The original PNG must be supplied again to restore the portrait itself.
+
+### Tests and validation
+
+GitHub Actions run [#2814](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53109023124):
+
+- JavaScript syntax check: **passed**.
+- Embedded Dungeon UI script syntax check: **passed**.
+- Focused combat regression tests: **passed**, including `Next Battle Turn`, eighth-turn global advance, and world End Turn at the day boundary during an active battle.
+- Combat / world End Turn UI wiring and cache-token regression: **passed**.
+- Known Adventurer profile / registry presentation regression: **passed**.
+- Full configured suite: **827 tests — 822 passed, 5 failed, 0 skipped**.
+- The five failures were outside this task's changed behavior: creature asset-folder inventory, an Uncaring Slime AI preference assertion, the existing Demon Lord HP expectation, the missing Leon portrait file, and the Unit Training availability fixture. A preceding full run (#2813) had **822 passed / 4 failed**; the additional Slime AI assertion failed only in the later run.
+
+### Compatibility
+
+- No save schema/version, IndexedDB, serialization, migration, or persistent game-state format changes.
+- No combat formulas, BP/AP costs, combat turn timing, automatic battle decisions, or world simulation rules were changed.
+- `AutoOffHandClassId` remains available internally; only user-facing rendering suppresses it.
+- The morality text and portrait fallbacks are presentation-only. Unknown dossier values remain unknown.
+- No `SYSTEMS.md` or `DESIGN_DECISIONS.md` update was needed; no new gameplay rule was introduced.
+
+### Key commits
+
+- Requirements-first spec: `776567049d37d7478ec939f085e7d3a2d6b0fb54`.
+- Adventurer member-profile rendering: `46e6b2a592f183b3b8d2eae80188dfa3b11af50d`.
+- Adventurer registry styling: `e08647380f7af19becc33a0c5076f5562935ee1f`.
+- Combat regression test and CI registration: `4700fb72719632c440659aec3a6f3ad0808857d8`, `ba8f58f11f00c0f7531dd55f78ac91af1e04f603`.
+- Embedded engine cache refresh: `41c41ddfe786ae56d9d7d0a7860fa4626943c621`.
+- Day-boundary combat regression: `eadeaccc0236a0ef05b310da8eed8a9669ec5b7c`.
+
+---
+
 ## 2026-12-31 — Dungeon HUD, crafting layout, and Throne Room rotation
 
 **Status:** Implemented directly on `main`. GitHub Pages deployment succeeded. Final CI JavaScript syntax checks passed; the configured test suite executed all 822 tests with 818 passed, 4 unrelated failures, and 0 skipped.
