@@ -338,6 +338,6 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
   assert.match(dev,/Choose a parent/,
     "hybrid breeding starts with unselected parent controls");
   assert.match(parent, /dev\.html\?v=[^\"']+/);
-  assert.match(parent,/dev\\.html\\?v=dungeon-hud-throne-rotation-20261231-1/,"the embedded Dungeon page uses a fresh cache key");
-  assert.match(dev,/engine\\.js\\?v=dungeon-throne-rotation-20261231-1/,"the updated Throne Room engine API is not served from the old engine cache");
+  assert.ok(parent.includes("dev.html?v=dungeon-hud-throne-rotation-20261231-1"),"the embedded Dungeon page uses a fresh cache key");
+  assert.ok(dev.includes("engine.js?v=dungeon-throne-rotation-20261231-1"),"the updated Throne Room engine API is not served from the old engine cache");
 });
