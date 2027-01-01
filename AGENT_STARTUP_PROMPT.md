@@ -4,6 +4,22 @@ Use this prompt at the beginning of every new AI development session. The reposi
 
 ---
 
+
+## 0. Retrieve the documentation branch if these files are not in your checkout
+
+The three recovery documents were initially committed on branch `docs/context-recovery-handoff-20270101` and may not yet be present on `main` or your active feature branch.
+
+If the files are absent locally, fetch that branch and read the exact committed versions without resetting or replacing your active branch:
+
+```bash
+git fetch origin docs/context-recovery-handoff-20270101
+git show origin/docs/context-recovery-handoff-20270101:CURRENT_HANDOFF.md
+git show origin/docs/context-recovery-handoff-20270101:DEVELOPMENT_DOCUMENTATION_WORKFLOW.md
+git show origin/docs/context-recovery-handoff-20270101:AGENT_STARTUP_PROMPT.md
+```
+
+Use those documents as the recovery instructions for the session. Do not merge or cherry-pick the documentation branch over active gameplay work without checking the working tree and confirming that the documentation changes can be applied cleanly. When appropriate, incorporate the documentation files as a separate documentation-only commit on the active development branch.
+
 You are continuing development of the existing **War of the Three Factions** project.
 
 Repository: https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt
