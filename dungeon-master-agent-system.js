@@ -23,6 +23,7 @@
   const id=value=>/^[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/.test(String(value??""))?String(value):"";
   const int=(value,fallback=0)=>Number.isFinite(Number(value))?Math.floor(Number(value)):fallback;
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  const publicSafe=value=>!!root.DungeonMasterPublicText?.isSafe?.(value);
   function ensure(world){
     if(!world||typeof world!=="object")throw new TypeError("A world object is required for divine agents.");
     const dm=obj(world.dungeonMaster);
@@ -94,9 +95,13 @@
         endDay>Number(event.endDay)||!reason||state.records.some(a=>a.id===agentId)||
         state.records.filter(a=>["active","deployed","arrived"].includes(a.status)).length>=MAX_AGENTS)
         return {accepted:false,reason:"invalid_agent_identity_location_or_lifetime"};
+      const publicTitle=txt(action.publicTitle||kind.replace(/_/g," "),100);
+      const publicDescription=txt(action.publicDescription,360);
+      if(!publicSafe(publicTitle)||action.publicDescription!=null&&!publicSafe(publicDescription))
+        return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_agent_text"};
       const record={id:agentId,kind,tileId,sourceEventId,createdDay:now,startDay:now,endDay,
-        status:"active",owner:"dungeon_master",reason,publicTitle:txt(action.publicTitle||kind.replace(/_/g," "),100),
-        publicDescription:txt(action.publicDescription,360),hiddenPurpose:txt(action.hiddenPurpose,500),
+        status:"active",owner:"dungeon_master",reason,publicTitle,
+        publicDescription,hiddenPurpose:txt(action.hiddenPurpose,500),
         combatant:null,memberTemplates:[],itemOffers:[],side:action.side==="attacker"?"attacker":"defender",
         targetSiteId:id(action.targetSiteId)||null,expeditionId:null,operationId:null,interactions:[],cleanupPending:false};
       if(["champion","avatar"].includes(kind)||kind==="raiding_party"){
@@ -125,6 +130,7 @@
       if(kind==="messenger"){
         record.message=txt(action.message,500);
         if(!record.message)return {accepted:false,reason:"messenger_public_message_required"};
+        if(!publicSafe(record.message))return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_agent_text"};
       }
       if(kind==="merchant"){
         const offers=arr(action.itemOffers);
@@ -157,7 +163,11 @@
     if(type==="agent_update"){
       const agentId=id(action.agentId,140),agent=state.records.find(a=>a.id===agentId&&["active","deployed","arrived"].includes(a.status));
       if(!agent)return {accepted:false,reason:"active_agent_not_found"};
-      if(action.publicDescription!==undefined)agent.publicDescription=txt(action.publicDescription,360);
+      if(action.publicDescription!==undefined){
+        const publicDescription=txt(action.publicDescription,360);
+        if(!publicSafe(publicDescription))return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_agent_text"};
+        agent.publicDescription=publicDescription;
+      }
       if(action.endDay!==undefined){
         const endDay=validateDuration(now,action.endDay);
         if(endDay===null||endDay>agent.endDay)return {accepted:false,reason:"agent_lifetime_can_only_be_shortened"};
@@ -204,6 +214,7 @@
       if(direction==="prophecy"){
         const publicText=txt(action.publicText,360);
         if(!publicText)return {accepted:false,reason:"prophecy_requires_public_text"};
+        if(!publicSafe(publicText))return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_prophecy"};
         const prophecy={id:directiveId,publicText,hiddenTruth:txt(action.hiddenTruth,500),createdDay:now,endDay,status:"active",sourceEventId};
         state.prophecies.push(prophecy);if(state.prophecies.length>80)state.prophecies.splice(0,state.prophecies.length-80);
       }
