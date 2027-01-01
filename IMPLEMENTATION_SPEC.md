@@ -9,11 +9,11 @@
 ### User requirements
 
 1. **Two Vassals subtabs**
-   - Split the current combined Vassals screen into two subtabs matching the supplied references: **Current Vassals** and **Recruitment**.
+   - Split the current combined Vassals screen into two subtabs matching the supplied references: **Current Vassals** and **Recruitment**. Recruitment means only the existing race-specific Vassal Process: selecting eligible characters/units as potential vassals and completing the applicable Vassalize / Resume Vassal Process flow. It is not ordinary unit recruitment, summoning, or adding regular units to the army.
    - Default to Current Vassals when opening the Vassals tab.
    - Current Vassals shows the existing vassal roster and preserves its current stats, Release, stack assignment, Lead stack, standing-order, and Deploy controls.
-   - Recruitment shows the existing race-specific recruitable targets and preserves all existing recruitment actions, eligibility explanations, challenges, ceremonies, and process/result screens.
-   - Include the unit-name search field depicted in the Recruitment reference; filter the currently eligible recruitable list by name without changing eligibility or recruitment rules.
+   - Recruitment shows only the existing race-specific vassalization candidates (allied units or captured targets as allowed by the current race rules) and preserves the existing Vassalize / Resume Vassal Process actions, eligibility explanations, challenges, ceremonies, and process/result screens. Do not add a regular-unit recruitment or summoning interface.
+   - Include the unit-name search field depicted in the Recruitment reference; filter only the currently eligible vassalization-candidate list by name without changing eligibility or vassalization rules. The search does not search or recruit ordinary Vault/summonable units.
    - Keep the Vassals capacity display and the Close action shown in the references. Close returns to the Dungeon tab.
    - Switching subtabs must not cancel or reset an in-progress recruitment challenge/ceremony. Existing challenge/process/result screens retain their close/return behavior.
 
@@ -43,7 +43,7 @@
 - `SYSTEMS.md`: document the Current Vassals and Recruitment subtabs and the shared-Vault equipment flow, including the capability-limited gear behavior.
 - Add `tests/vassal-equipment-ui.test.cjs` for:
   - both subtabs and their default/return behavior;
-  - recruitment search filtering without bypassing race-specific eligibility;
+  - recruitment search filtering only existing vassalization candidates without bypassing race-specific eligibility or exposing ordinary unit recruitment;
   - Change Equipment action on each vassal row;
   - disabled **Unable to Equip** state for a vassal with neither capability;
   - weapon/staff versus humanoid armor category eligibility;
@@ -55,7 +55,7 @@
 ### Acceptance tests
 
 - Vassals opens to Current Vassals and exposes Recruitment as the second subtab; the supplied screenshots' two-section structure is represented.
-- Recruitment search filters displayed candidates but does not change race eligibility, costs, challenge requirements, or the existing process actions.
+- Recruitment search filters only candidates eligible for the existing race-specific Vassal Process. It does not provide normal unit recruitment/summoning and does not change race eligibility, costs, challenge requirements, or Vassalize / Resume Vassal Process actions.
 - Every capable Current Vassal has a Change Equipment button that opens the same visual editor as the player's Stats page.
 - A vassal with neither weapon capability nor humanoid armor capability has a disabled grey **Unable to Equip** button.
 - A vassal can equip only compatible categories; existing engine validation still rejects an invalid weapon/staff/armor operation.
