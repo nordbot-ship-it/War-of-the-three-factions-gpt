@@ -602,3 +602,8 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 - Leon's normal SP and Veterancy SP use Body as primary and Power as secondary; Power catches up whenever Body advances past it. After promotion, the saved SP cursor repeats ten Body points followed by ten Power points.
 - The supplied `leon_kennedy.png` named-character portrait is mapped by stable story key. His registry entry automatically participates in the existing first-year world-autoresolve protection through turn 1,095; this does not protect him from player-controlled tactical dungeon combat.
 - All behavior reuses the current named Adventurer, story-promotion, weapon preference, portrait and casualty-protection systems. No new database, save schema/version, migration, IndexedDB version, or cloud-save protocol is introduced.
+
+
+## Dungeon Master Phase 5 — divine manifestation boundary (2026-12-31)
+
+The guide's single wild-monster exception is implemented as a temporary event-owned S-rank defender selected from an explicit existing catalogue template allowlist. It may appear only in battles on its event tile, uses the existing world autoresolver, cannot migrate, and is never inserted into a persistent party, Demon Lord roster, or dungeon garrison. Event expiry/cancellation removes it by ending its event-owned availability; no separate persistent monster record is created.
