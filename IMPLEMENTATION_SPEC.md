@@ -40,6 +40,7 @@
 - tests/dungeon-tiles.test.cjs: test the four-step rotation cycle, save/reload persistence, backward compatibility when old rooms lack artRotation, map/settings markup, light-placement control placement, removed cards, and sprite-only rotation CSS/markup. Add parent-HUD assertions for the top-right status and relocated single End Turn button.
 - tests/world-map-mobile-layout.test.cjs: assert that the World map controls remain in the world section while the single End Turn button sits beneath the global Day/Turn status in the header.
 - tests/unit-training.test.cjs: keep the Unit Training engine-export regression current with the refreshed Dungeon iframe and engine cache keys.
+- tests/body-part-inspection-removal.test.cjs, tests/player-character-creation.test.cjs, and tests/named-character-portraits.test.cjs: refresh existing assertions that reference the embedded Dungeon iframe cache key.
 - IMPLEMENTATION_LOG.md: after approval and implementation, record exact changes, tests, commit, and save compatibility.
 - SYSTEMS.md / DESIGN_DECISIONS.md: update only if the new Throne Room orientation behavior is confirmed as a lasting design rule; no dungeon-system gameplay descriptions need changing.
 
