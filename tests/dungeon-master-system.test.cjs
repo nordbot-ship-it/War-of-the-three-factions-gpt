@@ -18,7 +18,7 @@ function fixture(){
         "party-blue":{id:"party-blue",name:"Blue Party",status:"active",countryId:"order-country",memberIds:["ordinary-hunter"],fame:10,renown:5,reputation:55}
       },
       countries:{
-        "order-country":{id:"order-country",name:"Order Country",factionAlignment:"order",currentPopulation:500000,territoryCount:100,leaderId:null}
+        "order-country":{id:"order-country",name:"Order Country",factionAlignment:"order",currentPopulation:500000,territoryCount:100,intelTreasury:4,intelSilver:25,intelCopper:800,guildCount:2,lastGuildIncomeDay:30,leaderId:null}
       }
     }}}
   };
@@ -90,6 +90,9 @@ test("the day-30 review is due only at 30-day boundaries and candidates stay bou
   assert.ok(context.interestCandidates.parties.includes("party-blue"));
   assert.equal(context.world.canonicalStoryCharacters.length,2);
   assert.equal(context.world.countries[0].population,500000);
+  assert.deepEqual(context.world.countries[0].treasury,{gold:4,silver:25,copper:800});
+  assert.equal(context.world.countries[0].guildCount,2);
+  assert.equal(context.world.countries[0].lastGuildIncomeDay,30);
   assert.equal(context.world.totalPopulation,500000);
   assert.equal(context.world.factionPopulation.order,500000);
   assert.equal(context.world.activeExpeditions[0].id,"expedition-1");
