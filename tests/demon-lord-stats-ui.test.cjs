@@ -30,6 +30,13 @@ test("Stats header and summary use rounded neutral tiles, not red annotation out
   assert.doesNotMatch(styles, /#c51e2c|#70232b/);
 });
 
+
+test("Territory, Vassal, and unit summary tiles use compact vertical spacing on desktop and mobile", () => {
+  assert.match(styles, /\.stats-summary-territory \.stat\{min-height:0;padding:6px 8px;[^}]*gap:3px/);
+  assert.match(styles, /\.stats-summary-territory \.stat\{min-height:0;padding:5px 4px;gap:3px/);
+  assert.doesNotMatch(styles, /stats-summary-territory \.stat\{min-height:(68|60)px/);
+});
+
 test("Stars below the player name reflect actual earned Veterancy stars out of ten", () => {
   assert.match(stats, /E\.getVeterancySummary\(p\)/);
   assert.match(stats, /Number\(veterancy\.stars\)/);
@@ -159,5 +166,5 @@ test("Stat investment, race choice and level-up actions remain wired", () => {
 });
 
 test("Embedded Stats page cache is refreshed for the corrected reference layout", () => {
-  assert.match(index, /dev\.html\?v=vassal-subtabs-equipment-20270101-1-stats-reference-corrections-20270101-1/);
+  assert.match(index, /dev\.html\?v=vassal-subtabs-equipment-20270101-1-stats-reference-corrections-20270101-1-vassal-reference-layout-20270101-1/);
 });
