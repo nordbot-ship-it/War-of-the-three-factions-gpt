@@ -525,12 +525,13 @@
   const selectedMember=members.find(member=>member.id&&String(member.id)===String(selectedPartyMemberId))||null;
   const memberTiles=members.map(member=>{
    const path=window.GameNamedCharacterPortraits?.getPortraitPath({storyCharacterKey:member.storyCharacterKey,level:member.level});
-   const portrait=path?'<img class="dip-party-portrait-image" src="'+esc(path)+'" alt="'+esc(member.name)+' portrait" loading="lazy" decoding="async">':'<span class="dip-party-portrait-placeholder" aria-hidden="true">'+esc(String(member.name||"?").trim().charAt(0).toLocaleUpperCase()||"?")+'</span>';
+   const initial=esc(String(member.name||"?").trim().charAt(0).toLocaleUpperCase()||"?");
+   const portrait=path?'<span class="dip-party-roster-portrait-wrap"><img class="dip-party-portrait-image" src="'+esc(path)+'" alt="'+esc(member.name)+' portrait" loading="lazy" decoding="async" onerror="this.nextElementSibling.hidden=false;this.remove()"><span class="dip-party-portrait-placeholder" aria-hidden="true" hidden>'+initial+'</span></span>':'<span class="dip-party-portrait-placeholder" aria-hidden="true">'+initial+'</span>';
    const chosen=member.id&&String(member.id)===String(selectedPartyMemberId);
    const body=portrait+'<strong>'+esc(member.name)+'</strong>';
    return member.id?'<button type="button" class="dip-party-roster-member dip-party-roster-member-button '+(chosen?'selected':'')+'" data-dip-party-member="'+esc(member.id)+'" aria-pressed="'+(chosen?'true':'false')+'" aria-label="View details for '+esc(member.name)+'">'+body+'</button>':'<article class="dip-party-roster-member">'+body+'</article>';
   }).join("");
-  const factRows=record=>record&&typeof record==="object"?Object.entries(record).filter(([,value])=>value!==undefined&&value!==null&&value!=="").map(([key,value])=>{
+  const factRows=record=>record&&typeof record==="object"?Object.entries(record).filter(([key,value])=>String(key).toLowerCase()!=="autooffhandclassid"&&value!==undefined&&value!==null&&value!=="").map(([key,value])=>{
    const display=typeof value==="object"?(value.name||value.displayName||value.weaponType||value.kind||"Recorded"):String(value);
    return '<div class="dip-member-fact"><span>'+esc(label(key))+'</span><b>'+esc(display)+'</b></div>';
   }).join(""):"";
@@ -540,7 +541,8 @@
   }).join(""):'<p class="dip-member-undiscovered">No '+esc(kind.toLowerCase())+' skills have been confirmed in this dossier.</p>';
   const memberDetail=selectedMember?(()=>{
    const portraitPath=window.GameNamedCharacterPortraits?.getPortraitPath({storyCharacterKey:selectedMember.storyCharacterKey,level:selectedMember.level});
-   const portrait=portraitPath?'<img class="dip-member-profile-portrait" src="'+esc(portraitPath)+'" alt="'+esc(selectedMember.name)+' portrait">':'<div class="dip-member-profile-portrait dip-member-profile-portrait-placeholder" aria-label="Portrait unavailable">'+esc(String(selectedMember.name||"?").trim().charAt(0).toLocaleUpperCase()||"?")+'</div>';
+   const initial=esc(String(selectedMember.name||"?").trim().charAt(0).toLocaleUpperCase()||"?");
+   const portrait=portraitPath?'<span class="dip-member-profile-portrait-wrap"><img class="dip-member-profile-portrait" src="'+esc(portraitPath)+'" alt="'+esc(selectedMember.name)+' portrait" onerror="this.nextElementSibling.hidden=false;this.remove()"><span class="dip-member-profile-portrait dip-member-profile-portrait-placeholder" aria-label="Portrait unavailable" hidden>'+initial+'</span></span>':'<div class="dip-member-profile-portrait dip-member-profile-portrait-placeholder" aria-label="Portrait unavailable">'+initial+'</div>';
    const values=selectedMember.stats&&typeof selectedMember.stats==="object"?selectedMember.stats:{};
    const statDefs=[["Power","power"],["Body","body"],["Magic","magic"],["Mana","mana"],["Knowledge","knowledge"]];
    const statRows=statDefs.map(([name,key])=>{
@@ -549,18 +551,17 @@
     const value=values[actual],display=typeof value==="object"?(value.rank||value.value||value.name||"Recorded"):String(value);
     return '<div class="dip-member-profile-stat"><span>'+name+'</span><b>'+esc(display)+'</b></div>';
    }).join("");
-   const morality=selectedMember.morality===null||selectedMember.morality===undefined||selectedMember.morality===""?"Unknown":String(selectedMember.morality);
+   const moralityValue=Number(selectedMember.morality);
+   const morality=!Number.isFinite(moralityValue)?"UNKNOWN":moralityValue>=70?"GOOD":moralityValue>=40?"NEUTRAL":"EVIL";
    const skills=Array.isArray(selectedMember.activeSkills)?selectedMember.activeSkills:[];
    const ultimate=skills.filter(skill=>typeof skill==="object"&&skill!==null&&String(skill.kind||skill.type||"").toLowerCase()==="ultimate");
    const active=skills.filter(skill=>!ultimate.includes(skill));
-   const stars=selectedMember.veterancyStars===null||selectedMember.veterancyStars===undefined?'<span class="dip-member-profile-veterancy-unknown">Veterancy unknown</span>':'<span class="dip-member-profile-stars">'+('★'.repeat(Math.max(0,Math.min(10,selectedMember.veterancyStars))))+('☆'.repeat(10-Math.max(0,Math.min(10,selectedMember.veterancyStars))))+'</span><small>'+Math.max(0,Math.min(10,selectedMember.veterancyStars))+'/10</small>';
+   const stars=selectedMember.veterancyStars===null||selectedMember.veterancyStars===undefined?'<span class="dip-member-profile-veterancy-unknown">Veterancy unknown</span>':'<span class="dip-member-profile-stars">'+('★'.repeat(Math.max(0,Math.min(10,selectedMember.veterancyStars))))+('☆'.repeat(10-Math.max(0,Math.min(10,selectedMember.veterancyStars))))+'</span>';
    const rank=selectedMember.classRank||selectedMember.overallRank||"Unknown";
    return '<div class="dip-member-profile-overlay" data-dip-member-profile-backdrop><section class="dip-member-profile-modal" role="dialog" aria-modal="true" aria-label="Adventurer details · '+esc(selectedMember.name)+'"><div class="dip-member-profile-grid">'+
-    '<section class="dip-member-profile-left">'+portrait+'<div class="dip-member-profile-morality">Morality: '+esc(morality)+'</div><h3 class="dip-member-profile-status-heading">STATUS</h3>'+
-     (selectedMember.race?'<div class="dip-member-profile-status">Race · '+esc(selectedMember.race)+'</div>':"")+
-     (selectedMember.status?'<div class="dip-member-profile-status">Condition · '+esc(selectedMember.status)+'</div>':"")+
+    '<section class="dip-member-profile-left">'+portrait+'<div class="dip-member-profile-morality">Morality: <strong>'+esc(morality)+'</strong></div>'+
      '<div class="dip-member-profile-stats">'+(statRows||'<p class="dip-member-undiscovered">Attributes have not been confirmed in this dossier.</p>')+'</div></section>'+
-    '<section class="dip-member-profile-main"><h2>'+esc(selectedMember.name)+'</h2><div class="dip-member-profile-veterancy">'+stars+'</div><p class="dip-member-profile-class">'+esc(rank)+' Rank * '+esc(selectedMember.className||"Class unknown")+(selectedMember.level!==undefined&&selectedMember.level!==null?' · Level '+esc(selectedMember.level):"")+'</p><h3 class="dip-member-profile-section-title">ACTIVE SKILLS</h3>'+skillRows(active,"Active")+'<h3 class="dip-member-profile-section-title">ULTIMATE SKILLS</h3>'+skillRows(ultimate,"Ultimate")+'</section>'+
+    '<section class="dip-member-profile-main"><h2>'+esc(selectedMember.name)+'</h2><div class="dip-member-profile-veterancy">'+stars+'</div><p class="dip-member-profile-class">'+esc(rank)+' Rank · '+esc(selectedMember.className||"Class unknown")+(selectedMember.level!==undefined&&selectedMember.level!==null?' · Level '+esc(selectedMember.level):"")+'</p><h3 class="dip-member-profile-section-title">ACTIVE SKILLS</h3>'+skillRows(active,"Active")+'<h3 class="dip-member-profile-section-title">ULTIMATE SKILLS</h3>'+skillRows(ultimate,"Ultimate")+'</section>'+
     '<section class="dip-member-profile-right"><button type="button" class="dip-party-modal-close dip-member-profile-close" data-dip-party-member-close aria-label="Close character details">×</button><h3 class="dip-member-profile-section-title">EQUIPMENT</h3>'+(factRows(selectedMember.equipment)||'<p class="dip-member-undiscovered">Equipment has not been confirmed in this dossier.</p>')+'<h3 class="dip-member-profile-section-title dip-member-profile-passive-title">PASSIVE SKILLS</h3>'+skillRows(selectedMember.passiveSkills,"Passive")+'</section>'+
    '</div></section></div>';
   })():"";
@@ -581,7 +582,7 @@
     '<button type="button" class="dip-party-modal-close" data-dip-party-close aria-label="Close registry">×</button></header>'+
    '<section class="dip-registry-section dip-party-national-registry"><h3>National Registry</h3><div class="dip-registry-stats">'+registryStats+'</div></section>'+
    '<section class="dip-registry-section dip-registry-party dip-party-identity-section"><div class="dip-registry-party-summary">'+
-    '<div class="dip-registry-party-title"><div class="dip-party-guild-label">Guild Name</div><strong class="dip-party-guild-name">'+esc(intelDisplay(partyFact("party_guild")))+'</strong><h3>'+esc(party.name)+'</h3><p>Intel Level '+esc(partyIntelLevel||"Unknown")+' · Confidence '+esc(number(partyConfidence))+'%</p><p>Leader: '+esc(leaderName)+' · '+esc(leaderRank)+':'+esc(leaderLevel)+' · '+esc(leaderClass)+'</p></div>'+
+    '<div class="dip-registry-party-title"><strong class="dip-party-guild-name">'+esc(intelDisplay(partyFact("party_guild")))+'</strong><h3>'+esc(party.name)+'</h3><p>Intel Level '+esc(partyIntelLevel||"Unknown")+' · Confidence '+esc(number(partyConfidence))+'%</p><p>Leader: '+esc(leaderName)+' · '+esc(leaderRank)+':'+esc(leaderLevel)+' · '+esc(leaderClass)+'</p></div>'+
     '<div class="dip-party-modal-banner-wrap">'+banner+'</div></div></section>'+
    '<section class="dip-party-metrics" aria-label="Party statistics">'+detailStats+'</section>'+
    '<section class="dip-registry-section dip-party-known-members"><h3>Known Party Members</h3><div class="dip-party-roster-grid">'+(memberTiles||'<div class="dip-empty">No individual member details have been confirmed by this dossier yet.</div>')+'</div></section>'+
