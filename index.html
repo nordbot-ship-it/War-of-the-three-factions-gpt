@@ -851,7 +851,7 @@ function runRivalTurnsInBackground(job,onProgress,runOnPage,onLifecycle){
    }
   };
   try{
-   worker=new Worker("rival-worker.js?v=creature-breeding-20261230-1");
+   worker=new Worker("rival-worker.js?v=dungeon-master-convergence-20270101-1");
    onLifecycle?.({stage:"worker-created"});
    armStartupWatchdog("worker script readiness");
   }catch(error){
@@ -2919,6 +2919,11 @@ window.addEventListener('message',async event=>{
    });
   }
   if(pendingDungeonTurn&&state?.started){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
+ }else if(data.type==='dungeon-world-turn-error'&&state?.started){
+  const reason=String(data.message||"Unknown error while advancing the world turn.");
+  console.error("World End Turn failed:",reason);
+  if($('topStatus'))$('topStatus').textContent='Turn '+state.turn+' · Day '+state.day+' · End Turn failed';
+  if(typeof window.alert==="function")window.alert("World End Turn failed: "+reason);
  }else if(data.type==='dungeon-debug-reveal-world-intel-request'&&state?.started){
   const requestId=String(data.requestId||"");
   try{
