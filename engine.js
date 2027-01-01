@@ -1414,6 +1414,8 @@
     const floorById=id=>(s.dungeon.floors||[]).find(item=>String(item.id)===String(id))||
       (s.dungeon.hiddenFloors||[]).find(item=>String(item.id)===String(id));
     const cellAtAny=(f,x,y)=>(f?.cells||[]).find(cell=>cell.x===x&&cell.y===y)||null;
+    const rollback={dungeon:clone(s.dungeon),dpUsed:s.player.dpUsed,events:clone(s.events||[])};
+    try{
     for(let index=0;index<operations.length;index++){
       const op=operations[index]||{},type=String(op.type||"");
       if(!["add_room","remove_room","move_room","set_lighting","add_hidden_floor","hide_floor","reveal_floor",
@@ -1527,6 +1529,10 @@
     ledger.push(...pending);
     addEvent(s,"dungeon","The Dungeon Master altered the lair under a divine event.",{divineEventId:eventId,mutationCount:pending.length});
     return {ok:true,receipt};
+    }catch(error){
+      s.dungeon=rollback.dungeon;s.player.dpUsed=rollback.dpUsed;s.events=rollback.events;
+      throw error;
+    }
   }
   function cleanupDivineDungeonMutation(s,eventId){
     const ledger=ensureDivineDungeonLedger(s),id=String(eventId||"");
