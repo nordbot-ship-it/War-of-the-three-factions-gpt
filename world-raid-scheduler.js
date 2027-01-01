@@ -1923,9 +1923,16 @@
     if(expedition.kind==="player")return {kind:"player_party",members:[],partyId:"player"};
     if(expedition.kind==="dungeon_master_story_group"){
       const groupId=String(expedition.partyId||operation?.groupId||"");
-      const members=root.DungeonMasterStorySystem?.getConvergenceRoster?.(world,engineState,groupId)||list(expedition.membersSnapshot).filter(member=>member&&member.id&&
-        !["dead","defeated","captured","retired"].includes(String(member.status||"active").toLowerCase())&&number(member.hp,1)>0).map(clone);
-      return {kind:"party",members:members.filter(member=>member&&member.id&&number(member.hp,0)>0&&
+      const members=list(expedition.memberIds).map(memberId=>
+        registry?.adventurers?.[String(memberId)]||registry?.governmentHeads?.[String(memberId)]).filter(member=>
+          member&&number(member.hp,0)>0&&!["dead","defeated","captured","retired"].includes(String(member.status||"active").toLowerCase())&&
+          (String(member.convergenceGroupId||"")===groupId||String(member.convergenceSupportGroupId||"")===groupId)
+        ).map(clone);
+      const fallback=root.DungeonMasterStorySystem?.getConvergenceRoster?.(world,engineState,groupId)||
+        list(expedition.membersSnapshot).filter(member=>member&&member.id&&
+          !["dead","defeated","captured","retired"].includes(String(member.status||"active").toLowerCase())&&number(member.hp,1)>0).map(clone);
+      const roster=members.length?members:fallback;
+      return {kind:"party",members:roster.filter(member=>member&&member.id&&number(member.hp,0)>0&&
         !["dead","defeated","captured","retired"].includes(String(member.status||"active").toLowerCase())),
         partyId:groupId,party:{id:groupId,name:String(expedition.name||"The Convergence"),
           countryId:null,faction:"story",morality:50,isDungeonMasterStoryGroup:true},temporary:true};
@@ -3738,15 +3745,18 @@
       const memberIds=list(expedition?.memberIds).map(String);
       for(const memberId of memberIds){
         const member=registry?.adventurers?.[memberId]||registry?.governmentHeads?.[memberId];
-        if(!member||String(member.convergenceGroupId||"")!==String(operation.groupId||""))continue;
+        if(!member||(String(member.convergenceGroupId||"")!==String(operation.groupId||"")&&
+          String(member.convergenceSupportGroupId||"")!==String(operation.groupId||"")))continue;
         delete member.convergenceGroupId;
+        delete member.convergenceSupportGroupId;
         delete member.convergenceRallyGroupId;
         const alive=livingTargetRecord(member);
         member.availableForAdventure=alive;
         const party=registry?.parties?.[String(member.partyId||"")];
         if(party){
           if(finalTile){party.worldTileId=finalTile;party.lastWorldTileId=finalTile;}
-          if(String(party.worldRaidOperationId||"").startsWith("convergence-rally:")){
+          if(party.worldRaidOperationId===String(operation.id)||
+            String(party.worldRaidOperationId||"").startsWith("convergence-rally:")){
             party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
           }
           party.nextWorldDecisionDay=day+7;
@@ -5117,23 +5127,50 @@
     if(!group||group.status!=="ready"||!site?.tileId||site.isDemonLordLair!==true||
       !site.ownerDemonLordId||!origin||origin===String(site.tileId)||roster.length<1)
       return {ok:false,reason:"convergence_requires_ready_group_and_existing_demon_lord_lair"};
-    const ids=new Set(roster.map(member=>String(member.id)));
-    if(ids.size!==roster.length||roster.some(member=>!member||!member.id||number(member.hp,0)<=0||
-      member.availableForAdventure===false&&String(member.convergenceRallyGroupId||"")!==groupId||
-      String(member.status||"active")!=="active"))
+    if(Object.values(state.pendingOperations||{}).some(operation=>operation&&
+      operation.operationType==="story_convergence"&&String(operation.groupId||"")===groupId&&
+      ["in_transit","awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||""))))
+      return {ok:false,reason:"convergence_group_already_deployed"};
+    const canonicalIds=new Set(roster.map(member=>String(member.id)));
+    if(canonicalIds.size!==roster.length||roster.some(member=>!member||!member.id||number(member.hp,0)<=0||
+      member.availableForAdventure===false&&String(member.convergenceRallyGroupId||"")!==groupId&&
+        String(member.convergenceGroupId||"")!==groupId||String(member.status||"active")!=="active"))
       return {ok:false,reason:"convergence_roster_contains_unavailable_member"};
     if(typeof options.getMemberLocation==="function"&&roster.some(member=>
       String(options.getMemberLocation(member)||"")!==origin))
-      return {ok:false,reason:"convergence_members_are_not_co_located"};
+      return {ok:false,reason:"convergence_members_are_not_physically_assembled"};
+
+    // Move each named character's entire existing party as event-owned support.
+    // This preserves physical party co-location without changing ordinary party slots.
+    const registry=registryOf(engineState),travelRosterById=new Map(roster.map(member=>[String(member.id),member]));
+    const representedParties=new Map();
+    for(const canonical of roster){
+      const party=registry?.parties?.[String(canonical.partyId||"")];
+      if(!party)continue;
+      representedParties.set(String(party.id),party);
+      const partyRoster=partyMembers(registry,party).filter(member=>
+        livingTargetRecord(member)&&String(member.status||"active")==="active");
+      if(!partyRoster.some(member=>String(member.id)===String(canonical.id)))
+        return {ok:false,reason:"convergence_character_missing_from_original_party"};
+      for(const support of partyRoster){
+        const supportId=String(support.id||"");
+        if(!supportId||canonicalIds.has(supportId))continue;
+        if(support.availableForAdventure===false&&String(support.convergenceSupportGroupId||"")!==groupId)
+          return {ok:false,reason:"convergence_original_party_contains_an_unavailable_support_member"};
+        if(typeof options.getMemberLocation==="function"&&String(options.getMemberLocation(support)||"")!==origin)
+          return {ok:false,reason:"convergence_support_party_is_not_physically_assembled"};
+        travelRosterById.set(supportId,support);
+      }
+    }
+    const travelRoster=[...travelRosterById.values()],travelIds=new Set(travelRoster.map(member=>String(member.id)));
     const activeRaidOperations=Object.values(state.pendingOperations||{}).filter(operation=>
       operation&&["in_transit","awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")));
     const activeExpeditions=Object.values(world?.expeditions?.parties||{}).filter(expedition=>
       ["in_transit","encounter"].includes(String(expedition?.status||""))||
       activeRaidOperations.some(operation=>String(operation.expeditionId||"")===String(expedition.id)));
-    if(activeExpeditions.some(expedition=>(expedition.memberIds||[]).some(idValue=>ids.has(String(idValue)))))
+    if(activeExpeditions.some(expedition=>(expedition.memberIds||[]).some(idValue=>travelIds.has(String(idValue)))))
       return {ok:false,reason:"convergence_member_already_deployed"};
-    const registry=registryOf(engineState);
-    const containsOrderMember=roster.some(member=>{
+    const containsOrderMember=travelRoster.some(member=>{
       const country=registry?.countries?.[String(member.countryId||"")];
       return String(countryFaction(country)||member.faction||"").toLowerCase()==="order";
     });
@@ -5148,8 +5185,9 @@
       expedition=expeditions.dispatchNPC(world,tiles,{
         kind:"dungeon_master_story_group",partyId:groupId,day:currentDay,name:String(group.title||"The Convergence"),
         originTileId:origin,destinationTileId:String(site.tileId),
-        members:roster.map(member=>({...clone(member),_raidMemberType:"adventurer"})),
-        mission:"dungeon_clear",faction:"story",eventOwned:true,sourceEventId:"dungeon-master-convergence-"+groupId
+        members:travelRoster.map(member=>({...clone(member),_raidMemberType:"adventurer"})),
+        mission:"dungeon_clear",faction:"story",eventOwned:true,sourceEventId:"dungeon-master-convergence-"+groupId,
+        forbidDemonLordOwnedTilesBeforeDay31:containsOrderMember
       });
     }catch(error){return {ok:false,reason:String(error?.message||error)};}
     if(!expedition?.id)return {ok:false,reason:"convergence_expedition_not_created"};
@@ -5160,16 +5198,23 @@
       targetSiteId:String(site.id),targetSiteSnapshot:clone(site),destinationTileId:String(site.tileId),
       targetDemonLordId:String(site.ownerDemonLordId),targetCountryId:site.ownerCountryId||null,
       dispatchDay:currentDay,expectedArrivalDay:number(expedition.arrivalDay,currentDay+1),
-      status:"in_transit",eventOwned:true
+      status:"in_transit",eventOwned:true,canonicalMemberIds:[...canonicalIds],
+      supportMemberIds:travelRoster.filter(member=>!canonicalIds.has(String(member.id))).map(member=>String(member.id))
     };
     state.pendingOperations[operationId]=operation;
-    for(const member of roster){
-      member.convergenceGroupId=groupId;
-      delete member.convergenceRallyGroupId;
+    for(const member of travelRoster){
+      if(canonicalIds.has(String(member.id))){
+        member.convergenceGroupId=groupId;delete member.convergenceRallyGroupId;
+      }else member.convergenceSupportGroupId=groupId;
       member.availableForAdventure=false;
     }
+    for(const party of representedParties.values()){
+      party.worldRaidExpeditionId=String(expedition.id);
+      party.worldRaidOperationId=operationId;party.worldRaidStatus="convergence_group";
+    }
     appendHistory(state,{day:currentDay,type:"story_convergence_dispatched",groupId,operationId,
-      expeditionId:expedition.id,targetSiteId:site.id,memberCount:roster.length});
+      expeditionId:expedition.id,targetSiteId:site.id,memberCount:roster.length,
+      supportCount:travelRoster.length-roster.length});
     return {ok:true,operationId,expeditionId:String(expedition.id),arrivalDay:expedition.arrivalDay};
   }
   function dispatchDivineAgentRaid(world,engineState,tiles,day,options={}){
