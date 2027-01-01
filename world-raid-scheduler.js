@@ -3579,10 +3579,20 @@
       }
     }
     if(party){
+      party.rank=partyRank(party,registry);
       party.records=object(party.records);
+      party.records.rankPromotions=Math.max(0,Math.floor(number(party.records.rankPromotions)));
       if(outcome.combatRecordsApplied!==true){
         const field=success?"raidsCompleted":"raidsFailed";
         party.records[field]=Math.max(0,Math.floor(number(party.records[field])))+1;
+        const completedRank=String(site?.rank||site?.estimatedRank||"").toUpperCase();
+        if(success&&operation.operationType==="adventurer_raid"&&completedRank===party.rank){
+          const currentIndex=RANKS.indexOf(party.rank);
+          if(currentIndex>=0&&currentIndex<RANKS.length-1){
+            party.rank=RANKS[currentIndex+1];
+            party.records.rankPromotions++;
+          }
+        }
       }
       if(success){
         const fame=number(outcome.fame,1.5),renown=number(outcome.renown,1);
