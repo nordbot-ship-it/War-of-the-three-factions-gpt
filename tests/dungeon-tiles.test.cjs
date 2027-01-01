@@ -326,7 +326,7 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
   assert.match(dev, /ensureDungeonAtlasLoaded/);
   assert.match(dev, /atlas could not be loaded/);
   const dungeonStart=dev.indexOf("function dungeon(){");
-  const dungeonEnd=dev.indexOf("\\nfunction ",dungeonStart+1);
+  const dungeonEnd=dev.indexOf("function unitTrainingPanel",dungeonStart+1);
   assert.ok(dungeonStart>=0&&dungeonEnd>dungeonStart,"the current Dungeon renderer is present");
   const dungeonSource=dev.slice(dungeonStart,dungeonEnd);
   assert.ok(dungeonSource.includes("ensureDungeonAtlasLoaded(tileSet)"),
