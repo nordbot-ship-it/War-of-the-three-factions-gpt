@@ -696,6 +696,15 @@
     }
     return {ok:false,reason:"unsupported_event_effect"};
   }
+  function activeDivineManifestation(world,tileId,day){
+    const state=ensure(world,{day}),target=String(tileId||""),currentDay=Math.max(1,integer(day,state.currentDay||1));
+    if(!target)return null;
+    const event=array(state.events).find(item=>item?.status==="active"&&item.effects?.type==="divine_manifestation"&&
+      String(item.effects.tileId)===target&&integer(item.startDay,0)<=currentDay&&integer(item.endDay,0)>=currentDay);
+    return event?{eventId:String(event.id),title:String(event.title||"Divine Manifestation"),
+      tileId:target,monsterTemplateId:String(event.effects.monsterTemplateId),startDay:event.startDay,endDay:event.endDay}:null;
+  }
+
   function validateEventAction(action,world,engineState,day,options={}){
     const eventId=safeId(action.eventId,140),idempotencyKey=safeId(action.idempotencyKey,180);
     const category=cleanText(action.category,40).toLowerCase(),title=cleanText(action.title,100);
@@ -1396,7 +1405,7 @@
   }
   return Object.freeze({
     VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,DIVINE_FIELD_PROFILES,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
-    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,
+    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,
     syncDivineFieldEffects,cleanupExpiredDungeonMutations,recordEventDiscoveries,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });
