@@ -372,7 +372,10 @@
       hostileToCountryIds:(options.hostileToCountryIds||[]).map(String),
       hostileToFactionIds:(options.hostileToFactionIds||[]).map(String),
       orderLockUntilDay:0,memberIds:[...new Set(members.map(member=>String(member?.id||"")).filter(Boolean))],
-      membersSnapshot:members.map(m=>({id:m.id||null,speed:speedForMember(m)})),
+      membersSnapshot:options.eventOwned===true
+        ?members.map(member=>cloneRecord(member))
+        :members.map(m=>({id:m.id||null,speed:speedForMember(m)})),
+      eventOwned:options.eventOwned===true,sourceEventId:options.sourceEventId||null,
       createdDay:day
     };
     if(previousExpedition){previousExpedition.status="archived";previousExpedition.missionStatus="superseded";previousExpedition.archivedDay=day;}
@@ -683,7 +686,7 @@
   return Object.freeze({
     VERSION,MAX_DEMON_LORD_PARTIES,ensure,findRoute,edgeCost,calculateMarchPoints,buildItinerary,dispatchNPC,dispatchPlayer,
     redirectPlayer,recallPlayer,processDay,getPlayerExpedition,getPlayerExpeditions,getDeployedExpeditions,countDeployedExpeditions,isDeployedExpedition,
-    getVisibleMarkers,getDispatchSummary,
+    getVisibleMarkers,getDispatchSummary,cancelExpedition,
     canReceiveNewDestination,completeEncounter,deterministicCooldown,explicitlyHostile
   });
 });
