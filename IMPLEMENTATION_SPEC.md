@@ -1,3 +1,18 @@
+## Hardening implementation progress — temporary divine-agent termination and cleanup (2027-01-01)
+
+- **Implemented:** `agent_update` with `status:"ended"` and `agent_end` now share a termination helper. Non-raid agents end immediately; event-owned raiding parties first request cancellation from `WorldRaidScheduler.cancelDivineAgentRaid`. Explicit requests fail closed if the adapter is missing; deferred/in-flight cancellation keeps the expedition operation intact and records a cleanup target/reason while marking the agent unavailable.
+- **Daily lifecycle:** `DungeonMasterAgentSystem.tick` retries pending cleanup even when the source event remains active. Scheduled expiry/source termination uses the same helper and marks a raid unavailable while cleanup is pending.
+- **Availability and settlement:** pending agents are filtered from director/public projections, interactions, merchant access and temporary battle combatants. The authoritative scheduler settlement preserves the requested `ended` or `expired` target state after the battle, then clears cleanup flags and temporary roster data.
+- **Scheduler recovery:** cancellation accepts a reason and confirms that the event-owned expedition was archived before marking a live operation cancelled. A missing scheduler adapter defers safely; a stale/missing operation record is reconciled against the agent's expedition ID rather than falsely completing cleanup.
+- **Regression coverage added, not run:** `tests/dungeon-master-agents.test.cjs` covers immediate explicit cancellation, deferred `agent_end`, deferred `agent_update`, unavailable adapter and retry completion. `tests/world-raid-scheduler.test.cjs` covers safe archive/cancel, in-flight deferral, missing adapter, stale operation recovery and authoritative settlement honoring an expiry target.
+- **Implementation commits:** `4ff859ea71e04a3d1a8efe95ef29d744e4565b7a`, `6da881d8de5ea53cf513893d5fce69b181be3fd3`, `240417d5dfecbb87a74882b424aca51c181575e3`.
+- **Files changed:** `dungeon-master-agent-system.js`, `world-raid-scheduler.js`, `index.html`, `api/world-director.js`, `tests/dungeon-master-agents.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `SYSTEMS.md`.
+- **Save impact:** no new state schema/version, IndexedDB, cloud-save or migration change; new cleanup markers live on the existing additive world agent/operation records and are cleared on terminal settlement.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** implement actual event/objective reference checks for quest stage prerequisites.
+
+---
+
 ## Hardening implementation progress — political-pressure diplomacy integration (2027-01-01)
 
 - **Implemented:** `dungeon-master-agent-system.js` validates optional `diplomaticAction` only for a real country-targeted `political_pressure` directive and exports active, source-event-valid, day-bounded modifiers. The server prompt documents the supported existing action IDs.

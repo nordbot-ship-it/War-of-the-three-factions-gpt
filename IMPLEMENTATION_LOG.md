@@ -1,3 +1,48 @@
+**Current branch:** feat/dungeon-master-convergence-battle-20270101. **Latest implementation-group head:** 240417d5dfecbb87a74882b424aca51c181575e3. **Tests:** NOT RUN — deferred until final validation.
+
+## 2027-01-01 — Hardening group 3: temporary divine-agent termination and raid cleanup
+
+**Branch:** feat/dungeon-master-convergence-battle-20270101  
+**Starting head:** 519e4002002801215c02cf17231d31c3cf21ac4b.  
+**Implementation commits:** 4ff859ea71e04a3d1a8efe95ef29d744e4565b7a; 6da881d8de5ea53cf513893d5fce69b181be3fd3; 240417d5dfecbb87a74882b424aca51c181575e3.  
+**PR:** #91, open draft, unmerged.
+
+### Implemented
+
+- Added a shared termination helper used by both `agent_update(status:"ended")` and `agent_end`. It does not mark a deployed raid agent terminal until the scheduler confirms safe cancellation.
+- When battle/committed assault settlement is in progress, the agent remains deployed but is immediately marked unavailable; its operation and expedition remain intact and its requested final state/reason are persisted until resolution.
+- The daily agent tick retries pending cleanup, and uses the same lifecycle for scheduled expiry and ended source events. Missing adapters defer instead of silently completing cleanup.
+- Pending agents are removed from director/public projections and blocked from interaction, merchant purchase and temporary battle combatant retrieval.
+- The authoritative scheduler settlement preserves the requested `ended`/`expired` state, clears cleanup flags and deletes temporary raid roster data.
+- The scheduler cancellation adapter now accepts a termination reason, confirms archival before cancelling a live operation, defers if the adapter is unavailable, and reconciles a stale/missing operation record using the agent's persisted expedition ID.
+- Added regression cases for immediate cancellation, deferred `agent_end`, deferred `agent_update`, rejection without an adapter, scheduled expiry retries, safe archive, in-flight deferral, missing-adapter behavior, stale-operation recovery and authoritative settlement preserving expiry intent.
+- Updated `SYSTEMS.md` and the world-director contract.
+
+### Files changed
+
+- dungeon-master-agent-system.js
+- world-raid-scheduler.js
+- index.html
+- api/world-director.js
+- tests/dungeon-master-agents.test.cjs
+- tests/world-raid-scheduler.test.cjs
+- SYSTEMS.md
+- CURRENT_HANDOFF.md
+- IMPLEMENTATION_SPEC.md
+- IMPLEMENTATION_LOG.md
+
+### Validation and persistence
+
+**Tests:** NOT RUN — deferred until final validation per user instruction. No syntax checks or CI were run.  
+**Save impact:** cleanup markers are stored only in existing additive Dungeon Master agent/operation records. No save format/version, IndexedDB, cloud protocol or migration changes.
+
+### Remaining hardening groups
+
+1. Quest event/objective prerequisite existence validation.
+2. Bounded deterministic validator-routed fallback actions.
+
+---
+
 **Current branch:** feat/dungeon-master-convergence-battle-20270101. **Latest audit checkpoint:** dae3933e262f0d796c116c52bce856f753d036c9. **Tests:** NOT RUN — deferred until final validation.
 
 ## 2027-01-01 — Hardening group 2: political-pressure integration with existing diplomacy
