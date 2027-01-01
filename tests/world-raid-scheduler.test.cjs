@@ -2649,6 +2649,7 @@ test("autonomous Adventurer raid completion promotes only on a successful curren
     partyOverrides: { rank: "F" },
     dungeonSites: [{ id: "site-f", tileId: "B", name: "F-rank dungeon", rank: "F", resourceImpact: 50, ownerCountryId: "c1" }]
   });
+  game.party.worldRaidHistory = [];
   const state = Scheduler.ensure(game.world, 1);
   state.pendingOperations["op-match"] = {
     id: "op-match", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
