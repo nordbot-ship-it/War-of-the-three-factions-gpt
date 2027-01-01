@@ -191,7 +191,7 @@ These are active constraints, not optional suggestions:
 - [ ] Only after all implementation groups are complete, run the complete deferred syntax, unit, integration, save/load, provider-failure and regression validation; inspect the prior failed Actions logs and record exact outcomes.
 - [ ] Merge only after all requirements and final validation are complete and the required user approval is explicit.
 
-### Proposed gameplay hardening scope — approval pending
+### Approved gameplay hardening scope — implementation in progress
 
 1. Apply the protected-lore public-text sanitizer to every public field changed by event_update, with event regression coverage.
 2. Wire political-pressure directives into existing national-leader diplomacy decision inputs without directly forcing treaties, declarations or outcomes.
@@ -200,19 +200,19 @@ These are active constraints, not optional suggestions:
 5. Extend deterministic fallback with only bounded, authored low-risk behavior permitted by the guide; do not permit fallback to bypass validators or produce major intervention.
 6. Update regression coverage and documentation for the approved behavior. No tests are to be run until final integration.
 
-**Approval state:** APPROVED by the user in this conversation (2027-01-01: “yes go ahead”). The five-part hardening scope in IMPLEMENTATION_SPEC.md is authorized. No gameplay source edits have been made yet.
+**Approval state:** APPROVED by the user in this conversation (2027-01-01: “yes go ahead”). The five-part hardening scope in IMPLEMENTATION_SPEC.md is authorized. Event-update public-text validation is implemented and checkpointed; the remaining four groups are still open.
 
 ## 6. Live status (keep this section current)
 
 **Last verified:** 2027-01-01.  
 **Latest main:** 933652065b29bcce9670ce125b557393bafa9e22.  
-**Feature branch:** feat/dungeon-master-convergence-battle-20270101; branch head at this checkpoint authoring start: 5088e3a84491783ca1ee72382b5045f8252aa850.  
+**Feature branch:** feat/dungeon-master-convergence-battle-20270101; event-update implementation commit: 8ac5b3d241bf2be67dd3d8c03c4fdf3e55005bfc.  
 **PR:** [#91](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91), open draft, unmerged, base updated to current main.  
-**Code status:** Major A–F integrations are present at source level. The five hardening gaps above remain open; no runtime claim is made.  
-**Files changed in this session:** AGENT_STARTUP_PROMPT.md, CURRENT_HANDOFF.md, and DEVELOPMENT_DOCUMENTATION_WORKFLOW.md were synced from current main; this checkpoint also updates CURRENT_HANDOFF.md, IMPLEMENTATION_SPEC.md, and IMPLEMENTATION_LOG.md. No gameplay source files changed.  
-**Testing:** Deferred. No tests or syntax checks have been run in this session. PR #91's earlier head had a failed Actions run; exact failure analysis is deferred to final validation.  
+**Code status:** Major A–F integrations are present at source level. Hardening group 1 is implemented: event_update rejects protected lore in title, summary, publicDescription and rumorDescription before mutation; safe hiddenTruth remains private. Political pressure, agent termination cleanup, quest prerequisite existence validation and deterministic fallback breadth remain to be implemented.  
+**Files changed in this session:** documentation synchronization/approval work changed AGENT_STARTUP_PROMPT.md, CURRENT_HANDOFF.md, DEVELOPMENT_DOCUMENTATION_WORKFLOW.md, IMPLEMENTATION_SPEC.md and IMPLEMENTATION_LOG.md. Hardening group 1 changed dungeon-master-system.js and tests/dungeon-master-events.test.cjs; the checkpoint also updates SYSTEMS.md. No save or migration files changed.  
+**Testing:** NOT RUN — deferred until final validation. Two event-update regression cases were added for all public fields/atomic rejection and safe updates/private hidden truth. No tests, syntax checks or CI have been run on this new head. PR #91's earlier head had a failed Actions run; exact failure analysis remains deferred to final validation.  
 **Save impact:** None in this session; no save schema, version, IndexedDB, cloud-save or migration changes.  
-**Exact next action:** Implement and add deferred regression cases for the event_update public-text validation gap in dungeon-master-system.js and tests/dungeon-master-events.test.cjs; checkpoint before moving to political-pressure integration.
+**Exact next action:** Audit existing national-leader and diplomacy decision weight functions in engine.js; design the narrow political_pressure hook that biases normal proposals without forcing outcomes, then implement and add deferred regression coverage.
 
 ## Mandatory checkpoint rule for every future agent
 

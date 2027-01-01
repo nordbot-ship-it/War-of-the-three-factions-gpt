@@ -1,3 +1,15 @@
+## Hardening implementation progress — event-update lore validation (2027-01-01)
+
+- **Implemented:** `dungeon-master-system.js` now applies `publicTextSafe` to any changed `title`, `summary`, `publicDescription` or `rumorDescription` in `event_update`. `hiddenTruth` remains private and bounded. Validation occurs while building the staged `next` record; event mutation and change-history append occur only after the entire update is valid, preserving atomic rejection.
+- **Regression coverage added, not run:** `tests/dungeon-master-events.test.cjs` covers each public field rejection with deep-equality atomicity checks and confirms safe public text plus private hiddenTruth updates.
+- **Commit:** `8ac5b3d241bf2be67dd3d8c03c4fdf3e55005bfc`.
+- **Files:** `dungeon-master-system.js`, `tests/dungeon-master-events.test.cjs`; checkpoint documentation updates `CURRENT_HANDOFF.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`.
+- **Save impact:** No new state or serialization change; no migration.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** Inspect and integrate political-pressure influence into existing national-leader diplomacy decisions without forcing diplomatic outcomes.
+
+---
+
 ## Approved Dungeon Master hardening scope — 2027-01-01
 
 **Status:** APPROVED by the user in this conversation ("yes go ahead"). Implementation authorized on `feat/dungeon-master-convergence-battle-20270101`. User instruction remains: add/update tests during implementation, but do not execute tests or CI until all implementation work is complete.

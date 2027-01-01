@@ -1,3 +1,37 @@
+## 2027-01-01 — Hardening group 1: event-update protected public lore validation
+
+**Branch:** feat/dungeon-master-convergence-battle-20270101  
+**Starting head:** 8ac5b3d241bf2be67dd3d8c03c4fdf3e55005bfc.  
+**Implementation commit:** 8ac5b3d241bf2be67dd3d8c03c4fdf3e55005bfc.  
+**PR:** #91, open draft, unmerged.
+
+### Implemented
+
+- Updated dungeon-master-system.js so event_update validates every changed public text field (title, summary, publicDescription, rumorDescription) with the existing protected-lore sanitizer.
+- The validator runs before event object mutation/history append. Rejected updates leave the stored event unchanged. hiddenTruth is still treated as private bounded text.
+- Added event regression coverage for each public field, atomic rollback/rejection, safe public updates and private hiddenTruth updates.
+- Updated SYSTEMS.md to describe the implemented event-update validation.
+
+### Files changed
+
+- dungeon-master-system.js
+- tests/dungeon-master-events.test.cjs
+- SYSTEMS.md
+- CURRENT_HANDOFF.md
+- IMPLEMENTATION_LOG.md
+- IMPLEMENTATION_SPEC.md (implementation-progress note)
+
+### Validation and persistence
+
+**Tests:** NOT RUN — deferred until final validation per user instruction.  
+**Save impact:** No state shape, save format, schema/version, IndexedDB, cloud protocol or migration change.
+
+### Remaining hardening groups
+
+Political-pressure integration with ordinary leader decisions; safe event-owned raid termination; quest prerequisite record-existence validation; bounded deterministic validator-routed fallback actions.
+
+---
+
 ## 2027-01-01 — User approval for five-part Dungeon Master hardening
 
 **Approval:** User explicitly approved the exact five-part scope ("yes go ahead") in this conversation.  
