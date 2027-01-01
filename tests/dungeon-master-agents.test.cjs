@@ -276,3 +276,68 @@ test("strategic direction can influence only bounded existing party goals and re
  }),1,{});
  assert.equal(invalid.accepted,false);
 });
+
+
+test("targeted Adventurer motivation focuses only on a dungeon already known to its country",()=>{
+ const {world,engineState}=fixture();
+ world.expeditions.scheduler.dungeonSites[0].ownerDemonLordId="rival-2";
+ const result=Agents.applyAction(world,engineState,action("strategic_direction","known-site-focus",{
+  directiveId:"known-site-focus",sourceEventId:"event-1",direction:"adventurer_motivation",
+  targetType:"party",targetId:"party-1",targetSiteId:"site-b",mission:"dungeon_clear",
+  strength:30,endDay:7
+ }),1,{
+  getKnownDungeon:(siteId,countryId)=>siteId==="site-b"&&countryId==="undefined"
+   ?{id:"site-b",ownerDemonLordId:"rival-2"}:{id:"site-b",ownerDemonLordId:"rival-2"}
+ });
+ assert.equal(result.accepted,true,JSON.stringify(result));
+ assert.ok(Agents.getTargetBias(world,"party","party-1","dungeon_clear","site-b","rival-2",2)>0);
+ assert.ok(Agents.getTargetBias(world,"party","party-1","dungeon_clear","other-site","other-lord",2)<0);
+ const unknown=Agents.applyAction(world,engineState,action("strategic_direction","unknown-site-focus",{
+  directiveId:"unknown-site-focus",sourceEventId:"event-1",direction:"adventurer_motivation",
+  targetType:"party",targetId:"party-1",targetSiteId:"hidden-site",mission:"dungeon_clear",
+  strength:20,endDay:7
+ }),1,{getKnownDungeon:()=>null});
+ assert.equal(unknown.accepted,false);
+});
+
+test("party rivalry creates reciprocal expiring vendettas and changes existing hunt decisions",()=>{
+ const {world,engineState,party}=fixture();
+ const registry=engineState.world.order.namedAdventurers;
+ const rivalParty={id:"party-2",status:"active",memberIds:[]};
+ registry.parties["party-2"]=rivalParty;
+ world.dungeonMaster.interests.push({targetType:"party",targetId:"party-2",status:"active",expiresDay:10,chainId:"c"});
+ const result=Agents.applyAction(world,engineState,action("strategic_direction","party-rivalry",{
+  directiveId:"party-rivalry",sourceEventId:"event-1",direction:"party_rivalry",
+  targetType:"party",targetId:"party-1",rivalPartyId:"party-2",strength:30,endDay:7
+ }),1,{});
+ assert.equal(result.accepted,true,JSON.stringify(result));
+ assert.ok(party.vendettas.some(item=>item.targetId==="party-2"&&item.directiveId==="party-rivalry"));
+ assert.ok(rivalParty.vendettas.some(item=>item.targetId==="party-1"&&item.directiveId==="party-rivalry"));
+ assert.ok(Agents.getMissionBias(world,"party","party-1","demon_party_hunt",2)>1);
+ assert.ok(Agents.getMissionBias(world,"party","party-2","demon_party_hunt",2)>1);
+ Agents.tick(world,engineState,8,{});
+ assert.equal(party.vendettas.some(item=>item.directiveId==="party-rivalry"),false);
+ assert.equal(rivalParty.vendettas.some(item=>item.directiveId==="party-rivalry"),false);
+});
+
+test("rival Demon Lord objectives select a named living opponent and expire cleanly",()=>{
+ const {world,engineState}=fixture();
+ const first={id:"rival-1",status:"active",hp:100,maxHp:100};
+ const second={id:"rival-2",status:"active",hp:100,maxHp:100};
+ world.expeditions.scheduler.rivalDemonLords=[first,second];
+ const result=Agents.applyAction(world,engineState,action("strategic_direction","rival-target-objective",{
+  directiveId:"rival-target-objective",sourceEventId:"event-1",direction:"rival_objective",
+  targetType:"rival",targetId:"rival-1",objectiveTargetId:"rival-2",mission:"divine_war",
+  strength:30,endDay:7
+ }),1,{getDemonLordById:id=>id==="rival-2"?second:null});
+ assert.equal(result.accepted,true,JSON.stringify(result));
+ assert.equal(first.dungeonMasterObjective.targetDemonLordId,"rival-2");
+ assert.ok(Agents.getMissionBias(world,"rival","rival-1","divine_war",2)>1);
+ Agents.tick(world,engineState,8,{});
+ assert.equal(first.dungeonMasterObjective,undefined);
+ const invalid=Agents.applyAction(world,engineState,action("strategic_direction","dead-objective",{
+  directiveId:"dead-objective",sourceEventId:"event-1",direction:"rival_objective",
+  targetType:"rival",targetId:"rival-1",objectiveTargetId:"rival-dead",mission:"divine_war",endDay:7
+ }),1,{getDemonLordById:()=>null});
+ assert.equal(invalid.accepted,false);
+});
