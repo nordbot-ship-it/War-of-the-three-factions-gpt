@@ -2500,7 +2500,7 @@ async function runDungeonMasterWorldReview(day,globalTurn){
     throw new Error("The world-director response did not match the pending review contract.");
    const frameEngine=$("dungeonFrame")?.contentWindow?.GameEngine;
     const itemCatalog=frameEngine?{get:id=>frameEngine.getCatalogItem?.(id)||null,create:id=>frameEngine.createCatalogItem?.(id)||null}:null;
-    const applied=system.applyReview(state.world,state.dungeonState,start.requestId,result,{day,itemCatalog});
+    const applied=system.applyReview(state.world,state.dungeonState,start.requestId,result,{day,itemCatalog,addHiddenEventSignal:signal=>frameEngine?.addHiddenWorldEventSignal?.(state.dungeonState,signal)});
    console.info("Dungeon Master world review completed.",{
     day,requestId:start.requestId,accepted:applied.accepted,rejected:applied.rejected
    });
@@ -2643,8 +2643,13 @@ window.addEventListener('message',async event=>{
     }
    });
    if(dailyResult.events.some(item=>item.type==='encounter'))console.info('A hostile world expedition intercepted the Demon Lord’s raiding party.',dailyResult.events);
-   const discoveries=window.DungeonMasterSystem?.recordEventDiscoveries(state.world,reportedDay)||{discovered:0};
-   if(discoveries.discovered)console.info("Dungeon Master event discoveries recorded.",discoveries);
+   const discoveries=window.DungeonMasterSystem?.recordEventDiscoveries(state.world,reportedDay,state.dungeonState)||{discovered:0,records:[]};
+   const discoveryEngine=$("dungeonFrame")?.contentWindow?.GameEngine;
+   for(const discovery of discoveries.records||[]){
+    try{discoveryEngine?.recordDungeonMasterEventDiscovery?.(state.dungeonState,discovery);}
+    catch(error){console.warn("Could not write a discovered world event to its existing intelligence report owner.",{eventId:discovery.event?.id,ownerType:discovery.ownerType,ownerId:discovery.ownerId});}
+   }
+   if(discoveries.discovered)console.info("Dungeon Master event discoveries recorded.",{count:discoveries.discovered});
    if(window.WorldRaidScheduler&&state.dungeonState){
     try{
      state.world.rivalRaidProfileProcessing=true;

@@ -631,7 +631,7 @@
       startDay,endDay,severity:cleanText(action.severity||effectResult.effect.severity||"ordinary",24).toLowerCase(),
       effects:effectResult.effect,discoveryRules:{visibility,visibleToCountryIds:[...new Set(visibleToCountryIds)],
         revealOnArrival:discovery.revealOnArrival!==false,requiredPartyId:safeId(discovery.requiredPartyId||effectResult.effect.partyId)||null},
-      discoveredToCountryIds:visibility==="public"?[...new Set(targetCountryIds)]:[],
+      discoveredToCountryIds:[],discoveredToDemonLord:false,
       provenance:{source:cleanText(action.provenance?.source||"world_director",32),requestId:null,actionIndex:null},
       status:oneTime?"pending_resolution":(startDay>day?"scheduled":"active"),
       createdDay:day,updatedDay:day,effectResolved:false,resolution:null,changeHistory:[]}};
@@ -861,6 +861,17 @@
         return {accepted:false,reason:"event_capacity_reached"};
       event.provenance.requestId=requestId;event.provenance.actionIndex=index;
       listPushBounded(state.events,event,CONFIG.maxEventRecords);
+      if(event.discoveryRules.visibility!=="public"&&typeof effectOptions.addHiddenEventSignal==="function"){
+        const isRumor=event.discoveryRules.visibility==="rumor";
+        effectOptions.addHiddenEventSignal({
+          id:"dungeon-master:"+event.id,eventId:event.id,targetType:"world",
+          targetId:event.targetTileIds[0]||event.targetCountryIds[0]||null,
+          regionId:event.targetCountryIds[0]||null,startsOnDay:event.startDay,
+          durationDays:Math.max(1,event.endDay-event.startDay+1),
+          clue:isRumor?(event.rumorDescription||"Rumors suggest unusual conditions in the affected area."):"Scouts may detect unusual world conditions in the affected area.",
+          publicTitle:isRumor?(event.title||"Unusual world conditions reported"):"Unusual world conditions reported"
+        });
+      }
       listPushBounded(state.eventRecords,{id:event.id,category:event.category,title:event.title,summary:event.summary,
         day,status:"created",requestId},CONFIG.maxEventRecords);
       markApplied();audit(state,{day,requestId,type,status:"applied",reason:event.title});
@@ -1021,41 +1032,75 @@
     return applyReview(world,engineState,requestId,{actions},{fallback:true,day,fallbackReason:reason});
   }
 
-  function recordEventDiscoveries(world,day){
-    const state=world?.dungeonMaster;if(!state||typeof state!=="object")return {discovered:0};
-    const expeditions=Object.values(object(world?.expeditions?.parties));
+  function recordEventDiscoveries(world,day,engineState=null){
+    const state=world?.dungeonMaster;if(!state||typeof state!=="object")return {discovered:0,records:[]};
+    const expeditions=Object.values(object(world?.expeditions?.parties)),records=[];
     let discovered=0;
+    const safeEvent=event=>({
+      id:event.id,title:event.title,category:event.category,summary:event.summary,
+      publicDescription:event.publicDescription||null,rumorDescription:event.rumorDescription||null,
+      targetTileIds:array(event.targetTileIds),startDay:event.startDay,endDay:event.endDay,
+      discoveryRules:clone(event.discoveryRules||{})
+    });
+    const record=(event,ownerType,ownerId,method)=>{
+      const discovery={event:safeEvent(event),ownerType,ownerId:String(ownerId||"player"),method,day};
+      records.push(discovery);discovered++;
+      listPushBounded(state.eventRecords,{id:event.id,category:event.category,title:event.title,
+        day,status:"discovered",ownerType,ownerId:String(ownerId||"player"),method},CONFIG.maxEventRecords);
+    };
     for(const event of array(state.events)){
       if(!["active","scheduled","pending_resolution"].includes(event.status)||day<integer(event.startDay)||day>integer(event.endDay))continue;
       event.discoveredToCountryIds=array(event.discoveredToCountryIds);
-      const rules=object(event.discoveryRules);
-      if(rules.visibility==="public"){
-        for(const countryId of [...array(event.targetCountryIds),...array(rules.visibleToCountryIds)]){
-          if(countryId&&!event.discoveredToCountryIds.includes(countryId)){event.discoveredToCountryIds.push(countryId);discovered++;}
+      event.discoveredToDemonLord=event.discoveredToDemonLord===true;
+      const rules=object(event.discoveryRules),countryIds=[];
+      if(rules.visibility==="public")countryIds.push(...array(event.targetCountryIds),...array(rules.visibleToCountryIds));
+      if(rules.visibility==="rumor")countryIds.push(...array(rules.visibleToCountryIds));
+      for(const countryId of [...new Set(countryIds.map(value=>safeId(value)).filter(Boolean))]){
+        if(!event.discoveredToCountryIds.includes(countryId)){
+          event.discoveredToCountryIds.push(countryId);record(event,"country",countryId,rules.visibility);
         }
       }
-      if(rules.visibility==="rumor"){
-        for(const countryId of array(rules.visibleToCountryIds)){
-          if(countryId&&!event.discoveredToCountryIds.includes(countryId)){event.discoveredToCountryIds.push(countryId);discovered++;}
-        }
+      if(rules.visibility==="public"&&!event.discoveredToDemonLord){
+        event.discoveredToDemonLord=true;record(event,"demonLord","player","public");
       }
       if(rules.revealOnArrival===false)continue;
       for(const expedition of expeditions){
         if(expedition?.status!=="arrived"||String(expedition.missionStatus||"")==="returned")continue;
         const tileId=String(expedition.currentTileId||"");
         if(!array(event.targetTileIds).includes(tileId))continue;
-        const partyId=String(expedition.partyId||"");
+        const partyId=expedition.kind==="player"?"player":String(expedition.partyId||"");
         if(rules.requiredPartyId&&rules.requiredPartyId!==partyId)continue;
-        const countryId=safeId(expedition.countryId||territoryInfo(world,tileId)?.countryId||world?.dungeonMaster?.interestCountryByParty?.[partyId]||
-          world?.order?.namedAdventurers?.parties?.[partyId]?.countryId);
+        if(expedition.kind==="player"){
+          if(!event.discoveredToDemonLord){
+            event.discoveredToDemonLord=true;record(event,"demonLord","player","arrival");
+          }
+          continue;
+        }
+        const countryId=safeId(expedition.countryId||territoryInfo(world,tileId)?.countryId||
+          world?.dungeonMaster?.interestCountryByParty?.[partyId]||
+          engineState?.world?.order?.namedAdventurers?.parties?.[partyId]?.countryId);
         if(countryId&&!event.discoveredToCountryIds.includes(countryId)){
-          event.discoveredToCountryIds.push(countryId);discovered++;
-          listPushBounded(state.eventRecords,{id:event.id,category:event.category,title:event.title,
-            day,status:"discovered",countryId,partyId,tileId},CONFIG.maxEventRecords);
+          event.discoveredToCountryIds.push(countryId);record(event,"country",countryId,"arrival");
         }
       }
     }
-    return {discovered};
+    // Existing intelligence-operation ownership records hidden event discoveries
+    // separately for the Demon Lord and each country/guild reporting channel.
+    const signals=array(engineState?.world?.intelligence?.hiddenSignals);
+    for(const signal of signals.filter(item=>item?.eventId&&item?.discoveredByOwners)){
+      const event=state.events.find(item=>item.id===String(signal.eventId));
+      if(!event)continue;
+      event.discoveredToCountryIds=array(event.discoveredToCountryIds);
+      event.discoveredToDemonLord=event.discoveredToDemonLord===true;
+      for(const ownerKey of Object.keys(signal.discoveredByOwners)){
+        if(ownerKey==="demonLord")event.discoveredToDemonLord=true;
+        else if(ownerKey.startsWith("order:")){
+          const countryId=safeId(ownerKey.slice(6));
+          if(countryId&&!event.discoveredToCountryIds.includes(countryId))event.discoveredToCountryIds.push(countryId);
+        }
+      }
+    }
+    return {discovered,records};
   }
 
   function tick(world,day){
@@ -1079,7 +1124,7 @@
         event.status="expired";event.endedDay=current;event.endReason="Scheduled expiry";event.updatedDay=current;expiredEvents++;
       }else if(event.status==="scheduled"&&current>=integer(event.startDay))event.status="active";
     }
-    recordEventDiscoveries(world,current);
+    recordEventDiscoveries(world,current,null);
     state.review=object(state.review);state.review.lastTickDay=current;state.currentDay=current;
     if(expiredInterests||expiredObjectives||expiredEvents)audit(state,{day:current,type:"expiry_tick",status:"completed",
       reason:expiredInterests+" interest(s), "+expiredObjectives+" objective(s), and "+expiredEvents+" event(s) expired."});

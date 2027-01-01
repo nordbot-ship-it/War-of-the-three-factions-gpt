@@ -111,7 +111,8 @@ function review(fixture,actions,day=30,options={}){
   state.review.pendingRequest=pending;
   return DM.applyReview(fixture.world,fixture.engineState,requestId,{
     summary:"A bounded Phase 4 test review.",actions
-  },{day,itemCatalog:options.itemCatalog||ITEM_CATALOG});
+  },{day,itemCatalog:options.itemCatalog||ITEM_CATALOG,
+    addHiddenEventSignal:signal=>E.addHiddenWorldEventSignal(fixture.engineState,signal)});
 }
 function createEvent(eventId,category,effects,extra={}){
   return {
@@ -315,4 +316,57 @@ test("the 30-day economy applies stacked modifier percentages to base income onc
   assert.equal(next.countries[0].baseIncomeCopperValue,1500000);
   assert.equal(next.countries[0].modifierPercent,0);
   assert.equal(next.countries[0].incomeCopperValue,1500000);
+});
+
+test("hidden event signals use existing scouting intelligence and arrival discovery writes into the single country report store",()=>{
+  const f=makeFixture();
+  const created=review(f,[
+    createEvent("hidden-signal-one","territorial_condition",{
+      type:"territory_state",states:[{tileId:"neutral-town",state:"dangerous",costMultiplier:1.5,impassable:false}]
+    })
+  ]);
+  assert.equal(created.accepted,1);
+  const signal=f.engineState.world.intelligence.hiddenSignals.find(item=>item.eventId==="hidden-signal-one");
+  assert.ok(signal);
+  assert.equal(signal.id,"dungeon-master:hidden-signal-one");
+  assert.equal(signal.clue,"Scouts may detect unusual world conditions in the affected area.");
+  f.world.expeditions.parties.expeditionOne={
+    id:"expeditionOne",kind:"npc",partyId:"party-1",countryId:"neutral-source-country",
+    status:"arrived",currentTileId:"neutral-town",missionStatus:"ready"
+  };
+  const found=DM.recordEventDiscoveries(f.world,30,f.engineState);
+  assert.equal(found.discovered,1);
+  assert.equal(found.records.length,1);
+  const report=E.recordDungeonMasterEventDiscovery(f.engineState,found.records[0]);
+  const countryReports=f.engineState.world.intelligence.order.countries["neutral-source-country"].reports;
+  assert.ok(countryReports.some(item=>item.eventId==="hidden-signal-one"&&item.type==="world_event_observation"));
+  assert.equal(report.eventId,"hidden-signal-one");
+  assert.equal(f.world.dungeonMaster.events[0].discoveredToCountryIds.includes("neutral-source-country"),true);
+  const duplicate=DM.recordEventDiscoveries(f.world,30,f.engineState);
+  assert.equal(duplicate.discovered,0);
+  assert.equal(countryReports.filter(item=>item.eventId==="hidden-signal-one").length,1);
+});
+
+test("public and rumor event discoveries are delivered through existing intelligence owner reports",()=>{
+  const f=makeFixture();
+  const publicResult=review(f,[
+    createEvent("public-event-one","economic_disruption",{
+      type:"income_modifier",modifiers:[{countryId:"order-country",modifierPercent:-10}]
+    },{publicDescription:"The roads and markets are disrupted.",discoveryRules:{visibility:"public",visibleToCountryIds:[],revealOnArrival:true}})
+  ]);
+  assert.equal(publicResult.accepted,1);
+  const rumorResult=review(f,[
+    createEvent("rumor-event-one","prosperity",{
+      type:"income_modifier",modifiers:[{countryId:"neutral-source-country",modifierPercent:10}]
+    },{rumorDescription:"Merchants whisper that trade may improve.",discoveryRules:{visibility:"rumor",visibleToCountryIds:["neutral-source-country"],revealOnArrival:true}})
+  ]);
+  assert.equal(rumorResult.accepted,1);
+  const found=DM.recordEventDiscoveries(f.world,30,f.engineState);
+  assert.equal(found.discovered,3);
+  for(const record of found.records)E.recordDungeonMasterEventDiscovery(f.engineState,record);
+  const root=f.engineState.world.intelligence;
+  assert.ok(root.order.countries["order-country"].reports.some(item=>item.eventId==="public-event-one"&&item.verified===true));
+  assert.ok(root.order.countries["neutral-source-country"].reports.some(item=>item.eventId==="rumor-event-one"&&item.verified===false));
+  assert.ok(root.demonLord.reports.some(item=>item.eventId==="public-event-one"));
+  assert.equal(f.world.dungeonMaster.events.find(item=>item.id==="public-event-one").discoveredToDemonLord,true);
 });
