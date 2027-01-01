@@ -4437,3 +4437,23 @@ GitHub Actions run [#2855](https://github.com/nordbot-ship-it/War-of-the-three-f
 ### Next action
 
 Implement the End Turn iframe-to-parent error report and align the Worker cache key with the shared rival-runner version; then checkpoint before the next group.
+
+## PR #91 follow-up bug repairs — Group 2 checkpoint (2027-01-01)
+
+### Completed in this group
+
+- `dev.html`: extended the existing action error boundary with an optional error callback. The embedded `dungeon-world-turn` handler now posts a structured `dungeon-world-turn-error` message to its parent iframe when `E.endTurn(state)` throws; the ordinary embedded error display remains intact.
+- `index.html`: the parent message handler now logs and surfaces `World End Turn failed:` and labels the current status as a failed turn rather than treating the request as a successful turn. The authoritative engine turn path remains `E.endTurn(state)` in the embedded frame via `advanceTurn()`.
+- `index.html`: updated the Worker URL cache query so the page's `rival-runner.js`, the `rival-worker.js` request, and the runner import inside the Worker all use `dungeon-master-convergence-20270101-1`.
+- `tests/combat-turn-regression.test.cjs`: added source-contract assertions that the embedded frame sends and the parent receives the structured world-turn error.
+- Commits: `33f8c7d57987748bce6a4f0e3ad0ca665ec85b3e`, `6ba33a76ea58d7460c943d276f939ff30eeba973`, `fb24828f82025d7fbd3aa7cabbc0816c46216ae8`.
+
+### Validation and compatibility
+
+- Source review confirms the parent listener and child sender are both present and all three rival Worker/runner cache keys match. This is **source inspection only**, not a test result.
+- **Tests NOT RUN — deferred until every approved repair group is complete, per user instruction.**
+- No world-turn engine logic, outcome calculation, game-state persistence, save schema, IndexedDB, cloud-save or migration behavior changed.
+
+### Next action
+
+Make the ORDER intelligence-report integration test deterministic by preventing unrelated countries' parties from consuming its daily dispatch allowance. Checkpoint before changing Unit Training.
