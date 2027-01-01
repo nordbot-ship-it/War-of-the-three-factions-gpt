@@ -2514,7 +2514,7 @@ async function cleanupDungeonMasterExpiredMutations(day){
    const lord=byId.get(ownerId);
    if(!lord||typeof window.cleanupRivalDemonLordDivineDungeonMutation!=="function")
     return {ok:false,reason:"The canonical rival Demon Lord dungeon record is unavailable."};
-   const cleaned=window.cleanupRivalDemonLordDivineDungeonMutation(lord,frameEngine,eventId);
+   const cleaned=window.cleanupRivalDemonLordDivineDungeonMutation(lord,frameEngine,effect,eventId);
    if(cleaned?.ok){modified.add(ownerId);cleanedEventIds.add(String(eventId));refreshSite(effect,lord.playerRaidDungeon?.layout);}
    return cleaned||{ok:false,reason:"The rival dungeon cleanup adapter is unavailable."};
   }
@@ -2643,7 +2643,7 @@ async function runDungeonMasterWorldReview(day,globalTurn){
     const lord=recordsById.get(ownerId);
     if(!lord||typeof window.cleanupRivalDemonLordDivineDungeonMutation!=="function")
      return {ok:false,reason:"The canonical rival Demon Lord dungeon record is unavailable."};
-    const cleaned=window.cleanupRivalDemonLordDivineDungeonMutation(lord,frameEngine,eventId);
+    const cleaned=window.cleanupRivalDemonLordDivineDungeonMutation(lord,frameEngine,effect,eventId);
     if(cleaned?.ok){modifiedRecords.add(ownerId);refreshDungeonSite(effect,lord.playerRaidDungeon?.layout);}
     return cleaned||{ok:false,reason:"The rival dungeon cleanup adapter is unavailable."};
    };
