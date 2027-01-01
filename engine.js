@@ -14745,6 +14745,14 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       options={...options,defenderLeaderId:"player"};
     }
 
+    // A divine manifestation is a temporary event-owned combatant. Append it only
+    // after the player-lair roster is assembled so it cannot be overwritten by that branch.
+    const divineManifestation=options.divineManifestation&&typeof options.divineManifestation==="object"
+      ?clone(options.divineManifestation):null;
+    if(divineManifestation?.eventOwned===true&&divineManifestation?.divineManifestation===true&&
+      !defenderMembers.some(member=>String(member.id||"")===String(divineManifestation.id||"")))
+      defenderMembers.push(divineManifestation);
+
     // Remote dungeons can supply their own defender roster. If they do not, build a
     // lightweight rank-based garrison so the power calculation still has an opponent.
     if(!defenderMembers.length&&!livePlayerParty){
