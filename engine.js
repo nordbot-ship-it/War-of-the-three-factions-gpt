@@ -7228,7 +7228,7 @@ function blockRatingFor(unit,category="melee") {
         party.records.rankPromotions++;
       }
     }
-    else party.records.raidsFailed=(Number(party.records.raidsFailed)||0)+1;
+    if(!result.success)party.records.raidsFailed=(Number(party.records.raidsFailed)||0)+1;
     for(const field of ["demonLordsDefeated","vassalsDefeated","priorRaidCaptivesRescued"]){
       const amount=Math.max(0,Math.floor(Number(result[field])||0));party.records[field]=(Number(party.records[field])||0)+amount;
     }
