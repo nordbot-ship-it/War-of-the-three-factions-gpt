@@ -91,7 +91,7 @@
 
 ### Phase 4 — core event lifecycle and economic/population effects (implemented)
 
-**Status:** Phase 4 is implemented on branch feat/dungeon-master-phase-b-20270101. A stacked draft PR #86 is pending creation and CI; Phase A PR #85 remains open and unmerged.
+**Status:** Phase 4 is implemented on branch `feat/dungeon-master-phase-b-20270101`. Stacked draft PR #86 is open for review and CI; Phase A PR #85 remains open and unmerged.
 **Baseline:** Phase B includes Phase A plus the latest main parent ae9ab59947d38e25442bf58a70d57abe89538219.
 
 **Event lifecycle**

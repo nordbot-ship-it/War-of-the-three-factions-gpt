@@ -347,6 +347,23 @@ test("hidden event signals use existing scouting intelligence and arrival discov
   assert.equal(countryReports.filter(item=>item.eventId==="hidden-signal-one").length,1);
 });
 
+test("daily tick does not consume public discoveries before the engine report handoff",()=>{
+  const f=makeFixture();
+  const created=review(f,[
+    createEvent("public-tick-one","economic_disruption",{
+      type:"income_modifier",modifiers:[{countryId:"order-country",modifierPercent:-10}]
+    },{publicDescription:"The city markets are disrupted.",discoveryRules:{visibility:"public",visibleToCountryIds:[],revealOnArrival:true}})
+  ]);
+  assert.equal(created.accepted,1);
+  DM.tick(f.world,30);
+  const discovery=DM.recordEventDiscoveries(f.world,30,f.engineState);
+  assert.equal(discovery.discovered,2);
+  assert.deepEqual(discovery.records.map(item=>item.ownerType+":"+item.ownerId).sort(),["country:order-country","demonLord:player"]);
+  for(const record of discovery.records)E.recordDungeonMasterEventDiscovery(f.engineState,record);
+  assert.ok(f.engineState.world.intelligence.order.countries["order-country"].reports.some(item=>item.eventId==="public-tick-one"));
+  assert.ok(f.engineState.world.intelligence.demonLord.reports.some(item=>item.eventId==="public-tick-one"));
+});
+
 test("public and rumor event discoveries are delivered through existing intelligence owner reports",()=>{
   const f=makeFixture();
   const publicResult=review(f,[

@@ -1124,7 +1124,6 @@
         event.status="expired";event.endedDay=current;event.endReason="Scheduled expiry";event.updatedDay=current;expiredEvents++;
       }else if(event.status==="scheduled"&&current>=integer(event.startDay))event.status="active";
     }
-    recordEventDiscoveries(world,current,null);
     state.review=object(state.review);state.review.lastTickDay=current;state.currentDay=current;
     if(expiredInterests||expiredObjectives||expiredEvents)audit(state,{day:current,type:"expiry_tick",status:"completed",
       reason:expiredInterests+" interest(s), "+expiredObjectives+" objective(s), and "+expiredEvents+" event(s) expired."});
