@@ -1,3 +1,56 @@
+## Current task — Creature race, anatomy, and equipment classification corrections (2026-12-31)
+
+**Status:** Approved for direct implementation on `main`; the user explicitly requested no feature branch.
+**Baseline:** Latest inspected `main` files; repository's most recent observed commit is `43077f6d42fac1e97fb7a1d8db4abe45684e4ac1`.
+**Target:** `main`.
+**Save rule:** Keep the existing save schema/version and state shape. No migration or version bump.
+
+### Confirmed requirements
+
+1. **Construct race classification**
+   - Reclassify exactly these generated evolution forms to `race: "construct"`: Verdant Colossus (`elf_grovewarden_evo3`), Storm Titan (`elf_stormlord_evo2`), and Forge Colossus (`dwarf_ironbreaker_evo3`).
+   - Preserve their existing source `raceFamily`, `raceSummonRequirement`, and evolution parent/root linkage so their existing lineage, summon access, and progression remain unchanged.
+   - Earth Golem and its Granite Titan / Adamant Colossus / Worldforge Titan evolution chain, plus Lava Golem and its Molten Golem / Volcanic Colossus / Magma Titan chain, already have Construct race and remain Construct.
+   - Explicit non-Construct exceptions remain unchanged: Slime Colossus, Slime Titan, Primordial Colossus, and Titan of the Deep.
+   - Titanbreaker remains Dwarf.
+
+2. **Construct equipment capability**
+   - Use the existing `humanoidBaseSummons` mechanism, not a new anatomy or equipment subsystem.
+   - Add `dwarf_titan` (Earth Golem) and `dragon_flameknight` (Lava Golem) to that existing set. This gives each the same existing `isHumanoid: true` and `canUseWeapons: true` treatment as Kobold, including normal humanoid base-damage behavior.
+   - Existing armor-slot equipment behavior remains unchanged; generated evolution forms inherit the root's anatomy and weapon capability.
+
+3. **Draconid naming and Dragon lineage**
+   - Draconid Scout/Stalker/Skyguard/Starcaller, Draconid Guardian/Drake Guardian/Wyrm Guardian/Ancient Draconic Warden, and Draconic Warden/Dragonlord Warden/Elder Dragon Sentinel/Primordial Dragon Warden remain in their existing Dragon summon lineage and Draconic race classification.
+   - Preserve their existing humanoid and weapon-capable flags inherited from the current Draconid/Warden roots.
+   - Do not generalize this treatment to animal-bodied Dragons, Wyrms, Wyverns, Serpents, or Basilisks merely because their names are draconic.
+
+### Implementation change set
+
+- `data/race_monster_catalogue.js`:
+  - Add the two Construct roots to the existing humanoid-base-summon set.
+  - Add explicit evolution race overrides for the three approved Construct evolutions, changing only their `race` classification and retaining the original source-lineage fields.
+  - Leave all other flagged-name exceptions and Dragon/Draconid lineages intact.
+- `tests/creature-base-data.test.cjs`:
+  - Assert Construct roots and their complete evolution chains are humanoid, weapon-capable, and retain Construct race.
+  - Assert the three race-overridden forms report Construct while retaining their original lineage/summon requirement and valid evolution links.
+  - Assert Titanbreaker, all Slime exceptions, Titan of the Deep, and the named Draconid/Warden forms retain their intended classifications and equipment flags.
+  - Exercise the existing equipment helper for a Construct weapon and armor loadout using the same path as other humanoid summons.
+- `SYSTEMS.md`: document the confirmed Construct, Kobold, and Draconid classification behavior without changing unrelated system rules.
+- `DESIGN_DECISIONS.md`: record only these confirmed lasting catalogue decisions.
+- `IMPLEMENTATION_LOG.md`: record the final direct-to-main commits, changed files, regression results, CI results, and save impact after validation.
+
+### Acceptance criteria
+
+- Only Verdant Colossus, Storm Titan, and Forge Colossus receive the three new Construct race overrides among the flagged non-Construct names.
+- Titanbreaker remains Dwarf; Slime Colossus, Slime Titan, Primordial Colossus, and Titan of the Deep retain Slime/Beast races.
+- Earth Golem and Lava Golem, plus every generated evolution of each, use the existing humanoid/weapon-capable equipment path. Armor remains equippable through the existing armor slots.
+- Existing Draconid and Warden humanoid branches remain humanoid/weapon-capable; animal-bodied Dragon-lineage creatures remain unchanged.
+- Dragon-lineage summon requirements and all evolution links remain intact.
+- Targeted creature tests, JavaScript syntax checks, and the full configured Node suite pass.
+- No save schema/version, migration, or unrelated combat/equipment behavior changes.
+
+---
+
 ## Current task — Remove body-part inspection UI and non-named creature art (2026-12-31)
 
 **Status:** Approved for direct implementation on `main`; no pull request.
