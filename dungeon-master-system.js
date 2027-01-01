@@ -1429,7 +1429,7 @@
       battle?.operation?.partyId,battle?.operation?.attackerPartyId,battle?.operation?.defenderPartyId
     ].filter(Boolean).map(String));
     for(const member of members)if(member?.partyId)partyIds.add(String(member.partyId));
-    const reasons=[],eligibleCharacterIds=[],eligiblePartyIds=[];
+    const reasons=[],eligibleCharacterIds=[],eligiblePartyIds=[],eligibleAgentIds=[];
     const playerId=String(engineState?.player?.id||"player");
     for(const member of members){
       if(!isLiveRecord(member))continue;
@@ -1453,8 +1453,35 @@
         item.targetType==="party"&&item.targetId===partyId);
       if(interest&&isLiveRecord(partyRecord(engineState,partyId))){eligiblePartyIds.push(partyId);reasons.push("marked_party_interest");}
     }
+    // Event-owned champions, avatars and temporary raiding parties are watched only
+    // while their source event/assignment is active; they are not ordinary party records.
+    for(const agent of array(world?.dungeonMaster?.agents?.records)){
+      if(!agent||!["active","deployed","arrived"].includes(String(agent.status||""))||
+        d<integer(agent.startDay,1)||d>integer(agent.endDay,0))continue;
+      const sourceEvent=array(state.events).find(event=>event&&String(event.id)===String(agent.sourceEventId||"")&&
+        ["active","scheduled"].includes(String(event.status||""))&&d>=integer(event.startDay,1)&&d<=integer(event.endDay,d));
+      if(!sourceEvent)continue;
+      const assignedIds=new Set([
+        agent.combatant?.id,
+        ...array(agent.roster).map(member=>member?.id),
+        ...array(agent.memberIds)
+      ].filter(Boolean).map(String));
+      const represented=members.filter(member=>isLiveRecord(member)&&
+        (assignedIds.has(String(member.id||""))||String(member.partyId||"")===String(agent.id)));
+      const present=partyIds.has(String(agent.id||""))||represented.length>0;
+      if(!present)continue;
+      const agentId=String(agent.id||"");
+      if(agentId&&!eligibleAgentIds.includes(agentId))eligibleAgentIds.push(agentId);
+      if(agentId&&!eligiblePartyIds.includes(agentId))eligiblePartyIds.push(agentId);
+      for(const member of represented){
+        const memberId=String(member.id||"");
+        if(memberId&&!eligibleCharacterIds.includes(memberId))eligibleCharacterIds.push(memberId);
+      }
+      reasons.push("temporary_divine_agent_assignment");
+    }
     return {eligible:eligibleCharacterIds.length>0||eligiblePartyIds.length>0,
-      reasons:[...new Set(reasons)],characterIds:eligibleCharacterIds,partyIds:eligiblePartyIds,day:d};
+      reasons:[...new Set(reasons)],characterIds:eligibleCharacterIds,partyIds:eligiblePartyIds,
+      agentIds:eligibleAgentIds,day:d};
   }
   const BATTLE_OUTCOMES=Object.freeze(["Domination","Decisive","Pyrrhic Victory","Draw","Defeat","Crushing Defeat","Wipe"]);
   function beginBattleReview(world,engineState,battle,day,requestId){
@@ -1464,8 +1491,18 @@
     if(!id)return {started:false,reason:"battle_review_request_id_invalid",eligibility};
     const existing=state.review.battleReviews[id];
     if(existing)return {started:false,duplicate:true,record:clone(existing),eligibility};
-    const record={requestId:id,day:Math.max(1,integer(day,1)),status:"pending",
-      characterIds:eligibility.characterIds.slice(0,20),partyIds:eligibility.partyIds.slice(0,20)};
+    const interestRefs=state.interests.filter(item=>item.status==="active"&&interestIsActive(item,Math.max(1,integer(day,1)))&&
+      (eligibility.characterIds.includes(String(item.targetId))||eligibility.partyIds.includes(String(item.targetId))))
+      .slice(0,40).map(item=>({id:item.id,chainId:item.chainId,targetType:item.targetType,targetId:item.targetId,
+        linkedEventId:item.linkedEventId||null,startedDay:item.startedDay,expiresDay:item.expiresDay??null}));
+    const favorSnapshot={
+      characters:Object.fromEntries(eligibility.characterIds.slice(0,20).map(targetId=>[targetId,currentFavor(state,"character",targetId)])),
+      parties:Object.fromEntries(eligibility.partyIds.slice(0,20).map(targetId=>[targetId,currentFavor(state,"party",targetId)]))
+    };
+    const baselineOutcome=BATTLE_OUTCOMES.includes(String(battle?.baselineOutcome||""))?String(battle.baselineOutcome):null;
+    const record={requestId:id,day:Math.max(1,integer(day,1)),status:"pending",baselineOutcome,finalOutcome:baselineOutcome,
+      characterIds:eligibility.characterIds.slice(0,20),partyIds:eligibility.partyIds.slice(0,20),
+      agentIds:array(eligibility.agentIds).slice(0,20),interestRefs,favorSnapshot};
     state.review.battleReviews[id]=record;
     const keys=Object.keys(state.review.battleReviews);
     if(keys.length>240)for(const key of keys.slice(0,keys.length-240))delete state.review.battleReviews[key];
@@ -1478,6 +1515,8 @@
     record.status="completed";record.decision=["no_intervention","intervention","unavailable","invalid"].includes(String(decision))?String(decision):"invalid";
     record.finishedDay=Math.max(1,integer(day,record.day||1));
     if(details.targetOutcome&&BATTLE_OUTCOMES.includes(String(details.targetOutcome)))record.targetOutcome=String(details.targetOutcome);
+    if(details.baselineOutcome&&BATTLE_OUTCOMES.includes(String(details.baselineOutcome)))record.baselineOutcome=String(details.baselineOutcome);
+    record.finalOutcome=record.targetOutcome||record.baselineOutcome||null;
     record.reason=cleanText(details.reason||"",240);
     return {updated:true,record:clone(record)};
   }
@@ -1486,6 +1525,9 @@
     const id=safeId(requestId,160),targetOutcome=String(proposal?.targetOutcome||"");
     if(!eligibility.eligible)return {accepted:false,reason:"battle_not_eligible",eligibility};
     if(!id)return {accepted:false,reason:"battle_review_request_id_invalid",eligibility};
+    const pendingReview=state.review.battleReviews[id];
+    if(!pendingReview||pendingReview.status!=="pending")
+      return {accepted:false,reason:"battle_review_not_pending",eligibility};
     state.review.battleInterventions=Array.isArray(state.review.battleInterventions)?state.review.battleInterventions:[];
     if(state.review.battleInterventions.some(item=>item&&item.requestId===id))
       return {accepted:false,duplicate:true,reason:"battle_review_already_applied",eligibility};
@@ -1493,7 +1535,10 @@
       return {accepted:false,reason:"battle_outcome_not_allowed",eligibility};
     const reason=cleanText(proposal?.reason||"",240);
     const record={requestId:id,day:Math.max(1,integer(day,1)),targetOutcome,reason,
-      characterIds:eligibility.characterIds.slice(0,20),partyIds:eligibility.partyIds.slice(0,20)};
+      baselineOutcome:BATTLE_OUTCOMES.includes(String(battle?.baselineOutcome||""))?String(battle.baselineOutcome):pendingReview.baselineOutcome||null,
+      finalOutcome:targetOutcome,characterIds:eligibility.characterIds.slice(0,20),
+      partyIds:eligibility.partyIds.slice(0,20),agentIds:array(eligibility.agentIds).slice(0,20),
+      interestRefs:clone(pendingReview.interestRefs||[]),favorSnapshot:clone(pendingReview.favorSnapshot||{})};
     state.review.battleInterventions.push(record);
     if(state.review.battleInterventions.length>240)state.review.battleInterventions.splice(0,state.review.battleInterventions.length-240);
     return {accepted:true,validated:true,...clone(record),eligibility};
