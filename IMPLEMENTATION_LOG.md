@@ -23,7 +23,7 @@ GitHub Actions run [#53068320006](https://github.com/nordbot-ship-it/War-of-the-
 - Embedded dungeon UI script syntax check: passed.
 - Creator Dragon regression: **passed** (test 100).
 - Full configured Node suite: **808 passed / 809 total, 1 failed, 0 skipped**.
-- The lone failure is `tests/body-part-inspection-removal.test.cjs` test 3, which still asserts that `assets/creatures/` contains no non-named images. The latest pre-task `main` commit `d898d290bdd2d843ae11f320e6be97ead51ecca3` is titled "Creature Icon Update v1"; the failing assertion lists the newly present creature icon PNGs. The failure is not in the Dragon catalogue/name regression and was not modified as part of this task.
+- The lone failure is `tests/body-part-inspection-removal.test.cjs` test 3, which still asserts that `assets/creatures/` contains no non-named images. The latest pre-task `main` commit `d898d290bdd2d843ae11f320e6be97ead51ecca3` is titled "Creature Icon Update v1" and added 300 PNGs under `assets/creatures/`; the failing assertion still expects that directory to contain only `named_characters/`. The failure is not in the Dragon catalogue/name regression and was not modified as part of this task.
 - Save schema/version unchanged; no migration.
 
 ### Files changed for this task
