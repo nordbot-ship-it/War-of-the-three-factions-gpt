@@ -252,8 +252,8 @@ test("Known Parties cards match the supplied party layout and open a separate ch
   assert.doesNotMatch(view.content.innerHTML, /data-dip-member-profile-backdrop/);
   assert.match(view.content.innerHTML, /data-dip-party-backdrop/);
 
-  assert.match(indexHtml, /diplomacy\.css\?v=known-party-reference-layout-20261231-1/);
-  assert.match(indexHtml, /diplomacy-ui\.js\?v=known-party-reference-layout-20261231-1/);
+  assert.match(indexHtml, /diplomacy\.css\?v=adventurer-profile-cleanup-20270101-1/);
+  assert.match(indexHtml, /diplomacy-ui\.js\?v=adventurer-profile-cleanup-20270101-1/);
   assert.doesNotMatch(modalHtml, /Country Parties/);
 });
 test("Known Party member summaries are shown only after opening the banner modal", () => {
