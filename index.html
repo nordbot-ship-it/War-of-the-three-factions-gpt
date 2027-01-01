@@ -1600,6 +1600,7 @@ const TURN_TIMES=['00:00–08:00','08:00–16:00','16:00–24:00'];
 let expeditionEstimateCacheKey='',expeditionEstimateCache=null;
 let demonLordCohortInitializationPromise=null;
 let rivalDemonLordProcessingPromise=null,rivalDemonLordMenuProgress=null,rivalDemonLordMenuRefreshTimer=null;
+let dungeonMasterReviewPromise=null;
 let state=null,pendingStart=null,selectedTileId=null,dungeonFrameReady=false,dungeonInitializedForFrame=false,dungeonInitSentFor=null,pendingDungeonTurn=false,pendingSaveSlot=null,tiles=[],tileById=new Map(),mapViews={setup:{scale:1,ox:0,oy:0},game:{scale:1,ox:0,oy:0}},mapCanvases={},gameMapMode='default';
 let pendingPlayerProfile=null;
 const TERRAIN_TYPES={
@@ -2491,6 +2492,18 @@ window.addEventListener('message',async event=>{
  }else if(data.type==='dungeon-initialized'){
   dungeonInitializedForFrame=true;
   if(state?.started&&!state.world?.demonLordCohorts?.ready&&state.world?.demonLordCohorts?.status!=="failed")initializeRivalDemonLordCohorts().catch(()=>{});
+  // A save loaded on a 30-day boundary may have no new day transition message;
+  // resume its unprocessed logical review once the dungeon engine is hydrated.
+  if(state?.started&&state.world&&window.DungeonMasterSystem?.dueReviewDay(Number(state.day)||1)){
+   state.dungeonState=$('dungeonFrame')?.contentWindow?.getDungeonState?.()||state.dungeonState;
+   const loadedDay=Math.max(1,Number(state.day)||1);
+   const loadedTurn=Math.max(1,Number(state.globalTurn)||((loadedDay-1)*3+(Number(state.turn)||1)));
+   Promise.resolve(rivalDemonLordProcessingPromise).catch(error=>{
+    console.warn("Rival Demon Lord processing failed before the loaded-day Dungeon Master review.",error);return null;
+   }).then(()=>runDungeonMasterWorldReview(loadedDay,loadedTurn)).catch(error=>{
+    console.error("Loaded-day Dungeon Master review failed safely.",error);
+   });
+  }
   if(pendingDungeonTurn&&state?.started){pendingDungeonTurn=false;$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn'},'*')}
  }else if(data.type==='dungeon-debug-reveal-world-intel-request'&&state?.started){
   const requestId=String(data.requestId||"");
@@ -2561,6 +2574,10 @@ window.addEventListener('message',async event=>{
     if(warTurnResult.settled.length)syncWorldRaidStateToDungeon();
    }catch(error){console.error("War management turn processing failed:",error);}
   }
+  if(reportedDay>previousDay&&window.DungeonMasterSystem){
+   window.DungeonMasterSystem.ensure(state.world,{day:reportedDay});
+   window.DungeonMasterSystem.tick(state.world,reportedDay);
+  }
   if(reportedDay>previousDay&&window.WorldExpeditions){
    const dailyResult=window.WorldExpeditions.processDay(state.world,tiles,reportedDay,{
     getPlayerMembers:(day,expedition)=>{
@@ -2626,8 +2643,24 @@ window.addEventListener('message',async event=>{
     }catch(error){console.error('World raid scheduler failed:',error);}
    }
   }
-  if(state.globalTurn>previousGlobalTurn&&state.world?.demonLordCohorts?.ready)
-   processRivalDemonLordCohorts(state.globalTurn).catch(()=>{});
+  let cohortCyclePromise=null;
+  if(state.globalTurn>previousGlobalTurn&&state.world?.demonLordCohorts?.ready){
+   cohortCyclePromise=Promise.resolve(processRivalDemonLordCohorts(state.globalTurn)).catch(error=>{
+    console.warn("Rival Demon Lord cohort processing failed before the Dungeon Master review.",error);return null;
+   });
+  }else if(rivalDemonLordProcessingPromise){
+   cohortCyclePromise=Promise.resolve(rivalDemonLordProcessingPromise).catch(error=>{
+    console.warn("An existing rival Demon Lord cohort cycle failed before the Dungeon Master review.",error);return null;
+   });
+  }
+  try{
+   window.DungeonMasterSystem?.ensure(state.world,{day:reportedDay});
+   window.DungeonMasterSystem?.tick(state.world,reportedDay);
+   if(window.DungeonMasterSystem?.dueReviewDay(reportedDay)){
+    if(cohortCyclePromise)await cohortCyclePromise;
+    await runDungeonMasterWorldReview(reportedDay,state.globalTurn);
+   }
+  }catch(error){console.error("Dungeon Master world-review processing failed safely.",error);}
   renderGame();if($('game').classList.contains('active'))drawMap('game');if($('diplomacy')?.classList.contains('active'))window.DiplomacyUI?.render();if(state.globalTurn>previousGlobalTurn&&state.globalTurn%7===0)autoSaveGame().catch(error=>console.error('Autosave failed:',error));
  }else if(data.type==='urban-assault-complete'){
   state.pendingUrbanAssault= data.assault||null;
@@ -2700,7 +2733,7 @@ $('urbanAssaultClose').onclick=()=>{
   window.FantasyWars?.resolveUrbanAssault({assault:state.pendingUrbanAssault,choice:'leave',claimTerritory:false});
  }else $('urbanAssaultModal').style.display='none';
 };
-function advanceTurn(){if(!state?.started||state.gameOver)return;if(state.world?.rivalRaidProfileProcessing){alert('The world cannot advance while a rival raid is loading or resolving.');return;}if(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed)){alert('The world cannot advance until rival Demon Lord processing is complete.');return;}if(dungeonInitializedForFrame)$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn',deployedMemberIds:[...new Set(getPlayerDeployedExpeditions().flatMap(expedition=>expedition.memberIds||[]).map(String))]},'*');else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
+function advanceTurn(){if(!state?.started||state.gameOver)return;if(state.world?.rivalRaidProfileProcessing){alert('The world cannot advance while a rival raid is loading or resolving.');return;}if(state.world?.demonLordCohorts&&(!state.world.demonLordCohorts.ready||state.world.demonLordCohorts.processing||state.world.demonLordCohorts.processingFailed)){alert('The world cannot advance until rival Demon Lord processing is complete.');return;}if(dungeonInitializedForFrame){const globalTurn=Number(state.globalTurn)||((Math.max(1,Number(state.day)||1)-1)*3+(Number(state.turn)||1));const incomeDay=Math.max(1,Number(state.day)||1)+(globalTurn%3===0?1:0);const dungeonMasterIncomeModifiers=window.DungeonMasterSystem?.getIncomeModifiers?.(state.world,incomeDay)||[];$('dungeonFrame').contentWindow.postMessage({type:'dungeon-world-turn',deployedMemberIds:[...new Set(getPlayerDeployedExpeditions().flatMap(expedition=>expedition.memberIds||[]).map(String))],dungeonMasterIncomeModifiers},'*');}else{pendingDungeonTurn=true;requestDungeonReady();if(dungeonFrameReady)sendDungeonInit();}}
 function hash(a,b){let x=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return ((x^(x>>>16))>>>0)/4294967296}
 function regionAt(x,y){
  if(x>.79&&y<.25)return regions[4];
@@ -3948,7 +3981,7 @@ function countryEmblemSvg(country){
   :tier<=4
    ?'<path d="m17 25 10 9 7-15 7 15 10-9-3 23H20Z" fill="'+palette.inner+'" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M22 42h24" stroke="#f7efff" stroke-width="2"/>'
    :'<path d="m15 29 10 7 9-18 9 18 10-7-4 22H19Z" fill="'+palette.inner+'" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="m34 7 2.5 5.2 5.7.8-4.1 4 .9 5.7-5-2.7-5 2.7.9-5.7-4.1-4 5.7-.8Z" fill="#f3df9b" stroke="#fff" stroke-width="1"/>'
- return '<svg viewBox="0 0 68 76" role="img" aria-label="'+String(country?.polityTitle||'Realm')+' emblem"><path d="M34 3C16.9 3 3 16.2 3 32.6c0 15.8 12.7 28.6 28.5 29.3L27 73l16-11.7C55.8 57.8 65 46.3 65 32.6 65 16.2 51.1 3 34 3Z" fill="'+palette.fill+'" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/>'+symbol+'</svg>';
+ return '<svg viewBox="0 0 68 76" role="img" aria-label="'+String(country?.polityTitle||'Realm')+' emblem"><path d="M34 3C16.9 3 3 16.2 3 32.6c0 12.9 7.8 23.7 19.7 28.4L34 73l11.3-12C57.2 56.3 65 45.5 65 32.6 65 16.2 51.1 3 34 3Z" fill="'+palette.fill+'" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/>'+symbol+'</svg>';
 }
 function countryLocationMarkup(label,names,htmlSafe){
  const list=Array.isArray(names)?names:[];
