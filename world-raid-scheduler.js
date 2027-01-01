@@ -1994,6 +1994,28 @@
         const group=root.DungeonMasterStorySystem?.getConvergenceGroup?.(world,String(operation.groupId||""));
         const canonicalIds=new Set(list(group?.canonicalMemberIds).map(String));
         const memberIds=list(expedition.memberIds).map(String);
+        if(!group||group.status==="abandoned"){
+          try{root.WorldExpeditions?.cancelExpedition?.(world,expedition.id,day,
+            "The convergence group was abandoned because no living canonical story characters remain.");}catch(_){}
+          for(const memberId of memberIds){
+            const member=registry?.adventurers?.[memberId]||registry?.governmentHeads?.[memberId];
+            if(!member)continue;
+            for(const marker of ["convergenceGroupId","convergenceRallyGroupId","convergenceSupportGroupId"])
+              if(String(member[marker]||"")===String(operation.groupId||""))delete member[marker];
+            member.availableForAdventure=livingTargetRecord(member);
+          }
+          const party=registry?.parties?.[String(operation.partyId||"")];
+          if(party){
+            party.worldTileId=position||party.worldTileId||party.lastWorldTileId;
+            party.lastWorldTileId=party.worldTileId;
+            party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
+            party.nextWorldDecisionDay=day+3;schedulePartyDecision(state,party,party.nextWorldDecisionDay);
+          }
+          operation.status="cancelled";operation.completedDay=day;
+          operation.cancelReason="The convergence group has no living canonical participants.";
+          completed.push({operationId:operation.id,success:false,mission:"convergence_rendezvous"});
+          continue;
+        }
         if(expedition.status==="arrived"&&position===String(operation.destinationTileId||"")){
           const party=registry?.parties?.[String(operation.partyId||"")];
           if(party){
