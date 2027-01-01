@@ -930,6 +930,20 @@
           return {accepted:false,reason:"invalid_updated_discovery_rules"};
         next.discoveryRules={...event.discoveryRules,...rules,visibility,visibleToCountryIds:[...new Set(ids)]};
       }
+      // Effect targets are mandatory even when a later update tries to remove them
+      // from the discovery/filter lists.
+      const requiredCountryIds=[...array(next.targetCountryIds)];
+      const requiredTileIds=[...array(next.targetTileIds)];
+      if(next.effects?.countryId&&!requiredCountryIds.includes(next.effects.countryId))requiredCountryIds.push(next.effects.countryId);
+      for(const item of next.effects?.modifiers||[])if(!requiredCountryIds.includes(item.countryId))requiredCountryIds.push(item.countryId);
+      for(const key of ["sourceCountryId","destinationCountryId"])if(next.effects?.[key]&&!requiredCountryIds.includes(next.effects[key]))requiredCountryIds.push(next.effects[key]);
+      if(next.effects?.tileId&&!requiredTileIds.includes(next.effects.tileId))requiredTileIds.push(next.effects.tileId);
+      for(const key of ["sourceTileId","destinationTileId"])if(next.effects?.[key]&&!requiredTileIds.includes(next.effects[key]))requiredTileIds.push(next.effects[key]);
+      for(const item of next.effects?.states||[])if(!requiredTileIds.includes(item.tileId))requiredTileIds.push(item.tileId);
+      if(requiredCountryIds.length>CONFIG.maxEventTargetCount||requiredTileIds.length>CONFIG.maxEventTargetCount)
+        return {accepted:false,reason:"event_target_limit_exceeded"};
+      next.targetCountryIds=[...new Set(requiredCountryIds)];
+      next.targetTileIds=[...new Set(requiredTileIds)];
       event.changeHistory=array(event.changeHistory);
       listPushBounded(event.changeHistory,{day,requestId,summary:reason||"Event details updated."},20);
       Object.assign(event,next,{updatedDay:day});

@@ -8935,7 +8935,7 @@ function blockRatingFor(unit,category="melee") {
   function addHiddenWorldEventSignal(s,event={}){
     const root=ensureIntelligenceSystems(s),id=String(event.id||uid("world-signal"));
     if(root.hiddenSignals.some(signal=>signal.id===id))throw new Error("That hidden world-event signal already exists.");
-    const signal={id,eventId:event.eventId?String(event.eventId):null,targetType:event.targetType||"world",targetId:event.targetId||null,regionId:event.regionId||null,startsOnDay:Math.max(0,Math.floor(Number(event.startsOnDay)||0)),durationDays:Math.max(1,Math.floor(Number(event.durationDays)||1)),clue:String(event.clue||"A change in the world's conditions may be approaching."),publicTitle:event.publicTitle||"Unusual world conditions reported",discoveredByOwners:event.discoveredByOwners&&typeof event.discoveredByOwners==="object"?clone(event.discoveredByOwners):{},createdTurn:s.meta?.turn||1,discoveredTurn:null};
+    const signal={id,eventId:event.eventId?String(event.eventId):null,targetType:event.targetType||"world",targetId:event.targetId||null,regionId:event.regionId||null,startsOnDay:Math.max(0,Math.floor(Number(event.startsOnDay)||0)),durationDays:Math.max(1,Math.floor(Number(event.durationDays)||1)),clue:String(event.clue||"A change in the world's conditions may be approaching."),publicTitle:event.publicTitle||"Unusual world conditions reported",createdTurn:s.meta?.turn||1,discoveredTurn:null};
     root.hiddenSignals.push(signal);return {id,stored:true,hidden:true};
   }
   function recordDungeonMasterEventDiscovery(s,discovery={}){
@@ -8947,11 +8947,6 @@ function blockRatingFor(unit,category="melee") {
     if(ownerType==="country"&&!ensureOrderSystems(s).namedAdventurers.countries?.[ownerId])
       throw new Error("The discovering country no longer exists.");
     const visibility=String(event.discoveryRules?.visibility||"hidden"),method=String(discovery.method||"arrival");
-    const ownerReports=ownerType==="country"
-      ?ensureIntelligenceSystems(s).order.countries[ownerId]?.reports
-      :ensureIntelligenceSystems(s).demonLord.reports;
-    const alreadyRecorded=(ownerReports||[]).find(report=>String(report.eventId||"")===eventId);
-    if(alreadyRecorded)return clone(alreadyRecorded);
     const summary=visibility==="public"
       ?String(event.publicDescription||event.summary||"Public world conditions have changed.")
       :visibility==="rumor"

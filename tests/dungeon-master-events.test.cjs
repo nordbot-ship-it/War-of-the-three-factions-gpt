@@ -252,6 +252,23 @@ test("treasure is claimed only after the named party arrives at the exact tile a
   assert.equal(f.engineState.inventory.items.length,1);
 });
 
+test("event updates cannot remove effect-required country or tile targets",()=>{
+  const f=makeFixture();
+  const created=review(f,[
+    createEvent("event-target-integrity","territorial_condition",{
+      type:"territory_state",states:[{tileId:"neutral-town",state:"dangerous",costMultiplier:1.5,impassable:false}]
+    })
+  ]);
+  assert.equal(created.accepted,1);
+  const updated=review(f,[{
+    type:"event_update",eventId:"event-target-integrity",
+    updates:{targetCountryIds:[],targetTileIds:[]}
+  }]);
+  assert.equal(updated.accepted,1);
+  const event=f.world.dungeonMaster.events[0];
+  assert.ok(event.targetTileIds.includes("neutral-town"));
+});
+
 test("event updates, cancellation and day ticking preserve lifetimes and stop temporary effects",()=>{
   const f=makeFixture();
   const created=review(f,[
