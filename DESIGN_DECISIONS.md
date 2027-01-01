@@ -1,5 +1,15 @@
 ## Dragon summon roster and Primordial Dragon apex — 2027-01-01
 
+## Dungeon Master Phase 4 event, economy and population boundaries — 2027-01-01
+
+- state.world.dungeonMaster.events is the only authoritative Dungeon Master event ledger. Event proposals require stable IDs and idempotency keys and pass deterministic validation on create, update, end, cancel and resolution.
+- Natural-disaster population loss is engine-calculated from a centralized severity profile and is permanent. The mandatory Phase 4 loss applies only to a verified existing ORDER-owned city. Reconcile the outer tile ledger and summaries plus engine civilian currentPopulation and aggregate registry total; never decrement Adventurer reserve/active roster counters or alter character/party identity.
+- Persist the initial ORDER population ceiling once under the Dungeon Master namespace. Migration is an atomic source/destination tile transfer; total living population is conserved and ORDER never receives migrants or otherwise grows. Demon Lord one-person territories are not migration sources or destinations.
+- Income event effects are additive percentages applied only to the existing 30-day, 0.75-Copper-per-resident calculation. Existing denomination conversion, 5% guild share and treasury separation remain authoritative; there is no repeated compounding or second income stream.
+- Treasure is single-claim and uses only current catalogue IDs/instances and existing inventory/country treasury owners. A party must arrive at the exact target tile before reward resolution.
+- Temporary territory conditions affect only existing route costs or route passability. They do not imply encounters, monsters, battles, casualties, dungeon mutation or ownership changes.
+- All effects are additive inside state.world.dungeonMaster. Do not change save version, migration behavior, IndexedDB/cloud-save protocols or the tactical /api/dungeon-master dialogue contract. Phase 5 supernatural/dungeon mutation, Phase 6 quests/agents and Phase 7 battle intervention remain separate stages.
+
 ## Dungeon Master additive world-director foundations — 2026-12-31
 
 - The Dungeon Master state has one additive owner: state.world.dungeonMaster. It reuses the existing world save snapshot; do not add a save schema/version, migration, parallel map, character/party database or duplicate intelligence store.

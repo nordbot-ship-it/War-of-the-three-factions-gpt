@@ -18,6 +18,18 @@ Hard constraints are repeated in the immutable prompt: faction-neutral favor; th
 
 **Known distributed-systems limitation:** Saved request IDs prevent duplicate logical reviews in the same saved world, but the current snapshot-based cloud-save service is not a server-side exactly-once API ledger. A process crash or two devices submitting the same unresolved review at once still has a narrow remote-call duplication window. Phase A does not add a backend database or cloud-save migration. The current synchronous scheduler/resolver also means actual asynchronous AI battle intervention is deferred rather than placing network I/O inside the engine resolver.
 
+## Dungeon Master / world event effects — Phase 4
+
+Phase 4 extends the single state.world.dungeonMaster owner with a bounded event ledger, event idempotency and resolution history. Events carry stable IDs/keys, category, hidden/public/rumor descriptions, target IDs, day windows, typed effects, discovery rules and provenance. The deterministic module validates create/update/end/cancel/resolve separately and activates/expires events on each world-day tick. Event discovery is recorded only through declared visibility or an expedition's arrival at the exact target tile; hidden truth remains director-only.
+
+- **ORDER city disaster:** only an existing city currently owned by ORDER receives the mandatory permanent population-loss effect. The engine calculates deaths from a centralized provisional severity profile (minor 0.5–1%, moderate 1–3%, severe 3–6%, catastrophic 6–10%). These ranges are central balance defaults, not final user-approved tuning.
+- **Income modifiers:** active economic disruption/prosperity events apply additive integer percentages per country during the original 30-day population-derived country-income payout. The base 0.75 Copper/resident calculation, currency conversion, 5% guild allocation and treasury ownership remain unchanged.
+- **Population migration:** one exact source-tile/country decrement is paired with one destination-tile/country increment. Global living population is conserved; ORDER cannot receive migrants or grow. The initial ORDER cap is persisted once under the Dungeon Master namespace. Civilian currentPopulation is updated; Adventurer reservePopulation, activePopulation, roster identities and parties remain intact.
+- **Treasure discovery:** currency uses the existing player inventory or country treasury. Items come only from the live catalogue and are instantiated by it. The specified party must arrive at the exact target tile and the claim ledger prevents duplicate payment.
+- **Territory conditions:** bounded route-cost multipliers and temporary impassability are applied in the existing world-expedition edge-cost function. They do not create monsters, ambushes, combat, casualties or dungeon changes.
+
+The model receives bounded live catalogue choices and compact city candidates. Provider output remains proposal data; all target ownership, liveness, economy, population, reward, duration and idempotency checks occur in the deterministic validator. No save schema/version, migration, IndexedDB/cloud-save protocol, tactical endpoint or separate population/economy/route system is added.
+
 ## Screens
 - Dungeon: 10×10 room placement and floor expansion.
 - Units: summoning and standing orders.

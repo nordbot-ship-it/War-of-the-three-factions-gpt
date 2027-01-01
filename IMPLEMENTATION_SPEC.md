@@ -1,12 +1,12 @@
 ## Current task — Dungeon Master / Evil God system architecture (2026-12-31)
 
-**Status:** Phase A implementation completed following explicit user approval. Draft PR #85 is open for review and is not merged. The implementation adds deterministic Dungeon Master state/validation, a separate world-director endpoint, a bounded 30-day review, save-load resume, scripted fallback, and a battle-eligibility filter. It does not implement world events, consequential quests, population/economy mutation, or AI battle intervention.
+**Status:** Phase A foundations are implemented on draft PR #85 (open/unmerged). Phase 4 core event lifecycle and economy/population effects are implemented on feat/dungeon-master-phase-b-20270101 (stacked draft PR #86 pending). The world director remains separate from tactical battle dialogue.
 
 **Baseline:** Latest inspected `main` commit `195cc3655e03bc2a36743e119893b90991a294aa`.
 
 **Authoritative feature guide:** PR #84, `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md`, branch `docs/dungeon-master-system-implementation-guide`, head `c774c505807058d3ff1248d6e26c8e740069218d`. PR #84 remains open and is not part of `main`; its guide must be read from that PR branch. Existing behavior must be derived from current `main`, while the PR guide governs new Dungeon Master behavior.
 
-**Scope gate:** Phase A was approved and is implemented. Phase B–E gameplay remains out of scope and requires separate authorization. Do not merge PR #85 without the user's instruction. Do not change save schema/version, add migrations, or change IndexedDB/cloud-save protocols. Keep `api/dungeon-master.js` and its tactical dialogue response contract unchanged.
+**Scope gate:** Phase A and Phase 4 core event/economy/population scope are implemented. Phase 5 supernatural/dungeon effects, Phase 6 quests/agents/empowerment, and Phase 7 world-battle intervention remain out of scope. Do not merge PR #85 or stacked PR #86 without the user's instruction. Do not change save schema/version, add migrations, or change IndexedDB/cloud-save protocols. Keep `api/dungeon-master.js` and its tactical dialogue response contract unchanged.
 
 ### Confirmed architecture findings from current main
 
@@ -88,6 +88,36 @@
 - The separate /api/world-director endpoint receives immutable lore on every stateless request. Provider credentials remain server-side. It can propose only favor, interest, objective, memory and story-record foundation actions. All proposals pass through the deterministic validator. The scripted fallback adds one low-risk observation using that same validator.
 - Phase A only calculates and passes a battle-eligibility predicate to the existing world-battle callback; it makes no AI battle request and does not alter the existing autoresolve result/casualty settlement.
 - Successful final-head validation: GitHub Actions run #53065550388, retry attempt 2 on source/test head e17e19b84216abc7495301cdf58d19192f08ad67: JavaScript syntax checks passed; embedded dev.html syntax check passed; full configured Node suite **827 passed / 827 total, 0 failed**.
+
+### Phase 4 — core event lifecycle and economic/population effects (implemented)
+
+**Status:** Phase 4 is implemented on branch feat/dungeon-master-phase-b-20270101. A stacked draft PR #86 is pending creation and CI; Phase A PR #85 remains open and unmerged.
+**Baseline:** Phase B includes Phase A plus the latest main parent ae9ab59947d38e25442bf58a70d57abe89538219.
+
+**Event lifecycle**
+- The authoritative event ledger is state.world.dungeonMaster.events. Records include stable IDs/idempotency keys, category, hidden/public/rumor descriptions, target IDs, start/end days, severity, typed effects, discovery rules, provenance, status, resolution and change history.
+- event_create, event_update, event_end, event_cancel and event_resolve are separately validated. Duplicate IDs/keys, stale targets, unsupported effects, invalid lifecycle windows and repeated resolution are rejected.
+- Day ticks activate scheduled events, expire events and record public/rumor/arrival discoveries. The review snapshot includes active event records and a bounded list of actual catalogue item IDs/names/ranks.
+
+**Population and economy effects**
+- Natural-disaster population loss is limited to a live city tile currently owned by ORDER. The engine calculates deaths from a centralized severity profile. Current provisional ranges are minor 0.5–1%, moderate 1–3%, severe 3–6%, catastrophic 6–10%. The guide specifies a centralized profile but no exact percentages, so these are balance defaults, not user-approved final tuning.
+- Disaster loss updates the authoritative per-tile ledger, outer world total/by-faction/by-type and country population summaries, the engine country's civilian currentPopulation, and registry.totalPopulation. It does not alter country.reservePopulation, activePopulation, character/party identities, materialized roster counts or Demon Lord one-person territory population.
+- The initial ORDER population cap is captured once beneath state.world.dungeonMaster. Migration transfers an exact resident count from an eligible source tile/country to a neutral-owned tile in a non-ORDER country. Total living population is conserved; ORDER population cannot increase. ORDER/mixed resident destinations, Demon Lord territories and unavailable source population are rejected.
+- Income modifiers use integer country percentages from -75 to +100. Active events stack additively and apply once to the original base inside the existing 30-day processCountryEconomy payout. The 0.75 Copper/resident calculation, currency conversion, 5% guild share and treasury owners remain unchanged.
+- Treasure currency is paid through the existing player inventory or existing country treasury. Items must exist in the live item catalogue. A party must be recorded as arrived at the exact target tile; a persisted claim ledger prevents duplicate rewards.
+- Territory states apply bounded route-cost multipliers and temporary inaccessibility through the existing world-expeditions edge-cost function. They do not create monsters, ambushes, battles, casualties or dungeon mutations.
+
+**Files changed for Phase 4**
+- dungeon-master-system.js: event records, lifecycle/action validation, discovery, population effects, treasure claims and income modifier snapshots.
+- engine.js and dev.html: pass modifiers through the existing turn call and apply them only inside the existing monthly payout.
+- index.html: tick events before route scheduling, record arrival discoveries, provide catalogue candidates, inject catalogue validation and pass the next payout's modifiers.
+- world-expeditions.js: route-cost/inaccessibility effects use existing route finding.
+- api/world-director.js and api/README.md: define Phase 4 proposal schemas and server prompt instructions; tactical API remains unchanged.
+- tests/dungeon-master-events.test.cjs and tests/world-director-api.test.cjs: focused event/economy coverage and event-prompt assertions; CI workflow includes the new test.
+
+**Save impact and exclusions**
+- All new persistence is additive below state.world.dungeonMaster. No save schema/version, migration, IndexedDB/cloud-save protocol or tactical API contract changes.
+- Phase 5 supernatural/dungeon mutation, Phase 6 quests/agents/character empowerment and Phase 7 world-battle intervention are not included.
 
 ### Remaining limitations and later-phase design constraints
 

@@ -2475,6 +2475,13 @@ async function runDungeonMasterWorldReview(day,globalTurn){
    "A previous world-review request was interrupted before its result was saved. The saved request was closed safely without resubmitting it.");
  }
  if(start.status!=="ready")return start;
+ const frameEngineForContext=$("dungeonFrame")?.contentWindow?.GameEngine;
+ const itemCandidates=frameEngineForContext?.listCatalogItems?.({})||[];
+ const rankOrder={S:0,A:1,B:2,C:3,D:4,E:5,F:6};
+ start.context.world.treasureItemCandidates=itemCandidates.slice().sort((left,right)=>
+  (rankOrder[String(left.rank||"").toUpperCase()]??9)-(rankOrder[String(right.rank||"").toUpperCase()]??9)||
+  String(left.name||left.id).localeCompare(String(right.name||right.id))
+ ).slice(0,100).map(item=>({id:String(item.id),name:String(item.name||item.id),kind:String(item.kind||"item"),rank:String(item.rank||"")}));
  if(dungeonMasterReviewPromise)return {status:"in_flight",requestId:start.requestId};
  dungeonMasterReviewPromise=(async()=>{
   try{

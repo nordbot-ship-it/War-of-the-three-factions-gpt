@@ -1,3 +1,30 @@
+## 2027-01-01 — Dungeon Master Phase 4 event lifecycle and economy/population effects
+
+**Status:** Phase 4 implementation committed on feat/dungeon-master-phase-b-20270101. Stacked draft PR #86 is pending creation/CI. Not merged. Phase A PR #85 remains open/draft.
+**Baseline:** Phase B includes Phase A plus latest main parent ae9ab59947d38e25442bf58a70d57abe89538219.
+
+### Implemented
+
+- dungeon-master-system.js: bounded event records, stable IDs/idempotency, event create/update/end/cancel/resolve, timed activation/expiry, discovery tracking, live target/effect validation, ORDER city disaster resolution, exact migration, treasure claim ledger and day-scoped income modifier snapshots. ORDER starting cap persists inside the existing Dungeon Master namespace.
+- engine.js and dev.html: pass the next payout's bounded modifier snapshot through the existing turn call and apply additive country percentages only inside processCountryEconomy. Existing base income, currency handling and guild share remain authoritative.
+- index.html: tick the event day before expedition/raid route scheduling, record discoveries after arrivals, provide bounded catalogue candidates, inject live catalogue validation during reward resolution and refresh runtime cache keys.
+- world-expeditions.js: temporary event route multipliers/inaccessibility alter existing edge costs only.
+- api/world-director.js and api/README.md: expand the world-review event action contract and proposal schemas. Tactical API remains unchanged.
+- Added tests/dungeon-master-events.test.cjs for disaster losses, reserve separation, exact/conserved migration, ORDER no-growth, additive income, event lifecycle/expiry, single-claim treasure and route hazards. Extended world-director API prompt assertions and CI command.
+
+### Important boundaries
+
+- Civilian world.population.populationByTile and country summaries remain the authoritative outer population model. Inner country currentPopulation and registry.totalPopulation are reconciled for economy. Adventurer reservePopulation, activePopulation, character identities and parties are not modified by disaster attrition.
+- Initial ORDER ceiling is persisted once. Migration is a paired transfer and rejects ORDER-aligned/order-resident destinations.
+- Current centralized severity ranges are provisional (minor 0.5–1%, moderate 1–3%, severe 3–6%, catastrophic 6–10%). The guide requires central severity calculation but does not prescribe exact percentages.
+- New data is additive below state.world.dungeonMaster. No save schema/version, migration, IndexedDB/cloud-save protocol or tactical dialogue contract change.
+- Phase 5 supernatural/dungeon effects, Phase 6 quests/agents and Phase 7 battle intervention are not implemented.
+
+### Validation
+
+- Focused tests were added to CI. GitHub Actions validation is pending; no passing result is claimed until the Phase B branch's run completes.
+
+---
 ## 2027-01-01 — Center the purple starting-territory marker pointer
 
 **Status:** Implemented directly on `main`; no feature branch or pull request.
