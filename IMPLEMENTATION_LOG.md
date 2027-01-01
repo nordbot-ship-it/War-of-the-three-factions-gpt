@@ -3854,3 +3854,51 @@ GitHub Actions run [#53059352066](https://github.com/nordbot-ship-it/War-of-the-
 - No intelligence visibility or acquisition rules were changed.
 - Implementation was committed directly to main, with no PR.
 
+
+## 2027-01-01 — Demon Lord Stats and Change Equipment reference corrections
+
+**Status:** Implemented directly on `main` following the user's approval. The red rectangles in the supplied Stats reference were treated as placement annotations for rounded controls/tiles, not literal red UI borders.
+
+### Requirements and implementation commits
+
+- Requirements-first specification: `662e7fef63a7e544a675818c2d0f3ee354f979ba`.
+- Main UI implementation: `a7fa75d04be6bc901eaca30ad5da9c854eebe64a`.
+- Legacy integration/cache compatibility adjustments: `ae5b86f18d2a9f8ca1c69f35f4f7858458b6b43c`.
+- Render-order assertion updates: `fb8b8f40ba9a69aaffb1478b52b3164bf85bc9bf`.
+- Final summary-label order assertion: `088bf15449112938ddc31ceed855533107a1c19c`.
+
+### Changed files
+
+- `IMPLEMENTATION_SPEC.md` — recorded the approved correction requirements and acceptance criteria before source edits.
+- `dev.html` — replaced decorative stars with the real ten-position Veterancy display; removed the Stats-only Wounds and Development controls panels; made Race Selection disappear after race selection; added Demon Lord Kills, Human Kills, Vassal Kills, and unique Total Units Captured tiles beside Level Up Requirements; replaced red annotation-style outlines and white equipment boxes with the established dark rounded tile/button styling and restrained gold selection accents.
+- `index.html` — refreshed the embedded `dev.html` cache key while retaining the earlier cache-key prefix for compatibility with existing checks.
+- `tests/demon-lord-stats-ui.test.cjs` — added/updated coverage for Veterancy stars, race-selection visibility, removed panels, the four counters, unique capture counting, responsive layout, and Change Equipment styling while retaining Vault/equip transfer and skill-selection checks.
+- `tests/player-character-creation.test.cjs`, `tests/demon-lord-races.test.cjs`, and `tests/intelligence-system.test.cjs` — updated existing layout assertions to match the approved Stats page composition and the removal of Wounds/Development controls.
+- `SYSTEMS.md` — updated the Stats and Change Equipment screen description.
+- `DESIGN_DECISIONS.md` — documented that hand-drawn red boxes in UI references are placement annotations, not literal styling.
+- `IMPLEMENTATION_LOG.md` — recorded this implementation and validation.
+
+### Validation
+
+GitHub Actions run [#53125851651](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53125851651) on `088bf15449112938ddc31ceed855533107a1c19c`:
+
+- JavaScript syntax check: passed.
+- Embedded Dungeon UI script syntax check: passed.
+- Configured Node integration suite: **851 passed / 855 total; 4 failed**.
+- The four remaining failures were unrelated to this Stats/equipment task:
+  1. The active creature asset folder contains no non-named image files.
+  2. The named-character portrait asset test reports the expected portrait set is incomplete.
+  3. Existing Demon Lord HP regression expects 125 after Body/Magic rank-ups but observes 126.
+  4. Existing unit-training regression expects the “one training pair” rejection but receives the broader “Both units must be alive, available at home, and free of other deployments or training” validation message.
+- No Stats UI or Change Equipment regression test failed in this run.
+
+GitHub Pages build and deployment [#53125850691](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53125850691): **success**.
+
+### Compatibility and delivery
+
+- No save schema/version change, migration, new persistent field, parallel capture counter, or inventory store was introduced.
+- Veterancy stars and kill totals use existing player/Veterancy records. Captured-unit totals deduplicate prisoner/capture records by the captured character/unit identity so temporary and permanent custody records do not double-count.
+- Existing race-selection, Level Up, active-skill selection, equipment eligibility, Vault item transfer, and `E.equipGear()` validation paths remain in use.
+- No combat formula, capture rule, equipment rule, or progression rule was changed.
+- Changes were committed directly to `main`; no pull request was opened.
+
