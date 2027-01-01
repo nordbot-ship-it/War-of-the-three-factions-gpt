@@ -2851,28 +2851,11 @@ window.addEventListener('message',async event=>{
          if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
          // A divine manifestation is an event-owned temporary defender, never a saved party or garrison.
          const battleTileId=String(context.battleTileId||context.targetSite?.tileId||context.destinationTileId||"");
-         const manifestation=window.DungeonMasterSystem?.activeDivineManifestation(state.world,battleTileId,reportedDay);
          const defenders=Array.isArray(context.defenderMembers)?context.defenderMembers.slice():[];
-         if(manifestation){
-          const definition=raidEngine.catalogs?.units?.[manifestation.monsterTemplateId];
-          if(!definition||String(definition.rank||"").toUpperCase()!=="S")
-           throw new Error("The approved S-rank divine manifestation template is unavailable.");
-          defenders.push({
-           id:"divine-manifestation:"+manifestation.eventId,name:definition.name+" (Divine Manifestation)",
-           eventOwned:true,eventId:manifestation.eventId,divineManifestation:true,canMigrate:false,
-           rank:"S",overallRank:"S",level:100,role:definition.role,className:definition.role,
-           hp:Number(definition.hp)||1,maxHp:Number(definition.hp)||1,unitMaxHp:Number(definition.hp)||1,
-           baseDamage:Number(definition.damage)||1,damage:Number(definition.damage)||1,
-           baseXP:Number(definition.baseXP)||10,size:Number(definition.size)||1,totalSize:Number(definition.size)||1,
-           count:1,baseStats:definition.baseStats||{},statRanks:{Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"},
-           unlockedActiveSkillIds:(definition.skillPools?.active||[]).map(skill=>String(skill.id||"")).filter(Boolean),
-           unlockedPassiveSkillIds:(definition.skillPools?.passive||[]).map(skill=>String(skill.id||"")).filter(Boolean),
-           unlockedUltimateSkillIds:[],status:"active",isHumanoid:definition.isHumanoid===true,
-           canUseWeapons:definition.canUseWeapons===true,elementalAffinity:definition.elementalAffinity,
-           attackElement:definition.attackElement||definition.elementalAffinity,physicalResistance:definition.physicalResistance,
-           magicalResistance:definition.magicalResistance,magicAttackMultiplier:definition.magicAttackMultiplier
-          });
-         }
+         const manifestation=window.DungeonMasterSystem?.buildDivineManifestationCombatant(
+          state.world,battleTileId,reportedDay,raidEngine.catalogs?.units
+         );
+         if(manifestation)defenders.push(manifestation);
          const eligibility=window.DungeonMasterSystem?.buildBattleEligibility(state.world,state.dungeonState,context,reportedDay)||null;
          return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,defenderMembers:defenders,
           dungeonMasterEligibility:eligibility,day:reportedDay,maxCombatTurns:24,
