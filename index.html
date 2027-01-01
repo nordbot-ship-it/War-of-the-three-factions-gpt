@@ -2666,7 +2666,9 @@ async function runDungeonMasterWorldReview(day,globalTurn){
      if(originalPlayerDungeon)state.dungeonState.dungeon=originalPlayerDungeon;
      if(state.dungeonState?.player){
       if(originalPlayerProgression)state.dungeonState.player.dungeonProgression=originalPlayerProgression;
+      else delete state.dungeonState.player.dungeonProgression;
       if(originalPlayerDp!==undefined)state.dungeonState.player.dpUsed=originalPlayerDp;
+      else delete state.dungeonState.player.dpUsed;
      }
      for(const event of state.world.dungeonMaster.events||[]){
       if(event.provenance?.requestId===start.requestId&&event.effects?.type==="dungeon_mutation"){
