@@ -15308,7 +15308,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       return ownUnit?{ownerId:playerOwnerId,type:"unit"}:null;
     }
     function awardWorldBattleKillPool(recipientRoster,casualtyResult,recipientPower,battleContext={},participatingOwners=new Set()){
-      const survivors=(recipientRoster||[]).filter(member=>worldBattleSurvivor(member)&&member.isShadow!==true);
+      const survivors=(recipientRoster||[]).filter(member=>worldBattleSurvivor(member)&&member.isShadow!==true&&member.temporaryDivineAgent!==true);
       const casualtyGroups=Array.isArray(casualtyResult?.casualties)?casualtyResult.casualties:[];
       const totalKills=casualtyGroups.reduce((sum,item)=>sum+Math.max(0,Math.floor(Number(item.count)||0)),0);
       const totalXP=casualtyGroups.reduce((sum,item)=>{
