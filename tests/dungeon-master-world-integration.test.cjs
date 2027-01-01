@@ -5,6 +5,17 @@ const path=require("node:path");
 
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
+const engine=fs.readFileSync(path.join(root,"engine.js"),"utf8");
+const DMConstants=require("../dungeon-master-system.js");
+
+test("read-only country income summaries remain aligned with the authoritative engine constants",()=>{
+  assert.match(engine,/const COUNTRY_GUILD_INCOME_PER_POPULATION=0\.75;/);
+  assert.match(engine,/const COUNTRY_GUILD_INCOME_SHARE=0\.05;/);
+  assert.match(engine,/const COUNTRY_GUILD_INCOME_INTERVAL_DAYS=30;/);
+  assert.equal(DMConstants.COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,0.75);
+  assert.equal(DMConstants.COUNTRY_GUILD_INCOME_SHARE,0.05);
+  assert.equal(DMConstants.COUNTRY_GUILD_INCOME_INTERVAL_DAYS,30);
+});
 
 test("the deterministic Dungeon Master module loads after the world schedulers and before runtime use",()=>{
   const expedition=html.indexOf("world-expeditions.js");
