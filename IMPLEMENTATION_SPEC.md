@@ -34,8 +34,8 @@
 
 ### Proposed implementation files
 
-- dev.html: update the iframe resource header, map/settings card composition, floating placement bar, light controls, marker action, and click handlers; add an inner sprite layer so rotating the Throne Room artwork does not rotate tile borders/selection.
-- index.html: move the existing End Turn button into the global header below topStatus; preserve its existing handler and disabled-state logic.
+- dev.html: update the iframe resource header, map/settings card composition, floating placement bar, light controls, marker action, and click handlers; add an inner sprite layer so rotating the Throne Room artwork does not rotate tile borders/selection. Refresh the engine script cache key.
+- index.html: move the existing End Turn button into the global header below topStatus; preserve its existing handler and disabled-state logic. Refresh the embedded Dungeon page cache key.
 - engine.js: add a narrow room-art rotation helper for the Throne Room. Rotation is an additive artRotation field on the existing room record, defaults to 0 when absent, and increments by 90 modulo 360. Existing saves without the field continue to load without migration or version change.
 - tests/dungeon-tiles.test.cjs: test the four-step rotation cycle, save/reload persistence, backward compatibility when old rooms lack artRotation, map/settings markup, light-placement control placement, removed cards, and sprite-only rotation CSS/markup. Add parent-HUD assertions for the top-right status and relocated single End Turn button.
 - IMPLEMENTATION_LOG.md: after approval and implementation, record exact changes, tests, commit, and save compatibility.
@@ -52,6 +52,7 @@
 
 - No XP or iframe-local Day/Turn appears in the Dungeon resource row; HP and AP remain.
 - The parent top-right Day/Turn status is paired with the single existing End Turn control immediately below it.
+- The parent iframe and Dungeon engine script use fresh cache keys for the modified files.
 - The Dungeon map card begins with the 10×10 map and expands to the full card width without the selected-tile/atlas/floor header.
 - Floor and terrain selectors appear in Dungeon Settings; the two requested explanatory paragraphs are absent.
 - No Light sources, Place units on dungeon tiles, or Placed rooms card is rendered. Candle, torch, and remove-light controls are available in the scrollable floating placement bar and preserve current AP/action semantics.
