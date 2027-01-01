@@ -3553,3 +3553,35 @@ GitHub Actions run [#53059352066](https://github.com/nordbot-ship-it/War-of-the-
 - No save schema/version, migration, database, IndexedDB version, cloud-save protocol or new persistent table was added. Leon uses existing named Adventurer, `storyCharacters`, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields.
 - The existing supplied Leon portrait was reused.
 - Changes were pushed directly to `main`; no PR was opened.
+
+
+## 2026-12-31 — Known Adventurer party and member reference layouts
+
+**Status:** Implemented directly on main.
+
+### Changed files
+
+- diplomacy-ui.js — rebuilt the banner-opened party registry hierarchy and added a separate member profile overlay. The member close action returns to the still-open party registry; summary-only members remain non-interactive.
+- diplomacy.css — added the reference-aligned country/government header, three-card National Registry, wider party banner, ten compact party metrics, four-column portrait roster, three-column member profile and responsive tablet/mobile layouts.
+- index.html — refreshed the Diplomacy CSS/JS cache tokens.
+- tests/diplomacy-party-roster.test.cjs — added coverage for the two reference layouts, member profile close behavior, summary-only roster entries and updated dossier facts.
+- SYSTEMS.md and DESIGN_DECISIONS.md — documented the screen hierarchy and the dossier-only information boundary.
+
+### Validation
+
+- GitHub Actions JavaScript syntax check: passed.
+- GitHub Actions dungeon UI script syntax check: passed.
+- Focused tests passed: “Known Parties cards match the supplied party layout and open a separate character profile”, “Known Party member summaries are shown only after opening the banner modal”, “Reveal All shows level-50 characters in the banner-opened party registry”, and “a later Reveal All replaces stale Known Parties level and class facts in the opened registry”.
+- Full suite on the code/test head (165be4cc180ce7d1030c25562019430d0154e233), workflow run [#2750](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53101224856): **816 passed / 820 total**. Its four failures were identical to the baseline run on the user's original main head (20db824e9f489e1720bbabda9f7659a15bff4688), workflow [#2744](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53100405306):
+  1. the active creature asset folder contains no non-named image files;
+  2. every new Demon Lord starts at 100 HP and Body/Magic rank-ups expand resource pools immediately (expected 125, actual 126);
+  3. all currently supplied static named-character portraits map to their exact assets (missing leon_kennedy image asset);
+  4. training pairs persist and award 2 XP plus 5% nonlethal HP strain to each member for 15 AP.
+- The final documentation-head workflow [#2752](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53101246744) reported 815/820 with one additional “creature active skill executes in combat and applies damage” failure; a retry of the failed job was requested. The layout-specific tests and both syntax steps passed in the completed code/test run above.
+
+### Compatibility and delivery
+
+- No save fields, save version, migration, game-state schema or persistent record was added or changed. The presentation reads the current country/party/member intelligence dossier facts and reuses the existing party banner assignment and named-character portrait resolver.
+- No intelligence visibility or acquisition rules were changed.
+- Implementation was committed directly to main, with no PR.
+
