@@ -4563,3 +4563,23 @@ Correction in commit `cf138e7fa5e88303ecdce52f0bff941457dbf1e8`:
 - The real `E.nextBattleTurn` creature skill selection, cost resolution, hit resolution, damage and combat logging paths remain under test. No production combat logic or balance changed.
 
 **Validation:** this test correction has not yet been re-run. Rerun the complete PR workflow on the final commit after the documentation checkpoint.
+
+## Final exact-head validation after all corrective fixes (2027-01-01)
+
+GitHub Actions run [#53215674461](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53215674461), tested source/test commit `cf138e7fa5e88303ecdce52f0bff941457dbf1e8` (all repair code and tests complete; documentation-only follow-up commits subsequently recorded the result):
+
+- JavaScript syntax check: PASS.
+- Embedded dungeon UI script syntax check: PASS.
+- Full Node suite: **981 passed / 981 total; 0 failed**.
+- Workflow job `tactical-skill-ai`: SUCCESS.
+
+The active creature-skill combat test now has a deterministic fixture: it confirms the explicitly unlocked skill is in the action pool, uses Chase to ensure engagement, and gives the actor exactly the 1 BP needed for that skill, leaving the separate 2 BP basic attack unavailable. It still exercises the real `nextBattleTurn` skill choice/execution, damage resolution and combat log. No production combat code changed.
+
+All seven originally reported failures, both latent failures found in the first final run, and the later intermittent creature-skill test failure are resolved. No remaining failures were reported.
+
+### Merge readiness and compatibility
+
+- The required configured workflow was green on the final source/test head. The following commits only update project documentation to record this result.
+- Unit Training assignments are serialized through optional `unitTraining` state in the existing format-version-2 save payload. No save version bump, migration, IndexedDB schema change, cloud-save protocol change or destructive migration; legacy saves without the optional field remain valid.
+- The existing creature sprites and named-character portraits remain in place. Demon Lord HP formula, ORDER travel/visibility restrictions, and dispatch quotas are unchanged.
+- PR #91 remains open, draft and unmerged. No write to `main` was made; await explicit user authorization before merging.
