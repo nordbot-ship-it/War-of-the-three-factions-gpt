@@ -1,8 +1,8 @@
 (function(root,factory){
-  const api=factory();
+  const api=factory(root);
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   if(root)root.DungeonMasterQuestSystem=api;
-})(typeof window!=="undefined"?window:globalThis,function(){
+})(typeof window!=="undefined"?window:globalThis,function(root){
   "use strict";
   const MAX_QUESTS=120,MAX_STAGES=8,MAX_PARTICIPANTS=6,MAX_DAYS=730;
   const QUEST_STATUSES=new Set(["active","completed","failed","cancelled"]);
@@ -15,6 +15,7 @@
   const id=(value,max=120)=>/^[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/.test(String(value??""))?String(value):"";
   const int=(value,fallback=0)=>Number.isFinite(Number(value))?Math.floor(Number(value)):fallback;
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  const publicSafe=value=>!!root.DungeonMasterPublicText?.isSafe?.(value);
   function ensure(world){
     if(!world||typeof world!=="object")throw new TypeError("A world object is required for Dungeon Master quests.");
     const dm=obj(world.dungeonMaster);
@@ -154,6 +155,9 @@
           publicObjective=text(source.publicObjective,360),hiddenObjective=text(source.hiddenObjective,360);
         if(!stageId||stageIds.has(stageId)||!stageTitle||!publicObjective||!hiddenObjective)
           return {accepted:false,reason:"invalid_quest_stage"};
+        if(!publicSafe(title)||!publicSafe(publicBrief)||!publicSafe(stageTitle)||!publicSafe(publicObjective)||
+          !publicSafe(action.delivery?.publicText||publicBrief))
+          return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_quest_text"};
         const condition=validateCondition(source.condition,participantResult.participants);
         if(!condition.ok)return {accepted:false,reason:condition.reason};
         const nextStageId=Object.prototype.hasOwnProperty.call(source,"nextStageId")
@@ -185,13 +189,13 @@
       const questId=id(action.questId,140),quest=root.records.find(q=>q.id===questId&&q.status==="active");
       if(!quest)return {accepted:false,reason:"active_quest_not_found"};
       const updates=obj(action.updates);
-      if(updates.publicBrief!==undefined){const value=text(updates.publicBrief,500);if(!value)return {accepted:false,reason:"empty_public_brief"};quest.publicBrief=value;}
+      if(updates.publicBrief!==undefined){const value=text(updates.publicBrief,500);if(!value)return {accepted:false,reason:"empty_public_brief"};if(!publicSafe(value))return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_quest_text"};quest.publicBrief=value;}
       if(updates.deadlineDay!==undefined){
         const deadline=int(updates.deadlineDay,0);
         if(deadline<now||deadline>quest.startDay+MAX_DAYS)return {accepted:false,reason:"invalid_quest_deadline"};
         quest.deadlineDay=deadline;
       }
-      if(updates.deliveryText!==undefined){const value=text(updates.deliveryText,360);if(!value)return {accepted:false,reason:"empty_delivery_text"};quest.delivery.publicText=value;}
+      if(updates.deliveryText!==undefined){const value=text(updates.deliveryText,360);if(!value)return {accepted:false,reason:"empty_delivery_text"};if(!publicSafe(value))return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_quest_text"};quest.delivery.publicText=value;}
       quest.updatedDay=now;
       return commit(quest);
     }
