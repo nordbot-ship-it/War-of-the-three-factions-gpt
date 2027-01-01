@@ -5,6 +5,7 @@ const DM=require("../dungeon-master-system.js");
 function fixture(){
   const engineState={
     player:{id:"player",name:"The Demon Lord",status:"active",hp:100,level:1},
+    vassals:[{id:"vassal-guard",name:"Vassal Guard",status:"loyal",hp:70,maxHp:70,level:8,race:"Oni"}],
     world:{order:{namedAdventurers:{
       storyCharacters:{vlad_soara:"story-vlad-soara",leon_kennedy:"story-leon-kennedy"},
       adventurers:{
@@ -28,6 +29,7 @@ function fixture(){
       events:[{id:"route-event-1",type:"arrival",day:31,expeditionId:"expedition-1"}],
       scheduler:{
         rivalDemonLords:[{id:"rival-lord-1",name:"Rival Lord",status:"active",hp:100,level:25,overallRank:"A"}],
+        dungeonSites:[{id:"site-1",tileId:"tile-1",name:"Old Keep",rank:"C",terrain:"forest",ownerCountryId:"order-country",ownerFaction:"order",resourceImpact:20,xpZone:false,lootPotential:60,publicKnowledge:true,knownToCountryIds:["order-country"],floorCount:3,trapCount:2}],
         pendingOperations:{"raid-operation-1":{id:"raid-operation-1",type:"dungeon_raid",mission:"dungeon_clear",status:"in_transit",partyId:"party-blue",targetSiteId:"site-1"}},
         history:[{id:"raid-history-1",type:"party_dispatched",day:29,summary:"A party left for a known dungeon."}]
       }
@@ -72,9 +74,15 @@ test("the day-30 review is due only at 30-day boundaries and candidates stay bou
   assert.equal(context.allowedTargets.parties.includes("party-blue"),false);
   assert.ok(context.world.characterCandidates.some(member=>member.id==="ordinary-hunter"));
   assert.ok(context.world.characterCandidates.some(member=>member.id==="rival-lord-1"));
+  assert.ok(context.world.characterCandidates.some(member=>member.id==="vassal-guard"));
   assert.ok(context.world.partyCandidates.some(party=>party.id==="party-blue"));
+  assert.equal(context.allowedTargets.characters.includes("vassal-guard"),false);
   assert.ok(context.interestCandidates.characters.includes("ordinary-hunter"));
   assert.ok(context.interestCandidates.characters.includes("rival-lord-1"));
+  assert.ok(context.interestCandidates.characters.includes("vassal-guard"));
+  assert.equal(context.world.dungeonSites.length,1);
+  assert.equal(context.world.dungeonSites[0].rank,"C");
+  assert.equal(context.world.dungeonSites[0].tileId,"tile-1");
   assert.ok(context.interestCandidates.parties.includes("party-blue"));
   assert.equal(context.world.canonicalStoryCharacters.length,2);
   assert.equal(context.world.countries[0].population,500000);
@@ -84,7 +92,7 @@ test("the day-30 review is due only at 30-day boundaries and candidates stay bou
   assert.equal(context.world.pendingOperations[0].id,"raid-operation-1");
   assert.equal(context.world.activeWars[0].id,"war-1");
   assert.ok(context.world.recentWorldActivity.length>0);
-  assert.ok(context.world.characterCandidates.length<=DM.CONFIG.maxCharacterCandidates+2+DM.CONFIG.maxCountryCandidates+1);
+  assert.ok(context.world.characterCandidates.length<=DM.CONFIG.maxCharacterCandidates+2+DM.CONFIG.maxCountryCandidates+1+DM.CONFIG.maxVassalCandidates);
   assert.ok(context.world.partyCandidates.length<=DM.CONFIG.maxPartyCandidates);
 });
 
