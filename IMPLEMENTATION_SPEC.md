@@ -1,3 +1,34 @@
+## Current task — Rename final Primordial Dragon evolution to Creator Dragon (2027-01-01)
+
+**Status:** User directed the name correction; implement directly on `main`, continuing the current direct-to-main workflow.
+**Baseline:** Latest inspected `main` commit `d898d290bdd2d843ae11f320e6be97ead51ecca3`.
+**Target:** `main`.
+**Save impact:** Display/name correction only. Keep the existing generated evolution ID, root/parent links, race, summon lineage, stats, abilities, and save schema/version unchanged. No migration or version bump.
+
+### Confirmed requirement
+
+- Rename the final evolution of the `dragon_primordial` summon family from **Creator Wyrm** to **Creator Dragon**. This is the final form after Cosmic Dragon and Dragon God.
+- The final form must remain stage 3 of `dragon_primordial`, with the same stable generated evolution key and inherited Draconic race / Dragon summon lineage. Only its display name changes.
+- Dragon is the higher final-form identity; Wyrm is not used as the title of the apex evolution.
+
+### Summon roster audit (no roster expansion authorized in this task)
+
+- The current Dragon-race Demon Lord summon filter exposes 12 Dragon-restricted base roots plus eight universal base roots, for 20 total base summon choices at Creation S.
+- The current race catalogue has 12 race-restricted roots for each of the eleven Demon Lord races. The eight universal starter roots are available to every race.
+- The Summon screen displays base forms only; evolution forms are obtained through the existing evolution progression rather than summoned directly.
+- Creation rank gates each root by its catalogue rank. At Creation E, five universal roots and the E-rank Draconid Scout are available (six total); the full set unlocks progressively through S.
+- Do not add or remove summon families, alter Creation rank gates, or change the other Dragon/Draconid names as part of this rename.
+
+### Implementation and acceptance
+
+- `data/race_monster_catalogue.js`: replace the final `dragon_primordial` evolution display string with `Creator Dragon`.
+- `tests/creature-base-data.test.cjs`: assert the final evolution is named Creator Dragon and remains stage 3 of the Primordial Dragon root with Dragon summon lineage and Draconic race.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: record the confirmed apex-form name and preserve the existing summon roster count/availability description.
+- `IMPLEMENTATION_LOG.md`: record direct-to-main commits, changed files, tests/CI, and no-save-impact statement.
+- The targeted creature regression, JavaScript syntax checks, and full configured Node suite must pass.
+
+---
+
 ## Current task — Creature race, anatomy, and equipment classification corrections (2026-12-31)
 
 **Status:** Approved for direct implementation on `main`; the user explicitly requested no feature branch.
