@@ -230,8 +230,7 @@
     world.dungeonMaster.story.protectedPairs=protectedPairs.filter(p=>p.relationshipId!==record.id);
     const r=world?.order?.namedAdventurers;
     for(const party of Object.values(r?.parties||{})){
-      party.vendettas=arr(party.vendettas).filter(v=>String(typeof v==="string"?v:v?.targetId||"")!==String(record.sourceId)&&
-        String(typeof v==="string"?v:v?.targetId||"")!==String(record.targetId));
+      party.vendettas=arr(party.vendettas).filter(v=>String(v?.storyRelationshipId||"")!==String(record.id));
     }
   }
   function tick(world,engineState,day){
@@ -262,17 +261,17 @@
       protect:["friendship","alliance","protection"].includes(type)&&intensity>=65,
       avoid:["hatred","betrayal"].includes(type)&&intensity>=75};
   }
-  function wouldBreakProtectedPair(world,partyId,memberId,day){
+  function wouldBreakProtectedPair(world,party,memberId,day){
     const state=ensure(world),dm=world?.dungeonMaster?.story;
+    const partyId=String(party?.id||partyId||"");
+    const memberIds=new Set(arr(party?.memberIds).map(String));
     return arr(dm?.protectedPairs).some(pair=>{
       if(pair.expiresDay!=null&&day>pair.expiresDay)return false;
       const isMember=String(pair.a)===String(memberId)||String(pair.b)===String(memberId);
       const other=String(pair.a)===String(memberId)?String(pair.b):String(pair.a);
-      if(!isMember)return false;
+      if(!isMember||!memberIds.has(other))return false;
       const relation=state.relationships.find(r=>r.id===pair.relationshipId&&r.status==="active");
-      if(!relation||relation.intensity<65)return false;
-      const c=resolveCharacter({world:world?.order?.namedAdventurers},other);
-      return !!c&&String(c.partyId||"")===String(partyId);
+      return !!relation&&relation.intensity>=65;
     });
   }
   function getConvergenceRoster(world,engineState,groupId){
