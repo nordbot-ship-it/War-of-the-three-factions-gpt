@@ -953,7 +953,7 @@ Training resolves once at the daily boundary (three 8-hour global turns). Both m
 
 A character does not passively recover for a day in which they were deployed on a world raid/expedition or participated in a world autoresolve. The player's entire owned roster receives no passive HP recovery on a daily boundary while an active tactical battle is taking place in the Combat screen. This same-day lockout also applies after a tactical battle started and finished within that day. Recovery requires an existing finite HP and max-HP record; it never invents missing health values or a parallel health database.
 
-Training pairs, per-member deployment-day markers and battle-day markers are additive fields in existing state/character records. No save-format/schema version, IndexedDB version, cloud-save protocol or destructive migration is introduced.
+Training pairs and their per-member deployment-day markers are stored in the optional `unitTraining` state field in the existing format-version-2 save payload; battle-day markers remain in existing character records. Older saves that do not yet contain `unitTraining` continue to load and initialize an empty training-pair list. No save-format version, IndexedDB version, cloud-save protocol or migration is introduced.
 
 
 ## Vassals screen reference layout (2027-01-01)
