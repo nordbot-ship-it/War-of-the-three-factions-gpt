@@ -41,3 +41,20 @@ test("End Turn resolves the active battle and advances the global turn", () => {
   assert.equal(state.meta.turn, previousGlobalTurn + 1);
   assert.equal(result.combatTurns, 8);
 });
+
+test("the eighth tactical Battle Turn runs global-turn processing without a ReferenceError", () => {
+  const state = createBattle();
+  const previousGlobalTurn = state.meta.turn;
+  for (const enemy of state.combat.enemies) {
+    enemy.maxHp = 1000000;
+    enemy.hp = 1000000;
+    enemy.damage = 0;
+  }
+  state.player.maxHp = Math.max(Number(state.player.maxHp) || 1, 1000000);
+  state.player.hp = state.player.maxHp;
+  for (let index = 0; index < 8; index++) {
+    assert.doesNotThrow(() => E.nextBattleTurn(state), "tactical turn " + (index + 1));
+  }
+  assert.equal(state.combat.turn, 9);
+  assert.equal(state.meta.turn, previousGlobalTurn + 1);
+});
