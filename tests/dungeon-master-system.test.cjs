@@ -90,6 +90,11 @@ test("the day-30 review is due only at 30-day boundaries and candidates stay bou
   assert.ok(context.interestCandidates.parties.includes("party-blue"));
   assert.equal(context.world.canonicalStoryCharacters.length,2);
   assert.equal(context.world.countries[0].population,500000);
+  assert.equal(context.world.countries[0].monthlyIncomeCopperValue,375000);
+  assert.equal(context.world.countries[0].monthlyIncomeGoldEquivalent,3.75);
+  assert.equal(context.world.countries[0].guildIncomeShareCopper,18750);
+  assert.equal(context.world.countries[0].countryIncomeShareCopper,356250);
+  assert.equal(context.world.countries[0].incomeIntervalDays,30);
   assert.deepEqual(context.world.countries[0].treasury,{gold:4,silver:25,copper:800});
   assert.equal(context.world.countries[0].guildCount,2);
   assert.equal(context.world.countries[0].lastGuildIncomeDay,30);
