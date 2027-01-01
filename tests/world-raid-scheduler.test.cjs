@@ -92,6 +92,7 @@ function makeParty(id, countryId, members, overrides = {}) {
     leaderId: members[0],
     memberIds: members,
     status: "active",
+    rank: "C",
     fame: 10,
     renown: 10,
     infamy: 0,
@@ -489,6 +490,7 @@ test("Dungeon Snipe is restricted to S-rank dungeons after at least one failed V
   const game = fixture();
   game.members.m1.overallRank = "S";
   game.members.m2.overallRank = "S";
+  game.party.rank = "S"; // Party rank is earned progression, not inherited from member ranks.
   const site = { id: "s-site", rank: "S", failedVengeanceRaids: 0 };
   assert.equal(Scheduler.canSnipe(game.party, site, game.registry), false);
   assert.equal(Scheduler.canSnipe(game.party, { ...site, rank: "A", failedVengeanceRaids: 1 }, game.registry), false);
@@ -2626,4 +2628,60 @@ test("idle tracked human Adventurers and government heads recover but stale/non-
   assert.equal(game.members.m2.hp, 80);
   assert.equal(game.registry.governmentHeads["head-c1"].hp, 50);
   assert.equal(game.registry.governmentHeads["head-c2"].hp, undefined);
+});
+
+
+test("world raid scheduler uses stored earned party rank rather than member strength", () => {
+  const registry = {
+    adventurers: {
+      strongest: { id: "strongest", rank: "S", overallRank: "S", status: "active" }
+    }
+  };
+  assert.equal(Scheduler.partyRank({ rank: "F", memberIds: ["strongest"] }, registry), "F");
+  assert.equal(Scheduler.partyRank({ memberIds: ["strongest"] }, registry), "F", "missing party rank defaults to F");
+  assert.equal(Scheduler.partyRank({ rank: "B", memberIds: ["strongest"] }, registry), "B");
+  assert.equal(Scheduler.partyRank({ rank: "invalid", memberIds: ["strongest"] }, registry), "F");
+});
+
+
+test("autonomous Adventurer raid completion promotes only on a successful current-rank dungeon clear", () => {
+  const game = fixture({
+    partyOverrides: { rank: "F" },
+    dungeonSites: [{ id: "site-f", tileId: "B", name: "F-rank dungeon", rank: "F", resourceImpact: 50, ownerCountryId: "c1" }]
+  });
+  game.party.worldRaidHistory = [];
+  const state = Scheduler.ensure(game.world, 1);
+  state.pendingOperations["op-match"] = {
+    id: "op-match", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
+    mission: "dungeon_clear", targetSiteId: "site-f", destinationTileId: "B", status: "awaiting_tactical_resolution"
+  };
+  Scheduler.resolveOperation(game.world, game.engineState, "op-match", { day: 1, success: false });
+  assert.equal(game.party.rank, "F", "a failed raid never promotes");
+
+  state.pendingOperations["op-mismatch"] = {
+    id: "op-mismatch", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
+    mission: "dungeon_clear", targetSiteId: "site-e", targetSiteSnapshot: { id: "site-e", tileId: "B", rank: "E" },
+    destinationTileId: "B", status: "awaiting_tactical_resolution"
+  };
+  Scheduler.resolveOperation(game.world, game.engineState, "op-mismatch", { day: 2, success: true });
+  assert.equal(game.party.rank, "F", "a successful raid at a different rank does not promote");
+
+  state.pendingOperations["op-success"] = {
+    id: "op-success", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
+    mission: "dungeon_clear", targetSiteId: "site-f",
+    targetSiteSnapshot: { id: "site-f", tileId: "B", rank: "F" },
+    destinationTileId: "B", status: "awaiting_tactical_resolution"
+  };
+  Scheduler.resolveOperation(game.world, game.engineState, "op-success", { day: 3, success: true });
+  assert.equal(game.party.rank, "E");
+  assert.equal(game.party.records.rankPromotions, 1);
+
+  state.pendingOperations["op-already-credited"] = {
+    id: "op-already-credited", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
+    mission: "dungeon_clear", targetSiteId: "site-e", targetSiteSnapshot: { id: "site-e", tileId: "B", rank: "E" },
+    destinationTileId: "B", status: "awaiting_tactical_resolution"
+  };
+  Scheduler.resolveOperation(game.world, game.engineState, "op-already-credited", { day: 4, success: true, combatRecordsApplied: true });
+  assert.equal(game.party.rank, "E", "a result already credited by the engine cannot promote a second time");
+  assert.equal(game.party.records.rankPromotions, 1);
 });

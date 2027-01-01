@@ -4165,7 +4165,7 @@
     const item=skillWeaponForHand(unit,skill.weaponHand);
     return isWeaponItem(item)&&(!skill.requiredWeaponType||String(item.weaponType||"")===String(skill.requiredWeaponType));
   }
-  function assignPreferredWeaponLoadout(unit,force=false) {
+  function assignPreferredWeaponLoadout(unit,force=false,options={}) {
     if(!unit||unit.id==="player")return null;
     unit.equipment=unit.equipment&&typeof unit.equipment==="object"?unit.equipment:{};
     if(!unitCanUseWeapons(unit)){
@@ -4220,7 +4220,11 @@
       const items=[...window.GameItemCatalog.list({kind:"weapon"}),...window.GameItemCatalog.list({kind:"staff"})];
       const rankOrder=["F","E","D","C","B","A","S"],desired=String(unit.classRank||unit.rank||"F").toUpperCase();
       const desiredIndex=Math.max(0,rankOrder.indexOf(desired)>=0?rankOrder.indexOf(desired):6);
-      const available=items.filter(item=>rankOrder.indexOf(String(item.rank||"F").toUpperCase())<=desiredIndex&&String(item.weaponType||"")===type);
+      const available=items.filter(item=>{
+        if(String(item.weaponType||"")!==type)return false;
+        if(options.startingBronzeOnly===true)return String(item.rank||"F").toUpperCase()==="F"&&String(item.material||"").toLowerCase()==="bronze";
+        return rankOrder.indexOf(String(item.rank||"F").toUpperCase())<=desiredIndex;
+      });
       available.sort((a,b)=>rankOrder.indexOf(String(b.rank||"F").toUpperCase())-rankOrder.indexOf(String(a.rank||"F").toUpperCase())||(Number(b.rating)||0)-(Number(a.rating)||0));
       return available[0]||null;
     }
@@ -5983,6 +5987,7 @@ function blockRatingFor(unit,category="melee") {
   const ADVENTURER_ACTIVE_POPULATION_FRACTION=0.0005;
   const ADVENTURER_CLASS_RANK_WEIGHTS=Object.freeze({F:45,E:25,D:14,C:8,B:5,A:3});
   const ADVENTURER_CLASS_RANKS=Object.freeze(["F","E","D","C","B","A"]);
+  const ADVENTURER_PARTY_RANKS=Object.freeze(["F","E","D","C","B","A","S"]);
   const ADVENTURER_OVERALL_RANKS=Object.freeze(["F","E","D","C","B","A","S","S+","SS","SSR"]);
   const ADVENTURER_FIRST_NAME_FALLBACK=["Alden","Mira","Rowan","Elara","Cassian","Soren","Lyra","Bram","Iris","Darian"];
   const ADVENTURER_LAST_NAME_FALLBACK=["Ashford","Blackthorn","Duskwood","Emberfall","Frostmere","Greywatch","Ravenshade","Stormvale"];
@@ -6079,8 +6084,8 @@ function blockRatingFor(unit,category="melee") {
     };
     character.rank=adventurerRankFromStats(character);character.overallRank=character.rank;
     if(cls){character.preferredWeaponTypes=Array.isArray(cls.preferredWeaponTypes)?cls.preferredWeaponTypes.slice():[];}
-    if(cls&&window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog);
-    assignPreferredWeaponLoadout(character);
+    if(cls&&window.GameClassCatalog)attachClassPlaystyles([character],window.GameClassCatalog,{startingBronzeOnly:true});
+    else assignPreferredWeaponLoadout(character,false,{startingBronzeOnly:true});
     applyVeterancyState(character);
     registry.adventurers[id]=character;
     if(options.governmentHead)registry.governmentHeads[id]=character;
@@ -6106,9 +6111,9 @@ function blockRatingFor(unit,category="melee") {
     const id=uid("adventurer-party"),leader=members[0],suffix=leader.lastName||leader.name||("Company "+(index+1));
     const partyNames=["Company","Vanguard","Expedition","Covenant","Pioneers","Wayfarers","Sentinels","Freeblades"];
     const party={id,name:suffix+" "+partyNames[index%partyNames.length],countryId:country.id,country:country.name,origin:country.origin||null,
-      leaderId:leader.id,memberIds:members.map(m=>m.id),bannerId:randomPartyBanner(),renown:0,fame:0,infamy:0,guildId:null,guildName:null,status:"active",
+      leaderId:leader.id,memberIds:members.map(m=>m.id),rank:"F",bannerId:randomPartyBanner(),renown:0,fame:0,infamy:0,guildId:null,guildName:null,status:"active",
       createdTurn:s.meta?.turn||1,achievements:{sRankDemonLordClear:false},
-      records:{raidsCompleted:0,raidsFailed:0,demonLordsDefeated:0,vassalsDefeated:0,priorRaidCaptivesRescued:0,memberLosses:0}};
+      records:{raidsCompleted:0,raidsFailed:0,rankPromotions:0,demonLordsDefeated:0,vassalsDefeated:0,priorRaidCaptivesRescued:0,memberLosses:0}};
     registry.parties[id]=party;country.partyIds.push(id);
     for(const member of members){member.partyId=id;member.status="active";if(!country.adventurerIds.includes(member.id))country.adventurerIds.push(member.id);}
     assignPartyToCountryGuild(s,party);
@@ -6698,7 +6703,7 @@ function blockRatingFor(unit,category="melee") {
     return ordered[Math.floor(Math.random()*ordered.length)];
   }
   function storyCharacterSpec(key){return STORY_CHARACTER_SPAWNS.find(spec=>spec.key===key)||null;}
-  function applyStoryCharacterWeaponPolicy(character,force=false){
+  function applyStoryCharacterWeaponPolicy(character,force=false,options={}){
     const spec=storyCharacterSpec(character?.storyCharacterKey);
     if(!spec)return null;
     const promoted=storyCharacterPromoted(character);
@@ -6707,7 +6712,7 @@ function blockRatingFor(unit,category="melee") {
     character.preferredWeaponTypes=Array.isArray(preferred)?preferred.slice():[];
     if(Array.isArray(dual)&&dual.length>1)character.storyDualWieldWeaponTypes=dual.slice();
     else delete character.storyDualWieldWeaponTypes;
-    return assignPreferredWeaponLoadout(character,force);
+    return assignPreferredWeaponLoadout(character,force,options);
   }
   function storyCountryHasPartyCapacity(registry,country,characterKey){
     const limit=characterKey==="cellinia_texas"?19:20;
@@ -6769,7 +6774,7 @@ function blockRatingFor(unit,category="melee") {
         if(Array.isArray(spec.behaviors))found.behaviors=spec.behaviors.slice();
         found.storyProgression=found.storyProgression&&typeof found.storyProgression==="object"?found.storyProgression:{};
         if(!found.storyProgression.startingClassId)found.storyProgression.startingClassId=String(found.classProgression?.previousClasses?.[0]?.classId||found.classProgression?.currentClassId||found.classId||"");
-        applyStoryCharacterWeaponPolicy(found,false);
+        applyStoryCharacterWeaponPolicy(found,false,{startingBronzeOnly:true});
         if(spec.key==="lappland_saluzzo"){
           const cellinia=registry.adventurers?.[registry.storyCharacters.cellinia_texas];
           const target=cellinia?.partyId?registry.parties?.[cellinia.partyId]:null;
@@ -6804,7 +6809,7 @@ function blockRatingFor(unit,category="melee") {
       member.storyProgression=member.storyProgression&&typeof member.storyProgression==="object"?member.storyProgression:{};
       member.storyProgression.startingClassId=cls.classId;
       registry.storyCharacters[spec.key]=member.id;
-      applyStoryCharacterWeaponPolicy(member,true);
+      applyStoryCharacterWeaponPolicy(member,true,{startingBronzeOnly:true});
       const companion=!party?makePersistentAdventurer(s,registry,country,rollAdventurerClassRank()):null;
       const reserveCost=party?1:2;
       if(Number(country.reservePopulation||0)<reserveCost)throw new Error("Insufficient reserve Adventurers to materialize "+spec.name+".");
@@ -6993,9 +6998,8 @@ function blockRatingFor(unit,category="melee") {
   function partyOverallRank(s,partyOrId){
     const registry=adventurerWorld(s),party=typeof partyOrId==="string"?registry.parties[partyOrId]:partyOrId;
     if(!party)return "F";
-    let best=0;
-    for(const id of party.memberIds||[]){const member=registry.adventurers[id]||registry.governmentHeads[id];if(member)best=Math.max(best,adventurerRankIndex(member.overallRank||member.rank));}
-    return ["F","E","D","C","B","A","S"][best]||"F";
+    const rank=String(party.rank||"F").toUpperCase();
+    return ADVENTURER_PARTY_RANKS.includes(rank)?rank:"F";
   }
   function getAdventurerParties(s,countryId=null){
     const registry=adventurerWorld(s);
@@ -7211,9 +7215,20 @@ function blockRatingFor(unit,category="melee") {
   }
   function recordAdventurerRaidResult(s,partyId,result={}){
     const registry=adventurerWorld(s),party=registry.parties[partyId];if(!party)return null;
-    party.records=party.records||{};party.achievements=party.achievements||{sRankDemonLordClear:false};
+    const partyRankBefore=partyOverallRank(s,party);
+    party.rank=partyRankBefore;
+    party.records=party.records||{};party.records.rankPromotions=Math.max(0,Math.floor(Number(party.records.rankPromotions)||0));
+    party.achievements=party.achievements||{sRankDemonLordClear:false};
     if(result.success)party.records.raidsCompleted=(Number(party.records.raidsCompleted)||0)+1;
-    else party.records.raidsFailed=(Number(party.records.raidsFailed)||0)+1;
+    const completedRank=String(result.completedRank||result.dungeonRank||"").toUpperCase();
+    if(result.success===true&&completedRank===partyRankBefore){
+      const currentIndex=ADVENTURER_PARTY_RANKS.indexOf(partyRankBefore);
+      if(currentIndex>=0&&currentIndex<ADVENTURER_PARTY_RANKS.length-1){
+        party.rank=ADVENTURER_PARTY_RANKS[currentIndex+1];
+        party.records.rankPromotions++;
+      }
+    }
+    if(!result.success)party.records.raidsFailed=(Number(party.records.raidsFailed)||0)+1;
     for(const field of ["demonLordsDefeated","vassalsDefeated","priorRaidCaptivesRescued"]){
       const amount=Math.max(0,Math.floor(Number(result[field])||0));party.records[field]=(Number(party.records[field])||0)+amount;
     }
@@ -9200,7 +9215,7 @@ function blockRatingFor(unit,category="melee") {
     // Resource management is adventurer-only and must not be learned through Veterancy.
     return preferenceValue(unit.classPersonality?.survival?.resource_conservation,50);
   }
-  function attachClassPlaystyles(units,catalogue){
+  function attachClassPlaystyles(units,catalogue,options={}){
     const classes=Array.isArray(catalogue?.classes)?catalogue.classes:[],byName=new Map();
     for(const c of classes){for(const key of [c.class_name,c.className,c.name,c.id])if(key)byName.set(String(key).toLowerCase(),c);}
     for(const unit of units||[]){
@@ -9216,7 +9231,7 @@ function blockRatingFor(unit,category="melee") {
       if(unit.isNamedAdventurer||unit.isAdventurer||unit.unitKey||unit.veterancyRecord)applyVeterancyState(unit);
       else unit.veterancyPersonality=normalizePlaystyle(unit.veterancyPersonality??unit.veterancy?.personality??{});
       unit.playstyle=averagePlaystyleProfiles(unit.classPersonality,unit.veterancyPersonality);
-      assignPreferredWeaponLoadout(unit,unit.isNamedAdventurer===true||unit.isAdventurer===true);
+      assignPreferredWeaponLoadout(unit,false,{startingBronzeOnly:options.startingBronzeOnly===true});
     }
     return units;
   }
@@ -10788,6 +10803,7 @@ function blockRatingFor(unit,category="melee") {
       const surviving=participantIds.filter(id=>registry.adventurers[id]&&!["dead","retired"].includes(registry.adventurers[id].status));
       recordAdventurerRaidResult(s,partyId,{
         success:raidSuccess,witnessed:surviving.length>0,reported:false,
+        completedRank:b.partyState?.dungeonRank||null,
         sRankDemonLordClear:!!(b.defeat&&String(b.partyState?.dungeonRank||"").toUpperCase()==="S"),
         participantIds,demonLordsDefeated:b.defeat?1:0,
         vassalsDefeated:Number(vassalDefeatsByParty[partyId])||0,

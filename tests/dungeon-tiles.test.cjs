@@ -339,7 +339,7 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
     "hybrid breeding starts with unselected parent controls");
   assert.match(parent, /dev\.html\?v=[^\"']+/);
   assert.ok(parent.includes("dev.html?v=vassal-subtabs-equipment-20270101-1"),"the embedded Dungeon page uses a fresh cache key");
-  assert.ok(dev.includes("engine.js?v=combat-turn-global-20270101-1"),"the updated Throne Room engine API is not served from the old engine cache");
+  assert.ok(dev.includes("engine.js?v=adventurer-bronze-starters-f-rank-20270101-1"),"the updated Throne Room engine API is not served from the old engine cache");
 });
 
 

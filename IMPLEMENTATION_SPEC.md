@@ -1,3 +1,49 @@
+## Current task — Adventurer Bronze starter weapons and independent F-rank party progression (2027-01-01)
+
+**Status:** Approved for implementation by the user on 2027-01-01.
+**Baseline:** latest inspected `main` commit `466c8d7c3892d5f55ad2da13e4adf8dbead9d98a`.
+**Branch:** `fix/adventurer-bronze-starters-f-rank-20270101`.
+
+### User requirements
+
+1. Newly generated Adventurers must start with **F-rank Bronze weapons/staffs only**, including any automatically assigned off-hand/dual-wield weapon. Do not substitute Obsidian, Monster Bone, Chitin, Petrified Wood, or higher-rank materials.
+2. This restriction applies to newly generated Adventurer field members, country government heads, reserve/replacement/companion Adventurers, and named story Adventurers created through the canonical persistent-Adventurer constructor. Story-character-specific preferred weapon types and dual-wield policies remain in effect, but their initial main-hand/staff and off-hand items must also be F-rank Bronze. It does not change armour, player equipment, Demon Lord equipment, loot, crafting, or equipment that the player later explicitly equips.
+3. Do not let combat initialization, the named-story-character weapon policy, or another spawn-time preferred-weapon refresh immediately replace a newly created Bronze starter weapon with a higher-rank/class-rank weapon. Preserve the starter weapon until normal class specialization explicitly refreshes the automatic loadout, or the character receives/equips other gear through the existing equipment systems.
+4. Every newly created persistent Adventurer party starts with an independent saved party rank of **F**, regardless of any member's individual class rank, stat profile, or overall rank.
+5. Party rank is its own progression and must never be calculated from the strongest member. The engine's party-rank accessor and the world raid scheduler must both read the party's earned rank; a missing/invalid rank on an older or incomplete party record defaults to F.
+6. A party advances exactly one rank (F→E→D→C→B→A→S) only after a successful dungeon/raid completion whose recorded target dungeon rank exactly matches that party's current earned rank. Failure, clearing a different rank, a member's strength, or adding a high-rank government head/member does not promote the party. S is the cap.
+7. Keep individual Adventurer class ranks, individually authored stat ranks, combat strength, character progression, and later class specialization unchanged. Do not flatten member stats to F to solve a party-rank display/scheduling issue.
+
+### Implementation boundaries
+
+- Update `IMPLEMENTATION_SPEC.md` before gameplay/source changes and `IMPLEMENTATION_LOG.md` after implementation and validation.
+- Do not rewrite `data/class_catalogue.json.gz.b64`, `class-skill-profiles.js`, or authored class stat ranks.
+- No save schema/version change, migration, IndexedDB version change, cloud-save protocol change, or reconstruction of old development saves. The new party rank and promotion counter are optional properties on the existing party record; a party without a valid stored rank reads as F.
+- Preserve existing manual equipment, loot, class-preference logic after normal specialization, and non-Adventurer loadouts.
+
+### Planned source changes
+
+- `engine.js`: enforce F-rank Bronze starter weapon selection in the canonical Adventurer constructor, class-playstyle loadout, and named-story-character weapon policy; prevent ordinary combat initialization from overwriting an existing Adventurer starter/earned loadout; initialize every created party with `rank: "F"`; make the public party-rank accessor use only the saved party rank; promote after a successful matching-rank raid/dungeon completion.
+- `world-raid-scheduler.js`: remove the strongest-member rank override and use the party's earned rank exclusively.
+- `dev.html` and `index.html`: bump cache keys for the changed engine and scheduler scripts.
+- `tests/named-adventurers.test.cjs` and `tests/world-raid-scheduler.test.cjs`: cover F Bronze primary/off-hand starter equipment, the no-combat-start replacement regression, F party initialization despite high-rank members, promotion success/failure/rank-match rules, and scheduler rank authority.
+- `IMPLEMENTATION_LOG.md`: record changed files, focused/full test results, CI status, and commit/PR references.
+
+### Acceptance criteria
+
+- All automatically assigned starting Adventurer weapons/staffs are material Bronze and rank F for field, government-head, reserve, companion, and named-story Adventurers, including both hands for dual-wield classes; the chosen weapon type still respects the character's/story's class preferences.
+- Combat initialization does not silently upgrade/replace a valid Bronze starter weapon; normal explicit class-specialization loadout refresh still works.
+- Every newly generated party's stored/accessor/scheduler rank is F at initialization, even when one or more members have A/S individual overall ranks.
+- A successful completion at the party's current rank promotes exactly one step and increments the promotion record once; a failed raid, missing completion-rank evidence, or mismatched dungeon rank does not promote; S cannot exceed S.
+- Existing independent individual ranks, class-authored stats, party membership, raid selection rules beyond earned party rank, and save version/protocol remain unchanged.
+- Focused tests and the configured GitHub Actions test suite pass; JavaScript and embedded browser-script syntax checks pass.
+
+### Save impact
+
+No schema/version migration. The existing party record gains optional `rank` and `records.rankPromotions` values. Missing/invalid rank resolves to F, so older/incomplete records require no migration. Existing character, item, and world-save shapes remain otherwise unchanged.
+
+---
+
 ## Current task — Demon Lord Stats and Change Equipment reference corrections (2027-01-01)
 
 **Status:** Approved for direct implementation on `main` by the user. This correction supersedes conflicting presentation requirements in the earlier Stats redesign section below; it does not supersede the existing gameplay, inventory, skill, or save-compatibility rules.

@@ -732,10 +732,8 @@
     return members.length?members.reduce((sum,member)=>sum+clamp(number(member.morality,50),0,100),0)/members.length:50;
   }
   function partyRank(party,registry){
-    const members=partyMembers(registry,party);
-    let best=number(RANK_SCORE[String(party?.rank||"F").toUpperCase()],0);
-    for(const member of members)best=Math.max(best,number(RANK_SCORE[String(member.overallRank||member.rank||"F").toUpperCase()],0));
-    return RANKS[Math.min(6,best)]||"F";
+    const rank=String(party?.rank||"F").toUpperCase();
+    return RANKS.includes(rank)?rank:"F";
   }
   function partyRankScore(party,registry){
     return number(RANK_SCORE[partyRank(party,registry)],0);
@@ -3581,10 +3579,20 @@
       }
     }
     if(party){
+      party.rank=partyRank(party,registry);
       party.records=object(party.records);
+      party.records.rankPromotions=Math.max(0,Math.floor(number(party.records.rankPromotions)));
       if(outcome.combatRecordsApplied!==true){
         const field=success?"raidsCompleted":"raidsFailed";
         party.records[field]=Math.max(0,Math.floor(number(party.records[field])))+1;
+        const completedRank=String(site?.rank||site?.estimatedRank||"").toUpperCase();
+        if(success&&operation.operationType==="adventurer_raid"&&completedRank===party.rank){
+          const currentIndex=RANKS.indexOf(party.rank);
+          if(currentIndex>=0&&currentIndex<RANKS.length-1){
+            party.rank=RANKS[currentIndex+1];
+            party.records.rankPromotions++;
+          }
+        }
       }
       if(success){
         const fame=number(outcome.fame,1.5),renown=number(outcome.renown,1);
