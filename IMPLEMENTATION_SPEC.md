@@ -38,6 +38,8 @@
 - index.html: move the existing End Turn button into the global header below topStatus; preserve its existing handler and disabled-state logic. Refresh the embedded Dungeon page cache key.
 - engine.js: add a narrow room-art rotation helper for the Throne Room. Rotation is an additive artRotation field on the existing room record, defaults to 0 when absent, and increments by 90 modulo 360. Existing saves without the field continue to load without migration or version change.
 - tests/dungeon-tiles.test.cjs: test the four-step rotation cycle, save/reload persistence, backward compatibility when old rooms lack artRotation, map/settings markup, light-placement control placement, removed cards, and sprite-only rotation CSS/markup. Add parent-HUD assertions for the top-right status and relocated single End Turn button.
+- tests/world-map-mobile-layout.test.cjs: assert that the World map controls remain in the world section while the single End Turn button sits beneath the global Day/Turn status in the header.
+- tests/unit-training.test.cjs: keep the Unit Training engine-export regression current with the refreshed Dungeon iframe and engine cache keys.
 - IMPLEMENTATION_LOG.md: after approval and implementation, record exact changes, tests, commit, and save compatibility.
 - SYSTEMS.md / DESIGN_DECISIONS.md: update only if the new Throne Room orientation behavior is confirmed as a lasting design rule; no dungeon-system gameplay descriptions need changing.
 
