@@ -365,6 +365,9 @@
     ].slice(-40).map(compactRecord);
     const review=state.review;
     const interests=state.interests.filter(item=>interestIsActive(item,day)).map(item=>clone(item));
+    const questDirectorContext=globalThis.DungeonMasterQuestSystem?.getDirectorContext?.(world,day)||[];
+    const storyDirectorContext=globalThis.DungeonMasterStorySystem?.getDirectorContext?.(world,day)||null;
+    const agentDirectorContext=globalThis.DungeonMasterAgentSystem?.getDirectorContext?.(world,day)||null;
     const activeObjectives=state.objectives.filter(item=>item.status==="active"&&
       (item.expiresDay==null||day<=item.expiresDay)).slice(-50).map(item=>clone(item));
     const request={
@@ -400,7 +403,10 @@
         neutralFavor:CONFIG.neutralFavor,
         favor:Object.values(state.favor.targets).slice(0,100).map(item=>clone(item)),
         compactMemory:state.memory.slice(-30).map(item=>clone(item)),
-        recentReviewHistory:review.history.slice(-6).map(item=>clone(item))
+        recentReviewHistory:review.history.slice(-6).map(item=>clone(item)),
+        activeQuestChains:questDirectorContext.slice(-30),
+        storyDirection:storyDirectorContext,
+        temporaryDivineAgents:agentDirectorContext
       },
       allowedTargets:allowed,
       interestCandidates:{characters:characters.map(item=>item.id),parties:parties.map(item=>item.id)}
@@ -1145,6 +1151,27 @@
       return {accepted:true,type,eventId,status:event.status,resolution:applied.resolution};
     }
 
+    if(type.startsWith("quest_")){
+      if(typeof effectOptions.applyQuestAction!=="function")return {accepted:false,reason:"quest_adapter_unavailable"};
+      const applied=effectOptions.applyQuestAction(clone(action),{requestId,index,day,reason});
+      if(!applied?.accepted)return applied||{accepted:false,reason:"quest_action_rejected"};
+      markApplied();audit(state,{day,requestId,type,status:"applied",reason:reason||"Quest lifecycle action."});
+      return {...applied,accepted:true,type};
+    }
+    if(type.startsWith("story_")||type.startsWith("convergence_")){
+      if(typeof effectOptions.applyStoryAction!=="function")return {accepted:false,reason:"story_adapter_unavailable"};
+      const applied=effectOptions.applyStoryAction(clone(action),{requestId,index,day,reason});
+      if(!applied?.accepted)return applied||{accepted:false,reason:"story_action_rejected"};
+      markApplied();audit(state,{day,requestId,type,status:"applied",reason:reason||"Story direction action."});
+      return {...applied,accepted:true,type};
+    }
+    if(type.startsWith("agent_")||type.startsWith("divine_effect_")||type==="strategic_direction"){
+      if(typeof effectOptions.applyAgentAction!=="function")return {accepted:false,reason:"agent_adapter_unavailable"};
+      const applied=effectOptions.applyAgentAction(clone(action),{requestId,index,day,reason});
+      if(!applied?.accepted)return applied||{accepted:false,reason:"agent_action_rejected"};
+      markApplied();audit(state,{day,requestId,type,status:"applied",reason:reason||"Divine agent action."});
+      return {...applied,accepted:true,type};
+    }
     return {accepted:false,reason:"unsupported_action"};
   }
   function applyReview(world,engineState,requestId,response,options={}){
