@@ -10,7 +10,10 @@ function fixture(){
   owners:{"tile-a":"chaos","tile-b":"neutral"},tileSets:{"tile-a":"land","tile-b":"land"},
   expeditions:{scheduler:{dungeonSites:[{id:"site-b",tileId:"tile-b",ownerFaction:"neutral",rank:"B",floorCount:2}]}},
   dungeonMaster:{events:[{id:"event-1",status:"active",startDay:1,endDay:10,category:"supernatural"}],
-   interests:[{targetType:"character",targetId:"marked",status:"active",expiresDay:10,chainId:"c"}]}
+   interests:[
+    {targetType:"character",targetId:"marked",status:"active",expiresDay:10,chainId:"c"},
+    {targetType:"party",targetId:"party-1",status:"active",expiresDay:10,chainId:"c"}
+   ]}
  };
  const party={id:"party-1",status:"active",memberIds:["marked"]};
  const engineState={player:{id:"player",status:"active",hp:100},world:{order:{namedAdventurers:{storyCharacters:{},adventurers:{
