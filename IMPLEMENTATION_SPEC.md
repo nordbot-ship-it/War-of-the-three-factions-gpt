@@ -10493,7 +10493,7 @@ No save schema/version migration or database change. Leon uses the existing name
 - Do not change Demon Lord HP formulas, base resources, stat-investment policy or race modifiers.
 - Do not change ORDER intelligence ownership/visibility or dispatch quotas.
 - Do not redesign the End Turn flow or add a second engine turn path.
-- Do not alter save schemas/versions, IndexedDB, cloud saves, database records, persistence formats or migrations.
+- Do not alter save schema/version numbers, IndexedDB, cloud-save protocols, database records or migrations. The user-approved Unit Training persistence repair may add the already-existing optional `unitTraining` runtime state to the `formatVersion: 2` save payload; do not change the version or migrate old saves, and preserve backward loading when the optional field is absent.
 - Do not change unrelated PR #91 Dungeon Master work or unrelated branch content.
 - No changes to `SYSTEMS.md` or `DESIGN_DECISIONS.md` unless implementation reveals a confirmed durable gameplay rule change.
 
