@@ -144,18 +144,18 @@
 
 /* Demon Lord Stats redesign and Vault equipment selector */
 .stats-character-header{display:grid;grid-template-columns:minmax(145px,34%) minmax(0,1fr);gap:16px;align-items:center;padding:14px;background:#191919;border:1px solid #3b3b3b;border-radius:12px}
-.stats-character-portrait{width:100%;max-width:300px;aspect-ratio:1.15/1;border:7px solid #70232b;border-radius:50%;overflow:hidden;background:#222;display:grid;place-items:center;justify-self:center}
+.stats-character-portrait{width:100%;max-width:300px;aspect-ratio:1.15/1;border:3px solid #786543;border-radius:50%;overflow:hidden;background:#222;display:grid;place-items:center;justify-self:center}
 .stats-character-portrait img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 25%}
 .stats-character-portrait span{font-size:clamp(48px,9vw,100px);color:#d8b45a}
 .stats-character-overview{min-width:0;text-align:center}
 .stats-character-overview>h2{margin:0 0 16px;font-size:clamp(19px,2.7vw,29px);line-height:1.2}
 .stats-character-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.stats-character-meta>div{min-width:0;min-height:65px;padding:8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:3px solid #c51e2c;border-radius:3px}
+.stats-character-meta>div{min-width:0;min-height:65px;padding:8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px solid #4b463a;border-radius:9px;background:#222;box-shadow:inset 0 1px 0 #ffffff08}
 .stats-character-meta span{font-size:12px;color:#c9c9c9}
 .stats-character-meta b{font-size:clamp(12px,1.7vw,17px);overflow-wrap:anywhere}
-.stats-character-stars{display:flex;justify-content:center;gap:clamp(2px,.8vw,9px);margin:14px 0 0;color:#e3b94f;font-size:clamp(22px,3.1vw,38px);line-height:1}
+.stats-character-stars{display:flex;justify-content:center;gap:clamp(2px,.8vw,9px);margin:14px 0 0;font-size:clamp(22px,3.1vw,38px);line-height:1}.stats-character-stars .earned{color:#e3b94f;text-shadow:0 1px 4px #c28e3b66}.stats-character-stars .unearned{color:#555b60}
 .stats-summary-territory{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
-.stats-summary-territory .stat{min-height:68px;padding:10px 8px;display:flex;justify-content:center;align-items:center;gap:5px;text-align:center;border:3px solid #c51e2c;border-radius:2px;background:#191919}
+.stats-summary-territory .stat{min-height:68px;padding:10px 8px;display:flex;justify-content:center;align-items:center;gap:5px;text-align:center;border:1px solid #4b463a;border-radius:10px;background:#222;box-shadow:inset 0 1px 0 #ffffff08}
 .stats-summary-territory .label{font-size:clamp(11px,1.5vw,16px);font-weight:700;color:#eee}
 .stats-summary-territory .stat b{font-size:clamp(16px,2vw,22px);font-variant-numeric:tabular-nums}
 .stats-lower-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
@@ -177,30 +177,30 @@
 .stats-equipment-editor>.row h3{margin:0}
 .stats-equipment-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .stats-equipment-tabs button{min-width:90px;padding:9px 10px;font-weight:700}
-.stats-equipment-tabs button.active{border:2px solid #e4cc36;color:#fff}
-.stats-equipment-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,22%);gap:12px;align-items:start}
+.stats-equipment-tabs button.active{border:2px solid #e4cc36;border-radius:9px;background:#312919;color:#fff}
+.stats-equipment-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,22%);gap:12px;align-items:start}.stats-level-up-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(240px,.9fr);gap:10px;align-items:stretch;margin-top:10px}.stats-level-requirements{min-width:0;margin:0}.stats-progression-counters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}.stats-progression-counter{min-width:0;min-height:76px;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:10px;background:#202020;border:1px solid #454545;border-radius:10px}.stats-progression-counter span{font-size:12px;line-height:1.25;color:#c9c9c9;overflow-wrap:anywhere}.stats-progression-counter b{font-size:clamp(17px,2vw,23px);font-variant-numeric:tabular-nums}
 .stats-vault-grid-scroll{max-height:312px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 5px 2px 2px}
 .stats-vault-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.stats-vault-tile{min-width:0;min-height:94px;padding:9px 10px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;text-align:left;border:3px solid #eee;border-radius:0;background:#191919;color:#f5f5f5}
+.stats-vault-tile{min-width:0;min-height:94px;padding:9px 10px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;text-align:left;border:1px solid #4a4a4a;border-radius:9px;background:#222;color:#f5f5f5}
 .stats-vault-tile b{font-size:13px;overflow-wrap:anywhere}
 .stats-vault-tile span{font-size:11px;overflow-wrap:anywhere}
 .stats-vault-tile small{font-size:10px;color:#c9c9c9}
-.stats-vault-tile.selected{border-color:#e4cc36;background:#282514}
+.stats-vault-tile:hover{border-color:#8b7449;background:#29251e}.stats-vault-tile.selected{border:2px solid #e4cc36;background:#282514}
 .stats-vault-empty{grid-column:1/-1;padding:24px 8px;text-align:center}
 .stats-equipment-details{display:flex;flex-direction:column;gap:10px;min-width:0}
-.stats-equipment-item-detail,.stats-equipment-rating{display:flex;flex-direction:column;gap:6px;padding:10px;border:3px solid #eee;background:#191919;font-size:12px;overflow-wrap:anywhere}
+.stats-equipment-item-detail,.stats-equipment-rating{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #454545;border-radius:9px;background:#202020;font-size:12px;overflow-wrap:anywhere}
 .stats-equipment-item-detail strong{font-size:13px}
 .stats-equipment-rating span{font-weight:700}
 .stats-equipment-rating b{font-size:12px}
-.stats-equipment-details>button{min-height:68px;border:3px solid #eee;font-weight:800}
+.stats-equipment-details>button{min-height:48px;border:1px solid #8b7449;border-radius:9px;background:#332d20;color:#f3e5c5;font-weight:800}.stats-equipment-details>button:hover:not(:disabled){background:#40351f;border-color:#c19a4d}
 @media(max-width:620px){
  .stats-character-header{grid-template-columns:1fr;gap:10px}
  .stats-character-portrait{width:min(56vw,220px);grid-row:1}
  .stats-character-meta{gap:4px}
- .stats-character-meta>div{min-height:56px;padding:6px 3px;border-width:2px}
+ .stats-character-meta>div{min-height:56px;padding:6px 3px;border-width:1px;border-radius:8px}
  .stats-character-meta span{font-size:10px}
  .stats-character-stars{font-size:clamp(18px,5.5vw,30px)}
- .stats-summary-territory .stat{min-height:60px;padding:7px 4px;border-width:2px}
+ .stats-summary-territory .stat{min-height:60px;padding:7px 4px;border-width:1px;border-radius:9px}
  .stats-lower-panels{grid-template-columns:1fr}
  .stats-equipment-layout{grid-template-columns:1fr}
  .stats-equipment-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -209,6 +209,8 @@
  .stats-vault-grid-scroll{max-height:312px}
  .stats-vault-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+@media(max-width:620px){.stats-level-up-layout{grid-template-columns:1fr}.stats-progression-counters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 
 /* Vassals: Current Vassals / Recruitment subtabs and shared gear editor */
@@ -719,9 +721,25 @@ function statsEquipmentEditorMarkup(){
  const targetLabel=target===state.player?"":"<span class=\"small muted\">"+esc(target.name)+"</span>";
  return '<section class="card stats-equipment-editor" aria-label="Change Equipment"><div class="row between"><div class="vassal-equipment-heading"><h3>Change Equipment</h3>'+targetLabel+'</div><button type="button" id="closeEquipment">Close</button></div><div class="stats-equipment-tabs">'+gearTabs.map(([key,label])=>'<button type="button" data-equipment-tab="'+key+'" class="'+(statsEquipmentTab===key?"active":"")+'" aria-pressed="'+(statsEquipmentTab===key)+'">'+label+'</button>').join("")+'</div><div class="stats-equipment-layout"><div class="stats-vault-grid-scroll" tabindex="0" aria-label="Vault gear list"><div class="stats-vault-grid">'+(gearTiles||'<div class="empty stats-vault-empty">No eligible gear of this type in your Vault.</div>')+'</div></div><aside class="stats-equipment-details"><div class="stats-equipment-item-detail"><b>Selected Item</b><strong>'+esc(selectedEntry?statsGearName(selectedEntry.item):"None")+'</strong><span>Rank '+esc(selectedEntry?.item.rank||"—")+'</span><span>'+esc(statsGearRating(selectedEntry?.item))+'</span></div><button type="button" id="equipSelectedGear" class="primary" '+(!selectedEntry?"disabled":"")+'>Equip</button><div class="stats-equipment-rating"><span>Current Equipped Rating</span><b>'+esc(statsGearRating(currentGear))+'</b></div><div class="stats-equipment-rating"><span>Selected Item Rating</span><b>'+esc(statsGearRating(selectedEntry?.item))+'</b></div></aside></div></section>';
 }
+function statsUniqueCaptureCount(){
+ const sources=[
+  ...(Array.isArray(state?.prisonerHistory)?state.prisonerHistory:[]),
+  ...(Array.isArray(state?.prisoners)?state.prisoners:[]),
+  ...(Array.isArray(state?.combat?.temporaryCaptives)?state.combat.temporaryCaptives:[]),
+  ...(Array.isArray(state?.combat?.enemies)?state.combat.enemies.filter(unit=>unit?.status==="captured"):[])
+ ];
+ const capturedIds=new Set();
+ for(const capture of sources){
+  const capturedId=capture?.capturedFromId||capture?.character?.id||capture?.snapshot?.id||capture?.id;
+  if(capturedId!==undefined&&capturedId!==null&&String(capturedId)!=="")capturedIds.add(String(capturedId));
+ }
+ return capturedIds.size;
+}
 function stats(){
  const p=state.player,check=E.checkLevelRequirements(state),knowledge=E.demonLordKnowledgeCodex(state),knowledgeRank=knowledge.rankIndex;
- const raceSkills=window.GameDemonLordRaceSkills?.getUnlockSummary?.(p)||{raceKey:"human",physicalUnlocked:0,physicalTotal:10,magicalUnlocked:0,magicalTotal:10};
+ const veterancy=E.getVeterancySummary(p)||{},career=veterancy.career||{};
+ const veterancyStars=Math.max(0,Math.min(10,Math.floor(Number(veterancy.stars)||0)));
+ const veterancyStarMarkup=Array.from({length:10},(_,index)=>'<span class="'+(index<veterancyStars?'earned':'unearned')+'" aria-hidden="true">'+(index<veterancyStars?'★':'☆')+'</span>').join('');
  const activeSkills=(window.GameDemonLordRaceSkills?.getUnlockedSkills?.(p)||[]).filter(skill=>skill&&skill.kind==="active");
  if(!activeSkills.some(skill=>skill.id===statsHighlightedSkillId))statsHighlightedSkillId="";
  if(!activeSkills.some(skill=>skill.id===statsConfirmedSkillId))statsConfirmedSkillId="";
@@ -731,28 +749,26 @@ function stats(){
   const progress=E.demonLordStatInvestment(state,key);
   const icon=key==="Creation"?uiIcon("tab_units","Creation","small"):key==="Alchemy"?uiIcon("tab_alchemy","Alchemy","small"):statIcon(key);
   const progressLabel=progress.rank==="S"?" · no investment cap":" · "+progress.progress+" / "+progress.required+" toward next rank";
-  return '<div class="listitem row between"><div><b>'+icon+' '+esc(key)+'</b><div class="label">Rank '+esc(progress.rank)+(progress.effectiveRank!==progress.rank?" · effective "+esc(progress.effectiveRank):"")+" · Lifetime SP invested "+esc(progress.invested)+progressLabel+'</div></div><button data-invest-stat="'+esc(key)+'" '+(p.sp<1?"disabled":"")+'>Invest +1 SP</button></div>';
+  return '<div class="listitem row between"><div><b>'+icon+' '+esc(key)+'</b><div class="label">Rank '+esc(progress.rank)+(progress.effectiveRank!==progress.rank?" · effective "+esc(progress.effectiveRank):"")+" · Lifetime SP invested "+esc(progress.invested)+progressLabel+'</div></div><button data-invest-stat="'+esc(key)+'" '+(p.sp<1?"disabled":"") +'>Invest +1 SP</button></div>';
  }).join("");
  const raceLabel=p.raceChosen?(p.demonLordRace||p.race||"Human"):"Unchosen";
- const levelRequirements='<div class="card stats-level-requirements"><h3>Level Up Requirements</h3><p class="small muted">To reach level '+esc(check.targetLevel)+', meet these requirements:</p><div class="label">Player kills: '+esc(p.kills.players)+' / '+esc(check.required.players)+' · Monster kills: '+esc(p.kills.monsters)+' / '+esc(check.required.monsters)+'</div>'+(knowledgeRank>=3?'<div class="label">Experience points: '+p.xp.toLocaleString()+' / '+p.xpNext.toLocaleString()+'</div>':"")+'<p class="small muted">'+(check.canLevel?"All requirements are met. You can advance now.":"Meet the requirements to unlock advancement.")+'</p><button id="levelUp" '+(!check.canLevel?"disabled":"")+'>Level up</button></div>';
+ const levelRequirements='<div class="card stats-level-requirements"><h3>Level Up Requirements</h3><p class="small muted">To reach level '+esc(check.targetLevel)+', meet these requirements:</p><div class="label">Human kills: '+esc(p.kills.players)+' / '+esc(check.required.players)+' · Monster kills: '+esc(p.kills.monsters)+' / '+esc(check.required.monsters)+'</div>'+(knowledgeRank>=3?'<div class="label">Experience points: '+p.xp.toLocaleString()+' / '+p.xpNext.toLocaleString()+'</div>':"")+'<p class="small muted">'+(check.canLevel?"All requirements are met. You can advance now.":"Meet the requirements to unlock advancement.")+'</p><button id="levelUp" '+(!check.canLevel?"disabled":"") +'>Level up</button></div>';
  const skillRows=activeSkills.map(skill=>'<button type="button" class="stats-skill-entry'+(skill.id===statsHighlightedSkillId?" selected":"")+(skill.id===statsConfirmedSkillId?" confirmed":"")+'" data-stats-skill="'+esc(skill.id)+'"><b>'+esc(skill.name)+'</b><span>'+esc(skill.unlockRank||skill.rank||"Unlocked")+' · '+esc(skill.raceSkillCategory||skill.actionType||"Active")+'</span></button>').join("");
  const equippedSummary=[["Weapon 1",statsCurrentEquipment("weapon1")],["Weapon 2",statsCurrentEquipment("weapon2")],["Helmet",statsCurrentEquipment("helmet")],["Cuirass",statsCurrentEquipment("cuirass")],["Greaves",statsCurrentEquipment("greaves")]].map(([label,item])=>'<div class="stats-equipped-summary-row"><span>'+label+'</span><b>'+esc(item?statsGearName(item):"Empty")+'</b></div>').join("");
  const equipmentEditor=statsEquipmentOpen&&statsEquipmentTargetType==="player"?statsEquipmentEditorMarkup():"";
- const woundText=(p.wounds||[]).map(w=>esc(w.size+" "+w.type)).join(", ")||"None";
- const woundPanel='<div class="card"><h3>Wounds</h3><p class="small muted">Wounds lower maximum HP, stamina, speed and dodge chance, and increase flee chance. Bandages halve wound penalties. Rest heals about one-third of wounds.</p><div class="label">Wounds: '+woundText+'</div><button id="bandagePlayer" '+(state.combat?.active||!state.inventory.items.some(i=>i.key==="bandage"&&i.count>0)?"disabled":"")+' >Use Bandage</button> <button id="potionHealWound" '+(!state.inventory.items.some(i=>i.key==="minor_potion"&&i.count>0)?"disabled":"")+' >Healing Potion · Heal Wound</button></div>';
-
  const skillSlotOptions=Array.from({length:8},(_,index)=>index+1).map(slot=>'<option value="'+slot+'" '+(slot===statsSkillSlot?"selected":"")+'>'+slot+'</option>').join("");
  const selectionText=confirmedSkill?"Selected: "+esc(confirmedSkill.name)+" · Slot "+statsSkillSlot:selectedSkill?"Highlighted: "+esc(selectedSkill.name)+" · Slot "+statsSkillSlot:"Select an unlocked skill and a slot (1–8).";
- const skillsPanel='<section class="card stats-active-skills-panel"><h3>Active Skills</h3><div class="stats-skills-scroll"><div class="stats-skills-list">'+(skillRows||'<div class="empty">No Active Skills are currently unlocked.</div>')+'</div></div><div class="stats-skill-controls"><button type="button" id="selectStatsSkill" '+(!selectedSkill?"disabled":"")+'>Select Skill</button><label for="statsSkillSlot">Slot Number</label><select id="statsSkillSlot">'+skillSlotOptions+'</select></div><p class="small muted" id="statsSkillSelection">'+selectionText+'</p></section>';
+ const skillsPanel='<section class="card stats-active-skills-panel"><h3>Active Skills</h3><div class="stats-skills-scroll"><div class="stats-skills-list">'+(skillRows||'<div class="empty">No Active Skills are currently unlocked.</div>')+'</div></div><div class="stats-skill-controls"><button type="button" id="selectStatsSkill" '+(!selectedSkill?"disabled":"") +'>Select Skill</button><label for="statsSkillSlot">Slot Number</label><select id="statsSkillSlot">'+skillSlotOptions+'</select></div><p class="small muted" id="statsSkillSelection">'+selectionText+'</p></section>';
  const equipmentSummary='<section class="card stats-equipment-summary"><h3>Equipment</h3>'+equippedSummary+'<button type="button" id="changeEquipment" class="primary wide">Change Equipment</button></section>';
- return '<section class="card stats-character-header"><div class="stats-character-portrait"><img src="assets/creatures/demon_monarch.png" alt="'+esc(p.name||"Demon Lord")+' portrait" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden aria-hidden="true">♛</span></div><div class="stats-character-overview"><h2>'+esc(p.name||"Demon Lord")+'</h2><div class="stats-character-meta"><div><span>Gender</span><b>'+esc(p.gender||p.sex||"Not set")+'</b></div><div><span>Race</span><b>'+esc(raceLabel)+'</b></div><div><span>Level</span><b>'+esc(p.level)+'</b></div><div><span>Total AP</span><b>'+esc(p.ap??0)+'</b></div></div><div class="stats-character-stars" aria-label="Demon Lord character header decoration">'+Array.from({length:10},()=>" <span>★</span>").join("")+'</div></div></section>'+
+ const progressionCounters='<div class="stats-progression-counters" aria-label="Demon Lord kill and capture totals"><div class="stats-progression-counter"><span>Demon Lord Kills</span><b>'+esc(career.demonLordKills||0)+'</b></div><div class="stats-progression-counter"><span>Human Kills</span><b>'+esc(p.kills.players||0)+'</b></div><div class="stats-progression-counter"><span>Vassal Kills</span><b>'+esc(career.vassalKills||0)+'</b></div><div class="stats-progression-counter"><span>Total Units Captured</span><b>'+esc(statsUniqueCaptureCount())+'</b></div></div>';
+ const levelUpSection='<div class="stats-level-up-layout">'+levelRequirements+progressionCounters+'</div>';
+ return '<section class="card stats-character-header"><div class="stats-character-portrait"><img src="assets/creatures/demon_monarch.png" alt="'+esc(p.name||"Demon Lord")+' portrait" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden aria-hidden="true">♛</span></div><div class="stats-character-overview"><h2>'+esc(p.name||"Demon Lord")+'</h2><div class="stats-character-meta"><div><span>Gender</span><b>'+esc(p.gender||p.sex||"Not set")+'</b></div><div><span>Race</span><b>'+esc(raceLabel)+'</b></div><div><span>Level</span><b>'+esc(p.level)+'</b></div><div><span>Total AP</span><b>'+esc(p.ap??0)+'</b></div></div><div class="stats-character-stars" role="img" aria-label="'+veterancyStars+' of 10 Veterancy stars">'+veterancyStarMarkup+'</div></div></section>'+
  '<div class="stats-summary-row stats-summary-territory"><div class="stat"><span class="label">Total Territories</span><b>'+esc(p.territoryCount??(p.territoryIds||[]).length??0)+'</b></div><div class="stat"><span class="label">Total Vassals</span><b>'+(state.vassals||[]).length+'</b></div><div class="stat"><span class="label">Total Units</span><b>'+(state.units||[]).length+'</b></div></div>'+
- (p.level>=3?raceSelectionCard(p):"")+
+ (p.level>=3&&!p.raceChosen?raceSelectionCard(p):"")+
  '<div class="card stats-allocation-card"><h3>Stats Allocation</h3><div class="stats-points-balance"><span>'+uiIcon("stat_point","Stat Points","small")+' Available Stat Points</span><b>'+p.sp+'</b></div>'+statRows+'</div>'+
  equipmentEditor+
  '<div class="stats-lower-panels">'+skillsPanel+equipmentSummary+'</div>'+
- woundPanel+levelRequirements+
- '<div class="card"><h3>Development controls</h3><p class="small muted">Testing only: add XP and kill counts to exercise progression screens. These controls will not be present in the finished game.</p><div class="actions"><button id="testXP">+10,000 XP</button><button id="testKills">+50 monster kills</button><button id="testPlayerKills">+50 player kills</button></div></div>';
+ levelUpSection;
 }
 function isDwarfDemonLord(){return String(state?.player?.race||"").trim().toLowerCase().replace(/[ -]/g,"_")==="dwarf";}
 function ceremonyBeerCount(){return (state?.inventory?.items||[]).reduce((total,item)=>{const beerKey=[item.key,item.catalogId,item.id].some(value=>String(value||"").toLowerCase()==="beer");return beerKey&&item.kind==="consumable"?total+Math.max(0,Number(item.count)||0):total;},0);}

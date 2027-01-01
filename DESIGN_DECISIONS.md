@@ -1,3 +1,9 @@
+## UI reference annotation interpretation — 2027-01-01
+
+- Red boxes/rectangles drawn onto UI reference screenshots are placement annotations showing where the intended buttons or rounded-square information tiles belong. They are not instructions to render red borders, red cards, or square red outlines.
+- Replace those placeholders with the game's established dark surfaces, rounded controls/cards, neutral borders, and restrained gold active/selected accents. Apply the same visual language consistently to Stats and Change Equipment.
+- This is a presentation rule only. It does not change gameplay behavior, progression, inventory, save records, or save compatibility.
+
 ## Dungeon Throne Room visual orientation — 2026-12-31
 
 - The player-owned Throne Room artwork can be rotated clockwise in 90-degree steps, cycling through 0°, 90°, 180°, and 270°. Rotation is a visual orientation property of the existing room record; it does not move the room or change its tile occupancy, collision, blocking, pathfinding, AP/DP costs, or battle behavior.
