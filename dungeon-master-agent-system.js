@@ -189,9 +189,8 @@
         return {accepted:false,reason:"unsupported_rival_objective"};
       if(direction==="world_pacing"&&(targetType!=="world"||targetId!=="world"))
         return {accepted:false,reason:"world_pacing_requires_world_target"};
-      if(direction==="alchemy_opportunity"&&
-        !(eligible(world,engineState,"party",targetId,now)||eligible(world,engineState,"dungeon",targetId,now)))
-        return {accepted:false,reason:"alchemy_opportunity_requires_marked_party_or_registered_dungeon"};
+      if(direction==="alchemy_opportunity"&&!eligible(world,engineState,"party",targetId,now))
+        return {accepted:false,reason:"alchemy_opportunity_requires_marked_party"};
       if(action.sourceEventId&&!activeEvent(world,action.sourceEventId,now))
         return {accepted:false,reason:"strategic_direction_source_event_not_active"};
       if(direction==="prophecy"){
@@ -203,12 +202,15 @@
       const directive={id:directiveId,direction,targetType,targetId,createdDay:now,startDay:now,endDay,status:"active",
         strength:clamp(int(action.strength,20),1,30),mission:txt(action.mission,40),reason,publicText:txt(action.publicText,360)};
       state.directives.push(directive);
-      if(direction==="adventurer_motivation"){
-        const party=obj(world?.order?.namedAdventurers?.parties)[targetId];
+      if(direction==="adventurer_motivation"||direction==="alchemy_opportunity"){
+        const party=registryFor(engineState).parties?.[targetId];
         const allowedMissions=new Set(["exploration","grinding","looting","questing","dungeon_clear","dungeon_sabotage","demon_party_hunt","vengeance","dungeon_snipe"]);
-        if(party&&allowedMissions.has(directive.mission)){
-          party.worldGoals={version:1,primaryGoal:directive.mission,secondaryGoals:[],preferenceWeights:{},assignedDay:now,dungeonMasterDirectiveId:directiveId};
+        const chosenMission=direction==="alchemy_opportunity"
+          ?(allowedMissions.has(directive.mission)?directive.mission:"looting"):directive.mission;
+        if(party&&allowedMissions.has(chosenMission)){
+          party.worldGoals={version:1,primaryGoal:chosenMission,secondaryGoals:[],preferenceWeights:{},assignedDay:now,dungeonMasterDirectiveId:directiveId};
           party.dungeonMasterDirectiveId=directiveId;
+          if(direction==="alchemy_opportunity")party.dungeonMasterAlchemyOpportunity={directiveId,startDay:now,endDay,reason};
         }
       }
       if(direction==="rival_objective"){
