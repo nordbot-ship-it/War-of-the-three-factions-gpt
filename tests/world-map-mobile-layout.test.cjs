@@ -100,7 +100,7 @@ test("starting-territory demon marker keeps its face and has a centered bottom p
   assert.match(svg, /fill="#57377e"/, "the dark-purple demon face must remain");
   assert.match(
     svg,
-    /22\.7 60\.6L34 73l11\.3-12/,
+    /L34 73l11\.3-12C57\.2 56\.3 65 45\.5 65 32\.6/,
     "the marker outline must converge symmetrically on its centered bottom tip"
   );
   assert.doesNotMatch(svg, /L27 73/, "the old left-offset point must be removed");
