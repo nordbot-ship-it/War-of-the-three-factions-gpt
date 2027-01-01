@@ -203,7 +203,7 @@
           member.territoryId||member.homeTerritoryId||"");
       });
       const first=locations[0]||"";
-      const allCoLocated=available.length>=3&&!!first&&locations.every(tileId=>tileId===first);
+      const allCoLocated=available.length>=1&&!!first&&locations.every(tileId=>tileId===first);
       group.status=allCoLocated?"ready":"assembling";
       group.assembledAtTileId=allCoLocated?first:null;
       group.updatedDay=now;

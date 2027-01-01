@@ -2764,8 +2764,8 @@ test("named-story convergence rallies separate parties by legal route and dispat
   assert.deepEqual(party2.memberIds,originalPartyMemberships.p2);
   const rallyExpeditions=rendezvousOperations.map(operation=>game.world.expeditions.parties[operation.expeditionId]);
   assert.ok(rallyExpeditions.every(expedition=>expedition.eventOwned===true));
-  assert.ok(rallyExpeditions.every(expedition=>Array.isArray(expedition.route?.path)&&
-    expedition.route.path[expedition.route.path.length-1]===rallyTileId),
+  assert.ok(rallyExpeditions.every(expedition=>Array.isArray(expedition.route)&&
+    expedition.route[expedition.route.length-1]===rallyTileId),
     "rendezvous must use the existing route planner rather than teleporting characters");
   const arrivalDay=Math.max(...rallyExpeditions.map(expedition=>Number(expedition.arrivalDay)||day+1));
   game.setDay(arrivalDay);
