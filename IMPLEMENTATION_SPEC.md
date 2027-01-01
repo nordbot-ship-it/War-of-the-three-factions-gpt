@@ -1,3 +1,56 @@
+## Current task — Fix combat turn advancement, Leon Kennedy portrait loading, and Known Adventurer profile / registry presentation (2026-12-31)
+
+**Status:** Approved by the user for direct implementation on `main`.
+**Baseline:** Latest inspected `main` commit `5b59b0bc589b4bd114670b6f98599c8548bafa55`.
+**Authorization:** The user approved the complete proposed change set in this conversation.
+**Save impact:** No save schema/version changes, migrations, or destructive save modifications are authorized or expected. Preserve existing combat/equipment behavior and all existing save fields.
+
+### User-specified requirements
+
+1. **Combat turn failure**
+   - Reproduce the current in-game error `turn is not defined` when the user tries to end/pass a turn during an active combat.
+   - Trace the actual click path and call stack, fix the undefined reference at its source, and ensure the requested action advances the correct turn.
+   - Preserve the existing distinction between tactical Battle Turns and the global world-turn action, including existing BP/AP costs, automatic actions, and turn timing. Do not add a second turn-advance mechanism.
+
+2. **Leon Kennedy portrait**
+   - Fix Leon Kennedy's portrait, which the user reports does not load in-game despite retries.
+   - Preserve the existing supplied `assets/creatures/named_characters/leon_kennedy.png` artwork and stable `leon_kennedy` story identity.
+   - Trace the central portrait resolver and every affected image-loading/cache path. Verify asset presence, resolved path, and all relevant in-game call sites; do not solve this by adding a duplicate identity mapping or unrelated portrait replacement.
+
+3. **Known Adventurer individual profile**
+   - Center the selected Adventurer's name in its heading area.
+   - Make the Veterancy stars substantially larger and remove the numeric `x/10` counter; the stars alone represent the ten-star scale.
+   - Remove the redundant `Ace · Human` race line and `Condition · active` line.
+   - Replace numerical Morality with a descriptive moral-alignment word. A value of 90 must display **GOOD** in bold. Keep the underlying numerical dossier value and intelligence limits unchanged.
+   - Display class/rank as `C Rank · High Medic`; use the middle dot separator, never an asterisk.
+
+4. **Head of Government block**
+   - Remove the yellow surrounding box/border.
+   - Keep the `Head of Government` label gold.
+   - Render the government character's name and rank/class line in white.
+
+5. **Known Adventurer party detail cleanup**
+   - Remove the unnecessary `Guild Name` label while preserving any actual confirmed guild name if it remains useful as party information.
+   - Do not display the internal `AutoOffHandClassId` equipment bookkeeping value (example: `swordsman`). Preserve its engine behavior and saved/internal data; this is a presentation cleanup only.
+
+### Implementation and acceptance plan
+
+- Inspect the real combat click/parent-message path and combat engine call graph; add a focused regression that exercises the same action while tactical combat is active and asserts the turn advances without a ReferenceError.
+- Verify Leon's supplied image asset and path in the central named-character portrait resolver; add a regression for the asset and resolved URL/cache reference, and confirm the affected portrait renderers use the resolver.
+- Update `diplomacy-ui.js` and `diplomacy.css` for the individual member profile and Head of Government/party registry presentation.
+- Update/add focused coverage in `tests/diplomacy-party-roster.test.cjs`, `tests/named-character-portraits.test.cjs`, and a combat-turn regression test. Include the new test in the configured GitHub Actions workflow.
+- Refresh only the relevant asset cache keys after source changes.
+- Record exact files, root cause, tests and results, and the commit SHA in `IMPLEMENTATION_LOG.md` after implementation.
+- Update `SYSTEMS.md` / `DESIGN_DECISIONS.md` only if source verification shows a durable system rule needs recording; do not add a speculative game-design rule for a UI correction.
+
+### Non-goals and compatibility boundary
+
+- Do not change combat formulas, tactical BP, AP/global-turn timing, auto-battle decisions, or world simulation rules beyond the exact undefined-reference correction.
+- Do not alter Leon's identity, portrait artwork, story spawn, class, weapons, progression, or morality data.
+- Do not reveal undiscovered dossier facts or bypass existing intelligence visibility.
+- Do not delete or rewrite `AutoOffHandClassId` internal state; hide it from user-facing equipment output only.
+- No save schema/version change, migration, save conversion, destructive persistence edit, or parallel state store.
+
 ## Current task — Dungeon HUD, crafting layout, and throne-room rotation (2026-12-31)
 
 **Status:** Implemented on `main`; Pages deployment succeeded. CI syntax checks passed and the full configured suite completed (822 tests: 818 passed, 4 unrelated failures, 0 skipped).
