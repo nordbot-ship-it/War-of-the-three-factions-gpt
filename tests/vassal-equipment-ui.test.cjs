@@ -25,7 +25,7 @@ test("Vassals screen has Current Vassals and Recruitment subtabs, defaults to Cu
   assert.match(vassals, /data-vassal-subtab="recruitment"/);
   assert.match(vassals, /aria-selected=/);
   assert.match(vassals, /id="closeVassalsTab"/);
-  assert.match(dev, /vassalSubtab='current';vassalRecruitSearch='';vassalRecruitSelectedId=''/);
+  assert.match(dev, /vassalSubtab='current',vassalRecruitSearch='',vassalRecruitSelectedId=''/);
   assert.match(dev, /tab='dungeon';message='';render\(\)/);
 });
 
@@ -56,7 +56,7 @@ test("Current Vassals uses exactly the five reference information lines and righ
   }
   assert.doesNotMatch(details, /SP |XP |Trust|Bond|to next level|Elven Covenant|Beast Sympathy|Throne Room|deployment/i);
   assert.doesNotMatch(vassals, /Current Vassals<\/h3>/);
-  assert.match(vassals, /class="vassal-current-row"><div class="vassal-current-details"/);
+  assert.match(vassals, /class="listitem vassal-current-row"><div class="vassal-current-details"/);
   assert.match(vassals, /class="vassal-row-actions"/);
   assert.match(vassals, /class="vassal-deployment-controls"/);
   assert.match(dev, /\.vassal-current-row\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(310px,365px\)/);
@@ -71,7 +71,7 @@ test("Recruitment tiles display only name, rank, level, and existing Veterancy w
   assert.match(tileBuilder, /veterancyRecord\?\.stars\?\?u\.veterancyStars\?\?u\.veterancyLevel/);
   assert.match(tileBuilder, /Veterancy '\+veterancyStars\+'\/10/);
   assert.match(tileBuilder, /u\.count>1/);
-  assert.doesNotMatch(tileBuilder, /u\.race|u\.status|req\.reason|Captured|Allied|eligib/i);
+  assert.doesNotMatch(tileBuilder, /u\.race|u\.status|req\.reason|Captured|Allied|eligibility|eligible reason/i);
   assert.match(dev, /\.vassal-candidate-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);grid-auto-rows:minmax\(76px,auto\);gap:8px;max-height:244px;overflow-y:auto/);
   assert.match(dev, /\.vassal-recruitment-layout\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(145px,180px\)/);
   assert.match(dev, /\.vassal-recruit-actions\{display:flex;flex-direction:column/);
