@@ -247,7 +247,7 @@ test("same-day event cancellation immediately hides agents and blocks their inte
 test("strategic direction can influence only bounded existing party goals and rejects arbitrary objectives",()=>{
  const {world,engineState,party}=fixture();
  const result=Agents.applyAction(world,engineState,action("strategic_direction","party-goal",{
-  directiveId:"directive-1",direction:"adventurer_motivation",targetType:"party",targetId:"party-1",
+  directiveId:"directive-1",sourceEventId:"event-1",direction:"adventurer_motivation",targetType:"party",targetId:"party-1",
   mission:"vengeance",strength:30,endDay:6
  }),1,{});
  assert.equal(result.accepted,true);
