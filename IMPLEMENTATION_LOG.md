@@ -4417,3 +4417,23 @@ GitHub Actions run [#2855](https://github.com/nordbot-ship-it/War-of-the-three-f
 - Candidate selection and search remain local transient UI state; existing Vassal eligibility, Vassal Process, Domination challenge/resume, equipment, Release, stack assignment, standing orders, and Deploy APIs remain authoritative.
 - Candidate Veterancy rendering reads only existing character fields and does not initialize Veterancy records.
 - Changes were committed directly to `main`; no pull request was opened.
+
+## PR #91 follow-up bug repairs — Group 1 checkpoint (2027-01-01)
+
+**Approval:** User approved repair of the seven remaining failures in the historical final Actions run #53212033137. Active requirements are in the follow-up section of `IMPLEMENTATION_SPEC.md`.
+
+### Completed in this group
+
+- `tests/body-part-inspection-removal.test.cjs` — replaced the invalid assertion that the entire `assets/creatures` root must contain no image files. The live UI still references `assets/creatures/demon_monarch.png`; that actual asset exists and is retained. The test now checks the referenced art is present, named-character portraits remain in their canonical folder, and obsolete `creature_zones.js` inspection metadata remains removed. Corrected the Leon filename expectation to `leon_kennedy.png`, matching the canonical path documented in `SYSTEMS.md`.
+- `tests/demon-lord-races.test.cjs` — corrected the Body-rank-up expectation from 125/105 to 126/106. This follows the unchanged source formula: 100 base HP × 1.25 D-rank Body multiplier × 1.006 from two lifetime Body SP = 125.75, rounded to 126; absolute missing HP remains unchanged.
+- Commits: `267b92a9e165d4780d64717a8304808a2e175e0c`, `1e482fb2780861e36b8ea3ae2664cb6276231a90`.
+
+### Validation and compatibility
+
+- **Tests NOT RUN — deferred until all approved repair groups are complete, per user instruction.**
+- No runtime/gameplay code changed in this group. No creature art was deleted. No save schema, persistence, IndexedDB, cloud-save or migration changes.
+- Remaining failure categories: End Turn error propagation/page wiring, Worker cache key mismatch, ORDER fixture dispatch isolation, and Unit Training duplicate-validation order.
+
+### Next action
+
+Implement the End Turn iframe-to-parent error report and align the Worker cache key with the shared rival-runner version; then checkpoint before the next group.
