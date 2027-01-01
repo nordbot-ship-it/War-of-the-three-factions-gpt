@@ -606,4 +606,4 @@ An effective SS Knowledge rank receives +45 percentage points for passive trap d
 
 ## Dungeon Master Phase 5 — divine manifestation boundary (2026-12-31)
 
-The guide's single wild-monster exception is implemented as a temporary event-owned S-rank defender selected from an explicit existing catalogue template allowlist. It may appear only in battles on its event tile, uses the existing world autoresolver, cannot migrate, and is never inserted into a persistent party, Demon Lord roster, or dungeon garrison. Event expiry/cancellation removes it by ending its event-owned availability; no separate persistent monster record is created.
+The guide's single wild-monster exception is implemented as a temporary event-owned S-rank defender selected from an explicit existing catalogue template allowlist. It may appear only in battles on its event tile, uses the existing world autoresolver, is consumed after its first battle, cannot migrate, and is never inserted into a persistent party, Demon Lord roster, or dungeon garrison. Event expiry/cancellation also removes its availability; no separate persistent monster record is created.
