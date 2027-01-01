@@ -2748,9 +2748,14 @@ async function runDungeonMasterWorldReview(day,globalTurn){
      adjustRelationship:(fromId,toId,changes,reason)=>frameEngine?.adjustRelationship?.(state.dungeonState,fromId,toId,changes,reason),
      getMemberLocation:member=>{
       const registry=state.dungeonState?.world?.order?.namedAdventurers;
-      const active=Object.values(state.world?.expeditions?.parties||{}).find(expedition=>
-       ["in_transit","encounter","arrived"].includes(String(expedition?.status||""))&&
-       String(expedition.missionStatus||"")!=="returned"&&(expedition.memberIds||[]).map(String).includes(String(member?.id||"")));
+      const memberId=String(member?.id||"");
+      const activeOperations=Object.values(state.world?.expeditions?.scheduler?.pendingOperations||{})
+       .filter(operation=>operation&&["in_transit","awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")));
+      const active=Object.values(state.world?.expeditions?.parties||{}).some(expedition=>
+       ["in_transit","encounter"].includes(String(expedition?.status||""))&&
+       (expedition.memberIds||[]).map(String).includes(memberId))||
+       activeOperations.some(operation=>(state.world?.expeditions?.parties?.[String(operation.expeditionId||"")]?.memberIds||[])
+        .map(String).includes(memberId));
       if(active)return "";
       const party=registry?.parties?.[String(member?.partyId||"")],country=registry?.countries?.[String(member?.countryId||"")];
       return String(party?.worldTileId||party?.lastWorldTileId||member?.worldTileId||member?.tileId||
@@ -2764,9 +2769,14 @@ async function runDungeonMasterWorldReview(day,globalTurn){
        groupId:request.group.id,targetSiteId:request.site.id,originTileId:request.originTileId,
        getMemberLocation:member=>{
         const registry=state.dungeonState?.world?.order?.namedAdventurers;
-        const active=Object.values(state.world?.expeditions?.parties||{}).find(expedition=>
-         ["in_transit","encounter","arrived"].includes(String(expedition?.status||""))&&
-         String(expedition.missionStatus||"")!=="returned"&&(expedition.memberIds||[]).map(String).includes(String(member?.id||"")));
+        const memberId=String(member?.id||"");
+        const activeOperations=Object.values(state.world?.expeditions?.scheduler?.pendingOperations||{})
+         .filter(operation=>operation&&["in_transit","awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")));
+        const active=Object.values(state.world?.expeditions?.parties||{}).some(expedition=>
+         ["in_transit","encounter"].includes(String(expedition?.status||""))&&
+         (expedition.memberIds||[]).map(String).includes(memberId))||
+         activeOperations.some(operation=>(state.world?.expeditions?.parties?.[String(operation.expeditionId||"")]?.memberIds||[])
+          .map(String).includes(memberId));
         if(active)return "";
         const party=registry?.parties?.[String(member?.partyId||"")],country=registry?.countries?.[String(member?.countryId||"")];
         return String(party?.worldTileId||party?.lastWorldTileId||member?.worldTileId||member?.tileId||
@@ -2821,6 +2831,7 @@ async function runDungeonMasterWorldReview(day,globalTurn){
    console.warn("Dungeon Master used its deterministic world-review fallback.",{day,reason});
    return fallback;
   }finally{
+   system.finishInFlight?.(start.requestId);
    dungeonMasterReviewPromise=null;
   }
  })();

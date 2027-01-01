@@ -4921,9 +4921,11 @@
         groups.get(partyId).characterIds.push(String(member.id));
       }else unassigned.push(member);
     }
+    const activePending=Object.values(state.pendingOperations||{}).filter(operation=>
+      operation&&["in_transit","awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")));
     const active=Object.values(world?.expeditions?.parties||{}).filter(expedition=>
-      ["in_transit","encounter","arrived"].includes(String(expedition?.status||""))&&
-      String(expedition.missionStatus||"")!=="returned");
+      ["in_transit","encounter"].includes(String(expedition?.status||""))||
+      activePending.some(operation=>String(operation.expeditionId||"")===String(expedition.id)));
     const moveRequests=[];
     for(const [partyId,entry] of groups){
       const party=entry.party,memberList=entry.members;
@@ -5004,9 +5006,11 @@
     if(typeof options.getMemberLocation==="function"&&roster.some(member=>
       String(options.getMemberLocation(member)||"")!==origin))
       return {ok:false,reason:"convergence_members_are_not_co_located"};
+    const activeRaidOperations=Object.values(state.pendingOperations||{}).filter(operation=>
+      operation&&["in_transit","awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")));
     const activeExpeditions=Object.values(world?.expeditions?.parties||{}).filter(expedition=>
-      ["in_transit","encounter","arrived"].includes(String(expedition?.status||""))&&
-      String(expedition.missionStatus||"")!=="returned");
+      ["in_transit","encounter"].includes(String(expedition?.status||""))||
+      activeRaidOperations.some(operation=>String(operation.expeditionId||"")===String(expedition.id)));
     if(activeExpeditions.some(expedition=>(expedition.memberIds||[]).some(idValue=>ids.has(String(idValue)))))
       return {ok:false,reason:"convergence_member_already_deployed"};
     const registry=registryOf(engineState);
