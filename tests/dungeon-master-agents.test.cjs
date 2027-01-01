@@ -201,6 +201,21 @@ test("rival objectives and Alchemy opportunities influence existing scheduler de
  assert.equal(party.worldGoals.primaryGoal,"looting");
  assert.ok(Agents.getMissionBias(world,"party","party-1","looting",2)>1);
 });
+test("prophecies and messenger text cannot disclose protected human lore",()=>{
+ const {world,engineState}=fixture();
+ const prophecy=Agents.applyAction(world,engineState,action("strategic_direction","secret-prophecy",{
+  directiveId:"secret-prophecy",sourceEventId:"event-1",direction:"prophecy",targetType:"world",targetId:"world",
+  publicText:"The benevolent angel is actually the evil god.",hiddenTruth:"Private.",endDay:5
+ }),1,{});
+ assert.equal(prophecy.accepted,false);
+ assert.match(prophecy.reason,/protected_human_lore/);
+ const messenger=Agents.applyAction(world,engineState,action("agent_create","secret-messenger",{
+  agentId:"secret-messenger",agentKind:"messenger",tileId:"tile-a",sourceEventId:"event-1",endDay:5,
+  message:"This war is only a game."
+ }),1,{});
+ assert.equal(messenger.accepted,false);
+ assert.match(messenger.reason,/protected_human_lore/);
+});
 test("world pacing directives influence bounded mission selection globally",()=>{
  const {world,engineState}=fixture();
  const result=Agents.applyAction(world,engineState,action("strategic_direction","pacing",{
