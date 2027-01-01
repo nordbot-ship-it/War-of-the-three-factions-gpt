@@ -10500,3 +10500,13 @@ No save schema/version migration or database change. Leon uses the existing name
 ### Deferred final validation
 
 Per the user's instruction, do not execute tests or manually trigger CI until every implementation group and documentation checkpoint is complete. At the final gate, run both configured syntax stages, all affected focused tests and the configured full repository suite. PR #91 is not ready to merge until the final current-head workflow is green and the result is recorded in the handoff/log.
+
+### Final validation result — 2027-01-01
+
+GitHub Actions run [#53214777996](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53214777996) on final tested PR head `cfdb218a641770958bc20f47930c148d85157494` completed successfully:
+
+- JavaScript syntax stage: PASS.
+- Embedded dungeon UI script syntax stage: PASS.
+- Full configured Node suite: **981 passed / 981 total; 0 failed**.
+- The earlier seven failures and two additional issues exposed during the first final-gate run are cleared.
+- PR #91 remains open, draft and unmerged. No merge or main-branch write was performed.
