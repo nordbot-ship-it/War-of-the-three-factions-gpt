@@ -3864,7 +3864,16 @@
       const objectiveTargetId=objective&&objective.source==="dungeon_master"&&objective.mission==="divine_war"&&
         day>=number(objective.startDay,1)&&day<=number(objective.endDay,0)
         ?String(objective.targetDemonLordId||objective.targetId||""):"";
-      const objectiveTarget=objectiveTargetId?rivalTargets.find(target=>String(target.id)===objectiveTargetId):null;
+      const playerTarget=objectiveTargetId==="player"?engineState?.player:null;
+      const playerTargetLiving=!!playerTarget&&
+        !["dead","inactive","surrendered"].includes(String(playerTarget.status||"active").toLowerCase())&&
+        number(playerTarget.hp,number(playerTarget.maxHp,1))>0&&
+        !warManagement.activeWarsForLord(world,"player",currentTurn).length&&
+        !warManagement.isProtectedFromOutside(world,{type:"demon_lord",id:"player"},currentTurn);
+      const objectiveTarget=objectiveTargetId==="player"
+        ?(playerTargetLiving?{...playerTarget,id:"player"}:null)
+        :objectiveTargetId?rivalTargets.find(target=>String(target.id)===objectiveTargetId):null;
+      if(objectiveTargetId&&!objectiveTarget)continue;
       const preferDemonLord=!!objectiveTarget||(rivalTargets.length>0&&
         (humanTargets.length===0||roll(world,String(lord.id)+"|war-target-kind",day)<rivalTargetChance));
       let selected=null,targetType=null;

@@ -2639,6 +2639,33 @@ async function runDungeonMasterWorldReview(day,globalTurn){
   (rankOrder[String(left.rank||"").toUpperCase()]??9)-(rankOrder[String(right.rank||"").toUpperCase()]??9)||
   String(left.name||left.id).localeCompare(String(right.name||right.id))
  ).slice(0,100).map(item=>({id:String(item.id),name:String(item.name||item.id),kind:String(item.kind||"item"),rank:String(item.rank||"")}));
+ const targetScheduler=state.world?.expeditions?.scheduler;
+ const targetSites=Array.isArray(targetScheduler?.dungeonSites)?targetScheduler.dungeonSites:[];
+ const siteKnown=window.WorldRaidScheduler?.siteKnownToCountry;
+ const eligibleParties=Array.isArray(start.context.world.eligibleParties)?start.context.world.eligibleParties:[];
+ start.context.world.markedPartyTargetOptions=eligibleParties.map(party=>{
+  const known=targetSites.filter(site=>typeof siteKnown==="function"&&
+    siteKnown(site,party.countryId,state.dungeonState,day)).slice(0,80);
+  return {
+   partyId:party.id,countryId:party.countryId,
+   knownDungeons:known.map(site=>({id:String(site.id),name:String(site.name||site.id),
+    ownerDemonLordId:String(site.ownerDemonLordId||"")||null,rank:String(site.rank||site.estimatedRank||"E")})),
+   knownDemonLords:[...new Map(known.filter(site=>site.ownerDemonLordId)
+    .map(site=>[String(site.ownerDemonLordId),{id:String(site.ownerDemonLordId),
+     name:String(site.ownerDemonLordName||site.ownerDemonLordId)}])).values()]
+  };
+ });
+ const rivals=Array.isArray(targetScheduler?.rivalDemonLords)?targetScheduler.rivalDemonLords:[];
+ const player=state.dungeonState?.player;
+ start.context.world.demonLordTargetOptions=[
+  ...(player&&Number(player.hp??player.maxHp??1)>0&&
+    !["dead","inactive","surrendered"].includes(String(player.status||"active").toLowerCase())
+    ?[{id:"player",name:String(player.name||player.displayName||"Player Demon Lord"),
+       level:Math.max(1,Math.floor(Number(player.level)||1)),status:"active"}]:[]),
+  ...rivals.filter(lord=>lord&&["dead","inactive","vassalized","surrendered"].includes(String(lord.status||"active").toLowerCase())===false&&
+    Number(lord.hp??lord.maxHp??1)>0).slice(0,120).map(lord=>({id:String(lord.id),
+     name:String(lord.name||lord.id),level:Math.max(1,Math.floor(Number(lord.level)||1)),status:"active"}))
+ ];
  start.context.world.dungeonMutationCapabilities={
   roomTemplateCandidates:Object.entries(frameEngineForContext?.catalogs?.rooms||{}).filter(([id])=>id!=="throne_room").map(([id,room])=>({
    id,name:String(room?.name||id),kind:String(room?.kind||"room"),blocking:room?.blocking===true

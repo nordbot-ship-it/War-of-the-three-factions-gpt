@@ -500,5 +500,5 @@
       }));
   }
   return Object.freeze({VERSION:1,PROFILES,AGENT_KINDS,ensure,applyAction,tick,getCombatants,consumeCombatants,getBattleModifiers,
-    purchaseMerchantOffer,getMissionBias,completeAlchemyOpportunity,getDirectorContext,publicAgents,publicAlchemyOpportunities,publicReligiousMessages});
+    purchaseMerchantOffer,getMissionBias,getTargetBias,completeAlchemyOpportunity,getDirectorContext,publicAgents,publicAlchemyOpportunities,publicReligiousMessages});
 });
