@@ -156,7 +156,9 @@
           return {accepted:false,reason:"invalid_quest_stage"};
         const condition=validateCondition(source.condition,participantResult.participants);
         if(!condition.ok)return {accepted:false,reason:condition.reason};
-        const nextStageId=source.nextStageId==null?(stages[index+1]?.id||null):id(source.nextStageId,80);
+        const nextStageId=Object.prototype.hasOwnProperty.call(source,"nextStageId")
+          ?(source.nextStageId===null?null:id(source.nextStageId,80))
+          :(stages[index+1]?.id||null);
         stageIds.add(stageId);
         normalized.push({id:stageId,title:stageTitle,publicObjective,hiddenObjective,condition:condition.value,
           nextStageId:nextStageId||null,status:index===0?"active":"locked",startedDay:index===0?now:null,completedDay:null});
