@@ -363,7 +363,7 @@ test("Reveal All shows level-50 characters in the banner-opened party registry",
   openPartyBanner(view.content, party.id);
   assert.match(view.content.innerHTML, /<strong>Vlad Soara<\/strong>/);
   openPartyMember(view.content, vlad.id);
-  assert.match(view.content.innerHTML, /S\+:50/);
+  assert.match(view.content.innerHTML, /S\+ Rank.*Level 50/);
   assert.match(view.content.innerHTML, /Aura Knight/);
   assert.ok(view.content.innerHTML.includes(party.bannerId));
 });
@@ -386,7 +386,7 @@ test("a later Reveal All replaces stale Known Parties level and class facts in t
   openPartyBanner(view.content, party.id);
   assert.match(view.content.innerHTML, /<strong>Vlad Soara<\/strong>/);
   openPartyMember(view.content, vlad.id);
-  assert.match(view.content.innerHTML, /S\+:50/);
+  assert.match(view.content.innerHTML, /S\+ Rank.*Level 50/);
   assert.match(view.content.innerHTML, /Aura Knight/);
 });
 
