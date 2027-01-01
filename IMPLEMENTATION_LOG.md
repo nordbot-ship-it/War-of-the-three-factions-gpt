@@ -3560,3 +3560,10 @@ GitHub Actions [run #53065550388](https://github.com/nordbot-ship-it/War-of-the-
 **Additional correctness fixes:** rival-lair cleanup now receives the exact validated mutation effect (previously its adapter referenced an undefined `effect`); event-owned manifestations are consumed after their first battle and cannot be retargeted/replaced on the same tile; hidden floor/entrance IDs are included in the director's private candidate projection; active skill mana costs now receive the divine field multiplier.
 
 **Save and field-effect coverage:** Added a save/load round-trip assertion for hidden floors, alternate entrances, and the event mutation ledger. Added Mana Surge checks for Magic output, mana regeneration, mana cost, and expiry; corrected player field coverage to use the actor's current world tile and a stable fallback identity. Rival adapters now reject failed engine mutation/cleanup results rather than saving partial changes.
+
+## 2027-01-01 — Phase 5 validation checkpoint
+
+**Result:** Full configured Node test suite passed **857/857, 0 failures** on commit `ff24f2b90be22357d2e41d66373eaf905086e859`.
+**CI run:** [#53091011271](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53091011271) — syntax checks, dungeon UI syntax check, and tactical/AI suite all succeeded.
+**Phase 5 coverage now included:** supernatural field modifiers and expiry; manifestation validation, catalogue-derived combatant, first-battle consumption and non-persistence; hidden floor/entrance discovery; AP/DP safety; temporary mutation cleanup; and existing save/load round-trip for additive dungeon fields and mutation ledger.
+**Outstanding delivery constraint:** PR #87 remains a draft stacked on PR #86. The current `main` advanced after the shared base, so the PR stack must be reconciled with current main before merge. No PR was merged.
