@@ -5,9 +5,9 @@
 })(typeof window!=="undefined"?window:globalThis,function(){
   "use strict";
   const RULES=Object.freeze([
-    /\b(?:this|our|the)\s+(?:world|war|conflict|battle)\s+(?:is|was|are|were)\s+(?:just\s+)?(?:a\s+)?(?:game|simulation)\b/i,
+    /\b(?:this|our|the)\s+(?:(?:entire|whole|real)\s+)?(?:world|war|conflict|battle)\s+(?:is|was|are|were)\s+(?:(?:just|only)\s+)?(?:a\s+)?(?:game|simulation)\b/i,
     /\b(?:video\s+game|simulation\s+world|game\s+world|world\s+simulation)\b/i,
-    /\b(?:demon\s+lords?)\s+(?:were|was|are|is|used\s+to\s+be|once\s+were|once\s+was)\s+(?:all\s+)?(?:human|humans|people)\b/i,
+    /\b(?:demon\s+lords?)\s+(?:were|was|are|is|used\s+to\s+be|once\s+were|once\s+was)\s+(?:once\s+)?(?:all\s+)?(?:human|humans|people)\b/i,
     /\b(?:former|ex|once)\s+human\s+demon\s+lords?\b/i,
     /\b(?:benevolent|good|holy)\s+angel\b.{0,140}\b(?:evil|demon|false|lie|deception|dungeon\s+master)\b/i,
     /\bangel\b.{0,140}\b(?:evil\s+god|dungeon\s+master|is\s+actually\s+evil|is\s+a\s+lie|is\s+false|is\s+a\s+demon)\b/i,
