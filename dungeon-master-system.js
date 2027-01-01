@@ -636,9 +636,14 @@
       if(isCanonicalStoryCharacter(engineState,member)&&!eligibleCharacterIds.includes(id)){
         eligibleCharacterIds.push(id);reasons.push("canonical_story_character");
       }
-      const interest=state.interests.find(item=>item.status==="active"&&interestIsActive(item,d)&&
-        item.targetType==="character"&&item.targetId===id);
-      if(interest&&!eligibleCharacterIds.includes(id)){eligibleCharacterIds.push(id);reasons.push("marked_character_interest");}
+      const linkedCharacterIds=[id,safeId(member.vassalId)].filter(Boolean);
+      for(const linkedId of linkedCharacterIds){
+        const interest=state.interests.find(item=>item.status==="active"&&interestIsActive(item,d)&&
+          item.targetType==="character"&&item.targetId===linkedId);
+        if(interest&&!eligibleCharacterIds.includes(linkedId)){
+          eligibleCharacterIds.push(linkedId);reasons.push("marked_character_interest");
+        }
+      }
     }
     for(const partyId of partyIds){
       const interest=state.interests.find(item=>item.status==="active"&&interestIsActive(item,d)&&
