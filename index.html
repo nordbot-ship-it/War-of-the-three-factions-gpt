@@ -2629,6 +2629,9 @@ async function runDungeonMasterWorldReview(day,globalTurn){
  const frameEngineForContext=$("dungeonFrame")?.contentWindow?.GameEngine;
  const itemCandidates=frameEngineForContext?.listCatalogItems?.({})||[];
  const rankOrder={S:0,A:1,B:2,C:3,D:4,E:5,F:6};
+ start.context.world.alchemyRecipeCandidates=Object.entries(frameEngineForContext?.catalogs?.recipes||{})
+  .slice(0,160).map(([idValue,recipe])=>({id:String(idValue),name:String(recipe?.name||recipe?.displayName||idValue),
+   kind:String(recipe?.kind||"recipe")}));
  start.context.world.divineAgentCharacterTemplates=Object.entries(frameEngineForContext?.catalogs?.characterTemplates||{})
   .slice(0,120).map(([idValue,template])=>({id:String(idValue),name:String(template?.name||idValue),
    rank:String(template?.rank||"F"),role:String(template?.role||template?.className||"")}));
