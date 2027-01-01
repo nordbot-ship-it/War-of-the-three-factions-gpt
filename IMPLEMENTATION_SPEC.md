@@ -1,3 +1,77 @@
+## Current task — Vassals subtabs and per-vassal Change Equipment (2027-01-01)
+
+**Status:** References inspected and requirements recorded before source implementation. Awaiting approval of the exact source change set.
+**Baseline:** Latest inspected `main` commit `dadb8b881cfa9944ae111f54bdb66f112fbe0a7c`.
+**Uploaded visual references:**
+- `character_refs/UI LAYOUT CHANGES/vassal tab - current vassals.png`
+- `character_refs/UI LAYOUT CHANGES/vassal tab - recruit.png`
+
+### User requirements
+
+1. **Two Vassals subtabs**
+   - Split the current combined Vassals screen into two subtabs matching the supplied references: **Current Vassals** and **Recruitment**.
+   - Default to Current Vassals when opening the Vassals tab.
+   - Current Vassals shows the existing vassal roster and preserves its current stats, Release, stack assignment, Lead stack, standing-order, and Deploy controls.
+   - Recruitment shows the existing race-specific recruitable targets and preserves all existing recruitment actions, eligibility explanations, challenges, ceremonies, and process/result screens.
+   - Include the unit-name search field depicted in the Recruitment reference; filter the currently eligible recruitable list by name without changing eligibility or recruitment rules.
+   - Keep the Vassals capacity display and the Close action shown in the references. Close returns to the Dungeon tab.
+   - Switching subtabs must not cancel or reset an in-progress recruitment challenge/ceremony. Existing challenge/process/result screens retain their close/return behavior.
+
+2. **Per-vassal Change Equipment**
+   - Add a **Change Equipment** button on each Current Vassals roster entry.
+   - The button opens the same Change Equipment editor used by the Demon Lord Stats page: same appearance, five tabs (**Weapon 1**, **Weapon 2**, **Helmet**, **Cuirass**, **Greaves**), two-column six-tile viewport, vertical scrolling, selected-item highlighting/details, Current Equipped Rating, Selected Item Rating, Equip, and Close.
+   - The editor reads eligible items from the existing shared Vault (`state.inventory.items`), transfers exactly one item from the Vault, and returns replaced vassal equipment to that Vault. Preserve item IDs/catalogue keys, durability, enchantments, all other metadata, and stack counts. Do not duplicate or lose any item.
+   - Equip the item onto the selected vassal's existing `equipment` object, not `state.player.equipment`.
+   - If that vassal has a deployed dungeon proxy in `state.units`, update the proxy equipment to match the persistent `state.vassals` equipment so subsequent combat uses the newly equipped items. Do not create another proxy or alter deployment/stack assignments.
+
+3. **Equipment capability and disabled button**
+   - Use existing capability data only. Weapon/staff entries are eligible only when the existing `E.unitCanUseWeapons(vassal)` returns true. Armor entries are eligible for a humanoid vassal (`isHumanoid === true`), consistent with the current humanoid armor presentation; do not add new capability fields or change engine combat rules.
+   - A vassal that is neither weapon-capable nor humanoid has no supported equipment category. Its row shows a greyed-out, disabled button labelled **Unable to Equip** instead of Change Equipment.
+   - A vassal that can use one gear category remains eligible to open the editor; other incompatible categories show no eligible Vault gear rather than bypassing validation.
+   - Keep the current engine's `E.equipGear()` checks for weapon/staff/off-hand/armor slot assignment. Do not weaken weapon restrictions.
+
+### Proposed implementation scope
+
+- `dev.html`:
+  - Add transient Vassals subtab state (Current Vassals / Recruitment) and Recruitment search text state.
+  - Split the current combined `vassals()` output into the two reference subtabs while keeping all current recruitment and vassal management behavior.
+  - Add the per-vassal Change Equipment / disabled Unable to Equip row action.
+  - Generalize the existing Stats equipment-editor helpers to accept a target character (player or selected vassal) while retaining the exact same editor markup and CSS.
+  - Track which target is being equipped; on confirmation call `E.equipGear(target, slot, item)`, transfer one unit in/out of the existing Vault, and synchronize the selected vassal's deployed proxy equipment if present.
+  - Preserve vassal roster selection, current challenge/ceremony flow, and page/subtab return behavior.
+- `index.html`: refresh the embedded `dev.html` cache key so the updated Vassals interface loads in the deployed game.
+- `SYSTEMS.md`: document the Current Vassals and Recruitment subtabs and the shared-Vault equipment flow, including the capability-limited gear behavior.
+- Add `tests/vassal-equipment-ui.test.cjs` for:
+  - both subtabs and their default/return behavior;
+  - recruitment search filtering without bypassing race-specific eligibility;
+  - Change Equipment action on each vassal row;
+  - disabled **Unable to Equip** state for a vassal with neither capability;
+  - weapon/staff versus humanoid armor category eligibility;
+  - shared editor reuse, five equipment slots, six-tile scrolling, and rating panels;
+  - one-item Vault transfer, replacement return with metadata/durability intact, and deployed proxy synchronization.
+- Register the new test in `.github/workflows/tactical-skill-ai.yml`.
+- Update `IMPLEMENTATION_LOG.md` after implementation with exact changed files, CI/deployment results, commit IDs, and save compatibility.
+
+### Acceptance tests
+
+- Vassals opens to Current Vassals and exposes Recruitment as the second subtab; the supplied screenshots' two-section structure is represented.
+- Recruitment search filters displayed candidates but does not change race eligibility, costs, challenge requirements, or the existing process actions.
+- Every capable Current Vassal has a Change Equipment button that opens the same visual editor as the player's Stats page.
+- A vassal with neither weapon capability nor humanoid armor capability has a disabled grey **Unable to Equip** button.
+- A vassal can equip only compatible categories; existing engine validation still rejects an invalid weapon/staff/armor operation.
+- Equipping from the shared Vault decrements/removes exactly one Vault instance, returns replaced gear with all metadata/durability, and writes to the selected vassal's equipment record and any existing deployed proxy.
+- Existing vassal release, deployment, stack leadership/order, recruitment, challenge, save/load, and battle behavior remain intact.
+
+### Compatibility boundaries
+
+- No save schema/version changes, migrations, new persistent fields, or new inventory stores.
+- Persist only through the existing vassal `equipment`, existing deployed proxy `equipment`, and existing Vault inventory records.
+- Keep capability checks based on existing `isHumanoid`, `canUseWeapons`, and `E.unitCanUseWeapons()`.
+- No changes to recruitment eligibility, race-specific costs/rewards, equipment item definitions, AP costs, combat formulas, weapon rules, or vassal deployment/stack assignments.
+- Scope is limited to the Vassals subtabs, vassal equipment UI/state transfer, directly affected tests, cache token, and documentation.
+
+---
+
 ## Current task — Demon Lord Stats page redesign, Vault equipment selection, and skill selection controls (2027-01-01)
 
 **Status:** Implemented directly on `main`. Final validation completed on implementation/test revision `d55cd8b23886e8da8a1f11e6f0881b550e0e2633`; the focused Stats UI regressions passed. The configured suite completed with 841 tests: 837 passed and 4 unrelated existing failures. GitHub Pages build and deployment succeeded.
