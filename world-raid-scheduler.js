@@ -775,6 +775,7 @@
     if(mission==="looting"&&morality<35)result*=1.25;
     if(["exploration","questing"].includes(mission)&&morality>70)result*=1.15;
     if(mission==="vengeance"&&list(party.vendettas).length)result*=1.35;
+    if(mission==="demon_party_hunt"&&list(party.vendettas).length)result*=1.7;
     if(mission==="dungeon_clear"&&number(party.fame)>=60)result*=1.2;
     result*=root.DungeonMasterAgentSystem?.getMissionBias?.(world,"party",party.id,mission,day)||1;
     return result;
@@ -930,7 +931,8 @@
     return !!countryDungeonIntel(site,countryId,engineState,day);
   }
   function partyHasVendetta(party,site,registry){
-    const targetIds=new Set([site?.id,site?.ownerDemonLordId].filter(Boolean).map(String));
+    const targetIds=new Set([site?.id,site?.ownerDemonLordId,site?.targetPartyId,
+      ...list(site?.targetCharacterIds)].filter(Boolean).map(String));
     return list(party?.vendettas).some(item=>{
       const target=typeof item==="string"?item:(item?.targetId||item?.demonLordId||item?.siteId);
       return target&&targetIds.has(String(target));
@@ -1022,21 +1024,35 @@
     if(mission==="demon_party_hunt"){
       const ownFaction=countryFaction(country);
       for(const expedition of activeExpeditions(world)){
-        if(!["player","rival_demon_lord"].includes(String(expedition.kind)))continue;
+        const expeditionKind=String(expedition.kind||"");
+        const demonLordTarget=["player","rival_demon_lord"].includes(expeditionKind);
+        const targetPartyId=String(expedition.partyId||"");
+        const targetParty=targetPartyId?registry?.parties?.[targetPartyId]:null;
+        const targetCharacterIds=partyMembers(registry,targetParty).map(member=>String(member.id));
+        const vendettaTargetIds=new Set(list(party?.vendettas).map(item=>
+          String(typeof item==="string"?item:(item?.targetId||item?.demonLordId||item?.siteId)||"")).filter(Boolean));
+        const personalVendetta=demonLordTarget||vendettaTargetIds.has(targetPartyId)||
+          targetCharacterIds.some(memberId=>vendettaTargetIds.has(memberId));
+        if(!personalVendetta)continue;
         const targetFaction=String(expedition.faction||"chaos").toLowerCase();
-        if(targetFaction===ownFaction)continue;
-        const tileId=expedition.kind==="player"
+        if(targetFaction===ownFaction&&!personalVendetta)continue;
+        const tileId=expeditionKind==="player"
           ?(expedition.currentTileId||expedition.visibleTileId||expedition.destinationTileId)
           :(expedition.currentTileId||expedition.originTileId||expedition.destinationTileId);
         if(!tileId)continue;
-        const enemyRank=expedition.rank||(expedition.kind==="player"?(options.engineState?.player?.overallRank||options.engineState?.player?.rank):null)||"E";
+        const enemyRank=expedition.rank||(expeditionKind==="player"
+          ?(options.engineState?.player?.overallRank||options.engineState?.player?.rank)
+          :targetParty?partyRank(targetParty,registry):null)||"E";
         if(partyRankScore(party,registry)<number(RANK_SCORE[String(enemyRank).toUpperCase()],1)-1)continue;
         const distance=estimateDistance(world,tiles,origin,tileId,options);
         if(!Number.isFinite(distance)||distance>12)continue;
         candidates.push({
-          id:"demon-party-target-"+expedition.id,expeditionId:expedition.id,tileId:String(tileId),
-          name:expedition.name||"Demon Lord Raiding Party",ownerCountryId:expedition.countryId||null,
-          ownerFaction:targetFaction,ownerDemonLordId:expedition.kind==="player"?"player":String(expedition.partyId||expedition.id),
+          id:targetPartyId||"demon-party-target-"+expedition.id,expeditionId:expedition.id,
+          targetPartyId:targetPartyId||null,targetCharacterIds,tileId:String(tileId),
+          name:expedition.name||targetParty?.name||(demonLordTarget?"Demon Lord Raiding Party":"Rival Adventurer Party"),
+          ownerCountryId:expedition.countryId||targetParty?.countryId||null,
+          ownerFaction:targetFaction,ownerDemonLordId:expeditionKind==="player"?"player":
+            expeditionKind==="rival_demon_lord"?String(expedition.partyId||expedition.id):null,
           rank:enemyRank,resourceImpact:0,xpZone:false,lootPotential:10,
           knownToCountryIds:[country.id],localDistance:distance
         });
