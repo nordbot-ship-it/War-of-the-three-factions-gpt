@@ -1,0 +1,292 @@
+(function(root,factory){
+  const api=factory();
+  if(typeof module!=="undefined"&&module.exports)module.exports=api;
+  if(root)root.DungeonMasterStorySystem=api;
+})(typeof window!=="undefined"?window:globalThis,function(){
+  "use strict";
+  const MAX_RELATIONSHIPS=180,MAX_ARCS=60,MAX_CONVERGENCE=3,MAX_HISTORY=240;
+  const TYPES=new Set(["friendship","alliance","rivalry","obsession","protection","betrayal","hatred","admiration","debt"]);
+  const DEAD=new Set(["dead","defeated","captured","retired","absorbed","surrendered","inactive","disbanded","dissolved"]);
+  const clone=value=>value==null?value:JSON.parse(JSON.stringify(value));
+  const arr=value=>Array.isArray(value)?value:[];
+  const obj=value=>value&&typeof value==="object"&&!Array.isArray(value)?value:{};
+  const txt=(value,max=240)=>String(value??"").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,max);
+  const id=value=>/^[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/.test(String(value??""))?String(value):"";
+  const int=(value,fallback=0)=>Number.isFinite(Number(value))?Math.floor(Number(value)):fallback;
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  function registry(engineState){return engineState?.world?.order?.namedAdventurers||{};}
+  function resolveCharacter(engineState,idValue){
+    const key=String(idValue||"");
+    if(key==="player")return engineState?.player||null;
+    const r=registry(engineState);
+    return engineState?.units?.find(c=>String(c.id)===key)||engineState?.vassals?.find(c=>String(c.id)===key)||
+      r.adventurers?.[key]||r.governmentHeads?.[key]||
+      (engineState?.world?.expeditions?.scheduler?.rivalDemonLords||[]).find(c=>String(c.id)===key)||null;
+  }
+  function live(record){return !!record&&!DEAD.has(String(record.status||"active").toLowerCase())&&Number(record.hp??1)>0;}
+  function ensure(world){
+    if(!world||typeof world!=="object")throw new TypeError("A world object is required for Dungeon Master stories.");
+    const dm=obj(world.dungeonMaster);
+    if(!world.dungeonMaster||typeof world.dungeonMaster!=="object"||Array.isArray(world.dungeonMaster))world.dungeonMaster=dm;
+    const state=obj(dm.story);
+    state.version=1;
+    state.relationships=arr(state.relationships).filter(x=>x&&typeof x==="object").slice(-MAX_RELATIONSHIPS);
+    state.arcs=arr(state.arcs).filter(x=>x&&typeof x==="object").slice(-MAX_ARCS);
+    state.convergenceGroups=arr(state.convergenceGroups).filter(x=>x&&typeof x==="object").slice(-MAX_CONVERGENCE);
+    state.idempotency=obj(state.idempotency);
+    state.history=arr(state.history).slice(-MAX_HISTORY);
+    dm.story=state;
+    return state;
+  }
+  function allowedParticipants(world,engineState,day){
+    const characters=new Set(),parties=new Set(),r=registry(engineState);
+    if(live(engineState?.player))characters.add(String(engineState.player.id||"player"));
+    for(const [storyKey,characterId] of Object.entries(r.storyCharacters||{})){
+      const c=r.adventurers?.[String(characterId)]||r.governmentHeads?.[String(characterId)];
+      if(c&&String(c.id)===String(characterId)&&String(c.storyCharacterKey||"")===storyKey&&live(c))characters.add(String(characterId));
+    }
+    for(const interest of arr(world?.dungeonMaster?.interests)){
+      if(interest.status!=="active"||(interest.expiresDay!=null&&day>Number(interest.expiresDay)))continue;
+      if(interest.targetType==="party"){
+        const p=r.parties?.[String(interest.targetId)];
+        if(p&&live(p))parties.add(String(p.id));
+      }else{
+        const c=resolveCharacter(engineState,interest.targetId);
+        if(c&&live(c))characters.add(String(c.id));
+      }
+    }
+    return {characters,parties};
+  }
+  function participant(world,engineState,targetType,targetId,day){
+    const targetTypeClean=targetType==="party"?"party":"character",key=id(targetId);
+    if(!key)return false;
+    const allowed=allowedParticipants(world,engineState,day);
+    if(targetTypeClean==="party"){
+      const p=registry(engineState).parties?.[key];
+      return allowed.parties.has(key)&&!!p&&live(p);
+    }
+    return allowed.characters.has(key)&&live(resolveCharacter(engineState,key));
+  }
+  function canonicalStoryRoster(engineState){
+    const r=registry(engineState),seen=new Set(),out=[];
+    for(const [storyKey,characterId] of Object.entries(r.storyCharacters||{})){
+      const key=String(characterId||""),c=r.adventurers?.[key]||r.governmentHeads?.[key];
+      if(!c||String(c.id)!==key||String(c.storyCharacterKey||"")!==storyKey||seen.has(key))continue;
+      seen.add(key);out.push(c);
+    }
+    return out;
+  }
+  function pairKey(a,b){return [String(a),String(b)].sort().join("::");}
+  function getRelationship(world,a,b,day){
+    const state=ensure(world),key=pairKey(a,b);
+    return clone(state.relationships.find(r=>r.key===key&&r.status==="active"&&
+      (r.expiresDay==null||day<=r.expiresDay))||null);
+  }
+  function applyAction(world,engineState,action,day,options={}){
+    const state=ensure(world),now=Math.max(1,int(day,1)),type=txt(action?.type,48),
+      key=id(action?.idempotencyKey,180),reason=txt(action?.reason,240);
+    if(!key)return {accepted:false,reason:"idempotency_key_required"};
+    if(state.idempotency[key])return {accepted:false,reason:"duplicate_idempotency_key"};
+    const finish=(record)=>{
+      state.idempotency[key]={day:now,type,recordId:record?.id||record?.key||null};
+      state.history.push({day:now,type,recordId:record?.id||record?.key||null,reason:reason||type});
+      if(state.history.length>MAX_HISTORY)state.history.splice(0,state.history.length-MAX_HISTORY);
+      return {accepted:true,type,recordId:record?.id||record?.key||null};
+    };
+    if(type==="story_relationship_create"){
+      const sourceType=action.sourceType==="party"?"party":"character",targetType=action.targetType==="party"?"party":"character";
+      const sourceId=id(action.sourceId),targetId=id(action.targetId),relationType=txt(action.relationshipType,30);
+      const intensity=int(action.intensity,50),expiresDay=action.expiresDay==null?null:int(action.expiresDay,-1);
+      if(!sourceId||!targetId||sourceType!== "character"||targetType!=="character"||sourceId===targetId||
+        !TYPES.has(relationType)||intensity<1||intensity>100||!reason||
+        !participant(world,engineState,"character",sourceId,now)||!participant(world,engineState,"character",targetId,now)||
+        (expiresDay!==null&&(expiresDay<now||expiresDay>now+730)))
+        return {accepted:false,reason:"invalid_or_ineligible_story_relationship"};
+      const keyPair=pairKey(sourceId,targetId),existing=state.relationships.find(r=>r.key===keyPair&&r.status==="active");
+      if(existing)return {accepted:false,reason:"story_relationship_already_active"};
+      if(state.relationships.filter(r=>r.status==="active").length>=MAX_RELATIONSHIPS)return {accepted:false,reason:"story_relationship_capacity_reached"};
+      const record={id:"dm-story-relationship-"+key,key:keyPair,sourceId,targetId,relationshipType:relationType,
+        intensity,direction:action.direction==="one_way"?"one_way":"mutual",reason,createdDay:now,
+        expiresDay,linkedQuestId:id(action.linkedQuestId)||null,linkedEventId:id(action.linkedEventId)||null,
+        status:"active",history:[{day:now,intensity,reason}]};
+      state.relationships.push(record);
+      if(typeof options.adjustRelationship==="function"){
+        const delta=relationDeltas(relationType,intensity);
+        try{
+          options.adjustRelationship(sourceId,targetId,delta.forward,reason);
+          if(record.direction==="mutual")options.adjustRelationship(targetId,sourceId,delta.reverse,reason);
+        }catch(_){/* The durable story bond remains authoritative; retry is idempotent by action key. */}
+      }
+      applyPartyConsequences(world,engineState,record,now);
+      return finish(record);
+    }
+    if(type==="story_relationship_adjust"){
+      const recordId=id(action.relationshipId,160),record=state.relationships.find(r=>r.id===recordId&&r.status==="active");
+      const delta=int(action.intensityDelta,0);
+      if(!record||!delta||Math.abs(delta)>25||!reason)return {accepted:false,reason:"invalid_story_relationship_adjustment"};
+      const previous=record.intensity;record.intensity=clamp(previous+delta,0,100);
+      record.history.push({day:now,intensity:record.intensity,reason});
+      if(record.history.length>40)record.history.splice(0,record.history.length-40);
+      record.updatedDay=now;
+      if(record.intensity===0)record.status="ended";
+      if(typeof options.adjustRelationship==="function"){
+        const change=relationDeltas(record.relationshipType,Math.abs(delta));
+        const forward={trust:Math.sign(delta)*change.forward.trust,bond:Math.sign(delta)*change.forward.bond};
+        try{options.adjustRelationship(record.sourceId,record.targetId,forward,reason);
+          if(record.direction==="mutual")options.adjustRelationship(record.targetId,record.sourceId,
+            {trust:Math.sign(delta)*change.reverse.trust,bond:Math.sign(delta)*change.reverse.bond},reason);}catch(_){}
+      }
+      applyPartyConsequences(world,engineState,record,now);
+      return finish(record);
+    }
+    if(type==="story_relationship_end"){
+      const recordId=id(action.relationshipId,160),record=state.relationships.find(r=>r.id===recordId&&r.status==="active");
+      if(!record||!reason)return {accepted:false,reason:"active_story_relationship_not_found"};
+      record.status="ended";record.endedDay=now;record.endReason=reason;
+      removePartyConsequences(world,record);
+      return finish(record);
+    }
+    if(type==="story_arc_create"){
+      const arcId=id(action.arcId,140),title=txt(action.title,100),summary=txt(action.summary,500);
+      const status=txt(action.status||"planning",20),expiresDay=action.expiresDay==null?null:int(action.expiresDay,-1);
+      const participantIds=arr(action.participantIds).map(id);
+      if(!arcId||!title||!summary||!["planning","active"].includes(status)||participantIds.length<1||
+        participantIds.length>9||participantIds.some(characterId=>!participant(world,engineState,"character",characterId,now))||
+        (expiresDay!==null&&(expiresDay<now||expiresDay>now+730))||state.arcs.some(a=>a.id===arcId))
+        return {accepted:false,reason:"invalid_story_arc"};
+      const arc={id:arcId,title,summary,status,participantIds:[...new Set(participantIds)],
+        createdDay:now,expiresDay,progress:txt(action.progress||"Not yet begun.",240),history:[],reason};
+      state.arcs.push(arc);return finish(arc);
+    }
+    if(type==="story_arc_update"){
+      const arcId=id(action.arcId,140),arc=state.arcs.find(a=>a.id===arcId&&["planning","active","paused"].includes(a.status));
+      const status=txt(action.status||arc?.status,20);
+      if(!arc||!["planning","active","paused","completed","abandoned"].includes(status))return {accepted:false,reason:"story_arc_not_found_or_invalid_status"};
+      if(action.progress!==undefined)arc.progress=txt(action.progress,240);
+      arc.status=status;arc.updatedDay=now;arc.history.push({day:now,status,reason});
+      if(arc.history.length>40)arc.history.splice(0,arc.history.length-40);
+      return finish(arc);
+    }
+    if(type==="convergence_begin"){
+      const groupId=id(action.groupId,140),canonical=canonicalStoryRoster(engineState);
+      if(!groupId||state.convergenceGroups.some(g=>g.id===groupId)||canonical.length<3||
+        state.convergenceGroups.filter(g=>g.status==="assembling"||g.status==="ready").length>=MAX_CONVERGENCE)
+        return {accepted:false,reason:"convergence_group_not_available"};
+      const available=canonical.filter(c=>live(c)&&c.availableForAdventure!==false&&c.status==="active");
+      if(available.length<3)return {accepted:false,reason:"too_few_living_available_story_characters"};
+      const group={id:groupId,status:"assembling",title:txt(action.title||"The Convergence",100),
+        purpose:txt(action.purpose||"A threat has drawn the world's surviving heroes together.",360),
+        canonicalMemberIds:available.map(c=>String(c.id)),createdDay:now,updatedDay:now,
+        linkedQuestId:id(action.linkedQuestId)||null,ordinaryPartySizeLimitUnchanged:true,history:[]};
+      state.convergenceGroups.push(group);return finish(group);
+    }
+    if(type==="convergence_refresh"){
+      const group=state.convergenceGroups.find(g=>g.id===id(action.groupId,140)&&g.status==="assembling");
+      if(!group)return {accepted:false,reason:"assembling_convergence_group_not_found"};
+      const current=canonicalStoryRoster(engineState),byId=new Map(current.map(c=>[String(c.id),c]));
+      group.canonicalMemberIds=group.canonicalMemberIds.filter(memberId=>{
+        const c=byId.get(memberId);return !!c&&live(c)&&c.availableForAdventure!==false&&c.status==="active";
+      });
+      const allExistingInOneParty=group.canonicalMemberIds.length>0&&
+        group.canonicalMemberIds.every(memberId=>byId.get(memberId)?.partyId&&
+          String(byId.get(memberId).partyId)===String(byId.get(group.canonicalMemberIds[0])?.partyId));
+      group.status=allExistingInOneParty?"ready":"assembling";
+      group.updatedDay=now;group.history.push({day:now,status:group.status,memberCount:group.canonicalMemberIds.length});
+      return finish(group);
+    }
+    return {accepted:false,reason:"unsupported_story_action"};
+  }
+  function relationDeltas(type,intensity){
+    const scale=clamp(intensity/100,0,1);
+    if(type==="friendship"||type==="alliance"||type==="protection"||type==="admiration")
+      return {forward:{trust:Math.round(3+9*scale),bond:Math.round(2+8*scale)},reverse:{trust:Math.round(2+6*scale),bond:Math.round(2+6*scale)}};
+    if(type==="rivalry"||type==="obsession"||type==="betrayal"||type==="hatred")
+      return {forward:{trust:-Math.round(3+9*scale),bond:-Math.round(2+8*scale)},reverse:{trust:-Math.round(2+6*scale),bond:-Math.round(2+6*scale)}};
+    return {forward:{trust:0,bond:Math.round(2+4*scale)},reverse:{trust:0,bond:Math.round(1+3*scale)}};
+  }
+  function applyPartyConsequences(world,engineState,record,day){
+    const r=registry(engineState);
+    const source=resolveCharacter(engineState,record.sourceId),target=resolveCharacter(engineState,record.targetId);
+    if(["rivalry","obsession","hatred","betrayal"].includes(record.relationshipType)){
+      for(const character of [source,target]){
+        const party=character?.partyId?r.parties?.[String(character.partyId)]:null;
+        if(!party)continue;
+        party.vendettas=arr(party.vendettas);
+        const targetId=character===source?record.targetId:record.sourceId;
+        const existing=party.vendettas.find(v=>String(typeof v==="string"?v:v?.targetId||"")===targetId);
+        if(existing&&typeof existing==="object"){existing.reason="A Dungeon Master story rivalry";existing.createdDay=record.createdDay;}
+        else if(!existing)party.vendettas.push({targetId,reason:"A Dungeon Master story rivalry",createdDay:record.createdDay,storyRelationshipId:record.id});
+      }
+    }
+    if(["friendship","alliance","protection"].includes(record.relationshipType)){
+      world.dungeonMaster.story.protectedPairs=arr(world.dungeonMaster.story.protectedPairs);
+      if(!world.dungeonMaster.story.protectedPairs.some(p=>p.relationshipId===record.id))
+        world.dungeonMaster.story.protectedPairs.push({relationshipId:record.id,a:record.sourceId,b:record.targetId,
+          expiresDay:record.expiresDay,intensity:record.intensity,createdDay:day});
+    }
+  }
+  function removePartyConsequences(world,record){
+    const protectedPairs=arr(world?.dungeonMaster?.story?.protectedPairs);
+    world.dungeonMaster.story.protectedPairs=protectedPairs.filter(p=>p.relationshipId!==record.id);
+    const r=world?.order?.namedAdventurers;
+    for(const party of Object.values(r?.parties||{})){
+      party.vendettas=arr(party.vendettas).filter(v=>String(typeof v==="string"?v:v?.targetId||"")!==String(record.sourceId)&&
+        String(typeof v==="string"?v:v?.targetId||"")!==String(record.targetId));
+    }
+  }
+  function tick(world,engineState,day){
+    const state=ensure(world),now=Math.max(1,int(day,1));
+    let expired=0;
+    for(const record of state.relationships){
+      if(record.status==="active"&&record.expiresDay!=null&&now>record.expiresDay){
+        record.status="expired";record.endedDay=now;removePartyConsequences(world,record);expired++;
+      }
+    }
+    for(const arc of state.arcs)if(["planning","active","paused"].includes(arc.status)&&arc.expiresDay!=null&&now>arc.expiresDay){arc.status="abandoned";arc.updatedDay=now;}
+    for(const group of state.convergenceGroups)if(["assembling","ready"].includes(group.status)){
+      const roster=canonicalStoryRoster(engineState),byId=new Map(roster.map(c=>[String(c.id),c]));
+      const liveIds=group.canonicalMemberIds.filter(memberId=>{const c=byId.get(memberId);return c&&live(c);});
+      group.canonicalMemberIds=liveIds;
+      if(!liveIds.length)group.status="abandoned";
+      if(liveIds.length!==group.canonicalMemberIds.length)group.updatedDay=now;
+    }
+    return {processed:true,expiredRelationships:expired};
+  }
+  function getModifiers(world,actorId,targetId,day){
+    const state=ensure(world),key=pairKey(actorId,targetId);
+    const record=state.relationships.find(r=>r.key===key&&r.status==="active"&&(r.expiresDay==null||day<=r.expiresDay));
+    if(!record)return null;
+    const intensity=clamp(record.intensity,0,100),type=record.relationshipType;
+    return {relationshipId:record.id,type,intensity,
+      pursue:["rivalry","obsession","hatred","betrayal"].includes(type),
+      protect:["friendship","alliance","protection"].includes(type)&&intensity>=65,
+      avoid:["hatred","betrayal"].includes(type)&&intensity>=75};
+  }
+  function wouldBreakProtectedPair(world,partyId,memberId,day){
+    const state=ensure(world),dm=world?.dungeonMaster?.story;
+    return arr(dm?.protectedPairs).some(pair=>{
+      if(pair.expiresDay!=null&&day>pair.expiresDay)return false;
+      const isMember=String(pair.a)===String(memberId)||String(pair.b)===String(memberId);
+      const other=String(pair.a)===String(memberId)?String(pair.b):String(pair.a);
+      if(!isMember)return false;
+      const relation=state.relationships.find(r=>r.id===pair.relationshipId&&r.status==="active");
+      if(!relation||relation.intensity<65)return false;
+      const c=resolveCharacter({world:world?.order?.namedAdventurers},other);
+      return !!c&&String(c.partyId||"")===String(partyId);
+    });
+  }
+  function getConvergenceRoster(world,engineState,groupId){
+    const group=ensure(world).convergenceGroups.find(g=>g.id===String(groupId));
+    if(!group||!["assembling","ready"].includes(group.status))return [];
+    const map=new Map(canonicalStoryRoster(engineState).map(c=>[String(c.id),c]));
+    return group.canonicalMemberIds.map(idValue=>map.get(idValue)).filter(c=>live(c)&&c.availableForAdventure!==false).map(clone);
+  }
+  function getDirectorContext(world,day){
+    const state=ensure(world),now=Math.max(1,int(day,1));
+    return {relationships:state.relationships.filter(r=>r.status==="active"&&(r.expiresDay==null||now<=r.expiresDay)).map(clone),
+      arcs:state.arcs.filter(a=>["planning","active","paused"].includes(a.status)).map(clone),
+      convergenceGroups:state.convergenceGroups.filter(g=>["assembling","ready"].includes(g.status)).map(clone)};
+  }
+  return Object.freeze({VERSION:1,ensure,allowedParticipants,canonicalStoryRoster,applyAction,tick,getRelationship,getModifiers,
+    wouldBreakProtectedPair,getConvergenceRoster,getDirectorContext,relationDeltas});
+});
