@@ -129,8 +129,8 @@ test("a fresh world registers exactly nine unique story characters with the requ
   const registry = state.world.order.namedAdventurers;
   const story = storyRoster(state);
   assert.deepEqual(Object.keys(story).sort(), [
-    "cellinia_texas", "holo_william", "lappland_saluzzo", "long_haochen",
-    "leon_kennedy", "long_haochen", "ryomen_sukuna", "sung_jin_woo", "tang_san", "vlad_soara"
+    "cellinia_texas", "holo_william", "lappland_saluzzo", "leon_kennedy",
+    "long_haochen", "ryomen_sukuna", "sung_jin_woo", "tang_san", "vlad_soara"
   ]);
   assert.equal(countBy(Object.values(registry.adventurers), member => !!member.storyCharacterKey), 9);
 
@@ -349,7 +349,7 @@ test("post-level-50 SP block rotations persist and are shared with Veterancy SP"
     const result = E.autoInvestCharacterSP(character, count);
     assert.deepEqual(result.invested.map(entry => entry.stat), expected, key + " post-50 SP sequence");
     assert.equal(character.storyProgression.post50SPCycle?.investedInBlock || 0,
-      key === "cellinia_texas" || key === "long_haochen" || key === "ryomen_sukuna" || key === "lappland_saluzzo" ? 1 : 0);
+      key === "cellinia_texas" || key === "long_haochen" || key === "ryomen_sukuna" || key === "lappland_saluzzo" || key === "leon_kennedy" ? 1 : 0);
   }
 
   const state = createState();
