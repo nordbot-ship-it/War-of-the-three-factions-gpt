@@ -1564,7 +1564,10 @@
         const f=[...(s.dungeon.floors||[]),...(s.dungeon.hiddenFloors||[])].find(item=>item.id===record.floorId);
         if(f&&f.divineEntranceEventId===id){f.entranceHidden=record.previousHidden===true;delete f.divineEntranceEventId;}
       }else if(record.type==="add_hidden_entrance"){
-        s.dungeon.hiddenEntrances=s.dungeon.hiddenEntrances.filter(item=>item.id!==record.targetId);
+        const entrance=(s.dungeon.hiddenEntrances||[]).find(item=>item.id===record.targetId);
+        const floor=(s.dungeon.floors||[]).find(item=>item.id===record.floorId);
+        if(floor?.additionalEntrances)floor.additionalEntrances=floor.additionalEntrances.filter(item=>item.id!==record.targetId);
+        s.dungeon.hiddenEntrances=(s.dungeon.hiddenEntrances||[]).filter(item=>item.id!==record.targetId);
       }
       cleaned++;
     }
