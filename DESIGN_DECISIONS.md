@@ -1,3 +1,9 @@
+## Dragon summon roster and Primordial Dragon apex — 2027-01-01
+
+- Each of the eleven Demon Lord race summon groups has twelve race-restricted base summon roots; eight universal starter roots are shared by all races. Thus every race has twenty base summon choices at full S-rank Creation, with each root gated by its catalogue Creation rank. Evolution forms are progression outcomes, not additional summon selections.
+- The Dragon-specific twelve include the Draconid, serpent, basilisk, wyvern, salamander, Golem/Construct, Warden, Ancient Dragon, and Primordial Dragon branches. The Dragon-race Demon Lord also retains the eight universal summons.
+- The final stage of the Primordial Dragon line is **Creator Dragon** (Cosmic Dragon → Dragon God → Creator Dragon). The existing generated ID, evolution chain, race and summon requirement remain unchanged by the display-name correction.
+
 ## Creature race identity, Draconid anatomy, and Construct equipment — 2026-12-31
 
 - Creature race classification is distinct from its summon lineage: `race` identifies the creature's race, while `raceFamily` and `raceSummonRequirement` continue to preserve the source family/lineage used by the existing summon and progression pipeline.
