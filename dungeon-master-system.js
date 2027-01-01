@@ -362,6 +362,8 @@
         })),
         activeEventRecords:state.eventRecords.slice(-40).map(item=>clone(item)),
         activeEvents:state.events.filter(item=>["active","scheduled","pending_resolution"].includes(item.status)).slice(-40).map(item=>clone(item)),
+        orderPopulationCap:state.population.orderStartingCap,
+        currentOrderPopulation:currentFactionPopulation(world,"order"),
         cityTerritoryCandidates:Object.entries(object(world.tileSets)).filter(([tileId,type])=>type==="city").slice(0,80).map(([tileId])=>{const info=territoryInfo(world,tileId);return info?{tileId:info.tileId,countryId:info.countryId,owner:info.owner,population:info.population}:null;}).filter(Boolean),
         storyRecords:state.storyRecords.slice(-40).map(item=>clone(item)),
         activeObjectives,activeInterests:interests
@@ -462,6 +464,11 @@
   function innerCountry(engineState,countryId){
     return engineState?.world?.order?.namedAdventurers?.countries?.[String(countryId||"")]||null;
   }
+  function countryHasOrderResidents(world,countryId){
+    const ownership=object(world?.countries?.territoryCountry),ledger=object(world?.population?.populationByTile);
+    return Object.entries(ownership).some(([tileId,id])=>String(id)===String(countryId)&&
+      String(world?.owners?.[tileId]||"") === "order" && Math.max(0,Math.floor(Number(ledger[tileId])||0))>0);
+  }
   function territoryInfo(world,tileId){
     const id=safeId(tileId);
     if(!id||!Object.prototype.hasOwnProperty.call(object(world?.tileSets),id))return null;
@@ -543,7 +550,7 @@
         !sourceTile||!destinationTile||sourceTile.countryId!==sourceCountryId||
         destinationTile.countryId!==destinationCountryId||!["order","neutral"].includes(sourceTile.owner)||
         destinationTile.owner!=="neutral"||String(destinationOuter.factionAlignment||"").toLowerCase()==="order"||
-        Math.max(0,integer(destinationOuter.population?.order))>0||
+        Math.max(0,integer(destinationOuter.population?.order))>0||countryHasOrderResidents(world,destinationCountryId)||
         amount<1||amount>1000000||amount>sourceTile.population||
         Math.floor(Number(sourceRecord.currentPopulation)||0)<amount||
         (orderCap!==null&&orderCap!==undefined&&orderPopulation!==null&&orderPopulation>orderCap))
@@ -673,7 +680,7 @@
       if(!source||!destination||source.countryId!==effect.sourceCountryId||destination.countryId!==effect.destinationCountryId||
         !["order","neutral"].includes(source.owner)||destination.owner!=="neutral"||
         String(destinationOuter?.factionAlignment||"").toLowerCase()==="order"||
-        Math.max(0,integer(destinationOuter?.population?.order))>0||
+        Math.max(0,integer(destinationOuter?.population?.order))>0||countryHasOrderResidents(world,effect.destinationCountryId)||
         source.population<amount||!sourceCountry||!destinationCountry||!registry||sourceBefore<amount)
         return {accepted:false,reason:"migration_conditions_changed_before_resolution"};
       world.population.populationByTile[source.tileId]=source.population-amount;
@@ -891,6 +898,17 @@
         const validated=validateEventEffect(world,engineState,event.category,updates.effects,day,effectOptions);
         if(!validated.ok)return {accepted:false,reason:validated.reason};
         next.effects=validated.effect;
+        const countryIds=[...array(next.targetCountryIds)];
+        const tileIds=[...array(next.targetTileIds)];
+        if(validated.effect.countryId&&!countryIds.includes(validated.effect.countryId))countryIds.push(validated.effect.countryId);
+        for(const item of validated.effect.modifiers||[])if(!countryIds.includes(item.countryId))countryIds.push(item.countryId);
+        for(const key of ["sourceCountryId","destinationCountryId"])if(validated.effect[key]&&!countryIds.includes(validated.effect[key]))countryIds.push(validated.effect[key]);
+        if(validated.effect.tileId&&!tileIds.includes(validated.effect.tileId))tileIds.push(validated.effect.tileId);
+        for(const key of ["sourceTileId","destinationTileId"])if(validated.effect[key]&&!tileIds.includes(validated.effect[key]))tileIds.push(validated.effect[key]);
+        for(const item of validated.effect.states||[])if(!tileIds.includes(item.tileId))tileIds.push(item.tileId);
+        if(countryIds.length>CONFIG.maxEventTargetCount||tileIds.length>CONFIG.maxEventTargetCount)
+          return {accepted:false,reason:"event_target_limit_exceeded"};
+        next.targetCountryIds=[...new Set(countryIds)];next.targetTileIds=[...new Set(tileIds)];
       }
       if(updates.discoveryRules!==undefined){
         const rules=object(updates.discoveryRules),visibility=cleanText(rules.visibility||event.discoveryRules.visibility,16).toLowerCase();
