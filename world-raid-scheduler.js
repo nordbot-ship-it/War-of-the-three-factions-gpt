@@ -732,10 +732,8 @@
     return members.length?members.reduce((sum,member)=>sum+clamp(number(member.morality,50),0,100),0)/members.length:50;
   }
   function partyRank(party,registry){
-    const members=partyMembers(registry,party);
-    let best=number(RANK_SCORE[String(party?.rank||"F").toUpperCase()],0);
-    for(const member of members)best=Math.max(best,number(RANK_SCORE[String(member.overallRank||member.rank||"F").toUpperCase()],0));
-    return RANKS[Math.min(6,best)]||"F";
+    const rank=String(party?.rank||"F").toUpperCase();
+    return RANKS.includes(rank)?rank:"F";
   }
   function partyRankScore(party,registry){
     return number(RANK_SCORE[partyRank(party,registry)],0);
