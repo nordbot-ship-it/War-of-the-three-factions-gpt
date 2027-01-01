@@ -4983,8 +4983,10 @@
       for(const party of Object.values(registry?.parties||{})){
         const operationId=String(party?.worldRaidOperationId||"");
         const expeditionId=String(party?.worldRaidExpeditionId||"");
-        if(!operationIds.has(operationId)&&!partyIds.has(String(party?.id||""))&&
-          !operationId.startsWith("convergence-rally:"+groupId)&&!expeditionIds.has(expeditionId))continue;
+        const isRallyLocked=operationIds.has(operationId)||
+          operationId.startsWith("convergence-rally:"+groupId)||expeditionIds.has(expeditionId)||
+          partyIds.has(String(party?.id||""))&&String(party.worldRaidStatus||"")==="convergence_rally";
+        if(!isRallyLocked)continue;
         party.worldRaidExpeditionId=null;party.worldRaidOperationId=null;party.worldRaidStatus="idle";
         party.dungeonAssaultCommitted=false;delete party.dungeonAssaultCompletionDay;
         party.nextWorldDecisionDay=day+3;schedulePartyDecision(state,party,party.nextWorldDecisionDay);
