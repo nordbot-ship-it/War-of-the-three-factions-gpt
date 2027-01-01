@@ -1068,6 +1068,8 @@
         if(updates[field]!==undefined){
           const value=cleanText(updates[field],field==="hiddenTruth"?500:(field==="title"?100:360));
           if(!value&&["title","summary","hiddenTruth"].includes(field))return {accepted:false,reason:"event_core_text_cannot_be_empty"};
+          if(field!=="hiddenTruth"&&!publicTextSafe(value))
+            return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_event_text"};
           next[field]=value||null;
         }
       }

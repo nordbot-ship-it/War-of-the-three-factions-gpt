@@ -254,6 +254,54 @@ test("treasure is claimed only after the named party arrives at the exact tile a
   assert.equal(f.engineState.inventory.items.length,1);
 });
 
+test("event updates reject protected lore in every public text field without partial mutation",()=>{
+  for(const field of ["title","summary","publicDescription","rumorDescription"]){
+    const f=makeFixture();
+    const created=review(f,[createEvent("event-public-"+field,"prosperity",{
+      type:"income_modifier",modifiers:[{countryId:"neutral-source-country",modifierPercent:10}]
+    })]);
+    assert.equal(created.accepted,1);
+    const event=f.world.dungeonMaster.events[0];
+    const before=JSON.parse(JSON.stringify(event));
+    const rejected=review(f,[{
+      type:"event_update",eventId:event.id,reason:"Attempted protected public disclosure.",
+      updates:{[field]:"The entire world is a simulation."}
+    }]);
+    assert.equal(rejected.accepted,0,field);
+    assert.equal(rejected.rejected,1,field);
+    assert.match(rejected.results[0].reason,/protected_human_lore_cannot_appear_in_public_event_text/);
+    assert.deepEqual(event,before,field+" update must be atomic");
+  }
+});
+
+test("event updates permit safe public text while keeping hidden truth private and bounded",()=>{
+  const f=makeFixture();
+  const created=review(f,[createEvent("event-safe-text-update","prosperity",{
+    type:"income_modifier",modifiers:[{countryId:"neutral-source-country",modifierPercent:10}]
+  })]);
+  assert.equal(created.accepted,1);
+  const event=f.world.dungeonMaster.events[0];
+  const originalHiddenTruth=event.hiddenTruth;
+  const updated=review(f,[{
+    type:"event_update",eventId:event.id,reason:"Clarify the public signs.",
+    updates:{
+      title:"A quiet omen",
+      summary:"Travelers report unusual lights over the hills.",
+      publicDescription:"The northern roads glow faintly after dusk.",
+      rumorDescription:"Merchants whisper of strange lights.",
+      hiddenTruth:"A private divine trial remains underway."
+    }
+  }]);
+  assert.equal(updated.accepted,1);
+  assert.equal(event.title,"A quiet omen");
+  assert.equal(event.summary,"Travelers report unusual lights over the hills.");
+  assert.equal(event.publicDescription,"The northern roads glow faintly after dusk.");
+  assert.equal(event.rumorDescription,"Merchants whisper of strange lights.");
+  assert.equal(event.hiddenTruth,"A private divine trial remains underway.");
+  assert.notEqual(event.hiddenTruth,originalHiddenTruth);
+  assert.equal(event.changeHistory.length,1);
+});
+
 test("event updates cannot remove effect-required country or tile targets",()=>{
   const f=makeFixture();
   const created=review(f,[
