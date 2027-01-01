@@ -238,9 +238,11 @@ test("battle eligibility includes the player, matching canonical story identity,
   let started=DM.beginReview(world,engineState,30,88);
   DM.applyReview(world,engineState,started.requestId,{actions:[
     action("interest_add",{targetType:"character",targetId:"ordinary-hunter",chainId:"obsession",reason:"Track this hunter.",expiresDay:40}),
+    action("interest_add",{targetType:"character",targetId:"vassal-guard",chainId:"vassal-mission",reason:"Track this Vassal.",expiresDay:40}),
     action("interest_add",{targetType:"party",targetId:"party-blue",chainId:"contract",reason:"Track this party.",expiresDay:40})
   ]},{day:30});
   assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{id:"ordinary-hunter"}]},31).eligible,true);
+  assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{id:"vassal-proxy",vassalId:"vassal-guard",status:"active",hp:70}]},31).eligible,true);
   assert.equal(DM.buildBattleEligibility(world,engineState,{attackerPartyId:"party-blue",attackerMembers:[]},31).eligible,true);
   assert.equal(DM.buildBattleEligibility(world,engineState,{attackerMembers:[{id:"ordinary-hunter"}]},41).eligible,false);
   assert.equal(DM.buildBattleEligibility(world,engineState,{attackerPartyId:"party-blue",attackerMembers:[]},41).eligible,false);
