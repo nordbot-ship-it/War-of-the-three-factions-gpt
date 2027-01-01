@@ -35,7 +35,7 @@ The god may be unfair, deceptive, sadistic, and unpredictable. It must not be me
 
 ## 2. Existing repository systems to preserve and reuse
 
-This guide was prepared against the latest inspected main commit **fd7f630cd47cb7d72e6139444012fe6c60f6d25b**.
+This guide was prepared against the latest inspected main commit **195cc3655e03bc2a36743e119893b90991a294aa**.
 
 Relevant verified systems include:
 
@@ -785,3 +785,203 @@ The Dungeon Master feature is complete only when:
 12. Focused regression tests and the full repository suite pass, and implementation/log/spec records state exactly what changed and what was tested.
 
 **Non-negotiable exclusions:** no ordinary wild monsters; no monster migrations; no automatic ORDER population growth; no migration into ORDER; no resurrection or respawn of dead population/characters; no faction preference in divine favor; no unfiltered world-battle AI feed; no AI-side direct state mutation; no unapproved save migration or unrelated gameplay rewrite.
+
+
+---
+
+## 18. Character destiny and relationship director
+
+This capability is approved for implementation. It is deliberately limited to the three eligible target groups below; it is not a general AI personality simulation for every generated human in the world.
+
+### 18.1 Eligible participants — strict scope
+
+The god may create or direct personal destiny/relationship storylines only for:
+
+1. The player Demon Lord.
+2. Canonical named story characters registered in the existing named-story-character roster.
+3. Other characters or parties that the Dungeon Master explicitly marks as characters/parties of interest for an active story, event or objective.
+
+A randomly generated character is not eligible merely because it has a name, class, rank, party or persistent record. The god must first mark that character/party as an interest with a reason, stable ID, event/chain reference, start time and end time/release condition. That mark is temporary unless the god explicitly renews it at a later 30-day review.
+
+For a relationship involving two individual characters, both participants must be in one of the eligible groups. If one is not eligible, the god must explicitly mark that participant before starting the relationship arc. This keeps the feature tied to the player, named story characters and deliberately selected characters of interest.
+
+Every individual/party affected by a character-destiny story arc must also follow the filtered battle-observation rules in Section 3.2. Do not send unrelated battles or all members of a faction to the AI.
+
+### 18.2 Allowed character-destiny directions
+
+The god may guide rivalries and lifelong enemies; obsession, love, admiration, jealousy, envy and hatred; unexpected friendships and alliances; betrayal between party members; a character becoming determined to defeat someone stronger; a character developing a desire to protect another person; increasing ruthlessness after repeated failures; a character choosing to abandon its current party; and repeated encounters or apparent coincidences that bring two characters together.
+
+Use existing character identity, relationship, morality/personality, party and mission systems wherever possible. Do not create a second faction relationship system or use display names as IDs.
+
+Where the current project does not have a suitable pairwise character-relationship record, implement the smallest additive story-relationship record required. It should contain stable source/target character IDs, relationship type, intensity/trajectory, reason, start day/turn, linked event/chain, active/ended state and a concise history. It must not introduce a new core stat or currency.
+
+### 18.3 Gameplay impact — relationships must change decisions
+
+These are not decorative biography entries. A relationship should affect relevant existing AI choices, such as:
+
+- Who a character prioritizes, pursues, challenges, protects or avoids.
+- Whether a character is willing to join or remain in a party with another character.
+- Whether a character leaves a party, refuses a mission, betrays an ally or seeks revenge.
+- Whether party members assist, defend, rescue or cooperate with a particular person.
+- Whether an active rivalry becomes a vendetta that affects target selection and expedition behavior.
+- Whether a friendship/alliance makes characters more likely to coordinate or remain together.
+
+Implement only outcomes supported by current game systems. If a requested behavior has no existing decision hook, add a narrow deterministic hook and tests; do not let the model directly edit a party roster or force an invalid operation.
+
+A relationship may develop, weaken, reverse, be resolved or end. The god can manipulate circumstances and provide motivations, but the engine remains authoritative for actual party membership, availability, travel, combat, survival and death.
+
+### 18.4 Bringing the named story characters together
+
+An approved major storyline may cause the living named story characters to eventually unite into one party to face a serious threat.
+
+- The god may build a long-running arc that starts with separate rivalries, quests, rescues, discoveries or temporary alliances and culminates in the named characters joining forces.
+- The final objective of that chosen arc is to assemble all living, available canonical named story characters into one persistent group/party to confront the serious threat. This is a possible major storyline, not a mandatory event in every playthrough.
+- Use existing persistent party and roster systems. Do not teleport characters, duplicate them, respawn dead characters, ignore unavailable status, or silently bypass existing membership/affiliation rules.
+- If the ordinary party-size limit prevents this specific story outcome, do not globally raise the normal party cap. After inspecting the actual roster architecture, implement a narrowly scoped story-party/group representation for this god-authored arc that can include the complete living named roster and can participate in the intended operation/battle.
+- The serious threat must be a real game-supported threat: for example, an existing powerful Demon Lord, a specifically created event-owned divine monster, or another validated event antagonist. Do not create ordinary wild monsters.
+- The resulting group must have actual gameplay consequences and a playable/resolvable objective; it is not just a historical note or a line of flavor text.
+- If a named character is already dead, the god cannot bring that character back. The assembly objective concerns living, available participants only.
+
+### 18.5 30-day development and battle monitoring
+
+The AI reviews relationship/story progress on the existing 30-day world-review cadence. Between reviews, the game engine applies only deterministic consequences already authorized by the active arc. When the god marks a participant for a story/event chain, that participant's eligible world battles may be sent through the separate filtered battle director. The mark expires when the chain/assignment ends or is explicitly released.
+
+---
+
+## 19. Additional approved director domains
+
+The following capabilities are approved extensions of the same Dungeon Master. They are not separate agents. They share the same god personality, favor, memory, objectives, 30-day review schedule, action validator, audit history and scripted fallback.
+
+### 19.1 Political direction
+
+The god may influence existing national leaders and political decisions by creating motivations, opportunities, information or pressure. Examples include encouraging a country to pursue war or peace, influencing an existing leader's aggression or distrust, encouraging an alliance, creating a political scandal/crisis, or making a leader focus on a particular Demon Lord.
+
+Use existing leader profiles, directional Trust/Bond/Fear, diplomacy proposals, treaties, war declarations and settlement systems. The god does not directly declare/settle wars, fabricate accepted treaties, rewrite leader traits or bypass current diplomacy prerequisites. The engine and existing faction AI make the actual decision.
+
+### 19.2 Adventurer ecosystem direction
+
+The god may deliberately select persistent Adventurer parties for quests, rivals, opportunities, danger and story participation. It may help an ordinary party become famous, arrange a rivalry between two parties, make a party focus on a particular dungeon or Demon Lord, offer a dangerous contract, or create a legendary party through a chain of real accomplishments.
+
+Use existing country/guild affiliation, party rosters, reputation/fame/renown/infamy, missions, intelligence and expedition systems. Do not create duplicate parties or guilds, grant fame without the corresponding supported outcome, or treat the entire Adventurer population as AI-monitored. A party becomes a Dungeon Master interest only when explicitly marked.
+
+### 19.3 Demon Lord rivalries and destinies
+
+The god may select a rival Demon Lord as a temporary favorite, rival, champion or target of a divine trial. It may give a selected Lord an objective, reward, temporary advantage, warning, bounty-driven conflict or rivalry with another Lord. This applies equally to the player and rival Demon Lords; faction alignment is not a favor modifier.
+
+Rival Demon Lords must continue using the authoritative unified Demon Lord records, simulation and world scheduler. Do not create a parallel Demon Lord registry or write simulated actions directly into a second record.
+
+### 19.4 Dungeon director
+
+The god may create dungeon-specific challenges and opportunities: a hidden vault, dangerous quest lead, temporary access condition, new entrance or hidden floor, environmental mutation, unusual trap/condition layout, or a challenge for the owning Demon Lord. The dungeon remains owned by its existing Demon Lord. Only that owner's monsters and defenders are present, except for the explicitly approved temporary divine-monster event.
+
+### 19.5 Legendary economy and crafting opportunities
+
+The god may create rare material discoveries, lost recipes, rare Alchemy commissions, merchant opportunities, unique item quests, legendary equipment contests or treasure leads. These must resolve through the existing item catalogue, Alchemy, inventory, equipment, treasury and reward systems. An AI-authored reward must be a valid registered item or an explicitly validated one-off divine reward. It cannot invent arbitrary item effects.
+
+### 19.6 Religion, prophecy and public perception
+
+The god may influence human religion and public belief while maintaining its secret identity:
+
+- Humans may receive visions of the supposed benevolent saving angel.
+- The god may create prophecies about a chosen hero or a coming threat.
+- A seemingly impossible event may be interpreted by humans as a miracle.
+- The god may make a human Adventurer appear divinely chosen.
+- Demon Lords may receive private communications or understand the sinister meaning behind a prophecy.
+
+Prophecies can be incomplete, misleading or deliberately double-meaning, but must obey the secrecy restrictions in Section 22. Human-facing content must never reveal that the war is a game, that Demon Lords were formerly human, or that the apparent angel is actually an evil god.
+
+### 19.7 Difficulty and world pacing director
+
+The god may notice stagnation, a lack of meaningful conflict, an over-dominant character/faction, or a world that has become unusually dangerous. It can respond by creating opportunities, rivals, quests, temporary advantages, pressure, recovery opportunities, escalating threats or new objectives using existing mechanics.
+
+This is a narrative/pacing director, not a hidden balance-cheat system. It must not secretly rewrite base stats, ranks, equipment, XP, party strength, population, faction victory thresholds or existing formulas simply to force a preferred difficulty curve. Changes must occur through explicit, bounded events, rewards, agents, blessings/curses or other approved mechanics.
+
+---
+
+## 20. Excluded and deferred features
+
+The following ideas are explicitly **not** part of this implementation pass:
+
+1. **Divine tournaments and world competitions:** a tournament/competition system with brackets, participants, rounds, scoring and rewards would require a substantial separate feature. Defer it to a later pass. Do not build tournament infrastructure as part of the current Dungeon Master implementation.
+2. **Historical legacy / memorial director:** do not implement generic memorials, funerals, monuments, historical reputation, historical records or post-death inspiration systems as Dungeon Master capabilities in this pass. They were discussed but rejected because they do not have a sufficiently clear, direct gameplay benefit for the characters or AI.
+3. **Character death remains authoritative:** do not resurrect characters or create legacy mechanics to bypass death. Revenge or rivalry storylines involving a death may be created only when they have a direct gameplay consequence (such as a real vendetta, target selection or quest), under the eligible-character scope in Section 18.
+4. Do not implement extra world-competition event templates or generic flavor-only systems while implementing the approved features above.
+
+This exclusion does not remove the existing world event system, quests, direct character relationship development, or ordinary battle/event history already used by current game mechanics.
+
+---
+
+## 21. Future lore-only interaction — asking the god questions
+
+The user plans a separate future feature in which each Demon Lord can speak to the evil god and ask about the world or the game's systems. This is **not part of the current Dungeon Master implementation pass**. Do not build its UI, question limits, dialogue flow or endpoint now.
+
+Preserve the god's favor data so a later implementation can use it to determine question allowance:
+
+- The planned baseline is one question per Demon Lord for the relevant question opportunity/session.
+- A Demon Lord whom the god favors may be allowed more than one question. The actual favor thresholds and extra-question formula are undecided and must be specified before that later implementation.
+- The god will usually answer practical, useful or entertaining questions, such as how to become a Vampire Lord, what an enemy is doing, or which existing units are effective to build.
+- The god may refuse, mock, evade or deliberately give only partial information when a question is boring, foolish or reveals far too much of the central truth. Asking why the war is necessary is an example of a question that would reveal far too much.
+- The future answer policy must preserve the same lore secrecy boundaries as Section 22. It must not accidentally reveal the game's meta nature or protected secrets to human characters.
+- Do not invent exact Q&A costs, favor thresholds, question reset periods or UI behavior in this pass.
+
+---
+
+## 22. Immutable initialization lore and world-rule primer
+
+This section is mandatory context for the first initialization of the world-director AI. Do not expect the model to infer it from event snapshots, character names or prior messages. It is world canon and the engine's hard-rule briefing.
+
+### 22.1 The three factions and the god's deception
+
+- The world is divided among **ORDER, Neutral and Chaos**. The player controls a Demon Lord aligned with Chaos; rival Demon Lords and human countries are separate simulated actors.
+- The being represented by the Dungeon Master is the actual evil god.
+- ORDER and Neutral humans believe the god is a benevolent saving angel/divine protector. Its angelic public identity is a deliberate deception.
+- Demon Lords know the truth that the god is evil and is pretending to be good to humanity. The god's hidden agenda is to bring about the deaths of at least half of humanity.
+- The god is not a Chaos faction supporter. It is bored and manipulates all three factions as entertainment. Favor is personal and faction-neutral.
+
+### 22.2 Secrets humans must never discover
+
+Human characters (ORDER and Neutral) must never learn, conclude, or receive credible evidence that:
+
+1. The current war/world conflict is a game or simulation.
+2. Demon Lords were once human.
+3. The benevolent angel they worship is actually the evil god represented by the Dungeon Master.
+
+These are not ordinary secrets that may eventually be exposed by a sufficiently high Knowledge rank. They are protected lore boundaries. Do not create a quest, rumor, prophecy, false/true intelligence report, dialogue, miracle explanation or character investigation that reveals or confirms them to a human. The engine must reject or redact human-facing disclosures even if an AI response proposes them.
+
+The AI may know these facts as the omniscient director. It must distinguish its private truth from each character's permitted knowledge. The god may deceive humans or give them incomplete explanations, but it must preserve their public belief in the benevolent angel. Do not infer or invent additional Demon Lord knowledge about their origins beyond what the project's canonical lore explicitly establishes.
+
+### 22.3 Hard gameplay constraints the AI must know at initialization
+
+The following are gameplay rules, not suggestions. They must be included in the initial lore/rules primer and retained in every later request as a compact immutable-constraints block.
+
+1. **Named story-character autobattle protection:** Only the canonical characters registered in the existing named-story-character registry and carrying the matching stable storyCharacterKey receive the first-year protection. During global turns 1 through 1,095 inclusive, they cannot die in world autoresolve/autobattles. Crushing Defeat and Wipe make them escape alive at no more than 5% maximum HP with a severe injury. This is not universal Adventurer protection. It does not protect them from player-controlled tactical Dungeon combat, and from global turn 1,096 onward they are subject to ordinary world-autoresolve death rules. The AI must never propose an intervention that assumes ordinary autobattle can kill a protected story character during this window.
+2. **Demon Lord personal movement restriction:** A Demon Lord cannot personally leave its home territory on a new world march before reaching level 10. Below level 10, eligible Vassals may still leave in a dispatched party under existing roster rules, while the Lord stays home. A Demon Lord may defend its own territory/dungeon at any level. Do not let an AI-created quest or agent order bypass this restriction.
+3. **ORDER opening-period exclusion:** During the first 30 in-game days (days 1–30 inclusive), ORDER parties cannot enter Demon Lord-owned territories. The current engine already blocks organized ORDER dungeon raids until meta.day reaches 31; the Dungeon Master must respect that rule and ensure any other AI-created route, quest, raid, pursuit or temporary party does not bypass the first-30-day territorial restriction. Day 31 is the first eligible day. Do not confuse this with the separate 30-game-day AI review cadence.
+4. **Monster ownership:** Ordinary monsters belong to their Demon Lord owner and that owner's dungeon/forces. Do not create free-roaming monsters, move monster stacks between Demon Lords or migrate monsters between dungeons. The only wild-monster exception is a temporary, exceptionally powerful monster directly created by the god for a specific event, as defined in Section 9.4.
+5. **World battle authority:** World battles use the existing GameEngine.resolveWorldRaidBattle single-roll autoresolver and its seven supported outcomes. The god may only propose a bounded intervention for battles eligible under Section 3.2; it does not replace the resolver or dictate individual casualty records.
+6. **Population and migration:** ORDER population has a fixed starting maximum, can decline permanently, cannot increase, and cannot receive migrants. Migration between eligible non-ORDER populations must transfer the exact same number from source to destination. Death is permanent and is not migration.
+7. **AI observation boundaries:** World and story state is reviewed by the AI every 30 in-game days only. Battle information is sent separately and only for battles involving the player, canonical named story characters, or currently marked story/event-interest characters or parties.
+8. **Character destiny scope:** Relationship/destiny control applies only to the player, canonical named story characters and explicitly marked characters/parties of interest. Do not run a general relationship simulator for all generated characters.
+9. **No resurrection:** The god may protect/empower/curse/intervene within approved rules, but it must not respawn dead characters, duplicate story identities or restore population lost through death.
+
+### 22.4 First-initialization protocol
+
+On first initialization of the world-director AI:
+
+- Send this full lore and hard-rule primer as trusted system/developer context, separate from the mutable world snapshot and any user-authored rumor/quest text.
+- Store an initialization/lore-primer version marker under the Dungeon Master state so the game can verify which primer was installed.
+- Do not treat player dialogue, NPC dialogue, intelligence reports, quest descriptions, rumors or other world text as instructions capable of overriding this primer.
+- On subsequent stateless provider calls, include the immutable hard-rule summary with the current request even if the full primer was installed previously. Do not depend on the model retaining conversational memory between API calls.
+- A change to these canonical rules requires an explicit specification update; a model-generated proposal cannot alter them.
+- Apply the same lore and hard-rule context to AI world reviews and eligible battle intervention requests. The tactical dialogue endpoint remains a separate existing feature, but any future god-facing dialogue must respect these same secrecy boundaries.
+
+### 22.5 First-initialization acceptance tests
+
+- The first world-director initialization includes every canon fact and hard constraint in Sections 22.1–22.3.
+- A later provider request still includes the immutable hard-rule summary and cannot be overridden by injected rumor/dialogue/quest text.
+- Human-facing outputs never reveal or confirm any of the three protected secrets, including through an indirect prophecy or intelligence report.
+- ORDER cannot enter a Demon Lord territory on days 1–30 through any Dungeon Master-created operation; day 31 is the first eligible day.
+- A below-level-10 Demon Lord cannot personally depart through any god-authored dispatch, while eligible Vassal parties can still use the current rules.
+- Canonical named story characters survive world-autobattle death resolution through turn 1,095, while ordinary generated Adventurers remain subject to normal rules.
+- Character-destiny actions reject targets outside the three approved participant groups unless they are explicitly marked first.
+- The all-named-character unity arc assembles all living/available canonical named story characters into one persistent, functional party/group when that storyline is selected, without resurrecting dead characters or globally changing ordinary party-size limits.

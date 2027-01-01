@@ -1,32 +1,39 @@
-## Current task — Dungeon Master System implementation guide (2026-12-31)
+## Current task — Dungeon Master System guide and approved expansion (2026-12-31)
 
-**Status:** The user requested a full standalone implementation guide for the evil-god Dungeon Master. The current documentation PR is guide/spec/log only; no gameplay code is authorized or changed by this documentation task.
+**Status:** Documentation PR for the full evil-god Dungeon Master. Current PR scope is documentation only; no gameplay code is authorized or changed in this PR.
 
-**Baseline:** Latest inspected main commit: fd7f630cd47cb7d72e6139444012fe6c60f6d25b.
+**Latest main baseline inspected for this update:** 195cc3655e03bc2a36743e119893b90991a294aa. The earlier PR guide was refreshed onto this main baseline.
 
-**Authoritative guide:** [DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md](DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md). A future implementation agent must read the complete guide and then re-inspect latest main source/tests before touching gameplay code.
+**Authoritative guide:** [DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md](DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md). Any implementation agent must read the complete guide and re-inspect latest main source/tests before editing gameplay code.
 
-**Key confirmed requirements:**
-- The god is evil, bored and manipulative, but faction-neutral in favor: it can favor the player, Demon Lords, Order/Neutral humans, named story characters or any explicitly marked event participant equally.
-- World/event/story review sends a compact state snapshot to the AI once every 30 in-game days. Existing event effects and expiry run deterministically between reviews.
-- World-autobattle data is sent only for battles involving the player, a canonical registered named story character, or a character/party explicitly marked by the god as a temporary story/event-chain participant.
-- The god tracks persistent favor and configurable personality. Higher favor increases attention, quests and beneficial opportunities, without guaranteeing safety.
-- Natural disasters affecting ORDER city tiles permanently kill some of the relevant reserve/civilian population; ORDER population cannot recover.
-- Economic disruptions/prosperity alter ORDER population-derived monthly income through the existing 30-day income payout.
-- Treasure discoveries can reward both sides (and Neutral where valid) with gold/items through existing systems.
-- Migration conserves population between source and destination. ORDER population has a fixed initial cap, can decline, and can never increase; migration into ORDER is prohibited.
-- Supernatural events have concrete effects; there are no wild monsters or monster migrations. The only wild-monster exception is a very powerful temporary monster directly created by the god for a specific event.
-- “Dangerous territory” means a route hazard that increases existing world-route cost or temporarily makes the tile impassable; it does not imply an unsolicited monster encounter.
-- The god can create deceptive multi-stage quests, named-story-character arcs/obsessions, temporary empowered agents, summoned raiding parties, divine messengers/champions/merchants, blessings/curses, intelligence manipulation, divine objectives and eligible-battle outcome interventions.
-- Blessings/curses cannot be removed by normal status cleansing and expire automatically after their specified turns.
-- AI proposals never mutate game state directly; a deterministic engine validator and scripted fallback use the same bounded action contract.
-- Preserve the existing tactical dialogue endpoint, world autoresolver, expedition scheduler, intelligence ownership, monster ownership and save compatibility.
+**Core system requirements:**
+- The god is evil, bored and manipulative, but faction-neutral in favor. It can favor the player, rival Demon Lords, Order/Neutral humans, named story characters or any explicitly marked event participant equally.
+- World/event/story review sends one compact state snapshot to the AI every 30 in-game days. Deterministic event effects and expiry run between reviews.
+- World-autobattle data is sent only for battles involving the player, a canonical registered named story character, or a character/party explicitly marked as a temporary story/event participant.
+- The god has persistent individual/party favor and configurable weighted personality. Higher favor increases attention, quests and opportunities without guaranteeing safety.
+- Events include disasters, monthly economy modifiers, treasure for both sides, population changes/migration, supernatural effects, territory conditions, dungeon mutations, information manipulation, deceptive quests, story arcs, blessings/curses, objectives and temporary agents.
+- ORDER city disasters permanently kill reserve/civilian population. ORDER population has a fixed initial cap, can decline but never increase; migration into ORDER is prohibited. Migration between eligible countries conserves population exactly.
+- Dangerous territory means increased existing route cost or temporary impassability, not an implied monster encounter.
+- There are no ordinary wild monsters or monster migrations. The only wild-monster exception is an exceptionally powerful temporary monster created directly by the god for a specific event.
+- The god may create multi-stage quests, favor-weighted character destinies, rivalries/obsessions/alliances, political and Adventurer-party storylines, Demon Lord rivalries, dungeon challenges, rare-item/Alchemy opportunities, religion/prophecy deception and difficulty/pacing events.
+- Character-destiny actions are restricted to the player, canonical named story characters, and characters/parties explicitly marked by the AI as interests. A chosen major arc may bring every living/available named story character together into one functioning persistent party/group to face a serious threat.
+- Named story characters have the existing first-year world-autobattle protection (global turns 1–1,095 inclusive); a Demon Lord cannot personally depart its home territory before level 10; ORDER parties cannot enter Demon Lord-owned territories during days 1–30. These rules must be part of the AI's immutable initialization lore.
+- Humans must never discover that the war is a game/simulation, that Demon Lords were once human, or that the benevolent angel they worship is actually the evil god. The AI may know the truth but must enforce human-facing secrecy.
+- AI proposals are structured and validated by the engine. A deterministic scripted fallback uses the same action schema and validators.
+- Preserve the existing tactical dialogue endpoint, world autoresolver, expedition scheduler, intelligence ownership, current party/monster ownership and save compatibility.
 
-**Acceptance criteria and required tests:** See Sections 16–17 of the guide. The eventual implementation must include cadence/filtering, favor/personality, population/economy/migration, treasure, supernatural/territory/dungeon, quest/story/agent/objective, battle-intervention, persistence and provider-fallback tests.
+**Additional approved domains:** Character Destiny/Relationships; Political Direction; Adventurer Ecosystem; Demon Lord Rivalries; Dungeon Director; Legendary Economy/Crafting; Religion/Prophecy; and Difficulty/World Pacing. They remain capabilities of one god agent and share its favor, personality, memory, objectives and validation layer.
 
-**Save rule:** Additive Dungeon Master state may be needed under the existing world save object. Do not change save schema/version, IndexedDB version, cloud-save protocol or add a migration without explicit approval. Old saves must hydrate safe defaults.
+**Explicitly deferred or excluded:**
+- Divine tournaments/world competitions are deferred to a later pass because they require a substantial separate competition system.
+- Do not implement a generic historical legacy/memorial director (funerals, monuments, post-death historical reputation or death-inspired legacy systems). Character revenge arcs remain allowed only when they produce direct gameplay consequences.
+- A future lore-only Demon Lord Q&A feature is not part of this pass. Preserve favor so a later feature can grant favored Demon Lords more than the baseline one question; do not implement its UI, answer behavior, thresholds or dialogue now.
 
-**Documentation-only change set:** Add the standalone guide; add this active-task section to this spec; prepend a docs-only entry to IMPLEMENTATION_LOG.md. No gameplay source, tests, SYSTEMS.md behavior claims, DESIGN_DECISIONS.md rules, save data or deployment behavior are changed in this documentation task.
+**Acceptance criteria:** See Sections 18–22 of the guide for character-destiny scope/gameplay impact, approved director domains, exclusions, immutable lore primer, and first-initialization tests. See Sections 16–17 for the main Dungeon Master regression suite and definition of done.
+
+**Save rule:** Additive Dungeon Master state may be required. Do not change save schema/version, IndexedDB version, cloud-save protocol or add a migration without explicit approval. Old saves must hydrate safe defaults.
+
+**Documentation-only PR scope:** Update the standalone guide, this spec entry and IMPLEMENTATION_LOG.md. No gameplay source, tests, SYSTEMS.md behavior claims, DESIGN_DECISIONS.md rules, save data or deployment behavior are changed by this PR.
 
 ---
 
@@ -9368,3 +9375,55 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 7. Idle living tracked human Adventurers/government heads and idle members of every simulated rival Demon Lord recover 10% max HP per in-game day. Raid/mission participants and same-day battle participants do not recover.
 8. Human and rival recovery writes back to the existing canonical records and survives reload/cohort processing. Missing HP/maxHP remains missing rather than being synthesized.
 9. Existing stamina/mana regeneration, wound/rest rules, world autoresolve power calculations, player-only training scope, and save schema/version remain unchanged.
+
+
+## 2026-12-31 — Add Leon Kennedy as a named story Adventurer
+
+**Status:** Approved for direct implementation on `main`; no pull request is requested.
+**Baseline:** latest `main` at `44738fdd2410cb34c8070faeb80db54cba3bba32`, the head reconfirmed immediately before gameplay edits.
+**Authorization:** The user selected Sharpshooter and explicitly authorized implementation on `main` without opening a PR.
+
+### Confirmed requirements
+
+1. Register Leon Kennedy as one additional persistent named story Adventurer, using stable key `leon_kennedy` and stable ID `story-leon-kennedy`. He is male, Human, named Leon Kennedy, and always spawns in a country whose origin is exactly `Old English`. Do not create a new country or origin category.
+2. His starting class is the existing canonical `Sharpshooter` class (catalogue ID `sharpshooter`). Read its actual class rank from the live class catalogue; it must be the existing D- or C-rank definition, not a new duplicate/story-only class. Start at level 1 with that class's individually authored stat profile.
+3. Leon's combat behavior is Flanker, represented using the existing `behaviors: ["flanker"]` convention. Do not invent a new personality, formation, or combat mechanic.
+4. Leon is always a morally good character. Set and reassert his existing morality value to 90 through the same persistent story-character spawn/initialization path used by other named characters.
+5. Before level 50, Leon always prefers a Pistol. At the guaranteed level-50 specialization into the existing SSR `menace` class, he continues to prefer a Pistol and automatically prefers/uses Pistol + Axe dual wield. Use the existing `Axe` weapon type; do not add a Hatchet weapon type or item category.
+6. Leon must specialize automatically and deterministically into the existing SSR class ID `menace` exactly when he reaches level 50, following the existing named-story-character promotion exception and preserving earned stat ranks, investments, and partial stat progress.
+7. Leon's normal SP and Veterancy SP use the existing named-character stat policy: before level 50, Body is primary and Power catches up to Body's rank; when ranks are equal, Body is selected again. This produces Body first, then Power to catch up after Body advances, then Body again. After level 50, repeat 10 SP into Body followed by 10 SP into Power. Use the existing persistent story-progression rotation cursor; do not add a parallel progression mechanism.
+8. Register the already-existing portrait `assets/creatures/named_characters/leon_kennedy.png` under the stable `leon_kennedy` story key in `named-character-portraits.js`. Refresh the helper cache version in the parent and dungeon UI references so the new mapping is loaded.
+9. Leon receives the same first-year world-autoresolve protection as every other registered story character: protected through turn 1,095, using the existing `registry.storyCharacters` identity mapping and casualty/escape rules. Do not broaden this protection to ordinary Adventurers or player-controlled tactical dungeon combat.
+10. Repeated initialization and save/load must preserve Leon's one canonical identity, class progression, equipment policy, morality, behavior, and SP rotation. If his identity record is present but dangling, do not respawn a replacement, consistent with the existing story roster lifecycle.
+11. No save schema/version, database, IndexedDB version, cloud-save protocol, or migration change. Reuse existing story identity, progression, weapon, portrait, and world-battle protection fields.
+
+### Acceptance criteria
+
+- A fresh world containing an Old English country creates exactly one Leon Kennedy record and a `registry.storyCharacters.leon_kennedy` mapping; repeated initialization and save/load do not duplicate or reroll him.
+- Leon's country origin is `Old English`; his class ID/name are `sharpshooter` / Sharpshooter; his class rank equals the live catalogue definition and is D or C; he starts at level 1.
+- Leon's morality remains 90 after initialization, and his combat behavior resolves to Flanker through the existing formation behavior system.
+- Before promotion his preferred weapon is Pistol with no story-forced off-hand weapon. At level 50 he promotes exactly once to SSR Menace, retains Pistol preference, and equips/configures Pistol + Axe dual wield through the existing class/story loadout system.
+- Normal SP and Veterancy SP both use the Body-primary / Power-catch-up rule before promotion. After promotion both use the saved 10-Body / 10-Power repeating blocks; partial block progress survives save/load and world-battle progression copying.
+- Leon resolves to `leon_kennedy.png` in the central portrait helper and portrait-consuming UIs; unrelated or same-name non-story characters remain unmapped.
+- The registered Leon identity is included in the existing all-story-character world-autoresolve protection test: a wipe through turn 1,095 causes escape with severe injury rather than death; protection ends after turn 1,095. Existing tactical-combat death rules remain unchanged.
+- Focused story-roster, progression, portrait, world-autoresolve, syntax, and configured full CI tests pass.
+- No new save fields beyond the existing optional `storyProgression` cursor or other schema/version migration is introduced.
+
+### Planned implementation files
+
+- `engine.js`: add Leon to the story spawn registry, require/use the Old English origin, persist/reassert Flanker behavior, morality and his pre/post-50 weapon preferences; add his Body/Power SP policy.
+- `skill-system.js`: add Leon's exact Sharpshooter-to-Menace story promotion rule using the live Sharpshooter catalogue rank.
+- `named-character-portraits.js`: add the Leon portrait mapping and bump the helper cache version.
+- `named-story-character-roster.js`: include `behaviors` in the active combat progression sync so Leon's Flanker behavior remains present in active combat.
+- `index.html`: add Old English to the guaranteed origin set in `assignCountryNames()` so every generated world can place Leon in an Old English country, and refresh the parent/dungeon portrait helper cache references. `dev.html`: refresh its portrait helper cache reference only; preserve existing UI behavior.
+- `tests/story-character-roster.test.cjs`: cover the ninth story identity, Old English placement, class identity/rank, Flanker behavior, weapon preference and pre/post-50 SP policies.
+- `tests/named-character-portraits.test.cjs`: cover the exact Leon asset mapping and refreshed helper cache references.
+- `tests/player-character-creation.test.cjs`: update the embedded dungeon UI cache-version assertion after the `index.html` cache refresh.
+- `tests/world-autoresolve.test.cjs`: include Leon among all canonical story characters that receive first-year protection and supply an Old English test country.
+- `tests/named-story-character-raid.test.cjs`: include the ninth story identity in its canonical roster, raid snapshot, and save/load expectations.
+- Update the existing country-origin guarantee regressions in `tests/story-character-roster.test.cjs` to expect the fifth required origin.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and `IMPLEMENTATION_LOG.md`: document confirmed lasting rules, actual changes, tests and CI status.
+
+### Save impact
+
+No save schema/version migration or database change. Leon uses the existing named Adventurer registry, `storyCharacters` mapping, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields. The post-50 10/10 cursor is stored under his existing `storyProgression` object, which is already copied through save/load and world-battle progression.

@@ -3179,7 +3179,8 @@
     long_haochen:{primary:"Body",secondary:"Power",post50:[{stat:"Body",sp:10},{stat:"Mana",sp:5},{stat:"Magic",sp:5}]},
     tang_san:{primary:"Power",secondary:"Body",post50:[{stat:"Mana",sp:1}]},
     ryomen_sukuna:{primary:"Mana",secondary:"Magic",post50:[{stat:"Magic",sp:10},{stat:"Mana",sp:10}]},
-    lappland_saluzzo:{primary:"Magic",secondary:"Body",post50:[{stat:"Magic",sp:10},{stat:"Body",sp:10},{stat:"Mana",sp:10}]}
+    lappland_saluzzo:{primary:"Magic",secondary:"Body",post50:[{stat:"Magic",sp:10},{stat:"Body",sp:10},{stat:"Mana",sp:10}]},
+    leon_kennedy:{primary:"Body",secondary:"Power",post50:[{stat:"Body",sp:10},{stat:"Power",sp:10}]}
   });
   function storyCharacterPromoted(character){
     return (character?.classProgression?.previousClasses||[]).length>0;
@@ -6668,7 +6669,8 @@ function blockRatingFor(unit,category="melee") {
     {key:"long_haochen",id:"story-long-haochen",name:"Long Haochen",firstName:"Long",lastName:"Haochen",origin:"Japanese",classRank:"C",className:"Knight",classId:"knight",morality:90,preWeaponTypes:["Sword and Shield"],postWeaponTypes:["Long Sword"],postDualWeaponTypes:["Long Sword","Long Sword"]},
     {key:"tang_san",id:"story-tang-san",name:"Tang San",firstName:"Tang",lastName:"San",sex:"Male",origin:"Korean",classRank:"C",randomStyle:"control",morality:90,preWeaponTypes:["War Hammer"]},
     {key:"ryomen_sukuna",id:"story-ryomen-sukuna",name:"Ryomen Sukuna",firstName:"Ryomen",lastName:"Sukuna",sex:"Male",origin:"Japanese",classRank:"B",randomStyle:"debuffer",morality:10,preWeaponTypes:["Wand"]},
-    {key:"lappland_saluzzo",id:"story-lappland-saluzzo",name:"Lappland Saluzzo",firstName:"Lappland",lastName:"Saluzzo",sex:"Female",origin:"Italian",classRank:"E",className:"Swordsman",morality:40,sameCountryAs:"cellinia_texas",preWeaponTypes:["Long Sword"],dualWeaponTypes:["Long Sword","Long Sword"],samePartyAs:"cellinia_texas"}
+    {key:"lappland_saluzzo",id:"story-lappland-saluzzo",name:"Lappland Saluzzo",firstName:"Lappland",lastName:"Saluzzo",sex:"Female",origin:"Italian",classRank:"E",className:"Swordsman",morality:40,sameCountryAs:"cellinia_texas",preWeaponTypes:["Long Sword"],dualWeaponTypes:["Long Sword","Long Sword"],samePartyAs:"cellinia_texas"},
+    {key:"leon_kennedy",id:"story-leon-kennedy",name:"Leon Kennedy",firstName:"Leon",lastName:"Kennedy",sex:"Male",origin:"Old English",classId:"sharpshooter",className:"Sharpshooter",morality:90,preWeaponTypes:["Pistol"],postWeaponTypes:["Pistol"],postDualWeaponTypes:["Pistol","Axe"],behaviors:["flanker"]}
   ]);
   function selectStoryStartingClass(rank,style){
     const classes=Object.values(window.GameSkillCatalogue?.classes||{});
@@ -6749,7 +6751,7 @@ function blockRatingFor(unit,category="melee") {
   }
   function ensureRemainingStoryAdventurers(s,registry){
     registry.storyCharacters=registry.storyCharacters&&typeof registry.storyCharacters==="object"?registry.storyCharacters:{};
-    const requiredOrigins=["Russian","Japanese","Korean","Italian"];
+    const requiredOrigins=["Russian","Japanese","Korean","Italian","Old English"];
     const availableOrigins=new Set(Object.values(registry.countries||{}).map(country=>String(country.origin||"").trim().toLowerCase()));
     if(!requiredOrigins.every(origin=>availableOrigins.has(origin.toLowerCase())))return null;
     for(const spec of STORY_CHARACTER_SPAWNS){
@@ -6760,6 +6762,7 @@ function blockRatingFor(unit,category="melee") {
       if(found){
         registry.storyCharacters[spec.key]=found.id;
         found.morality=spec.morality;
+        if(Array.isArray(spec.behaviors))found.behaviors=spec.behaviors.slice();
         found.storyProgression=found.storyProgression&&typeof found.storyProgression==="object"?found.storyProgression:{};
         if(!found.storyProgression.startingClassId)found.storyProgression.startingClassId=String(found.classProgression?.previousClasses?.[0]?.classId||found.classProgression?.currentClassId||found.classId||"");
         applyStoryCharacterWeaponPolicy(found,false);
@@ -6784,13 +6787,16 @@ function blockRatingFor(unit,category="melee") {
           ?Object.values(window.GameSkillCatalogue?.classes||{}).find(item=>String(item.className||"").toLowerCase()===spec.className.toLowerCase())
           :null;
       if(spec.randomStyle)cls=selectStoryStartingClass(spec.classRank,spec.randomStyle);
-      if(!cls||String(cls.rank||"").toUpperCase()!==spec.classRank)
+      const startingClassRank=String(spec.classRank||cls?.rank||"").toUpperCase();
+      if(!cls||(spec.classRank&&String(cls.rank||"").toUpperCase()!==spec.classRank)||
+         (spec.key==="leon_kennedy"&&!["C","D"].includes(startingClassRank)))
         throw new Error("The required starting class for "+spec.name+" is missing or has the wrong rank.");
-      const member=makePersistentAdventurer(s,registry,country,spec.classRank,{
+      const member=makePersistentAdventurer(s,registry,country,startingClassRank,{
         id:spec.id,classId:cls.classId,className:cls.className,name:spec.name,firstName:spec.firstName,lastName:spec.lastName,
         ...(spec.sex?{sex:spec.sex}:{}),storyCharacterKey:spec.key
       });
       member.morality=spec.morality;
+      if(Array.isArray(spec.behaviors))member.behaviors=spec.behaviors.slice();
       member.storyProgression=member.storyProgression&&typeof member.storyProgression==="object"?member.storyProgression:{};
       member.storyProgression.startingClassId=cls.classId;
       registry.storyCharacters[spec.key]=member.id;
@@ -14230,7 +14236,7 @@ function blockRatingFor(unit,category="melee") {
 const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     "level","characterLevel","rank","overallRank","classRank",
     "xp","totalXP","totalXp","xpNext","xpProgressionType","sp","storyCharacterKey","storyProgression",
-    "preferredWeaponTypes","storyDualWieldWeaponTypes",
+    "preferredWeaponTypes","storyDualWieldWeaponTypes","behaviors",
     "stats","statRanks","statInvestment","statProgress","statPoints","allocatedStats","attributes",
     "evolution","evolutionMilestones","evolutionHistory","evolutionRootId","evolvesFrom","evolvesTo",
     "unitKey","creatureDefinitionId","baseXP","name","role","classId","className","classCategory",

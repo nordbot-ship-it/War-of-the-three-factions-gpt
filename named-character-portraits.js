@@ -6,7 +6,7 @@
   "use strict";
 
   const PORTRAIT_DIRECTORY="assets/creatures/named_characters/";
-  const CACHE_VERSION="named-character-portraits-20261230-3";
+  const CACHE_VERSION="named-character-portraits-20261231-1";
   const LEVEL_50=50;
 
   // Keys are the engine's stable storyCharacterKey values, never display names.
@@ -15,6 +15,7 @@
     holo_william:Object.freeze({file:"holo_william.png"}),
     cellinia_texas:Object.freeze({file:"cellinia_texas.png"}),
     lappland_saluzzo:Object.freeze({file:"lappland_saluzzo.png"}),
+    leon_kennedy:Object.freeze({file:"leon_kennedy.png"}),
     tang_san:Object.freeze({
       switchLevel:LEVEL_50,
       pre50:"tang_san_pre50.png",

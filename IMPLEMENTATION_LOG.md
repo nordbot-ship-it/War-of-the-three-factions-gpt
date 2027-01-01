@@ -1,17 +1,23 @@
-## 2026-12-31 — Dungeon Master System implementation guide authored
+## 2026-12-31 — Dungeon Master guide expanded with character destiny and initialization lore
 
-**Status:** Documentation-only PR. No gameplay implementation has been performed or claimed.
+**Status:** Documentation-only update to PR #84. No gameplay implementation has been performed or claimed.
 
-**Baseline:** Latest inspected main commit fd7f630cd47cb7d72e6139444012fe6c60f6d25b.
+**Baseline refreshed:** Latest main inspected at 195cc3655e03bc2a36743e119893b90991a294aa; the PR branch includes that main commit as a merge parent.
 
-**Documentation created/updated:**
-- Added DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md, a standalone end-to-end implementation guide for the evil-god Dungeon Master.
-- Added the current task, user-confirmed requirements, acceptance criteria and save boundary to the top of IMPLEMENTATION_SPEC.md.
-- The guide records the current repository boundary: the existing api/dungeon-master.js is a tactical dialogue endpoint, not the proposed world-event director. It also identifies the current world battle resolver, expedition scheduler, named-story roster, population/income and intelligence systems to preserve.
+**Documentation updated:**
+- Expanded DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md with Sections 18–22:
+  - Character destiny/relationship control restricted to the player, canonical named story characters and explicitly marked AI interests.
+  - Concrete gameplay consequences for rivalry, obsession, friendship, betrayal, protection, party departure and pursuit.
+  - An approved storyline that can assemble all living/available named story characters into one functional persistent story party/group to face a serious threat, without resurrecting the dead or changing ordinary party limits.
+  - Additional approved director domains: political direction, Adventurer ecosystem, Demon Lord rivalries, dungeon challenges, legendary economy/crafting, religion/prophecy and difficulty/world pacing.
+  - Explicit deferral of tournaments/world competitions and exclusion of generic historical legacy/memorial systems.
+  - A future lore-only Demon Lord Q&A note: one baseline question, with favor potentially allowing more, but no Q&A feature implementation in this pass.
+  - Mandatory first-initialization lore primer and immutable hard rules, including human secrecy, first-year named-story autobattle protection, the level-10 Demon Lord personal-departure rule and ORDER's first-30-day exclusion from Demon Lord territories.
+- Replaced the old main baseline reference in the guide with the latest inspected main SHA.
+- Rebuilt IMPLEMENTATION_SPEC.md on the latest main content and added the combined current requirements/acceptance summary.
+- Rebuilt IMPLEMENTATION_LOG.md on latest main content and recorded this docs-only amendment.
 
-**Core requirements captured:** 30-game-day world/story AI reviews; strictly filtered world-autobattle observation; faction-neutral persistent favor and personality; events, disasters, economic effects, treasure, population loss/migration and fixed ORDER population; supernatural/territorial/dungeon effects; no ordinary wild monsters or monster migrations; the one event-owned divine-monster exception; deceptive quests and named-character story arcs; temporary empowered agents and god-summoned raiding parties; battle outcome intervention; non-removable timed blessings/curses; intelligence deception; divine objectives; structured validation and deterministic fallback.
-
-**Validation:** Documentation content and repository paths were checked against the inspected latest main source/docs. No gameplay tests were run because this PR changes documentation only. The full implementation and its regression suite remain future work under the guide's definition of done.
+**Validation:** Checked the new lore constraints against current main SYSTEMS.md. It confirms first-year story-character world-autoresolve protection through global turn 1,095, the level-10 personal Demon Lord departure rule, ORDER raids blocked until meta.day 31, and the 30-day country income cycle. The broader human-secret rules and character-destiny scope are user-specified requirements. No gameplay tests were run because no gameplay code changed.
 
 ## 2026-12-31 — Known Party details, Demon Lord HP progression, Summon atlas, and hybrid parent validation
 
@@ -3327,3 +3333,34 @@ GitHub Actions run [#52915835214](https://github.com/nordbot-ship-it/War-of-the-
 
 - GitHub Actions run [#52929994671](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/52929994671) on gameplay/test head `8bf531cb23724c760215eb23b5b14a3165dc5280`: **success**; JavaScript syntax and dungeon UI syntax passed; full suite **798 passed / 798 total, 0 failed, 0 skipped** (67.63 seconds).
 - The subsequent Implementation Log update is documentation-only; no gameplay or test files changed after the validated head.
+
+
+## 2026-12-31 — Add Leon Kennedy named story Adventurer
+
+**Status:** Implemented directly on `main`; no pull request opened. Final gameplay and test commits: `481388995e64f9a25aa22c6dcc0cc9d8c1e44e04` and `83817bfa09029466bb393a72dba8e06a9c5cd114`.
+
+### Implemented
+
+- `engine.js`: registered Leon under stable key `leon_kennedy` / ID `story-leon-kennedy`, male, morality 90, in an Old English-origin country. The story spawn resolves Sharpshooter's live class rank and asserts it remains C or D. Generated worlds and the story roster now guarantee Old English alongside the four existing required origins.
+- Leon's existing class is `sharpshooter`. His normal SP and Veterancy SP follow Body-first / Power-catch-up priority. At equal ranks Body is selected again. After level 50, a saved `storyProgression.post50SPCycle` cursor rotates ten Body SP followed by ten Power SP.
+- `skill-system.js`: added the guaranteed level-50 story specialization from Sharpshooter to the existing SSR `menace` class. The story-promotion validation reads the exact starting rank from the live class catalogue; no duplicate class was created.
+- The story weapon policy keeps Pistol as Leon's preference before and after promotion. After level 50, the story dual-wield policy configures Pistol + Axe using the existing `Axe` weapon type. No Hatchet type/item was added.
+- Leon uses the existing Flanker behavior (`behaviors: ["flanker"]`), and the behavior is retained through world-battle progression and active combat story-progression synchronization.
+- `named-character-portraits.js` maps `leon_kennedy` to the supplied `assets/creatures/named_characters/leon_kennedy.png`; parent and embedded dungeon cache references were refreshed. No image file was generated or replaced.
+- Added Leon to the canonical named-story roster, raid snapshots, save/load checks, Old English origin checks, portrait tests, and the existing first-year world-autoresolve protection test. The protection continues to use the existing registered story-character mapping through turn 1,095; player-controlled dungeon combat remains lethal as before.
+- Updated `SYSTEMS.md`, `DESIGN_DECISIONS.md`, and this implementation record. `IMPLEMENTATION_SPEC.md` remains the approved requirements/acceptance source.
+
+### Validation
+
+GitHub Actions run [#53059352066](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53059352066) on code/test head `83817bfa09029466bb393a72dba8e06a9c5cd114` completed successfully:
+
+- JavaScript syntax check: passed.
+- Embedded dungeon UI script syntax check: passed.
+- Full configured Node suite: **799 passed / 799 total, 0 failed, 0 skipped** (55.91 seconds).
+- The existing first-year story protection regression includes all nine registered story Adventurers and passed.
+
+### Compatibility and delivery
+
+- No save schema/version, migration, database, IndexedDB version, cloud-save protocol or new persistent table was added. Leon uses existing named Adventurer, `storyCharacters`, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields.
+- The existing supplied Leon portrait was reused.
+- Changes were pushed directly to `main`; no PR was opened.
