@@ -448,6 +448,9 @@ test("divine manifestations are temporary event-owned S-rank defenders and canno
   assert.equal(manifestation.eventId,"divine-pitlord");
   assert.equal(manifestation.monsterTemplateId,"demonic_pitlord");
   assert.equal(DM.activeDivineManifestation(f.world,"neutral-source",45),null);
+  assert.equal(DM.consumeDivineManifestation(f.world,"divine-pitlord",31),true);
+  assert.equal(DM.activeDivineManifestation(f.world,"neutral-source",31),null);
+  assert.equal(DM.consumeDivineManifestation(f.world,"divine-pitlord",31),false);
   assert.equal(DM.activeDivineManifestation(f.world,"demon-tile",30),null);
   const rejected=review(f,[createEvent("order-pitlord","divine_manifestation",{
     type:"divine_manifestation",tileId:"order-city",monsterTemplateId:"demonic_pitlord"
