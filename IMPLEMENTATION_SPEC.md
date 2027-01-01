@@ -51,6 +51,27 @@ E. Update current systems/API documentation and prepare comprehensive tests; onl
 
 Additive world-payload namespaces only. No format/version changes, migrations, save deletion or cloud-save protocol changes are authorized.
 
+### Implementation progress — 2027-01-01
+
+**Code integration status:** Implemented on `feat/dungeon-master-convergence-battle-20270101`; based on current `main` SHA `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`. Latest comparison at this update: 58 commits ahead, 0 behind. Not merged.
+
+- **Phases A/B:** persistent world-director state and review lifecycle, immutable lore on every stateless request, deterministic fallback, bounded events, discovery, population/economy/territory effects, supernatural fields, divine dungeon mutations, and world-route modifiers are integrated.
+- **Phase C:** staged quest and exactly-once reward module, public/private quest projections, character destiny records, canonical relationship updates, temporary vendettas/protection pairs, and bounded story arcs are integrated.
+- **Phase D:** temporary divine agents, existing-catalogue merchant offers, temporary champion/avatar combatants, event-owned expeditions, bounded strategic directives, and rival/world decision hooks are integrated.
+- **Named-character convergence:** optional story groups are persisted separately from ordinary parties. Canonical members rendezvous through actual existing party/member routes; ORDER retains the Day 1–30 Demon Lord-territory restriction. The event-owned convergence expedition combines all living/available canonical story members with their original party's living support members, without changing party membership or ordinary party-size/deployment limits. The existing authoritative resolver handles the battle and roster writeback. The scheduler retains availability locks through the committed assault window, then releases surviving members/parties, preserves deaths, and supports recovery/re-dispatch. Partial-rendezvous rollback, no-survivor settlement, and abandoned-group cleanup are included.
+- **Phase E:** world-autobattle review is a separate asynchronous request, filtered to player/canonical story/active interest/active temporary divine-agent battles. It previews a deterministic baseline before final settlement, reuses the same random sequence, validates only the seven existing outcomes, records baseline/final outcome plus eligible IDs/interests/favor for audit, and leaves casualties/progression/reporting to the engine. Provider error, timeout, invalid output, or missing configuration falls back to the baseline.
+- **Phase F preparation:** API documentation, the full implementation guide, `SYSTEMS.md`, browser cache keys, CI syntax/test registration, and regression coverage have been updated.
+
+**Regression coverage authored/registered (not executed):** DMS system/events/public text/quests/story/agents, filtered battle intervention/audit, world-director API, world-review integration, world expedition Day-31 ORDER restriction, async scheduler lifecycle, strategic lifecycle, full convergence rally → coalition battle → committed assault → writeback/release, total coalition loss, partial ORDER-blocked rendezvous rollback, and abandoned-group cleanup.
+
+**Outstanding gate:** The user explicitly requested that testing be skipped until the very end. No test suite, syntax check, browser execution, or GitHub Actions run has been started on this branch. The full relevant suite and syntax checks remain pending and must be run only after the implementation/code review is complete. Do not report this branch as tested or green.
+
+**Scope verification:** PR #90 is unrelated Bronze starter gear / earned party-rank work and is excluded. No unrelated UI/assets/portraits/banners/diplomacy changes were ported. No merge to `main` has been performed.
+
+### Final implementation audit items
+
+Before the final test gate, inspect the branch diff for accidental unrelated changes, check the event-owned convergence lock/release paths against the new regression cases, verify that the world director and tactical dialogue endpoints remain separate, and confirm save compatibility remains additive under the existing world payload.
+
 ## Current task — Adventurer Bronze starter weapons and independent F-rank party progression (2027-01-01)
 
 **Status:** Approved for implementation by the user on 2027-01-01.
