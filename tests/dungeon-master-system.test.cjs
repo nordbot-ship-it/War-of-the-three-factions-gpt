@@ -159,7 +159,7 @@ test("valid review actions update individual favor, explicit interests, objectiv
   const result=DM.applyReview(world,engineState,started.requestId,{
     summary:"The god has found several interesting individuals.",
     actions:[
-      action("favor_adjust",{targetType:"character",targetId:"story-vlad-soara",delta:12,reason:"Displayed unexpected courage."}),
+      action("favor_adjust",{targetType:"character",targetId:"story-vlad-soara",delta:12,reason:"Displayed unexpected courage.",sourceEventId:"world-event-17"}),
       action("interest_add",{targetType:"party",targetId:"party-blue",chainId:"blue-rivalry",reason:"Watch the party's rivalry.",expiresDay:90}),
       action("objective_add",{title:"Follow the blue party",summary:"Observe its next major expedition.",targetIds:["party-blue"],expiresDay:120}),
       action("memory_add",{text:"The blue party values difficult challenges.",kind:"insight",importance:2,targetType:"party",targetId:"party-blue"}),
@@ -170,6 +170,7 @@ test("valid review actions update individual favor, explicit interests, objectiv
   assert.equal(result.accepted,5);
   assert.equal(result.rejected,0);
   assert.equal(DM.getFavor(world,"character","story-vlad-soara"),62);
+  assert.equal(world.dungeonMaster.favor.targets["character:story-vlad-soara"].sourceEventId,"world-event-17");
   assert.equal(DM.getFavor(world,"character","story-leon-kennedy"),50);
   assert.equal(DM.getFavor(world,"party","party-blue"),50);
   assert.equal(world.dungeonMaster.interests[0].expiresDay,90);
