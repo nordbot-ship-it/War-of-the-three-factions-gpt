@@ -485,6 +485,20 @@ test("Draconid-named Dragon-lineage forms remain Draconic humanoids, not animal-
   }
 });
 
+test("Primordial Dragon's final evolution is named Creator Dragon", () => {
+  const root = units.dragon_primordial;
+  const final = units.dragon_primordial_evo3;
+  assert.ok(root && final, "Primordial Dragon and its final evolution must exist");
+  assert.equal(final.name, "Creator Dragon");
+  assert.equal(final.evolution, 3);
+  assert.equal(final.evolutionRootId, root.id);
+  assert.equal(final.evolvesFrom, "dragon_primordial_evo2");
+  assert.equal(final.race, "draconic");
+  assert.equal(final.raceSummonRequirement, "dragon");
+  assert.equal(final.isHumanoid, false);
+  assert.equal(final.canUseWeapons, false);
+});
+
 test("S-rank class specialization begins with two S attributes and other A attributes", () => {
   const system = window.GameSkillSystem;
   const catalogue = system.build([
