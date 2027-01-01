@@ -2482,6 +2482,16 @@ async function runDungeonMasterWorldReview(day,globalTurn){
   (rankOrder[String(left.rank||"").toUpperCase()]??9)-(rankOrder[String(right.rank||"").toUpperCase()]??9)||
   String(left.name||left.id).localeCompare(String(right.name||right.id))
  ).slice(0,100).map(item=>({id:String(item.id),name:String(item.name||item.id),kind:String(item.kind||"item"),rank:String(item.rank||"")}));
+ start.context.world.dungeonMutationCapabilities={
+  roomTemplateCandidates:Object.entries(frameEngineForContext?.catalogs?.rooms||{}).filter(([id])=>id!=="throne_room").map(([id,room])=>({
+   id,name:String(room?.name||id),kind:String(room?.kind||"room"),blocking:room?.blocking===true
+  })).slice(0,40),
+  permittedTerritoryGroup:"main",maxMutationOperations:6
+ };
+ start.context.world.dungeonSiteMutationCandidates=(start.context.world.dungeonSites||[])
+  .filter(site=>site.isDemonLordLair===true&&site.dungeonLayoutGenerated===true&&String(site.territoryGroupId||"main")==="main")
+  .slice(0,20).map(site=>({id:site.id,tileId:site.tileId,ownerDemonLordId:site.ownerDemonLordId,
+   territoryGroupId:"main",floorIds:site.floorIds||[],roomCandidates:site.roomCandidates||[]}));
  if(dungeonMasterReviewPromise)return {status:"in_flight",requestId:start.requestId};
  dungeonMasterReviewPromise=(async()=>{
   try{
@@ -2499,8 +2509,92 @@ async function runDungeonMasterWorldReview(day,globalTurn){
    if(String(result?.requestId||"")!==start.requestId||!Array.isArray(result?.actions))
     throw new Error("The world-director response did not match the pending review contract.");
    const frameEngine=$("dungeonFrame")?.contentWindow?.GameEngine;
-    const itemCatalog=frameEngine?{get:id=>frameEngine.getCatalogItem?.(id)||null,create:id=>frameEngine.createCatalogItem?.(id)||null}:null;
-    const applied=system.applyReview(state.world,state.dungeonState,start.requestId,result,{day,itemCatalog,addHiddenEventSignal:signal=>frameEngine?.addHiddenWorldEventSignal?.(state.dungeonState,signal)});
+   const itemCatalog=frameEngine?{get:id=>frameEngine.getCatalogItem?.(id)||null,create:id=>frameEngine.createCatalogItem?.(id)||null}:null;
+   const existingEvents=state.world.dungeonMaster?.events||[];
+   const mutationEffectsToLoad=[];
+   for(const action of result.actions||[]){
+    if(action?.type==="event_create"&&action.category==="dungeon_mutation")mutationEffectsToLoad.push(action.effects||{});
+    if(["event_end","event_cancel"].includes(action?.type)){
+     const existing=existingEvents.find(item=>String(item.id)===String(action.eventId||""));
+     if(existing?.effects?.type==="dungeon_mutation")mutationEffectsToLoad.push(existing.effects);
+    }
+   }
+   const ownerIds=[...new Set(mutationEffectsToLoad.map(effect=>String(effect?.ownerDemonLordId||""))
+    .filter(id=>id&&id!=="player"))];
+   const cohortIndex=state.world.demonLordCohorts||{},databaseId=cohortIndex.databaseId||cohortIndex.storageSetId||null;
+   const mutationRecords=ownerIds.length
+    ?(databaseId?await loadDemonLordRecordsByIds(databaseId,ownerIds):[])
+    :[];
+   if(ownerIds.length&&mutationRecords.length!==ownerIds.length)
+    throw new Error("The canonical rival Demon Lord record set is incomplete for this dungeon mutation.");
+   const recordsById=new Map(mutationRecords.map(record=>[String(record.id),record]));
+   const originalRecords=new Map(mutationRecords.map(record=>[String(record.id),JSON.parse(JSON.stringify(record))]));
+   const modifiedRecords=new Set();
+   const refreshDungeonSite=(effect,layout)=>{
+    const site=(state.world.expeditions?.scheduler?.dungeonSites||[]).find(item=>String(item.id)===String(effect.dungeonSiteId));
+    if(!site||!layout)return;
+    const floors=Array.isArray(layout.floors)?layout.floors:[];
+    window.WorldRaidScheduler?.registerDungeon?.(state.world,{...site,
+     isDemonLordLair:true,dungeonLayoutGenerated:true,territoryGroupId:"main",
+     floorCount:Math.max(1,floors.length),estimatedFloorCount:Math.max(1,floors.length),
+     floorIds:floors.map(floor=>String(floor.id)),
+     rooms:(layout.rooms||[]).slice(0,200),
+     dungeon:{floors:floors.map(floor=>({id:floor.id,name:floor.name,level:floor.level})),rooms:(layout.rooms||[]).slice(0,200)}
+    });
+   };
+   const applyDungeonMutation=(effect,eventId)=>{
+    const ownerId=String(effect?.ownerDemonLordId||"");
+    if(ownerId==="player"){
+     const home=String(state.dungeonState?.player?.territory?.id||state.startTerritoryId||"");
+     if(String(effect.tileId||"")!==home||String(effect.territoryGroupId||"main")!=="main")
+      return {ok:false,reason:"The player dungeon mutation does not target the primary home lair."};
+     const applied=frameEngine?.applyDivineDungeonMutation?.(state.dungeonState,{...effect,eventId});
+     if(!applied?.ok)return {ok:false,reason:"The player dungeon engine rejected the mutation."};
+     refreshDungeonSite(effect,state.dungeonState.dungeon);
+     return {ok:true,receipt:applied.receipt};
+    }
+    const lord=recordsById.get(ownerId);
+    if(!lord||typeof window.applyRivalDemonLordDivineDungeonMutation!=="function")
+     return {ok:false,reason:"The canonical rival Demon Lord dungeon record is unavailable."};
+    const applied=window.applyRivalDemonLordDivineDungeonMutation(lord,frameEngine,effect,eventId);
+    if(applied?.ok){modifiedRecords.add(ownerId);refreshDungeonSite(effect,lord.playerRaidDungeon?.layout);}
+    return applied||{ok:false,reason:"The rival dungeon engine rejected the mutation."};
+   };
+   const cleanupDungeonMutation=(effect,eventId)=>{
+    const ownerId=String(effect?.ownerDemonLordId||"");
+    if(ownerId==="player"){
+     const cleaned=frameEngine?.cleanupDivineDungeonMutation?.(state.dungeonState,eventId);
+     if(cleaned?.ok)refreshDungeonSite(effect,state.dungeonState.dungeon);
+     return cleaned||{ok:false,reason:"The player dungeon cleanup adapter is unavailable."};
+    }
+    const lord=recordsById.get(ownerId);
+    if(!lord||typeof window.cleanupRivalDemonLordDivineDungeonMutation!=="function")
+     return {ok:false,reason:"The canonical rival Demon Lord dungeon record is unavailable."};
+    const cleaned=window.cleanupRivalDemonLordDivineDungeonMutation(lord,frameEngine,eventId);
+    if(cleaned?.ok){modifiedRecords.add(ownerId);refreshDungeonSite(effect,lord.playerRaidDungeon?.layout);}
+    return cleaned||{ok:false,reason:"The rival dungeon cleanup adapter is unavailable."};
+   };
+   const applied=system.applyReview(state.world,state.dungeonState,start.requestId,result,{
+    day,itemCatalog,applyDungeonMutation,cleanupDungeonMutation,
+    addHiddenEventSignal:signal=>frameEngine?.addHiddenWorldEventSignal?.(state.dungeonState,signal)
+   });
+   if(modifiedRecords.size){
+    try{await saveDemonLordCohort(databaseId,[...modifiedRecords].map(id=>recordsById.get(id)));}
+    catch(error){
+     for(const id of modifiedRecords){
+      const live=recordsById.get(id),snapshot=originalRecords.get(id);
+      if(live&&snapshot)Object.assign(live,snapshot);
+     }
+     for(const event of state.world.dungeonMaster.events||[]){
+      if(event.provenance?.requestId===start.requestId&&event.effects?.type==="dungeon_mutation"){
+       event.status="cancelled";event.mutationsPersistenceFailed=true;
+       event.endReason="The canonical Demon Lord record could not be saved.";
+      }
+     }
+     console.error("Dungeon Master rival dungeon mutation was rolled back because its Lord record could not be saved.",error);
+     throw error;
+    }
+   }
    console.info("Dungeon Master world review completed.",{
     day,requestId:start.requestId,accepted:applied.accepted,rejected:applied.rejected
    });
