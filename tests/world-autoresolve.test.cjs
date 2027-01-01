@@ -76,6 +76,32 @@ test("world autoresolve compares power rankings without advancing the global clo
   assert.equal(Object.hasOwn(result.battleReport.powerBreakdown.attacker, "members"), false, "reports must not store full party objects");
 });
 
+test("fixed Dungeon Master divine modifiers influence world-battle power without bypassing autoresolve outcomes",()=>{
+  const baseline=createWorldState(),blessed=createWorldState();
+  const buildOptions=game=>({
+    operation:{id:"divine-modifier-test",mission:"dungeon_clear"},
+    attackerPartyId:game.sourceParty.id,
+    attackerParty:game.sourceParty,
+    attackerMembers:game.sourceParty.memberIds.map(id=>game.registry.adventurers[id]),
+    defenderPartyId:game.targetParty.id,
+    defenderParty:game.targetParty,
+    defenderMembers:game.targetParty.memberIds.map(id=>game.registry.adventurers[id]),
+    targetSite:{id:"divine-modifier-site",tileId:"target-dungeon",name:"Remote Dungeon",rank:"F"},
+    targetKind:"dungeon",mission:"dungeon_clear",random:()=>0.5
+  });
+  const ordinary=E.resolveWorldRaidBattle(baseline.state,buildOptions(baseline));
+  const divinelyFavored=E.resolveWorldRaidBattle(blessed.state,{
+    ...buildOptions(blessed),
+    dungeonMasterModifiers:{attackerPower:1.2,attackerDefense:1,defenderPower:1,defenderDefense:1}
+  });
+  assert.equal(divinelyFavored.battleReport.powerBreakdown.attacker.divinePowerMultiplier,1.2);
+  assert.ok(divinelyFavored.battleReport.attackerPower>ordinary.battleReport.attackerPower,
+    "the bounded divine power profile must affect actual world-autoresolve strength");
+  assert.ok(["Domination","Decisive","Pyrrhic Victory","Draw","Defeat","Crushing Defeat","Wipe"].includes(divinelyFavored.battleReport.outcome),
+    "the existing seven-outcome resolver remains authoritative");
+  assert.equal(divinelyFavored.combatRecordsApplied,false);
+  assert.equal(blessed.state.meta.turn,1);
+});
 test("a remote party defense uses real defender members and returns their updated combat state", () => {
   const game = createWorldState();
   const attackerMembers = game.sourceParty.memberIds.map(id => game.registry.adventurers[id]);
