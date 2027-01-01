@@ -1,3 +1,90 @@
+## Current task — Dungeon Master / Evil God system architecture (2026-12-31)
+
+**Status:** Documentation and architecture inspection completed. Phase A implementation is proposed but not yet approved. No gameplay code, save format, or runtime behavior has been changed for this task.
+
+**Baseline:** Latest inspected `main` commit `195cc3655e03bc2a36743e119893b90991a294aa`.
+
+**Authoritative feature guide:** PR #84, `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md`, branch `docs/dungeon-master-system-implementation-guide`, head `c774c505807058d3ff1248d6e26c8e740069218d`. PR #84 remains open and is not part of `main`; its guide must be read from that PR branch. Existing behavior must be derived from current `main`, while the PR guide governs new Dungeon Master behavior.
+
+**Critical scope gate:** Implement in separately testable phases. Do not touch gameplay implementation until the user approves the exact Phase A change set. Do not merge a PR without authorization. Do not change save schema/version, introduce migrations, or change IndexedDB/cloud-save protocols without explicit approval. Keep `api/dungeon-master.js` and its tactical dialogue response contract working.
+
+### Confirmed architecture findings from current main
+
+1. **World-day cadence:** `meta.day` advances from `advanceGlobalTurn` in `engine.js` once every three global turns. `processDiplomacyTurn` is day-idempotent and already runs the 30-day country economy calculation through `processCountryEconomy`. The outer `index.html` dungeon-state message handler is asynchronous and advances `WorldExpeditions.processDay` and `WorldRaidScheduler.processDay` after the day changes. The Dungeon Master world review should be orchestrated there, after the current day's existing world processing, and should be due only on days divisible by 30. It must also check for a due unprocessed review when a saved game is loaded on a review day.
+2. **Persistent state boundary:** The outer world map is `state.world`. `createSaveSnapshot` deep-copies this full object into the existing world save, alongside the separately serialized `dungeonState`. Store the god's namespaced state additively at `state.world.dungeonMaster`; do not create a second world map or duplicate country, party, character, intelligence, population, territory, or Demon Lord records. Old saves should lazily receive defaults. No change to `saveFormatVersion`, engine `schemaVersion`, IndexedDB version, or cloud-save protocol is required for this additive world field.
+3. **World scheduler:** `world-expeditions.js` and `world-raid-scheduler.js` have their own persisted day/idempotency markers under `state.world.expeditions`. They remain authoritative for travel, arrivals, party decisions, and autonomous raids. The Dungeon Master cadence must be separate and must not cause either scheduler to run twice.
+4. **Country economy and population:** Country income is already computed every 30 days in `engine.js` from each country's current population and existing copper-value/guild-allocation rules. Later economic effects must modify this calculation rather than replace or compound it. Population ownership and attrition already span `war-management.js`, the country/adventurer registry, and territory systems; population effects require tracing those exact authoritative counters before Phase B.
+5. **Battle authority and safe boundary:** `GameEngine.resolveWorldRaidBattle` in `engine.js` is the single-roll strategic autoresolver used by `world-raid-scheduler.js` through the outer-map callback in `index.html`. It computes one of the seven existing outcomes, derives casualty profiles, then applies casualties, progression, intelligence and persistent roster write-back. The narrow future intervention boundary is after the baseline roll/outcome and casualty profiles are computed but before `applySideCasualties`. The resolver and scheduler are currently synchronous; a future remote battle request must be orchestrated asynchronously outside the resolver, with the engine retaining final validation and settlement authority. Do not perform network I/O from inside the deterministic resolver.
+6. **Battle eligibility:** A battle is eligible only when it includes the player Demon Lord, a canonical named story character resolved by the live `storyCharacters` registry and matching `storyCharacterKey`, or an explicitly active character/party interest. Faction, rank, or a party name alone is not eligibility. Use stable IDs and explicit interest lifetimes; do not hard-code the story-roster size.
+7. **Story roster discrepancy:** The PR #84 guide describes eight canonical characters, but current `main` has nine, including Leon Kennedy. The live canonical registry on current `main` is authoritative for implementation and tests; this discrepancy must not be resolved by omitting a registered character.
+8. **AI separation:** Current `api/dungeon-master.js` is specifically for tactical battle dialogue and accepts its existing dialogue context/response shape. The world director requires a separate `api/world-director.js` endpoint with a separate structured response contract. Provider keys remain server-side. AI output is untrusted proposal data; the deterministic game-system layer independently validates it. The scripted fallback must pass through the same validator.
+9. **Existing reusable systems:** Reuse the named Adventurer registry and story roster, current directional relationship records, current country-owned intelligence stores, existing Events feed, item catalogue, world expedition scheduler, war management, Demon Lord simulation/record persistence, and existing battle XP/Veterancy/injury/death/report settlement. Do not create duplicate intelligence owners or duplicate character/party records.
+
+### Confirmed immutable constraints for the Dungeon Master
+
+- The god has no intrinsic faction preference. Favor is individual and faction-neutral.
+- Canonical named story characters cannot die in world autoresolve during global turns 1–1,095 inclusive; Crushing Defeat/Wipe uses the existing forced-escape protection. This does not protect them in player-controlled tactical Dungeon combat. Resolve characters by current canonical registry identity.
+- Demon Lords cannot personally leave home territory before level 10; eligible Vassals retain existing deployment rules.
+- ORDER parties cannot enter Demon Lord-owned territory on days 1–30; day 31 is the first eligible day.
+- Humans must not discover the game/simulation truth, that Demon Lords were once human, or that the supposed benevolent angel is the evil god.
+- ORDER population has a fixed initial maximum, cannot increase, and cannot receive migrants. Migration transfers population; deaths are permanent.
+- Ordinary monsters remain owned by their Demon Lords. The only wild-monster exception is a god-created, extraordinarily powerful, temporary event monster.
+- World/story reviews occur every 30 game days. Battle review is restricted to eligible battles. No dead character or population can be resurrected.
+- Character-destiny control is limited to the player, canonical named story characters, and characters/parties explicitly marked as god interests.
+- The AI is a creative director only. It cannot execute code, mutate saved state directly, bypass ownership/population/movement/battle rules, invent resources/effects, or bypass engine validation.
+
+### Proposed Phase A — foundations (awaiting user approval)
+
+**State owner and cadence**
+- Add a standalone deterministic `dungeon-master-system.js` module used by the outer world runtime. It owns default-state hydration, versioned initial-lore metadata, god personality, compact persistent memory, individual favor, active interests/watchlists, objectives, event/story records, request/idempotency ledgers, and bounded audit history.
+- Persist this state only at `state.world.dungeonMaster`. Expiring interests and timed records are evaluated by deterministic day ticks; they do not trigger extra AI calls.
+- Orchestrate the 30-day review from the asynchronous `index.html` day-update handler after existing daily world schedulers. Build a bounded snapshot rather than sending the full 20,000-territory world. Keep separate attempted, pending/resolved, and last-successful review markers so a provider outage runs the scripted fallback without pretending the AI succeeded or repeatedly firing on duplicate day callbacks.
+- The first review and every subsequent stateless request receive the immutable initialization lore from the server-side world-director prompt. Persist the lore version/initialization marker separately from mutable memory/personality.
+
+**Eligibility and validation**
+- Add stable-ID helpers for canonical named-character recognition, explicit character/party interests, expiry, and battle eligibility. These helpers are used at the outer world battle callback boundary. Phase A establishes the gate and candidate context; actual AI battle intervention and outcome settlement remain Phase E.
+- Define one bounded structured response contract for world reviews and a separate battle-intervention request/response shape. Validate each proposed action independently against an allowlist, target identity, state bounds, supported values, expiry, and idempotency key. Reject invalid proposals without rejecting unrelated valid proposals.
+- Implement a deterministic scripted fallback for provider timeout, unavailable credentials, rate limiting, malformed JSON, and invalid proposals. It uses the exact same validator and must not halt the turn.
+
+**Exact proposed Phase A file set**
+- `dungeon-master-system.js` — new deterministic state, lore-version, cadence, watchlist, favor, eligibility, validation, idempotency, fallback and audit module.
+- `api/world-director.js` — new serverless world-director endpoint; keeps provider credentials server-side and preserves the existing tactical endpoint.
+- `index.html` — load the new module; run the day-30 review after existing daily world processing; build bounded request context; call the separate endpoint; validate/apply only Phase A foundation actions or fallback; sync and retain outer world state.
+- `api/README.md` — document the separate endpoint, request/response contract, environment requirements and safety boundary.
+- `tests/dungeon-master-system.test.cjs` — new unit/integration coverage for state defaults, persistence, cadence, idempotency, interests, favor, battle filtering, validation and fallback.
+- `tests/world-director-api.test.cjs` — new mocked-provider tests for valid/invalid JSON, provider outages/rate limits, secret isolation and response contract.
+- `.github/workflows/tactical-skill-ai.yml` — syntax-check the new module/endpoint and include the new tests in the existing full Node test command.
+- `IMPLEMENTATION_SPEC.md` — maintain this task's confirmed requirements, active constraints and acceptance criteria. `IMPLEMENTATION_LOG.md` and `SYSTEMS.md` are updated only after actual implementation and tests; `DESIGN_DECISIONS.md` changes only if a lasting project-wide rule is confirmed.
+
+**Order**
+1. Add the deterministic domain module and test its defaults, validation and helper contracts in isolation.
+2. Add the separate world-director endpoint and mocked-provider contract tests.
+3. Connect the module and endpoint to the async 30-day outer-world boundary; add state hydration and persistence regressions.
+4. Add battle eligibility gate tests using player, every current canonical story identity, explicit character/party interests, and ordinary untracked battles.
+5. Run focused tests, then the complete exact Node test command from `.github/workflows/tactical-skill-ai.yml`; record actual outcomes and update completion docs.
+
+**Phase A acceptance tests**
+- Review due on days 30, 60, 90, etc., not on intervening days; duplicate callbacks and save/load do not create duplicate logical reviews.
+- A provider failure does not advance the last-successful-AI-review marker; deterministic fallback still resolves the review boundary and game turns continue.
+- Default god state is added lazily to old saves and persists in the existing world snapshot without a schema/version or migration change.
+- Initial lore version, personality, individual neutral favor, compact memory, active objectives, and watchlist survive save/load.
+- Interest entries are keyed by stable character/party ID, expire on the correct day, and do not affect unrelated characters.
+- Player, every live canonical story character, and explicit active interests pass battle eligibility; untracked ordinary battles and faction-only matches do not.
+- Favor does not derive from faction; bounded favor changes affect only the individual target and are audited/idempotent.
+- Malformed/unsupported/unauthorized AI actions are rejected by the deterministic validator; valid independent actions can still be processed.
+- Scripted fallback uses the same validator and creates no unsupported items, stats, statuses, resources, monsters, population, or casualties.
+- Existing tactical `/api/dungeon-master` behavior and its response contract remain unchanged.
+- Run the full configured test suite; report actual counts and failures. No test result is presumed.
+
+### Technical blockers and assumptions to resolve during Phase A
+
+- **Cross-device exactly-once API delivery:** The current world-director endpoint would be stateless, while cloud saves are snapshot-based. The game can guarantee one logical request/attempt per saved review day with persistent request IDs and in-flight locks, but strict exactly-once provider execution across simultaneous devices or a crash between remote acceptance and local persistence requires a durable server-side idempotency store. That would likely require an approved backend persistence change. Phase A must not add a database migration; use a persisted logical-attempt ledger and safe fallback, and report the remaining distributed crash window honestly.
+- **Asynchronous battle intervention:** Current `WorldRaidScheduler.processDay` and `GameEngine.resolveWorldRaidBattle` are synchronous. Phase A only implements and tests eligibility/context filtering. Before Phase E, design a promise-aware scheduler or a two-stage preview/settlement adapter so the remote model is called after the baseline result but before casualty settlement, without moving network I/O into the engine resolver.
+- **Population/economic adapters:** Do not implement Phase B population/economy effects until each authoritative current-population field and territory/settlement owner is traced with focused tests. `reservePopulation` and Adventurer reserve counts must not be assumed to be the civilian population total.
+- **No gameplay implementation is authorized by this architecture checkpoint alone.** Await approval of the Phase A file list and behavior before changing gameplay code.
+
+---
+
 ## Current task — Known Adventurer details, Demon Lord HP growth, Summon atlas, and hybrid parent validation (2026-12-31)
 
 **Status:** User authorized implementation of the four non-banner fixes from the current conversation. Party banner artwork and its existing UI borders are explicitly out of scope because the user is preparing four image variants separately.
