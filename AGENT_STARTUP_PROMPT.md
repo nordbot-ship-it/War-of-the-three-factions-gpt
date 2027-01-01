@@ -124,3 +124,28 @@ Report:
 6. Confirmation that tests are being deferred until final validation.
 
 Then proceed according to the existing approval rules. Do not ask the user to repeat information already present in the project documents.
+
+## 8. Non-optional CURRENT_HANDOFF checkpoint rule
+
+`CURRENT_HANDOFF.md` is mandatory for every agent and every future development session. It is not merely a document to update when preparing to stop.
+
+**Before making any implementation change:**
+- Read the handoff and reconcile it against the actual source code, current Git branch/HEAD, working-tree diff and open PR.
+- If the handoff is missing or stale, repair it before coding.
+- Record the current task, approvals, exact next action and known incomplete work.
+
+**After every meaningful implementation group:**
+- Stop before starting the next group.
+- Inspect the diff and Git state.
+- Update `CURRENT_HANDOFF.md` with what is verified complete, what remains in progress, all changed files, commit/branch/PR details, save impact, deferred tests and the exact next action.
+- Update `IMPLEMENTATION_LOG.md` with the corresponding durable record.
+- Update `SYSTEMS.md` and `DESIGN_DECISIONS.md` only when their documented criteria apply.
+
+A meaningful implementation group includes finishing or substantially modifying a module, wiring it into another system, completing a coherent gameplay behavior, porting a subsystem, changing persistence/lifecycle behavior, or making a significant group of related file changes.
+
+**Do not begin the next meaningful implementation group until the handoff and log updates are saved.** Do not batch multiple phases and update the checkpoint only at the end. Do not wait until context is nearly full.
+
+Keep the handoff concise: replace its live status and next-action sections rather than appending large summaries or transcripts. Use `IMPLEMENTATION_LOG.md` for chronological details. If you cannot update the handoff because of a tool failure or context limitation, stop new implementation work, preserve the current code state, and clearly report that checkpointing is blocked.
+
+This is a mandatory project workflow requirement, not optional advice. Any agent that changes project code without maintaining `CURRENT_HANDOFF.md` is not following the project's instructions.
+
