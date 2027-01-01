@@ -1,0 +1,43 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+global.window = {};
+require("../items.js");
+require("../data/monster_catalogue.js");
+require("../data/race_monster_catalogue.js");
+require("../class-skill-profiles.js");
+require("../skill-system.js");
+require("../engine.js");
+
+const E = window.GameEngine;
+
+function createBattle() {
+  const state = E.createInitialState({
+    id: "combat-turn-regression",
+    country: "Combat Turn Test",
+    countryId: "combat-turn-test",
+    lat: 0,
+    lng: 0
+  });
+  state.dungeon.conditions = [{ id: "test-invader-limit", key: "invader_limit_12" }];
+  E.startCombat(state, "Combat Turn Regression", { partySize: 2 });
+  assert.equal(state.combat?.active, true);
+  assert.equal(state.combat.enemies.length, 2);
+  return state;
+}
+
+test("Next Battle Turn advances tactical combat without a ReferenceError", () => {
+  const state = createBattle();
+  const previousBattleTurn = state.combat.turn;
+  assert.doesNotThrow(() => E.nextBattleTurn(state));
+  assert.equal(state.combat.turn, previousBattleTurn + 1);
+});
+
+test("End Turn resolves the active battle and advances the global turn", () => {
+  const state = createBattle();
+  const previousGlobalTurn = state.meta.turn;
+  const result = E.endTurn(state);
+  assert.equal(result.turn, previousGlobalTurn + 1);
+  assert.equal(state.meta.turn, previousGlobalTurn + 1);
+  assert.equal(result.combatTurns, 8);
+});
