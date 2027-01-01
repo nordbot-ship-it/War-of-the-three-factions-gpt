@@ -453,7 +453,7 @@ test("divine manifestations are temporary event-owned S-rank defenders and canno
     type:"divine_manifestation",tileId:"order-city",monsterTemplateId:"demonic_pitlord"
   },{endDay:44,targetTileIds:["order-city"]})]);
   assert.equal(rejected.accepted,0);
-  assert.match(rejected.results[0].reason,/ORDER territory/);
+  assert.match(rejected.results[0].reason,/order_territory/);
 });
 
 
