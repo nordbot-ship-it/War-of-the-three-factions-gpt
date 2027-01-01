@@ -107,9 +107,10 @@
     const r=obj(reward),type=text(r.type,24);
     if(!REWARD_TYPES.has(type))return {ok:false,reason:"unsupported_reward_type"};
     if(type==="currency"){
-      const recipientType=r.recipientType==="country"?"country":"player",recipientId=id(r.recipientId||"player");
+      const recipientType="player",recipientId="player";
       const gold=int(r.gold,0),silver=int(r.silver,0),copper=int(r.copper,0);
-      if(!recipientId||gold<0||gold>1000||silver<0||silver>99999||copper<0||copper>999999)
+      if(r.recipientType&&r.recipientType!=="player"||r.recipientId&&r.recipientId!=="player"||
+        gold<0||gold>1000||silver<0||silver>99999||copper<0||copper>999999)
         return {ok:false,reason:"invalid_currency_reward"};
       return {ok:true,value:{type,recipientType,recipientId,gold,silver,copper}};
     }
