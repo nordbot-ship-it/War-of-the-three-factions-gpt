@@ -72,6 +72,10 @@ test("the day-30 review is due only at 30-day boundaries and candidates stay bou
     "a generated Adventurer is only a candidate until the god explicitly marks an interest");
   assert.equal(context.allowedTargets.characters.includes("rival-lord-1"),false);
   assert.equal(context.allowedTargets.parties.includes("party-blue"),false);
+  assert.ok(context.world.eligibleCharacters.some(member=>member.id==="player"));
+  assert.ok(context.world.eligibleCharacters.some(member=>member.id==="story-vlad-soara"));
+  assert.ok(context.world.eligibleCharacters.some(member=>member.id==="story-leon-kennedy"));
+  assert.equal(context.world.eligibleCharacters.some(member=>member.id==="ordinary-hunter"),false);
   assert.ok(context.world.characterCandidates.some(member=>member.id==="ordinary-hunter"));
   assert.ok(context.world.characterCandidates.some(member=>member.id==="rival-lord-1"));
   assert.ok(context.world.characterCandidates.some(member=>member.id==="vassal-guard"));
@@ -187,11 +191,12 @@ test("the validator rejects unknown targets, unbounded values, unsupported actio
       action("interest_add",{targetType:"character",targetId:"unknown-id",chainId:"x",reason:"Unknown.",expiresDay:40}),
       action("interest_add",{targetType:"character",targetId:"ordinary-hunter",chainId:"no-expiry",reason:"No lifecycle."}),
       action("create_disaster",{targetId:"order-city",severity:100}),
-      action("memory_add",{text:"Long memory is allowed to be truncated.",kind:"insight",importance:4})
+      action("memory_add",{text:"Long memory is allowed to be truncated.",kind:"insight",importance:4}),
+      action("memory_add",{text:"An unauthorized target reference must be rejected.",kind:"insight",importance:2,targetType:"character",targetId:"ordinary-hunter"})
     ]
   },{day:30});
   assert.equal(result.accepted,0);
-  assert.equal(result.rejected,8);
+  assert.equal(result.rejected,9);
   assert.equal(DM.getFavor(world,"character","story-vlad-soara"),50);
   assert.equal(world.dungeonMaster.interests.length,0);
   assert.equal(world.dungeonMaster.memory.length,0);
