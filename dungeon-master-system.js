@@ -337,6 +337,11 @@
       floorCount:Math.max(1,integer(site.floorCount||site.estimatedFloorCount,1)),trapCount:Math.max(0,integer(site.trapCount)),
       territoryGroupId:safeId(site.territoryGroupId,100)||"main",dungeonLayoutGenerated:site.dungeonLayoutGenerated===true,
       floorIds:array(site.floorIds).slice(0,30).map(String),
+      hiddenFloorIds:array(site.hiddenFloorIds).slice(0,30).map(String),
+      hiddenEntranceCandidates:array(site.hiddenEntranceCandidates).slice(0,30).map(entry=>({
+        id:safeId(entry?.id,140),floorId:safeId(entry?.floorId,120),x:integer(entry?.x,-1),y:integer(entry?.y,-1),
+        discovered:entry?.discovered===true
+      })).filter(entry=>entry.id),
       roomCandidates:array(site.rooms||site.dungeon?.rooms).slice(0,40).map(room=>({
         id:safeId(room?.id,140),floorId:safeId(room?.floorId,120)||"floor-1",template:cleanText(room?.template||"",80),
         name:cleanText(room?.name||room?.template||"Room",80),x:integer(room?.x,-1),y:integer(room?.y,-1)
