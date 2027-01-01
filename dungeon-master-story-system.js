@@ -92,7 +92,9 @@
       state.idempotency[key]={day:now,type,recordId:record?.id||record?.key||null};
       state.history.push({day:now,type,recordId:record?.id||record?.key||null,reason:reason||type});
       if(state.history.length>MAX_HISTORY)state.history.splice(0,state.history.length-MAX_HISTORY);
-      return {accepted:true,type,recordId:record?.id||record?.key||null};
+      const result={accepted:true,type,recordId:record?.id||record?.key||null,record:clone(record)};
+      if(String(type).startsWith("convergence_"))result.group=clone(record);
+      return result;
     };
     if(type==="story_relationship_create"){
       const sourceType=action.sourceType==="party"?"party":"character",targetType=action.targetType==="party"?"party":"character";
