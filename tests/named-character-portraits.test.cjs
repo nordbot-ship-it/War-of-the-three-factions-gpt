@@ -36,7 +36,7 @@ test("all currently supplied static named-character portraits map to their exact
     assert.equal(portraits.getPortraitFilename(character(key, 12)), filename, key);
     assert.equal(
       portraits.getPortraitPath(character(key, 12)),
-      portraits.PORTRAIT_DIRECTORY + filename + "?v=" + portraits.CACHE_VERSION,
+      portraits.PORTRAIT_DIRECTORY + encodeURIComponent(filename) + "?v=" + portraits.CACHE_VERSION,
       key + " uses the central asset directory and cache key"
     );
   }
