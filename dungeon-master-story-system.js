@@ -194,7 +194,8 @@
         ["assembling","ready"].includes(g.status));
       if(!group)return {accepted:false,reason:"assembling_convergence_group_not_found"};
       const current=canonicalStoryRoster(engineState),available=current.filter(c=>live(c)&&
-        c.availableForAdventure!==false&&String(c.status||"active")==="active");
+        (c.availableForAdventure!==false||String(c.convergenceRallyGroupId||"")===String(group.id))&&
+        String(c.status||"active")==="active");
       group.canonicalMemberIds=available.map(c=>String(c.id));
       const locations=available.map(member=>{
         if(typeof options.getMemberLocation==="function")return String(options.getMemberLocation(member)||"");
@@ -219,8 +220,11 @@
       const rallyTileId=id(action.rallyTileId,80);
       if(!group||!rallyTileId||typeof options.dispatchConvergenceRendezvous!=="function")
         return {accepted:false,reason:"convergence_rally_request_invalid"};
-      const roster=canonicalStoryRoster(engineState).filter(c=>live(c)&&c.availableForAdventure!==false&&String(c.status||"active")==="active");
+      const roster=canonicalStoryRoster(engineState).filter(c=>live(c)&&
+        (c.availableForAdventure!==false||String(c.convergenceRallyGroupId||"")===String(group.id))&&
+        String(c.status||"active")==="active");
       if(roster.length<1)return {accepted:false,reason:"too_few_living_available_story_characters"};
+      group.canonicalMemberIds=roster.map(c=>String(c.id));
       const moved=options.dispatchConvergenceRendezvous({group:clone(group),roster:roster.map(clone),rallyTileId,day:now});
       if(!moved?.ok)return {accepted:false,reason:moved?.reason||"convergence_rally_rejected"};
       group.rallyTileId=rallyTileId;group.rallyOrders=arr(group.rallyOrders);
@@ -238,7 +242,8 @@
       if(now<Math.max(1,int(group.nextDispatchDay,1)))return {accepted:false,reason:"convergence_group_is_recovering"};
       const current=canonicalStoryRoster(engineState),byId=new Map(current.map(c=>[String(c.id),c]));
       const roster=group.canonicalMemberIds.map(memberId=>byId.get(String(memberId))).filter(c=>
-        !!c&&live(c)&&c.availableForAdventure!==false&&String(c.status||"active")==="active");
+        !!c&&live(c)&&(c.availableForAdventure!==false||String(c.convergenceRallyGroupId||"")===String(group.id))&&
+        String(c.status||"active")==="active");
       if(roster.length<1||roster.length!==group.canonicalMemberIds.length)
         return {accepted:false,reason:"convergence_roster_changed_or_too_small"};
       const origin=String(group.assembledAtTileId||"");
@@ -357,7 +362,9 @@
     if(!group||!["assembling","ready","in_transit"].includes(group.status))return [];
     const map=new Map(canonicalStoryRoster(engineState).map(c=>[String(c.id),c]));
     return group.canonicalMemberIds.map(idValue=>map.get(idValue)).filter(c=>live(c)&&
-      (c.availableForAdventure!==false||group.status==="in_transit"&&String(c.convergenceGroupId||"")===String(group.id))).map(clone);
+      (c.availableForAdventure!==false||
+       ["assembling","ready"].includes(group.status)&&String(c.convergenceRallyGroupId||"")===String(group.id)||
+       group.status==="in_transit"&&String(c.convergenceGroupId||"")===String(group.id))).map(clone);
   }
   function getConvergenceGroup(world,groupId){
     const group=ensure(world).convergenceGroups.find(g=>g.id===String(groupId));
