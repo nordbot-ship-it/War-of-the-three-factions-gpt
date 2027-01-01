@@ -389,6 +389,13 @@
   function publicAgents(world,day){
     return getDirectorContext(world,day).agents;
   }
+  function publicAlchemyOpportunities(world,day){
+    const state=ensure(world),now=Math.max(1,int(day,1));
+    return state.directives.filter(d=>d.direction==="alchemy_opportunity"&&d.status==="active"&&
+      now<=d.endDay&&activeEvent(world,d.sourceEventId,now)).map(d=>({
+        id:d.id,recipeId:d.recipeId,endDay:d.endDay,publicText:d.publicText||"A rare Alchemy opportunity is available."
+      }));
+  }
   return Object.freeze({VERSION:1,PROFILES,AGENT_KINDS,ensure,applyAction,tick,getCombatants,consumeCombatants,getBattleModifiers,
-    purchaseMerchantOffer,getMissionBias,completeAlchemyOpportunity,getDirectorContext,publicAgents});
+    purchaseMerchantOffer,getMissionBias,completeAlchemyOpportunity,getDirectorContext,publicAgents,publicAlchemyOpportunities});
 });
