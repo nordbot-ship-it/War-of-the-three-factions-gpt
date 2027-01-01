@@ -143,7 +143,7 @@
       const recordId=id(action.relationshipId,160),record=state.relationships.find(r=>r.id===recordId&&r.status==="active");
       if(!record||!reason)return {accepted:false,reason:"active_story_relationship_not_found"};
       record.status="ended";record.endedDay=now;record.endReason=reason;
-      removePartyConsequences(world,record);
+      removePartyConsequences(world,record,engineState);
       return finish(record);
     }
     if(type==="story_arc_create"){
@@ -225,10 +225,10 @@
           expiresDay:record.expiresDay,intensity:record.intensity,createdDay:day});
     }
   }
-  function removePartyConsequences(world,record){
+  function removePartyConsequences(world,record,engineState){
     const protectedPairs=arr(world?.dungeonMaster?.story?.protectedPairs);
     world.dungeonMaster.story.protectedPairs=protectedPairs.filter(p=>p.relationshipId!==record.id);
-    const r=world?.order?.namedAdventurers;
+    const r=registry(engineState);
     for(const party of Object.values(r?.parties||{})){
       party.vendettas=arr(party.vendettas).filter(v=>String(v?.storyRelationshipId||"")!==String(record.id));
     }
@@ -263,7 +263,6 @@
   }
   function wouldBreakProtectedPair(world,party,memberId,day){
     const state=ensure(world),dm=world?.dungeonMaster?.story;
-    const partyId=String(party?.id||partyId||"");
     const memberIds=new Set(arr(party?.memberIds).map(String));
     return arr(dm?.protectedPairs).some(pair=>{
       if(pair.expiresDay!=null&&day>pair.expiresDay)return false;
