@@ -1,3 +1,12 @@
+## Creature race identity, Draconid anatomy, and Construct equipment — 2026-12-31
+
+- Creature race classification is distinct from its summon lineage: `race` identifies the creature's race, while `raceFamily` and `raceSummonRequirement` continue to preserve the source family/lineage used by the existing summon and progression pipeline.
+- Earth Golem (`dwarf_titan`) and Lava Golem (`dragon_flameknight`) are Construct-race creatures but are included in the existing `humanoidBaseSummons` set. They use the same existing `isHumanoid` / `canUseWeapons` gear permissions as Kobolds; no second equipment or anatomy system is introduced. Their generated evolutions inherit those capabilities.
+- Verdant Colossus (`elf_grovewarden_evo3`), Storm Titan (`elf_stormlord_evo2`), and Forge Colossus (`dwarf_ironbreaker_evo3`) use Construct race while retaining their original source `raceFamily`, `raceSummonRequirement`, and evolution chain.
+- Titanbreaker remains Dwarf. Slime Colossus, Slime Titan, and Primordial Colossus remain Slime. Titan of the Deep remains Beast.
+- Draconid-named Scout, Guardian, Starcaller, and Warden branches remain Draconic race and Dragon-lineage summonables with humanoid/weapon-capable anatomy inherited from their existing roots. This does not make animal-bodied Dragon, Wyrm, Wyvern, Serpent, or Basilisk branches humanoid.
+- The classification changes refresh from the current catalogue under the existing save state shape; no save migration or version change is introduced.
+
 ## Demon Lord additive HP progression and identity-safe hybrid parents — 2026-12-31
 
 - Demon Lord pre-injury base maximum HP is `raceBaseHp × effectiveBodyRankMultiplier + 2 × max(0, level - 1) + 10 × VeterancyStars`. Body rank remains the multiplier for race base HP; level and Veterancy contribute flat additive HP. Level 1 and zero Veterancy stars do not add a bonus; level 100 contributes 198 HP; ten stars contribute 100 HP.
