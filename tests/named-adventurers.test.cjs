@@ -689,3 +689,38 @@ test("party rank is independent progression and only a matching-rank success pro
   assert.equal(party.rank, "S", "S rank is the party progression cap");
   assert.equal(party.records.rankPromotions, 2);
 });
+
+
+test("named story Adventurers retain Bronze starter weapons through their story-specific weapon policy", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [
+    { id: "russia", name: "Russia", origin: "Russian", startingAdventurerPopulation: 200000 },
+    { id: "japan", name: "Japan", origin: "Japanese", startingAdventurerPopulation: 200000 },
+    { id: "korea", name: "Korea", origin: "Korean", startingAdventurerPopulation: 200000 },
+    { id: "italy", name: "Italy", origin: "Italian", startingAdventurerPopulation: 200000 },
+    { id: "old-english", name: "Old English Realm", origin: "Old English", startingAdventurerPopulation: 200000 }
+  ]);
+  const registry = state.world.order.namedAdventurers;
+  const storyMembers = Object.values(registry.storyCharacters)
+    .map(id => registry.adventurers[id])
+    .filter(Boolean);
+  assert.ok(storyMembers.length >= 8, "the complete named-story roster is initialized from its required country origins");
+
+  for (const character of storyMembers) {
+    const main = E.rightHandItem(character);
+    assert.ok(main, character.name + " receives the story class's preferred starter weapon or staff");
+    assert.equal(main.material, "Bronze", character.name + " keeps Bronze after the story weapon policy is applied");
+    assert.equal(main.rank, "F", character.name + " story starter gear remains F rank");
+  }
+
+  const dualWielders = storyMembers.filter(character =>
+    Array.isArray(character.storyDualWieldWeaponTypes) && character.storyDualWieldWeaponTypes.length > 1
+  );
+  assert.ok(dualWielders.length > 0, "the named-story roster includes its authored dual-wield starters");
+  for (const character of dualWielders) {
+    const offHand = E.leftHandItem(character);
+    assert.ok(offHand, character.name + " receives both authored starter hands");
+    assert.equal(offHand.material, "Bronze", character.name + " off-hand remains Bronze");
+    assert.equal(offHand.rank, "F", character.name + " off-hand remains F rank");
+  }
+});
