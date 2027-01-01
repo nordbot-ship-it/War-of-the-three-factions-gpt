@@ -490,6 +490,7 @@ test("Dungeon Snipe is restricted to S-rank dungeons after at least one failed V
   const game = fixture();
   game.members.m1.overallRank = "S";
   game.members.m2.overallRank = "S";
+  game.party.rank = "S"; // Party rank is earned progression, not inherited from member ranks.
   const site = { id: "s-site", rank: "S", failedVengeanceRaids: 0 };
   assert.equal(Scheduler.canSnipe(game.party, site, game.registry), false);
   assert.equal(Scheduler.canSnipe(game.party, { ...site, rank: "A", failedVengeanceRaids: 1 }, game.registry), false);
