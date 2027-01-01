@@ -3003,3 +3003,67 @@ test("convergence coalition carries existing party support through battle and re
     assert.equal(party.worldRaidExpeditionId,null);
   }
 });
+
+
+test("a committed convergence assault settles its saved outcome even when every coalition member was killed", async () => {
+  const game=fixture({partyNextDecisionDay:999});
+  const day=40,groupId="convergence-total-loss",expeditionId="exp-convergence-total-loss",operationId="op-convergence-total-loss";
+  const storyMember=game.registry.adventurers.m1;
+  const supportMember=game.registry.adventurers.m2;
+  storyMember.storyCharacterKey="vlad_soara";
+  game.registry.storyCharacters={vlad_soara:"m1"};
+  storyMember.status="dead";storyMember.hp=0;storyMember.availableForAdventure=false;
+  supportMember.status="dead";supportMember.hp=0;supportMember.availableForAdventure=false;
+  storyMember.convergenceGroupId=groupId;
+  supportMember.convergenceSupportGroupId=groupId;
+  game.party.worldRaidExpeditionId=expeditionId;
+  game.party.worldRaidOperationId=operationId;
+  game.party.worldRaidStatus="convergence_group";
+  game.party.worldTileId="D";game.party.lastWorldTileId="D";
+  game.setDay(day);
+  const schedulerState=Scheduler.ensure(game.world,day);
+  schedulerState.dungeonSites.push({
+    id:"total-loss-target",tileId:"D",name:"The Last Citadel",rank:"S",
+    isDemonLordLair:true,ownerDemonLordId:"rival-lord",ownerFaction:"chaos",floorCount:1
+  });
+  Story.ensure(game.world);
+  game.world.dungeonMaster.story.convergenceGroups.push({
+    id:groupId,status:"in_transit",title:"The Last Alliance",canonicalMemberIds:["m1"],
+    assembledAtTileId:"C",expeditionId,operationId,history:[]
+  });
+  game.world.expeditions.parties[expeditionId]={
+    id:expeditionId,kind:"dungeon_master_story_group",partyId:groupId,name:"The Last Alliance",
+    originTileId:"C",destinationTileId:"D",currentTileId:"D",visibleTileId:"D",
+    route:["C","D"],memberIds:["m1","m2"],membersSnapshot:[{...storyMember},{...supportMember}],
+    departureDay:30,arrivalDay:33,status:"arrived",mission:"dungeon_clear",
+    missionStatus:"assaulting_dungeon",eventOwned:true,dungeonAssaultCommitted:true
+  };
+  schedulerState.pendingOperations[operationId]={
+    id:operationId,operationType:"story_convergence",groupId,expeditionId,partyId:groupId,
+    targetSiteId:"total-loss-target",destinationTileId:"D",dispatchDay:30,expectedArrivalDay:33,
+    status:"awaiting_assault_completion",assaultStartDay:33,assaultDurationDays:7,
+    assaultCompletionDay:day,pendingBattleOutcome:{
+      success:true,outcome:"success",day:33,combatRecordsApplied:true,
+      attackerRoster:[{...storyMember},{...supportMember}],
+      battleReport:{type:"total-loss-convergence",winner:"attacker"}
+    }
+  };
+  const result=await Scheduler.processDay(game.world,game.engineState,game.tiles,day,game.schedulerOptions(715));
+  const operation=schedulerState.pendingOperations[operationId];
+  const group=game.world.dungeonMaster.story.convergenceGroups.find(item=>item.id===groupId);
+  assert.equal(operation.status,"resolved");
+  assert.equal(operation.success,true);
+  assert.equal(group.status,"completed");
+  assert.equal(game.world.expeditions.parties[expeditionId].status,"archived");
+  assert.ok(result.events.some(event=>event.type==="dungeon_assault_completed"));
+  for(const member of [storyMember,supportMember]){
+    assert.equal(member.status,"dead");
+    assert.equal(member.hp,0);
+    assert.equal(member.availableForAdventure,false);
+    assert.equal(member.convergenceGroupId,undefined);
+    assert.equal(member.convergenceSupportGroupId,undefined);
+  }
+  assert.equal(game.party.worldRaidOperationId,null);
+  assert.equal(game.party.worldRaidExpeditionId,null);
+  assert.equal(game.party.worldRaidStatus,"idle");
+});
