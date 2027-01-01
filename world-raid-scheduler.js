@@ -775,9 +775,10 @@
     if(["exploration","questing"].includes(mission)&&morality>70)result*=1.15;
     if(mission==="vengeance"&&list(party.vendettas).length)result*=1.35;
     if(mission==="dungeon_clear"&&number(party.fame)>=60)result*=1.2;
+    result*=root.DungeonMasterAgentSystem?.getMissionBias?.(world,"party",party.id,mission,day)||1;
     return result;
   }
-  function countryMissionWeight(engineState,country,mission,weight){
+  function countryMissionWeight(world,engineState,country,mission,weight,day){
     const registry=registryOf(engineState),leader=countryLeader(registry,country),traits=leaderTraits(registry,country);
     const goals=[leader?.nationalLeadership?.primaryGoal,...list(leader?.nationalLeadership?.secondaryGoals)];
     let result=number(weight);
@@ -796,6 +797,7 @@
     if(["vengeance","dungeon_clear","dungeon_snipe"].includes(mission))result*=0.75+traits.aggression/200;
     if(mission==="looting")result*=0.8+traits.greed/250;
     if(["exploration","grinding"].includes(mission))result*=0.85+traits.caution/300;
+    result*=root.DungeonMasterAgentSystem?.getMissionBias?.(world,"country",country.id,mission,day)||1;
     return result;
   }
   function siteRankScore(site){
@@ -1615,7 +1617,7 @@
     for(const [mission,baseWeight] of Object.entries(weights)){
       if(baseWeight<=0)continue;
       const site=eligibleSiteForParty(world,tiles,engineState,state,country,party,mission,options,day);
-      const weight=countryMissionWeight(engineState,country,mission,baseWeight);
+      const weight=countryMissionWeight(world,engineState,country,mission,baseWeight,day);
       if(site)choices.push({mission,site,weight});
     }
     const pick=weightedChoice(world,choices,country.id+"|national-request",day);
