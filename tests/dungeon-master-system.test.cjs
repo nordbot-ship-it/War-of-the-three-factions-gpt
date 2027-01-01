@@ -36,6 +36,7 @@ test("ensure adds one namespaced state to an old world and initializes faction-n
   assert.equal(state.version,DM.VERSION);
   assert.equal(state.lore.primerVersion,DM.LORE_PRIMER_VERSION);
   assert.equal(state.lore.initializationStatus,"pending");
+  assert.equal(state.lore.initializedAtDay,null);
   assert.equal(DM.getFavor(world,"character","story-vlad-soara"),50);
   assert.equal(DM.getFavor(world,"party","party-blue"),50);
   assert.ok(state.personality.sadistic>0);
