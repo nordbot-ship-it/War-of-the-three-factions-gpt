@@ -433,7 +433,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   Scheduler.registerDungeon(raidWorld, raidWorld.dungeonSites[0]);
   Scheduler.registerRivalDemonLord(raidWorld, actor);
 
-  const dispatchResult = Scheduler.processDay(raidWorld, engineState, tiles, 2, {
+  const dispatchResult = await Scheduler.processDay(raidWorld, engineState, tiles, 2, {
     seed,
     tiles,
     expeditionsApi: Expeditions,
@@ -461,7 +461,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   engineState.meta.day = arrivalDay;
   engineState.meta.turn = arrivalDay * 3;
   let actualBattleReport = null;
-  const worldBattle = Scheduler.processDay(raidWorld, engineState, tiles, arrivalDay, {
+  const worldBattle = await Scheduler.processDay(raidWorld, engineState, tiles, arrivalDay, {
     seed,
     tiles,
     expeditionsApi: Expeditions,
@@ -524,7 +524,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   const assaultCompletionDay = battleOperationAtArrival.assaultCompletionDay;
   engineState.meta.day = assaultCompletionDay;
   engineState.meta.turn = assaultCompletionDay * 3;
-  const completionBattle = Scheduler.processDay(raidWorld, engineState, tiles, assaultCompletionDay, {
+  const completionBattle = await Scheduler.processDay(raidWorld, engineState, tiles, assaultCompletionDay, {
     seed,
     tiles,
     expeditionsApi: Expeditions,
@@ -601,7 +601,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     "the next strategic turn must not duplicate the stack's battle Veterancy");
 });
 
-test("ORDER party receives a real dungeon intelligence report before the scheduler makes that target actionable", () => {
+test("ORDER party receives a real dungeon intelligence report before the scheduler makes that target actionable", async () => {
   const engineState = makeEngineState();
   const registry = engineState.world.order.namedAdventurers;
   const country = registry.countries["order-country"];
@@ -654,7 +654,7 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
     cost: 100
   });
   assert.equal(mission.status, "active");
-  const beforeReport = Scheduler.processDay(world, engineState, tiles, 2, {
+  const beforeReport = await Scheduler.processDay(world, engineState, tiles, 2, {
     seed: 7341,
     tiles,
     expeditionsApi: Expeditions,
@@ -679,7 +679,7 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
 
   party.nextWorldDecisionDay = engineState.meta.day;
   Scheduler.registerParty(world, party, engineState.meta.day);
-  const dispatched = Scheduler.processDay(world, engineState, tiles, engineState.meta.day, {
+  const dispatched = await Scheduler.processDay(world, engineState, tiles, engineState.meta.day, {
     seed: 7341,
     tiles,
     expeditionsApi: Expeditions,
