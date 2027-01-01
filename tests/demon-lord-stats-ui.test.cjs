@@ -62,6 +62,7 @@ test("Level Up is accompanied by the four real progression and capture counters"
   assert.match(stats, /stats-level-up-layout/);
   assert.match(stats, /stats-progression-counters/);
   assert.match(stats, /id="levelUp"/);
+  assert.ok(stats.lastIndexOf("levelUpSection") > stats.indexOf("stats-lower-panels"), "Rendered Level Up requirements and counters follow the skills/equipment panels.");
   assert.match(captureCounter, /state\?\.prisonerHistory/);
   assert.match(captureCounter, /state\?\.prisoners/);
   assert.match(captureCounter, /state\?\.combat\?\.temporaryCaptives/);
