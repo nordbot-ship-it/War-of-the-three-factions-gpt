@@ -6,7 +6,7 @@
 - Special Conditions: pre-approved prototype condition management.
 - Alchemy & Inventory: crafting and material tracking.
 - Demon Lord: attributes, stat points, and provisional level requirements.
-- Vassals & Prisoners: roster display and release; race-specific recruitment and prisoner systems remain incomplete.
+- Vassals & Prisoners: the Vassals screen has **Current Vassals** and **Recruitment** subtabs. Current Vassals shows the vassal roster, release/deployment controls, and per-vassal Change Equipment through the shared Vault when the vassal can use weapons/staffs or humanoid armor; otherwise the row displays a disabled Unable to Equip button. Recruitment is only the race-specific Vassal Process for eligible allied/captured characters and units, with name search; it is not ordinary unit recruitment or summoning. Vassal equipment is stored on the existing vassal record and mirrored to an existing deployed proxy. Prisoner management remains a separate screen.
 - Combat: controlled test encounters with fixed participating rosters, Battle Points, target attacks, enemy retaliation, and retreat. The dungeon TEST tab can summon the eight registered named story characters as one hostile raid; ordinary generated named Adventurers and non-story government heads are excluded. The separate level presets still set all registered named Adventurers to level 50, 100, or 1, and that selected level is applied to story-character raid snapshots.
 - Event Log: recent events, end-turn control, and three local save slots.
 - Diplomacy: national leader profiles, directional Trust/Bond/Fear, country-to-country relationships, proposals, treaties, aid, embassies, and political vassalage.

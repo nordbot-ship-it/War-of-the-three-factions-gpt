@@ -210,6 +210,47 @@
  .stats-vault-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+
+/* Vassals: Current Vassals / Recruitment subtabs and shared gear editor */
+.vassals-screen{display:flex;flex-direction:column;gap:10px;min-width:0}
+.vassals-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;background:#191919;border:1px solid #383838;border-radius:10px}
+.vassal-subtabs{display:flex;gap:10px;flex-wrap:wrap}
+.vassal-subtabs button{min-width:145px;font-weight:700}
+.vassal-subtabs button.active{background:#ddd;color:#111;border-color:#eee}
+.vassals-topbar-meta{display:flex;align-items:center;gap:12px}
+.vassals-topbar-meta>div{display:flex;flex-direction:column;align-items:center;min-width:52px;line-height:1.3}
+.vassals-topbar-meta>div span{font-size:12px;color:#aaa}
+.vassals-topbar-meta>button{min-width:86px}
+.vassal-current-list,.vassal-recruitment-card{margin:0}
+.vassal-current-row{padding:12px;margin:8px 0;border:1px solid #393939;border-radius:10px;background:#181818}
+.vassal-current-heading{align-items:flex-start;gap:12px}
+.vassal-current-details,.vassal-recruit-details{min-width:0;flex:1}
+.vassal-row-actions{display:flex;align-items:flex-start;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.vassal-row-actions button{min-width:112px}
+.vassal-row-actions .vassal-unable-equip{background:#303030;color:#858585;border-color:#555;opacity:1;filter:grayscale(1);cursor:not-allowed}
+.vassal-deployment-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.vassal-deployment-controls select{min-width:115px;max-width:100%}
+.vassal-search-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:12px}
+.vassal-search-heading h3{margin:0}
+.vassal-search-heading p{margin:4px 0 0}
+.vassal-search-label{display:flex;flex-direction:column;gap:5px;width:min(52%,390px);font-weight:700;font-size:12px}
+.vassal-search-label input{width:100%;min-width:0;padding:10px 12px;background:#101010;border:2px solid #ddd;border-radius:0;color:#fff}
+.vassal-recruit-row{align-items:center;gap:12px;padding:10px;margin:6px 0;border:3px solid #e6e6e6;border-radius:0;background:#171717}
+.vassal-recruit-row>button{min-width:142px;font-weight:700}
+.vassal-equipment-heading{display:flex;flex-direction:column;gap:2px}
+@media(max-width:620px){
+ .vassals-topbar{align-items:stretch;flex-direction:column}
+ .vassals-topbar-meta{justify-content:space-between}
+ .vassal-subtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .vassal-subtabs button{min-width:0;padding:9px 7px}
+ .vassal-current-heading{flex-direction:column}
+ .vassal-row-actions{justify-content:flex-start;width:100%}
+ .vassal-row-actions button{flex:1;min-width:0}
+ .vassal-search-heading{align-items:stretch;flex-direction:column}
+ .vassal-search-label{width:100%}
+ .vassal-recruit-row{align-items:stretch;flex-direction:column}
+ .vassal-recruit-row>button{width:100%}
+}
 </style>
 </head>
 <body>
@@ -235,7 +276,7 @@
 <script src="named-story-character-roster.js?v=ultimate-party-registry-20261230-1"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;
-let embeddedMode=window.parent!==window,embeddedInitialized=false,state=null,selectedDemonLordRace='human',statsEquipmentOpen=false,statsEquipmentTab='weapon1',statsEquipmentItemIndex=-1,statsHighlightedSkillId='',statsConfirmedSkillId='',statsSkillSlot=1,tab='dungeon',selected={x:2,y:2},selectedDungeonFloorId='floor-1',selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='',selectedSummonTile=null,combatMenu='',combatPartyTab='party',combatSummonCount=1,selectedInspectEnemyId='',inspectDetailOpenId='',inspectDetailTab='gear',message='',alchemyMenu='',alchemyView='alchemy',vaultDeleteItemId='',vaultDeleteAmount='all',vaultActionType='delete',gearRank='F',gearMaterial='Unique',gearPiece='Helmet',gearAmount=1,itemRank='E',itemType='Resource',itemPiece='Zenny',itemAmount=1,weaponRank='F',weaponMaterial='Unique',weaponPiece='Dagger',weaponAmount=1,vassalCeremony=null,vassalCeremonyCloseTimer=null,vassalProcessTargetId="",vassalProcessResult=null,pendingDemonLordSurrenderOffer=null,pendingDemonLordSurrenderError="",debugInfiniteAPEnabled=false,debugIntelPendingRequestId=null,debugIntelRequestSequence=0;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let embeddedMode=window.parent!==window,embeddedInitialized=false,state=null,selectedDemonLordRace='human',statsEquipmentOpen=false,statsEquipmentTab='weapon1',statsEquipmentItemIndex=-1,statsEquipmentTargetType='player',statsEquipmentTargetId='player',statsHighlightedSkillId='',statsConfirmedSkillId='',statsSkillSlot=1,vassalSubtab='current',vassalRecruitSearch='',tab='dungeon',selected={x:2,y:2},selectedDungeonFloorId='floor-1',selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='',selectedSummonTile=null,combatMenu='',combatPartyTab='party',combatSummonCount=1,selectedInspectEnemyId='',inspectDetailOpenId='',inspectDetailTab='gear',message='',alchemyMenu='',alchemyView='alchemy',vaultDeleteItemId='',vaultDeleteAmount='all',vaultActionType='delete',gearRank='F',gearMaterial='Unique',gearPiece='Helmet',gearAmount=1,itemRank='E',itemType='Resource',itemPiece='Zenny',itemAmount=1,weaponRank='F',weaponMaterial='Unique',weaponPiece='Dagger',weaponAmount=1,vassalCeremony=null,vassalCeremonyCloseTimer=null,vassalProcessTargetId="",vassalProcessResult=null,pendingDemonLordSurrenderOffer=null,pendingDemonLordSurrenderError="",debugInfiniteAPEnabled=false,debugIntelPendingRequestId=null,debugIntelRequestSequence=0;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function humanIcon(e){
  const portrait=window.GameNamedCharacterPortraits?.getPortraitPath(e);
  if(portrait&&!["defeated","escaped"].includes(e.status)){
@@ -601,19 +642,32 @@ function statsResolveVaultItem(item){
  const definition=window.GameItemCatalog?.get?.(itemKey);
  return definition?{...definition,...item}:item;
 }
-function statsEquipmentEntries(tabKey=statsEquipmentTab){
+function statsEquipmentTarget(){
+ if(statsEquipmentTargetType==="vassal")return (state.vassals||[]).find(vassal=>String(vassal.id)===String(statsEquipmentTargetId))||null;
+ return state?.player||null;
+}
+function statsVassalCanEquipAnything(vassal){
+ return !!vassal&&(E.unitCanUseWeapons(vassal)||vassal.isHumanoid===true);
+}
+function statsEquipmentCanUseCategory(target,tabKey){
+ if(!target)return false;
+ if(tabKey==="weapon1"||tabKey==="weapon2")return E.unitCanUseWeapons(target);
+ return target===state.player||target.isHumanoid===true;
+}
+function statsEquipmentEntries(tabKey=statsEquipmentTab,target=statsEquipmentTarget()){
  const items=Array.isArray(state?.inventory?.items)?state.inventory.items:[];
+ if(!statsEquipmentCanUseCategory(target,tabKey))return [];
  return items.map((entry,index)=>({item:statsResolveVaultItem(entry),index})).filter(({item})=>{
   if(!item||Number(item.count??1)<=0)return false;
-  if(tabKey==="weapon1"||tabKey==="weapon2")return E.unitCanUseWeapons(state.player)&&["weapon","staff"].includes(String(item.kind||"").toLowerCase());
+  if(tabKey==="weapon1"||tabKey==="weapon2")return ["weapon","staff"].includes(String(item.kind||"").toLowerCase());
   const slot=({helmet:"Helmet",cuirass:"Cuirass",greaves:"Greaves"})[tabKey];
   return !!slot&&item.kind==="armor"&&String(item.slot||"")===slot;
  });
 }
-function statsCurrentEquipment(tabKey=statsEquipmentTab){
- const equipment=state?.player?.equipment||{};
- if(tabKey==="weapon1")return E.rightHandItem?.(state.player)||equipment.mainHand||equipment.weapon||equipment.staff||null;
- if(tabKey==="weapon2")return E.leftHandItem?.(state.player)||equipment.offHand||equipment.leftHand||null;
+function statsCurrentEquipment(tabKey=statsEquipmentTab,target=statsEquipmentTarget()){
+ const equipment=target?.equipment||{};
+ if(tabKey==="weapon1")return E.rightHandItem?.(target)||equipment.mainHand||equipment.weapon||equipment.staff||null;
+ if(tabKey==="weapon2")return E.leftHandItem?.(target)||equipment.offHand||equipment.leftHand||null;
  const slot=({helmet:"Helmet",cuirass:"Cuirass",greaves:"Greaves"})[tabKey];
  return slot?equipment[slot]||null:null;
 }
@@ -627,25 +681,43 @@ function statsGearRating(item){
 function statsGearName(item){return item?.name||item?.displayName||"Unknown Gear";}
 function statsMakeInstanceId(){return "item-ui-"+Math.random().toString(36).slice(2,10)+"-"+Date.now().toString(36);}
 function statsEquipSelectedGear(){
- const candidates=statsEquipmentEntries(),selected=candidates.find(entry=>entry.index===statsEquipmentItemIndex);
- if(!selected)throw new Error("Select a Vault item to equip.");
- const inventory=state.inventory.items,entry=inventory[selected.index],count=Math.max(1,Math.floor(Number(entry.count)||1));
+ const target=statsEquipmentTarget();
+ if(!target)throw new Error("The selected character is no longer available.");
+ const candidates=statsEquipmentEntries(statsEquipmentTab,target),selected=candidates.find(entry=>entry.index===statsEquipmentItemIndex);
+ if(!selected)throw new Error("Select a compatible Vault item to equip.");
+ const inventory=state.inventory.items,entry=inventory[selected.index],count=Math.max(1,Math.floor(Number(entry.count??1)||1));
  const item={...selected.item};delete item.count;
  if(count>1)item.instanceId=statsMakeInstanceId();
- const tabKey=statsEquipmentTab;
- const current=statsCurrentEquipment(tabKey),previous=current?{...current}:null;
+ const tabKey=statsEquipmentTab,current=statsCurrentEquipment(tabKey,target),previous=current?{...current}:null;
  let slot;
  if(tabKey==="weapon1")slot=item.kind;
  else if(tabKey==="weapon2")slot="offHand";
  else slot=({helmet:"Helmet",cuirass:"Cuirass",greaves:"Greaves"})[tabKey];
  if(!slot)throw new Error("Choose a valid equipment slot.");
- E.equipGear(state.player,slot,item);
+ if(!statsEquipmentCanUseCategory(target,tabKey))throw new Error((target.name||"This vassal")+" cannot equip items in this category.");
+ E.equipGear(target,slot,item);
  if(count>1)entry.count=count-1;else inventory.splice(selected.index,1);
  if(previous){
   const itemKey=String(previous.catalogId||previous.key||previous.id||"");
   state.inventory.items.push({...previous,key:previous.key||itemKey,catalogId:previous.catalogId||itemKey,count:1});
  }
+ if(statsEquipmentTargetType==="vassal"){
+  const proxy=(state.units||[]).find(unit=>String(unit.vassalId||"")===String(target.id));
+  if(proxy)proxy.equipment=JSON.parse(JSON.stringify(target.equipment||{}));
+ }
  statsEquipmentItemIndex=-1;
+ message=target===state.player?"Equipped "+statsGearName(item)+".":"Equipped "+statsGearName(item)+" on "+target.name+".";
+}
+function statsEquipmentEditorMarkup(){
+ const target=statsEquipmentTarget();
+ if(!target)return "";
+ const gearTabs=[["weapon1","Weapon 1"],["weapon2","Weapon 2"],["helmet","Helmet"],["cuirass","Cuirass"],["greaves","Greaves"]];
+ const candidates=statsEquipmentEntries(statsEquipmentTab,target);
+ const selectedEntry=candidates.find(entry=>entry.index===statsEquipmentItemIndex)||null;
+ const currentGear=statsCurrentEquipment(statsEquipmentTab,target);
+ const gearTiles=candidates.map(({item,index})=>'<button type="button" class="stats-vault-tile'+(index===statsEquipmentItemIndex?" selected":"")+'" data-equipment-item="'+index+'"><b>'+esc(statsGearName(item))+'</b><span>Rank '+esc(item.rank||"—")+'</span><span>'+esc(statsGearRating(item))+'</span><small>Vault × '+Math.max(1,Math.floor(Number(item.count??1)||1))+'</small></button>').join("");
+ const targetLabel=target===state.player?"":"<span class=\"small muted\">"+esc(target.name)+"</span>";
+ return '<section class="card stats-equipment-editor" aria-label="Change Equipment"><div class="row between"><div class="vassal-equipment-heading"><h3>Change Equipment</h3>'+targetLabel+'</div><button type="button" id="closeEquipment">Close</button></div><div class="stats-equipment-tabs">'+gearTabs.map(([key,label])=>'<button type="button" data-equipment-tab="'+key+'" class="'+(statsEquipmentTab===key?"active":"")+'" aria-pressed="'+(statsEquipmentTab===key)+'">'+label+'</button>').join("")+'</div><div class="stats-equipment-layout"><div class="stats-vault-grid-scroll" tabindex="0" aria-label="Vault gear list"><div class="stats-vault-grid">'+(gearTiles||'<div class="empty stats-vault-empty">No eligible gear of this type in your Vault.</div>')+'</div></div><aside class="stats-equipment-details"><div class="stats-equipment-item-detail"><b>Selected Item</b><strong>'+esc(selectedEntry?statsGearName(selectedEntry.item):"None")+'</strong><span>Rank '+esc(selectedEntry?.item.rank||"—")+'</span><span>'+esc(statsGearRating(selectedEntry?.item))+'</span></div><button type="button" id="equipSelectedGear" class="primary" '+(!selectedEntry?"disabled":"")+'>Equip</button><div class="stats-equipment-rating"><span>Current Equipped Rating</span><b>'+esc(statsGearRating(currentGear))+'</b></div><div class="stats-equipment-rating"><span>Selected Item Rating</span><b>'+esc(statsGearRating(selectedEntry?.item))+'</b></div></aside></div></section>';
 }
 function stats(){
  const p=state.player,check=E.checkLevelRequirements(state),knowledge=E.demonLordKnowledgeCodex(state),knowledgeRank=knowledge.rankIndex;
@@ -665,12 +737,7 @@ function stats(){
  const levelRequirements='<div class="card stats-level-requirements"><h3>Level Up Requirements</h3><p class="small muted">To reach level '+esc(check.targetLevel)+', meet these requirements:</p><div class="label">Player kills: '+esc(p.kills.players)+' / '+esc(check.required.players)+' · Monster kills: '+esc(p.kills.monsters)+' / '+esc(check.required.monsters)+'</div>'+(knowledgeRank>=3?'<div class="label">Experience points: '+p.xp.toLocaleString()+' / '+p.xpNext.toLocaleString()+'</div>':"")+'<p class="small muted">'+(check.canLevel?"All requirements are met. You can advance now.":"Meet the requirements to unlock advancement.")+'</p><button id="levelUp" '+(!check.canLevel?"disabled":"")+'>Level up</button></div>';
  const skillRows=activeSkills.map(skill=>'<button type="button" class="stats-skill-entry'+(skill.id===statsHighlightedSkillId?" selected":"")+(skill.id===statsConfirmedSkillId?" confirmed":"")+'" data-stats-skill="'+esc(skill.id)+'"><b>'+esc(skill.name)+'</b><span>'+esc(skill.unlockRank||skill.rank||"Unlocked")+' · '+esc(skill.raceSkillCategory||skill.actionType||"Active")+'</span></button>').join("");
  const equippedSummary=[["Weapon 1",statsCurrentEquipment("weapon1")],["Weapon 2",statsCurrentEquipment("weapon2")],["Helmet",statsCurrentEquipment("helmet")],["Cuirass",statsCurrentEquipment("cuirass")],["Greaves",statsCurrentEquipment("greaves")]].map(([label,item])=>'<div class="stats-equipped-summary-row"><span>'+label+'</span><b>'+esc(item?statsGearName(item):"Empty")+'</b></div>').join("");
- const gearTabs=[["weapon1","Weapon 1"],["weapon2","Weapon 2"],["helmet","Helmet"],["cuirass","Cuirass"],["greaves","Greaves"]];
- const candidates=statsEquipmentEntries();
- const selectedEntry=candidates.find(entry=>entry.index===statsEquipmentItemIndex)||null;
- const currentGear=statsCurrentEquipment();
- const gearTiles=candidates.map(({item,index})=>'<button type="button" class="stats-vault-tile'+(index===statsEquipmentItemIndex?" selected":"")+'" data-equipment-item="'+index+'"><b>'+esc(statsGearName(item))+'</b><span>Rank '+esc(item.rank||"—")+'</span><span>'+esc(statsGearRating(item))+'</span><small>Vault × '+Math.max(1,Math.floor(Number(item.count??1)||1))+'</small></button>').join("");
- const equipmentEditor=statsEquipmentOpen?'<section class="card stats-equipment-editor" aria-label="Change Equipment"><div class="row between"><h3>Change Equipment</h3><button type="button" id="closeEquipment">Close</button></div><div class="stats-equipment-tabs">'+gearTabs.map(([key,label])=>'<button type="button" data-equipment-tab="'+key+'" class="'+(statsEquipmentTab===key?"active":"")+'" aria-pressed="'+(statsEquipmentTab===key)+'">'+label+'</button>').join("")+'</div><div class="stats-equipment-layout"><div class="stats-vault-grid-scroll" tabindex="0" aria-label="Vault gear list"><div class="stats-vault-grid">'+(gearTiles||'<div class="empty stats-vault-empty">No eligible gear of this type in your Vault.</div>')+'</div></div><aside class="stats-equipment-details"><div class="stats-equipment-item-detail"><b>Selected Item</b><strong>'+esc(selectedEntry?statsGearName(selectedEntry.item):"None")+'</strong><span>Rank '+esc(selectedEntry?.item.rank||"—")+'</span><span>'+esc(statsGearRating(selectedEntry?.item))+'</span></div><button type="button" id="equipSelectedGear" class="primary" '+(!selectedEntry?"disabled":"")+'>Equip</button><div class="stats-equipment-rating"><span>Current Equipped Rating</span><b>'+esc(statsGearRating(currentGear))+'</b></div><div class="stats-equipment-rating"><span>Selected Item Rating</span><b>'+esc(statsGearRating(selectedEntry?.item))+'</b></div></aside></div></section>':"";
+ const equipmentEditor=statsEquipmentOpen&&statsEquipmentTargetType==="player"?statsEquipmentEditorMarkup():"";
  const woundText=(p.wounds||[]).map(w=>esc(w.size+" "+w.type)).join(", ")||"None";
  const woundPanel='<div class="card"><h3>Wounds</h3><p class="small muted">Wounds lower maximum HP, stamina, speed and dodge chance, and increase flee chance. Bandages halve wound penalties. Rest heals about one-third of wounds.</p><div class="label">Wounds: '+woundText+'</div><button id="bandagePlayer" '+(state.combat?.active||!state.inventory.items.some(i=>i.key==="bandage"&&i.count>0)?"disabled":"")+' >Use Bandage</button> <button id="potionHealWound" '+(!state.inventory.items.some(i=>i.key==="minor_potion"&&i.count>0)?"disabled":"")+' >Healing Potion · Heal Wound</button></div>';
 
@@ -754,15 +821,20 @@ function vassals(){
  const pausedDomination=state.vassalChallenge?.system==='domination'&&state.vassalChallenge.status==='paused'?state.vassalChallenge:null;
  if(state.vassalChallenge&&!pausedDomination)return vassalChallengeMarkup();
  if(vassalProcessTargetId||vassalProcessResult)return vassalProcessMarkup();
- const stacks=state.units.filter(u=>!u.vassalId&&u.status==="active"&&u.floorId===selectedDungeonFloorId),friendly=state.units.filter(u=>!u.vassal&&!u.vassalId&&u.status==="active"&&u.unitKey);
+ const stacks=state.units.filter(u=>!u.vassalId&&u.status==="active"&&u.floorId===selectedDungeonFloorId);
+ const friendly=state.units.filter(u=>!u.vassal&&!u.vassalId&&u.status==="active"&&u.unitKey);
  const captured=[...(state.combat?.active?[]:(state.combat?.enemies||[]).filter(u=>u.status==="captured"&&!u.vassalizedById)),...((Number(state.player.level)>=3&&state.player.raceChosen===true)?(state.prisoners||[]).filter(p=>Number(p.will??100)<=0).map(p=>p.character||vassalTargetLookup(p.capturedFromId)).filter(Boolean):[])];
  const race=String(state.player.race||'').toLowerCase().replace(/[ -]/g,'_');
  let recruitable=[...friendly,...captured];
  if(race==='oni')recruitable=captured.filter(u=>E.vassalRecruitmentStatus(state,u).allowed);
  if(race==='dwarf')recruitable=friendly;
- const recruitmentCard='<div class="card"><h3>Start a Vassal Process</h3><p class="small muted">Choose an eligible ally or captured target. Each Demon Lord race uses its own relationship, sacrifice, minigame, or resource requirement. The target keeps their original race unless a Fallen Angel conversion is performed.</p>'+(recruitable.length?recruitable.map(u=>{const req=E.vassalRecruitmentStatus(state,u),isDragon=race==='dragon'&&req.method==='dragon_domination',isPausedTarget=!!pausedDomination&&pausedDomination.targetId===u.id,button=isDragon?(isPausedTarget?'<button type="button" data-resume-vassal-challenge>Resume</button>':pausedDomination?'<button type="button" disabled>Domination Paused</button>':'<button type="button" data-start-vassal-challenge="'+u.id+'" '+(state.combat?.active||!req.allowed?'disabled':'')+'>Start Domination</button>'):'<button type="button" data-open-vassal-process="'+u.id+'" '+(state.combat?.active?'disabled':'')+'>Start Vassal Process</button>',reason=isPausedTarget?'Domination paused · Round '+pausedDomination.round+'/5':pausedDomination&&isDragon?'Resume the current Domination challenge before starting another.':req.reason||'Ready';return '<div class="listitem row between"><div><b>'+esc(u.name)+(u.count>1?' × '+u.count:'')+'</b><div class="label">'+esc(u.race||u.unitKey||'Unknown race')+' · Level '+(u.level||1)+' · '+(u.rank||'F')+' rank'+(u.status==='captured'?' · Captured':' · Allied')+'</div><div class="label">'+esc(reason)+'</div></div>'+button+'</div>'}).join(''):'<div class="empty">No eligible targets. Captured enemies become available after combat ends; Oni requires a target personally downed by the Demon Lord.</div>')+'</div>';
- const vassalList='<div class="card"><div class="row between"><h3>Vassals</h3><span class="label">'+state.vassals.length+'/'+E.vassalCapacityForLevel(state.player.level)+'</span></div>'+(state.vassals.length?state.vassals.map(v=>{E.ensureCharacterStats(v);const stats=E.vassalCombatStats(v),statSummary=E.CHARACTER_STAT_NAMES.map(stat=>stat.slice(0,3)+' '+v.statRanks[stat]).join(' · '),milestones=(v.evolution?.unlockedMilestones||[]).join(', ')||'None',deployment=v.deployment?.mode==='stack'?'Stack':v.deployment?.position?'Tile '+(v.deployment.position.x+1)+', '+(v.deployment.position.y+1):'Throne Room';return '<div class="listitem"><div class="row between"><div><b>'+esc(v.name)+'</b><div class="label">'+esc(v.hybridDisplayName||v.race)+' · Lv '+v.level+'/100 · '+v.rank+' · '+v.status+'</div><div class="label">'+hpIcon(v.hp??stats.hp,v.maxHp??stats.hp,v.status)+' HP '+(v.hp??stats.hp)+' · DMG '+stats.damage+' · SPD '+stats.speed+'</div><div class="label">Stats: '+statSummary+' · SP '+(v.sp||0)+' · XP '+Number((v.totalXP??v.xp)||0).toLocaleString(undefined,{maximumFractionDigits:1})+' / '+Number(v.xpNext||0).toLocaleString()+' to next level</div><div class="label">Evolution milestones: '+milestones+'</div><div class="label">'+deployment+' · Trust '+Math.round(E.getRelationship(state,v.id,'player').trust)+' · Bond '+Math.round(E.getRelationship(state,v.id,'player').bond)+'</div>'+(v.apCapacityPenalty?'<div class="label">Elven Covenant: -'+v.apCapacityPenalty+' maximum AP · '+(v.lostSkills||[]).length+' skills sacrificed</div>':'')+(v.maxHpSacrifice?'<div class="label">Beast Sympathy: -15% maximum HP</div>':'')+'</div><button class="danger" data-release="'+v.id+'">Release</button></div><div class="row"><select data-vassal-stack="'+v.id+'"><option value="">Selected tile</option>'+stacks.map(u=>'<option value="'+u.id+'" '+(v.stackUnitId===u.id?'selected':'')+'>'+esc(u.name)+' ('+u.count+')</option>').join('')+'</select><label class="label"><input type="checkbox" data-vassal-lead="'+v.id+'" '+(v.leadsStack?'checked':'')+'> Lead stack</label><select data-vassal-order="'+v.id+'"><option value="guard" '+((v.orders||'guard')==='guard'?'selected':'')+'>Guard</option><option value="chase" '+(v.orders==='chase'?'selected':'')+'>Chase</option><option value="ambush" '+(v.orders==='ambush'?'selected':'')+'>Ambush</option><option value="recon" '+(v.orders==='recon'?'selected':'')+'>Recon</option><option value="wait" '+(v.orders==='wait'?'selected':'')+'>Wait</option></select><button data-deploy-vassal="'+v.id+'">Deploy</button></div></div>'}).join(''):'<div class="empty">No vassals.</div>')+'</div>';
- return recruitmentCard+vassalList;
+ const searchTerm=String(vassalRecruitSearch||"").trim().toLowerCase();
+ const visibleRecruitable=searchTerm?recruitable.filter(unit=>String(unit.name||"").toLowerCase().includes(searchTerm)):recruitable;
+ const recruitmentCard='<div class="card vassal-recruitment-card"><div class="vassal-search-heading"><div><h3>Vassal Recruitment</h3><p class="small muted">Find eligible characters and units to vassalize through your race-specific Vassal Process.</p></div><label class="vassal-search-label" for="vassalRecruitSearch">Unit Name Search Bar<input id="vassalRecruitSearch" type="search" value="'+esc(vassalRecruitSearch)+'" placeholder="Search eligible vassal candidates by name"></label></div>'+(visibleRecruitable.length?visibleRecruitable.map(u=>{const req=E.vassalRecruitmentStatus(state,u),isDragon=race==='dragon'&&req.method==='dragon_domination',isPausedTarget=!!pausedDomination&&pausedDomination.targetId===u.id,button=isDragon?(isPausedTarget?'<button type="button" data-resume-vassal-challenge>Resume Vassal Process</button>':pausedDomination?'<button type="button" disabled>Domination Paused</button>':'<button type="button" data-start-vassal-challenge="'+esc(u.id)+'" '+(state.combat?.active||!req.allowed?'disabled':'')+'>Start Domination</button>'):'<button type="button" data-open-vassal-process="'+esc(u.id)+'" '+(state.combat?.active?'disabled':'')+'>Vassalize</button>',reason=isPausedTarget?'Domination paused · Round '+pausedDomination.round+'/5':pausedDomination&&isDragon?'Resume the current Domination challenge before starting another.':req.reason||'Ready';return '<div class="listitem row between vassal-recruit-row"><div class="vassal-recruit-details"><b>'+esc(u.name)+(u.count>1?' × '+u.count:'')+'</b><div class="label">'+esc(u.race||u.unitKey||'Unknown race')+' · Level '+(u.level||1)+' · '+(u.rank||'F')+' rank'+(u.status==='captured'?' · Captured':' · Allied')+'</div><div class="label">'+esc(reason)+'</div></div>'+button+'</div>'}).join(''):'<div class="empty">'+(searchTerm?'No eligible vassal candidates match that name.':'No eligible targets. Captured enemies become available after combat ends; Oni requires a target personally downed by the Demon Lord.')+'</div>')+'</div>';
+ const vassalList='<div class="card vassal-current-list"><div class="row between"><h3>Current Vassals</h3><span class="label">'+state.vassals.length+'/'+E.vassalCapacityForLevel(state.player.level)+'</span></div>'+(state.vassals.length?state.vassals.map(v=>{E.ensureCharacterStats(v);const stats=E.vassalCombatStats(v),statSummary=E.CHARACTER_STAT_NAMES.map(stat=>stat.slice(0,3)+' '+v.statRanks[stat]).join(' · '),milestones=(v.evolution?.unlockedMilestones||[]).join(', ')||'None',deployment=v.deployment?.mode==='stack'?'Stack':v.deployment?.position?'Tile '+(v.deployment.position.x+1)+', '+(v.deployment.position.y+1):'Throne Room',equipmentButton=statsVassalCanEquipAnything(v)?'<button type="button" class="primary" data-vassal-change-equipment="'+esc(v.id)+'">Change Equipment</button>':'<button type="button" class="vassal-unable-equip" disabled aria-disabled="true">Unable to Equip</button>';return '<div class="listitem vassal-current-row"><div class="row between vassal-current-heading"><div class="vassal-current-details"><b>'+esc(v.name)+'</b><div class="label">'+esc(v.hybridDisplayName||v.race)+' · Lv '+v.level+'/100 · '+v.rank+' · '+v.status+'</div><div class="label">'+hpIcon(v.hp??stats.hp,v.maxHp??stats.hp,v.status)+' HP '+(v.hp??stats.hp)+' · DMG '+stats.damage+' · SPD '+stats.speed+'</div><div class="label">Stats: '+statSummary+' · SP '+(v.sp||0)+' · XP '+Number((v.totalXP??v.xp)||0).toLocaleString(undefined,{maximumFractionDigits:1})+' / '+Number(v.xpNext||0).toLocaleString()+' to next level</div><div class="label">Evolution milestones: '+esc(milestones)+'</div><div class="label">'+esc(deployment)+' · Trust '+Math.round(E.getRelationship(state,v.id,'player').trust)+' · Bond '+Math.round(E.getRelationship(state,v.id,'player').bond)+'</div>'+(v.apCapacityPenalty?'<div class="label">Elven Covenant: -'+v.apCapacityPenalty+' maximum AP · '+(v.lostSkills||[]).length+' skills sacrificed</div>':'')+(v.maxHpSacrifice?'<div class="label">Beast Sympathy: -15% maximum HP</div>':'')+'</div><div class="vassal-row-actions">'+equipmentButton+'<button type="button" class="danger" data-release="'+esc(v.id)+'">Release</button></div></div><div class="row vassal-deployment-controls"><select data-vassal-stack="'+esc(v.id)+'"><option value="">Selected tile</option>'+stacks.map(u=>'<option value="'+esc(u.id)+'" '+(v.stackUnitId===u.id?'selected':'')+'>'+esc(u.name)+' ('+u.count+')</option>').join('')+'</select><label class="label"><input type="checkbox" data-vassal-lead="'+esc(v.id)+'" '+(v.leadsStack?'checked':'')+'> Lead stack</label><select data-vassal-order="'+esc(v.id)+'"><option value="guard" '+((v.orders||'guard')==='guard'?'selected':'')+'>Guard</option><option value="chase" '+(v.orders==='chase'?'selected':'')+'>Chase</option><option value="ambush" '+(v.orders==='ambush'?'selected':'')+'>Ambush</option><option value="recon" '+(v.orders==='recon'?'selected':'')+'>Recon</option><option value="wait" '+(v.orders==='wait'?'selected':'')+'>Wait</option></select><button type="button" data-deploy-vassal="'+esc(v.id)+'">Deploy</button></div></div>'}).join(''):'<div class="empty">No vassals.</div>')+'</div>';
+ const header='<div class="vassals-topbar"><div class="vassal-subtabs" role="tablist" aria-label="Vassal sections"><button type="button" role="tab" data-vassal-subtab="current" aria-selected="'+(vassalSubtab==='current')+'" class="'+(vassalSubtab==='current'?'active':'')+'">Current Vassals</button><button type="button" role="tab" data-vassal-subtab="recruitment" aria-selected="'+(vassalSubtab==='recruitment')+'" class="'+(vassalSubtab==='recruitment'?'active':'')+'">Recruitment</button></div><div class="vassals-topbar-meta"><div><b>Vassals</b><span>'+state.vassals.length+'/'+E.vassalCapacityForLevel(state.player.level)+'</span></div><button type="button" id="closeVassalsTab">Close</button></div></div>';
+ const equipmentEditor=statsEquipmentOpen&&statsEquipmentTargetType==="vassal"?statsEquipmentEditorMarkup():"";
+ return '<div class="vassals-screen">'+header+equipmentEditor+(vassalSubtab==='recruitment'?recruitmentCard:vassalList)+'</div>';
 }
 function prisoners(){
  const rows=state.prisoners||[],rooms=(state.dungeon.rooms||[]).filter(r=>r.template==='prison_cell'),system=state.prisonerSystem||{},willUsed=Number(system.lastWillActionDay)===Number(state.meta.day),willCost=Math.max(1,Math.ceil((Number(state.player.apMax)||100)*.2)),vassalsAvailable=Number(state.player.level)>=3&&state.player.raceChosen===true;
@@ -1443,8 +1515,12 @@ const gearPieceSelect=$('gearPiece');if(gearPieceSelect)gearPieceSelect.onchange
 const gearAmountInput=$('gearAmount');if(gearAmountInput)gearAmountInput.onchange=()=>{gearAmount=Math.max(1,Math.min(99,Math.floor(Number(gearAmountInput.value)||1)));render()};
 on('buyGear',()=>act(()=>{const unique=E.listCatalogItems({kind:'armor-set',rank:gearRank}).find(i=>i.unique);const uniqueOwned=unique&&(state.inventory.items||[]).some(i=>i.catalogId===unique.id||i.key===unique.id||i.id===unique.id);const isUnique=gearMaterial==='Unique'&&!!unique&&!uniqueOwned;const item=isUnique?unique:E.listCatalogItems({kind:'armor',rank:gearRank,material:gearMaterial}).find(i=>i.slot===gearPiece);if(!item)throw Error('That armor piece is not in the item catalogue.');if(isUnique&&uniqueOwned)throw Error('This rank’s unique armor set has already been crafted.');const count=isUnique?1:Math.max(1,Math.min(99,Math.floor(Number(gearAmount)||1)));const cost=Number(item.apCost||0)*count;if(!cost)throw Error('This item has no valid AP price.');E.spendAP(state,cost);const existing=state.inventory.items.find(i=>i.catalogId===item.id||i.key===item.id);if(existing)existing.count=(Number(existing.count)||0)+count;else{const instance=E.createCatalogItem(item.id);state.inventory.items.push({...instance,key:item.id,catalogId:item.id,count});}message='Purchased '+count+' × '+item.name+'.';}));
 document.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>act(()=>E.craftItem(state,b.dataset.craft,1)));document.querySelectorAll('[data-invest-stat]').forEach(b=>b.onclick=()=>act(()=>E.investDemonLordStat(state,b.dataset.investStat,1)));
- const changeEquipmentButton=$('changeEquipment');if(changeEquipmentButton)changeEquipmentButton.onclick=()=>{statsEquipmentOpen=true;statsEquipmentTab='weapon1';statsEquipmentItemIndex=-1;render()};
- const closeEquipmentButton=$('closeEquipment');if(closeEquipmentButton)closeEquipmentButton.onclick=()=>{statsEquipmentOpen=false;statsEquipmentItemIndex=-1;render()};
+ const changeEquipmentButton=$('changeEquipment');if(changeEquipmentButton)changeEquipmentButton.onclick=()=>{statsEquipmentOpen=true;statsEquipmentTargetType='player';statsEquipmentTargetId='player';statsEquipmentTab='weapon1';statsEquipmentItemIndex=-1;render()};
+ const closeEquipmentButton=$('closeEquipment');if(closeEquipmentButton)closeEquipmentButton.onclick=()=>{statsEquipmentOpen=false;statsEquipmentTargetType='player';statsEquipmentTargetId='player';statsEquipmentItemIndex=-1;render()};
+ document.querySelectorAll('[data-vassal-subtab]').forEach(button=>button.onclick=()=>{vassalSubtab=button.dataset.vassalSubtab;statsEquipmentOpen=false;statsEquipmentTargetType='player';statsEquipmentTargetId='player';statsEquipmentItemIndex=-1;render()});
+ const vassalSearch=$('vassalRecruitSearch');if(vassalSearch)vassalSearch.oninput=()=>{vassalRecruitSearch=vassalSearch.value;const cursor=vassalSearch.selectionStart;render();const next=$('vassalRecruitSearch');if(next){next.focus();next.setSelectionRange(cursor,cursor)}};
+ $('closeVassalsTab')&&($('closeVassalsTab').onclick=()=>{statsEquipmentOpen=false;statsEquipmentTargetType='player';statsEquipmentTargetId='player';tab='dungeon';message='';render()});
+ document.querySelectorAll('[data-vassal-change-equipment]').forEach(button=>button.onclick=()=>{const vassal=(state.vassals||[]).find(item=>String(item.id)===String(button.dataset.vassalChangeEquipment));if(!vassal||!statsVassalCanEquipAnything(vassal))return;statsEquipmentOpen=true;statsEquipmentTargetType='vassal';statsEquipmentTargetId=vassal.id;statsEquipmentTab=E.unitCanUseWeapons(vassal)?'weapon1':'helmet';statsEquipmentItemIndex=-1;render()});
  document.querySelectorAll('[data-equipment-tab]').forEach(button=>button.onclick=()=>{statsEquipmentTab=button.dataset.equipmentTab;statsEquipmentItemIndex=-1;render()});
  document.querySelectorAll('[data-equipment-item]').forEach(button=>button.onclick=()=>{statsEquipmentItemIndex=Number(button.dataset.equipmentItem);render()});
  on('equipSelectedGear',()=>act(()=>statsEquipSelectedGear()));
@@ -1468,7 +1544,7 @@ on('startDemonMisinformation',()=>act(()=>E.startDemonLordMisinformationOperatio
 on('startCountryCounterIntel',()=>act(()=>{const party=state.world.order.namedAdventurers.parties[selectedAdventurerPartyId];E.startOrderCounterIntelligenceMission(state,{countryId:party.countryId,partyId:party.id,missionType:$('countryCounterMission')?.value,durationDays:Number($('countryCounterDuration')?.value||3)});}));
 on('startOrderMisinformation',()=>act(()=>{const party=state.world.order.namedAdventurers.parties[selectedAdventurerPartyId];E.startOrderMisinformationOperation(state,{countryId:party.countryId,partyId:party.id,claimKey:$('orderMisinfoKey')?.value,claimDirection:$('orderMisinfoDirection')?.value,claimValue:$('orderMisinfoClaim')?.value,durationDays:3});}));
 document.querySelectorAll('[data-counter-agent-action]').forEach(button=>button.onclick=()=>act(()=>E.resolveCounterIntelAgentAction(state,{defenderType:button.dataset.defenderType||"demonLord",defenderId:button.dataset.defenderId||null,exposureId:button.dataset.exposureId,partyId:button.dataset.defenderType==="country"?selectedAdventurerPartyId:null,action:button.dataset.counterAgentAction})));on('equipIntelGear',()=>act(()=>{const v=(state.vassals||[]).find(item=>item.id===$('intelGearVassal')?.value),slot=$('intelGearSlot')?.value,index=Number($('intelGearItem')?.value),item=state.inventory?.items?.[index];if(!v||!item)throw Error('Choose a vassal and an inventory gear item.');const old=v.equipment?.[slot];if(old)state.inventory.items.push(old);E.equipGear(v,slot,item);const count=Math.max(1,Math.floor(Number(item.count)||1));if(count>1)item.count=count-1;else state.inventory.items.splice(index,1);message=item.name+' equipped on '+v.name+' ('+slot+').';}));on('healPlayerFull',()=>act(()=>E.healPlayerFull(state)));}
-$('saveTop').onclick=()=>{if(!state)return notify('The world screen has not initialized the dungeon yet.');if(embeddedMode)window.parent.postMessage({type:'dungeon-save-request'},'*');else notify('Start the game from the World screen to save into a shared save slot.');};$('tabs').addEventListener('click',event=>{const button=event.target.closest('button[data-tab]');if(!button||!$('tabs').contains(button))return;const next=button.dataset.tab;if(!pages[next])return;if(next==='vassals'&&!vassalsUnlocked()){message='Choose a qualifying race at level 3 before opening Vassals.';render();return;}tab=next;message='';render();});if(embeddedMode){window.parent.postMessage({type:'dungeon-ready'},'*');const readyPulse=setInterval(()=>{if(embeddedInitialized){clearInterval(readyPulse);return;}window.parent.postMessage({type:'dungeon-ready'},'*');},500);setTimeout(()=>{if(!embeddedInitialized&&!state){clearInterval(readyPulse);embeddedMode=false;console.warn('No world-screen handshake received; starting the dungeon in standalone mode.');start();}},3000);}else start();
+$('saveTop').onclick=()=>{if(!state)return notify('The world screen has not initialized the dungeon yet.');if(embeddedMode)window.parent.postMessage({type:'dungeon-save-request'},'*');else notify('Start the game from the World screen to save into a shared save slot.');};$('tabs').addEventListener('click',event=>{const button=event.target.closest('button[data-tab]');if(!button||!$('tabs').contains(button))return;const next=button.dataset.tab;if(!pages[next])return;if(next==='vassals'&&!vassalsUnlocked()){message='Choose a qualifying race at level 3 before opening Vassals.';render();return;}if(next==='vassals'){vassalSubtab='current';vassalRecruitSearch='';statsEquipmentOpen=false;statsEquipmentTargetType='player';statsEquipmentTargetId='player';statsEquipmentItemIndex=-1;}else if(statsEquipmentTargetType==='vassal'){statsEquipmentOpen=false;statsEquipmentTargetType='player';statsEquipmentTargetId='player';statsEquipmentItemIndex=-1;}tab=next;message='';render();});if(embeddedMode){window.parent.postMessage({type:'dungeon-ready'},'*');const readyPulse=setInterval(()=>{if(embeddedInitialized){clearInterval(readyPulse);return;}window.parent.postMessage({type:'dungeon-ready'},'*');},500);setTimeout(()=>{if(!embeddedInitialized&&!state){clearInterval(readyPulse);embeddedMode=false;console.warn('No world-screen handshake received; starting the dungeon in standalone mode.');start();}},3000);}else start();
 })();
 </script>
 </body></html>
