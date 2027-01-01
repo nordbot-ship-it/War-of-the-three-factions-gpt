@@ -356,6 +356,17 @@
     const members=Array.isArray(options.members)?options.members:[];
     const marchPoints=calculateMarchPoints(members,{fixedMarchPoints:options.marchPoints});
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
+    if(options.forbidDemonLordOwnedTilesBeforeDay31===true&&day<=30){
+      const ownerByTile=world?.territoryDemonLordOwners||{};
+      const siteOwners=new Map(list(world?.expeditions?.scheduler?.dungeonSites)
+        .filter(site=>site?.ownerDemonLordId).map(site=>[String(site.tileId),String(site.ownerDemonLordId)]));
+      const blockedTile=prepared.route.path.find(tileId=>{
+        const raw=world?.owners?.[String(tileId)];
+        const owner=String(ownerByTile[String(tileId)]||raw?.demonLordId||raw?.ownerDemonLordId||siteOwners.get(String(tileId))||"");
+        return !!owner;
+      });
+      if(blockedTile)throw new Error("ORDER travel cannot enter Demon Lord-owned territory before day 31.");
+    }
     const id=idFor(e,"expedition"),expedition={
       id,kind:String(options.kind||"npc"),partyId:partyId||null,demonLordId:demonLordId||null,
       warId,warSide,warParty:!!warId,

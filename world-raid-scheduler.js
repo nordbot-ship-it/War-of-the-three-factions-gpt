@@ -4967,7 +4967,8 @@
           originTileId:request.source,destinationTileId:rallyTileId,members:request.memberList,
           mission:"convergence_rendezvous",countryId:request.country?.id||null,
           faction:countryFaction(request.country)||request.memberList[0]?.faction||"neutral",
-          eventOwned:true,sourceEventId:"dungeon-master-convergence-rally-"+groupId
+          eventOwned:true,sourceEventId:"dungeon-master-convergence-rally-"+groupId,
+          forbidDemonLordOwnedTilesBeforeDay31:isOrder
         });
       }catch(error){return {ok:false,reason:String(error?.message||error)};}
       if(!expedition?.id)return {ok:false,reason:"convergence_rendezvous_expedition_not_created"};
