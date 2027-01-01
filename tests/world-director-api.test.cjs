@@ -65,6 +65,11 @@ test("world review sends the immutable lore in a server-side system message and 
     assert.match(primer,/day 31 is the first eligible day/i);
     assert.match(primer,/global turns 1 through 1,095/);
     assert.match(primer,/creative director, not the game engine/);
+    assert.match(primer,/event_create/);
+    assert.match(primer,/population_migration/);
+    assert.match(primer,/income_modifier/);
+    assert.match(primer,/treasure_discovery/);
+    assert.match(primer,/ORDER-owned city/);
     assert.equal(sent.body.messages[1].role,"user");
     assert.doesNotMatch(JSON.stringify(response.body),/server-only-secret/);
   });

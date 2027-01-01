@@ -1,0 +1,318 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+
+global.window={
+  GameItemCatalog:{
+    get:()=>null,list:()=>[],register:()=>null,createInstance:()=>null,recipes:{}
+  },
+  GameSkillCatalogue:{
+    classes:Object.fromEntries(["F","E","D","C","B","A"].map(rank=>[rank,{
+      classId:"dm-event-test-"+rank,className:"DM Event Test "+rank,rank,category:"Physical Fighter"
+    }]))
+  }
+};
+require("../items.js");
+require("../data/monster_catalogue.js");
+require("../skill-system.js");
+require("../engine.js");
+const E=window.GameEngine;
+const DM=require("../dungeon-master-system.js");
+const Expeditions=require("../world-expeditions.js");
+
+const ITEM_CATALOG={
+  get:id=>id==="f-bronze-dagger"?{id,name:"Bronze Dagger"}:null,
+  create:id=>id==="f-bronze-dagger"?{id,name:"Bronze Dagger",kind:"weapon",rank:"F"}:null
+};
+
+function makeFixture(){
+  const engineState=E.createInitialState({id:"dm-event-test",country:"Order",countryId:"order-country",lat:0,lng:0});
+  const countries=[
+    {id:"order-country",name:"Order Kingdom",population:100000,factionAlignment:"order"},
+    {id:"neutral-source-country",name:"Source March",population:100,factionAlignment:"neutral"},
+    {id:"neutral-destination-country",name:"Destination March",population:0,factionAlignment:"neutral"}
+  ];
+  E.initializeAdventurerWorld(engineState,countries.map(country=>({
+    id:country.id,name:country.name,startingAdventurerPopulation:country.population,
+    factionAlignment:country.factionAlignment
+  })));
+  const registry=engineState.world.order.namedAdventurers;
+  registry.countries["order-country"].currentPopulation=100000;
+  registry.countries["neutral-source-country"].currentPopulation=100;
+  registry.countries["neutral-destination-country"].currentPopulation=0;
+  registry.countries["order-country"].reservePopulation=17;
+  registry.countries["order-country"].activePopulation=9;
+  registry.totalPopulation=100100;
+  registry.parties["party-1"]={
+    id:"party-1",name:"Neutral Scouts",countryId:"neutral-source-country",
+    status:"active",memberIds:[]
+  };
+  engineState.inventory=engineState.inventory||{items:[],gold:0,silver:0,copper:0};
+  engineState.inventory.items=[];engineState.inventory.gold=5;engineState.inventory.silver=10;engineState.inventory.copper=20;
+
+  const outerCountries=[
+    {id:"order-country",name:"Order Kingdom",factionAlignment:"order",population:{order:100000,neutral:0,chaos:0,total:100000,adventurers:100000}},
+    {id:"neutral-source-country",name:"Source March",factionAlignment:"neutral",population:{order:0,neutral:100,chaos:0,total:100,adventurers:100}},
+    {id:"neutral-destination-country",name:"Destination March",factionAlignment:"neutral",population:{order:0,neutral:0,chaos:0,total:0,adventurers:0}},
+    {id:"demon-country",name:"Demon Wastes",factionAlignment:"chaos",population:{order:0,neutral:0,chaos:1,total:1,adventurers:0}}
+  ];
+  const world={
+    seed:19,startTerritoryId:"demon-tile",
+    owners:{
+      "order-city":"order",
+      "neutral-source":"neutral",
+      "neutral-town":"neutral",
+      "demon-tile":"you"
+    },
+    tileSets:{
+      "order-city":"city",
+      "neutral-source":"town",
+      "neutral-town":"village",
+      "demon-tile":"village"
+    },
+    countries:{
+      countries:outerCountries,
+      territoryCountry:{
+        "order-city":"order-country",
+        "neutral-source":"neutral-source-country",
+        "neutral-town":"neutral-destination-country",
+        "demon-tile":"demon-country"
+      }
+    },
+    population:{
+      total:100101,
+      byFaction:{order:100000,neutral:100,demonLord:1},
+      byType:{city:100000,town:100,village:1},
+      populationByTile:{
+        "order-city":100000,
+        "neutral-source":100,
+        "neutral-town":0,
+        "demon-tile":1
+      }
+    },
+    expeditions:{parties:{},events:[]},
+    wars:{records:{}}
+  };
+  const order=registry.countries["order-country"];
+  const reserveBefore=order.reservePopulation,activeBefore=order.activePopulation;
+  DM.ensure(world,{day:30});
+  return {world,engineState,registry,reserveBefore,activeBefore};
+}
+
+let requestSequence=0;
+function review(fixture,actions,day=30,options={}){
+  const requestId="dm-event-test-request-"+(++requestSequence);
+  const state=DM.ensure(fixture.world,{day});
+  const pending={
+    requestId,day,status:"pending",
+    allowedTargets:{characters:["player"],parties:[]},
+    interestCandidates:{characters:[],parties:[]}
+  };
+  state.review.requests[requestId]=pending;
+  state.review.pendingRequest=pending;
+  return DM.applyReview(fixture.world,fixture.engineState,requestId,{
+    summary:"A bounded Phase 4 test review.",actions
+  },{day,itemCatalog:options.itemCatalog||ITEM_CATALOG});
+}
+function createEvent(eventId,category,effects,extra={}){
+  return {
+    type:"event_create",eventId,idempotencyKey:"key-"+eventId,category,
+    title:"Test event "+eventId,summary:"A scoped event for validation.",
+    hiddenTruth:"The world director arranged this event.",
+    startDay:30,endDay:60,
+    targetCountryIds:[],targetTileIds:[],
+    discoveryRules:{visibility:"hidden",visibleToCountryIds:[],revealOnArrival:true},
+    effects,...extra
+  };
+}
+function resolveEvent(eventId){
+  return {type:"event_resolve",eventId,reason:"The required conditions have been met."};
+}
+
+test("ORDER city disaster calculates bounded permanent deaths and updates resident totals, not Adventurer reserves",()=>{
+  const f=makeFixture(),order=f.engineState.world.order.namedAdventurers.countries["order-country"];
+  const initialTotal=f.world.population.total;
+  const applied=review(f,[
+    createEvent("disaster-one","natural_disaster",{type:"population_disaster",tileId:"order-city",severity:"moderate"}),
+    resolveEvent("disaster-one")
+  ]);
+  assert.equal(applied.accepted,2);
+  assert.equal(applied.rejected,0);
+  const event=f.world.dungeonMaster.events.find(item=>item.id==="disaster-one");
+  const deaths=event.resolution.populationLost;
+  assert.ok(deaths>=1000&&deaths<=3000);
+  assert.equal(f.world.population.populationByTile["order-city"],100000-deaths);
+  assert.equal(f.world.population.total,initialTotal-deaths);
+  assert.equal(f.world.population.byFaction.order,100000-deaths);
+  assert.equal(order.currentPopulation,100000-deaths);
+  assert.equal(f.registry.totalPopulation,100100-deaths);
+  assert.equal(order.reservePopulation,f.reserveBefore);
+  assert.equal(order.activePopulation,f.activeBefore);
+  assert.equal(f.world.population.populationByTile["demon-tile"],1);
+});
+
+test("disasters reject neutral or non-city tiles and do not create an event record",()=>{
+  const f=makeFixture();
+  const result=review(f,[
+    createEvent("bad-disaster","natural_disaster",{type:"population_disaster",tileId:"neutral-source",severity:"severe"})
+  ]);
+  assert.equal(result.accepted,0);
+  assert.equal(result.rejected,1);
+  assert.equal(f.world.dungeonMaster.events.some(item=>item.id==="bad-disaster"),false);
+  assert.equal(f.world.population.total,100101);
+});
+
+test("population migration is an exact two-tile transfer, conserves global residents and cannot grow ORDER",()=>{
+  const f=makeFixture();
+  const beforeTotal=f.world.population.total,beforeRegistry=f.registry.totalPopulation;
+  const result=review(f,[
+    createEvent("migration-one","population_migration",{
+      type:"population_migration",sourceCountryId:"order-country",destinationCountryId:"neutral-destination-country",
+      sourceTileId:"order-city",destinationTileId:"neutral-town",amount:25
+    }),
+    resolveEvent("migration-one")
+  ]);
+  assert.equal(result.accepted,2);
+  assert.equal(result.rejected,0);
+  assert.equal(f.world.population.total,beforeTotal);
+  assert.equal(f.world.population.populationByTile["order-city"],99975);
+  assert.equal(f.world.population.populationByTile["neutral-town"],25);
+  assert.equal(f.world.population.byFaction.order,99975);
+  assert.equal(f.world.population.byFaction.neutral,125);
+  assert.equal(f.world.dungeonMaster.population.orderStartingCap,100000);
+  assert.ok(f.world.population.byFaction.order<=f.world.dungeonMaster.population.orderStartingCap);
+  assert.equal(f.registry.totalPopulation,beforeRegistry);
+  assert.equal(f.registry.countries["order-country"].currentPopulation,99975);
+  assert.equal(f.registry.countries["neutral-destination-country"].currentPopulation,25);
+  assert.equal(f.registry.countries["order-country"].reservePopulation,17);
+});
+
+test("migration cannot send residents into an ORDER-aligned destination even when its tile is neutral-owned",()=>{
+  const f=makeFixture();
+  const destination=f.world.countries.countries.find(item=>item.id==="neutral-destination-country");
+  destination.factionAlignment="order";
+  const result=review(f,[
+    createEvent("migration-order","population_migration",{
+      type:"population_migration",sourceCountryId:"neutral-source-country",destinationCountryId:"neutral-destination-country",
+      sourceTileId:"neutral-source",destinationTileId:"neutral-town",amount:10
+    })
+  ]);
+  assert.equal(result.accepted,0);
+  assert.equal(result.rejected,1);
+  assert.equal(f.world.population.total,100101);
+  assert.equal(f.world.population.populationByTile["neutral-source"],100);
+  assert.equal(f.world.population.populationByTile["neutral-town"],0);
+});
+
+test("income modifiers are temporary, additive and exposed only for the matching country and day",()=>{
+  const f=makeFixture();
+  const result=review(f,[
+    createEvent("income-one","economic_disruption",{
+      type:"income_modifier",modifiers:[{countryId:"order-country",modifierPercent:-25},{countryId:"neutral-source-country",modifierPercent:15}]
+    })
+  ]);
+  assert.equal(result.accepted,1);
+  assert.deepEqual(DM.getIncomeModifiers(f.world,30),[
+    {eventId:"income-one",countryId:"order-country",modifierPercent:-25},
+    {eventId:"income-one",countryId:"neutral-source-country",modifierPercent:15}
+  ]);
+  assert.deepEqual(DM.getIncomeModifiers(f.world,61),[]);
+});
+
+test("treasure is claimed only after the named party arrives at the exact tile and uses the real item catalogue",()=>{
+  const f=makeFixture();
+  const created=review(f,[
+    createEvent("treasure-one","treasure_discovery",{
+      type:"treasure_discovery",tileId:"neutral-town",partyId:"party-1",
+      reward:{recipientType:"player",recipientId:"player",gold:200,silver:3,copper:4,itemId:"f-bronze-dagger",itemCount:1}
+    })
+  ]);
+  assert.equal(created.accepted,1);
+  const eventId="treasure-one";
+  let rejected=review(f,[resolveEvent(eventId)]);
+  assert.equal(rejected.accepted,0);
+  assert.equal(rejected.rejected,1);
+  assert.equal(f.engineState.inventory.gold,5);
+  assert.equal(f.engineState.inventory.items.length,0);
+  f.world.expeditions.parties.expeditionOne={
+    id:"expeditionOne",kind:"npc",partyId:"party-1",countryId:"neutral-source-country",
+    status:"arrived",currentTileId:"neutral-town",missionStatus:"ready"
+  };
+  const resolved=review(f,[resolveEvent(eventId)]);
+  assert.equal(resolved.accepted,1);
+  assert.equal(f.engineState.inventory.gold,205);
+  assert.equal(f.engineState.inventory.silver,13);
+  assert.equal(f.engineState.inventory.copper,24);
+  assert.equal(f.engineState.inventory.items.length,1);
+  assert.equal(f.engineState.inventory.items[0].catalogId,"f-bronze-dagger");
+  assert.deepEqual(f.world.dungeonMaster.treasureClaims,[eventId]);
+  const duplicate=review(f,[resolveEvent(eventId)]);
+  assert.equal(duplicate.accepted,0);
+  assert.equal(f.engineState.inventory.gold,205);
+  assert.equal(f.engineState.inventory.items.length,1);
+});
+
+test("event updates, cancellation and day ticking preserve lifetimes and stop temporary effects",()=>{
+  const f=makeFixture();
+  const created=review(f,[
+    createEvent("event-lifecycle","prosperity",{
+      type:"income_modifier",modifiers:[{countryId:"neutral-source-country",modifierPercent:30}]
+    },{endDay:35})
+  ]);
+  assert.equal(created.accepted,1);
+  const updated=review(f,[{
+    type:"event_update",eventId:"event-lifecycle",reason:"The effect lasts longer.",
+    updates:{summary:"A revised description.",endDay:38}
+  }]);
+  assert.equal(updated.accepted,1);
+  assert.equal(f.world.dungeonMaster.events[0].endDay,38);
+  const cancelled=review(f,[{type:"event_cancel",eventId:"event-lifecycle",reason:"The divine favor is withdrawn."}]);
+  assert.equal(cancelled.accepted,1);
+  assert.equal(f.world.dungeonMaster.events[0].status,"cancelled");
+  assert.deepEqual(DM.getIncomeModifiers(f.world,31),[]);
+  const expiring=review(f,[
+    createEvent("event-expiry","prosperity",{type:"income_modifier",modifiers:[{countryId:"neutral-source-country",modifierPercent:10}]},{endDay:31})
+  ]);
+  assert.equal(expiring.accepted,1);
+  DM.tick(f.world,32);
+  assert.equal(f.world.dungeonMaster.events.find(item=>item.id==="event-expiry").status,"expired");
+  assert.deepEqual(DM.getIncomeModifiers(f.world,32),[]);
+});
+
+test("territorial conditions change existing route costs and block inaccessible tiles only while active",()=>{
+  const from={id:"tile-a",terrain:"plains"},to={id:"tile-b",terrain:"plains"};
+  const world={dungeonMaster:{currentDay:10,events:[{
+    id:"route-hazard",status:"active",startDay:5,endDay:15,
+    effects:{type:"territory_state",states:[{tileId:"tile-b",state:"dangerous",costMultiplier:2,impassable:false}]}
+  }]}};
+  const baseline=Expeditions.edgeCost({},from,to);
+  assert.equal(Expeditions.edgeCost(world,from,to),baseline*2);
+  world.dungeonMaster.events[0].effects.states[0]={tileId:"tile-b",state:"inaccessible",costMultiplier:1,impassable:true};
+  assert.equal(Expeditions.edgeCost(world,from,to),Infinity);
+  world.dungeonMaster.currentDay=16;
+  assert.equal(Expeditions.edgeCost(world,from,to),baseline);
+});
+
+test("the 30-day economy applies stacked modifier percentages to base income once without compounding",()=>{
+  const state=E.createInitialState({id:"dm-income-test",country:"Test",countryId:"income-country",lat:0,lng:0});
+  E.initializeAdventurerWorld(state,[{
+    id:"income-country",name:"Income Country",startingAdventurerPopulation:2000000,factionAlignment:"order"
+  }]);
+  const country=state.world.order.namedAdventurers.countries["income-country"];
+  const modifiers=[
+    {eventId:"income-a",countryId:"income-country",modifierPercent:25},
+    {eventId:"income-b",countryId:"income-country",modifierPercent:25}
+  ];
+  const first=E.processCountryEconomy(state,30,modifiers);
+  assert.equal(first.countries[0].baseIncomeCopperValue,1500000);
+  assert.equal(first.countries[0].modifierPercent,50);
+  assert.equal(first.countries[0].incomeCopperValue,2250000);
+  const balances={gold:country.intelTreasury,silver:country.intelSilver,copper:country.intelCopper,
+    guilds:country.guildIds.map(id=>state.world.intelligence.order.guilds[id].copper)};
+  E.processCountryEconomy(state,30,[{countryId:"income-country",modifierPercent:100}]);
+  assert.deepEqual({gold:country.intelTreasury,silver:country.intelSilver,copper:country.intelCopper,
+    guilds:country.guildIds.map(id=>state.world.intelligence.order.guilds[id].copper)},balances);
+  const next=E.processCountryEconomy(state,60,[]);
+  assert.equal(next.countries[0].baseIncomeCopperValue,1500000);
+  assert.equal(next.countries[0].modifierPercent,0);
+  assert.equal(next.countries[0].incomeCopperValue,1500000);
+});

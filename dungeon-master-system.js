@@ -1028,7 +1028,7 @@
         if(!array(event.targetTileIds).includes(tileId))continue;
         const partyId=String(expedition.partyId||"");
         if(rules.requiredPartyId&&rules.requiredPartyId!==partyId)continue;
-        const countryId=safeId(expedition.countryId||world?.dungeonMaster?.interestCountryByParty?.[partyId]||
+        const countryId=safeId(expedition.countryId||territoryInfo(world,tileId)?.countryId||world?.dungeonMaster?.interestCountryByParty?.[partyId]||
           world?.order?.namedAdventurers?.parties?.[partyId]?.countryId);
         if(countryId&&!event.discoveredToCountryIds.includes(countryId)){
           event.discoveredToCountryIds.push(countryId);discovered++;

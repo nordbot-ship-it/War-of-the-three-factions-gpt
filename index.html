@@ -2636,6 +2636,7 @@ window.addEventListener('message',async event=>{
     }
    });
    if(dailyResult.events.some(item=>item.type==='encounter'))console.info('A hostile world expedition intercepted the Demon Lord’s raiding party.',dailyResult.events);
+   window.DungeonMasterSystem?.recordEventDiscoveries(state.world,reportedDay);
    if(window.WorldRaidScheduler&&state.dungeonState){
     try{
      state.world.rivalRaidProfileProcessing=true;
