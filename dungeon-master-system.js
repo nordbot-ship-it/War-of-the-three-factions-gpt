@@ -1308,7 +1308,7 @@
       const id=String(record.id||fallbackId||"");if(!id)return;
       if(!actors.has(id))actors.set(id,{record,fallbackTile,id});
     };
-    const ownerTile=world.startTerritoryId||engineState.player?.territory?.id;
+    const ownerTile=engineState.player?.territory?.id||world.startTerritoryId;
     add(engineState.player,ownerTile,"player");
     for(const unit of array(engineState.units))add(unit,ownerTile);
     for(const vassal of array(engineState.vassals))add(vassal,ownerTile);
@@ -1318,9 +1318,7 @@
     for(const actor of Object.values(object(world?.expeditions?.scheduler?.rivalDemonLords)))add(actor,actor?.tileId||actor?.homeTerritoryId||null);
     let updated=0;
     for(const {record,fallbackTile,id} of actors.values()){
-      const tileId=id==="player"
-        ?String(world.startTerritoryId||fallbackTile||record.territory?.id||"")
-        :String(record.currentTileId||record.territoryId||record.tileId||record.worldTileId||fallbackTile||"");
+      const tileId=String(record.currentTileId||record.territoryId||record.tileId||record.worldTileId||fallbackTile||"");
       const retained=array(record.divineEffects).filter(effect=>effect?.source!=="dungeon_master");
       for(const event of active){
         if(!array(event.effects.tileIds).includes(tileId))continue;
