@@ -52,6 +52,8 @@ test("training pairs persist and award 2 XP plus 5% nonlethal HP strain to each 
   assert.deepEqual(pair.memberIds, [unit.id, vassal.id]);
   assert.deepEqual(E.getPlayerUnitTrainingMemberIds(state).sort(), [unit.id, vassal.id].sort());
   assert.throws(() => E.assignUnitTraining(state, unit.id, vassal.id), /one training pair/i);
+  assert.throws(() => E.assignUnitTraining(state, vassal.id, unit.id), /one training pair/i,
+    "duplicate membership is rejected regardless of selected-pair order");
 
   const saved = E.load(E.save(state));
   const loadedUnit = saved.units.find(member => member.id === unit.id);
