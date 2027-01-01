@@ -469,6 +469,7 @@
           if(String(member.partyId||"")!==sourceId||rosterCounts.get(String(member.id))!==1)continue;
           const profile=memberPartyRelationshipProfile(engineState,registry,member,source);
           if(!profile.forcedDeparture)continue;
+          if(root.DungeonMasterStorySystem?.wouldBreakProtectedPair?.(world,source,member.id,day))continue;
           const priority=profile.betrayalCount*100+profile.abandonmentCount*95+
             (100-profile.score)*0.25+(hash(String(country.id)+"|forced|"+sourceId+"|"+String(member.id))%1000)/100000;
           if(priority>moverPriority){mover=member;moverProfile=profile;moverPriority=priority;}
@@ -496,6 +497,7 @@
           let best=null;
           const consider=(destinationData,isForeign=false,countryBonus=0)=>{
             const destination=destinationData?.party;
+            if(root.DungeonMasterStorySystem?.wouldBreakProtectedPair?.(world,source,member.id,day))return;
             if(!destination||destination===source||touched.has(String(destination.id))||
               destinationData.members.length>=20||list(destination.memberIds).length>=20||
               list(destination.memberIds).some(id=>String(id)===String(member.id)))return;
@@ -596,7 +598,7 @@
             const lastChange=Number(member.lastPartyChangeDay);
             if(Number.isFinite(lastChange)&&day-lastChange<20)continue;
             const profile=memberPartyRelationshipProfile(engineState,registry,member,source);
-            if(profile.forcedDeparture)continue;
+            if(profile.forcedDeparture||root.DungeonMasterStorySystem?.wouldBreakProtectedPair?.(world,source,member.id,day))continue;
             const priority=profile.betrayalCount*100+profile.severeCount*55+profile.lowCount*16+
               (100-profile.score)*0.25+(hash(String(country.id)+"|"+String(source.id)+"|"+String(member.id))%1000)/100000;
             if(priority>moverPriority){mover=member;moverProfile=profile;moverPriority=priority;}
@@ -773,10 +775,12 @@
     if(mission==="looting"&&morality<35)result*=1.25;
     if(["exploration","questing"].includes(mission)&&morality>70)result*=1.15;
     if(mission==="vengeance"&&list(party.vendettas).length)result*=1.35;
+    if(mission==="demon_party_hunt"&&list(party.vendettas).length)result*=1.7;
     if(mission==="dungeon_clear"&&number(party.fame)>=60)result*=1.2;
+    result*=root.DungeonMasterAgentSystem?.getMissionBias?.(world,"party",party.id,mission,day)||1;
     return result;
   }
-  function countryMissionWeight(engineState,country,mission,weight){
+  function countryMissionWeight(world,engineState,country,mission,weight,day){
     const registry=registryOf(engineState),leader=countryLeader(registry,country),traits=leaderTraits(registry,country);
     const goals=[leader?.nationalLeadership?.primaryGoal,...list(leader?.nationalLeadership?.secondaryGoals)];
     let result=number(weight);
@@ -795,6 +799,7 @@
     if(["vengeance","dungeon_clear","dungeon_snipe"].includes(mission))result*=0.75+traits.aggression/200;
     if(mission==="looting")result*=0.8+traits.greed/250;
     if(["exploration","grinding"].includes(mission))result*=0.85+traits.caution/300;
+    result*=root.DungeonMasterAgentSystem?.getMissionBias?.(world,"country",country.id,mission,day)||1;
     return result;
   }
   function siteRankScore(site){
@@ -830,7 +835,10 @@
       ownerDemonLordId:site.ownerDemonLordId||site.demonLordId||null,
       territoryGroupId:site.territoryGroupId?String(site.territoryGroupId):null,
       groupOverseerVassalId:site.groupOverseerVassalId?String(site.groupOverseerVassalId):null,
-      rooms:list(site.rooms||site.dungeon?.rooms).map(room=>clone(room)),
+      rooms:list(site.rooms||site.dungeon?.rooms).map(room=>clone(room)).slice(0,200),
+      floorIds:[...new Set(list(site.floorIds||site.dungeon?.floors?.map(floor=>floor?.id)).map(String).filter(Boolean))].slice(0,30),
+      hiddenFloorIds:[...new Set(list(site.hiddenFloorIds||site.dungeon?.hiddenFloors?.map(floor=>floor?.id)).map(String).filter(Boolean))].slice(0,30),
+      hiddenEntranceCandidates:list(site.hiddenEntranceCandidates||site.dungeon?.hiddenEntrances).slice(0,30).map(entry=>clone(entry)),
       dungeon:site.dungeon&&typeof site.dungeon==="object"?clone(site.dungeon):null,
       rank:String(site.rank||site.estimatedRank||"E").toUpperCase(),
       resourceImpact:clamp(number(site.resourceImpact,100),0,100),
@@ -923,7 +931,8 @@
     return !!countryDungeonIntel(site,countryId,engineState,day);
   }
   function partyHasVendetta(party,site,registry){
-    const targetIds=new Set([site?.id,site?.ownerDemonLordId].filter(Boolean).map(String));
+    const targetIds=new Set([site?.id,site?.ownerDemonLordId,site?.targetPartyId,
+      ...list(site?.targetCharacterIds)].filter(Boolean).map(String));
     return list(party?.vendettas).some(item=>{
       const target=typeof item==="string"?item:(item?.targetId||item?.demonLordId||item?.siteId);
       return target&&targetIds.has(String(target));
@@ -1015,21 +1024,35 @@
     if(mission==="demon_party_hunt"){
       const ownFaction=countryFaction(country);
       for(const expedition of activeExpeditions(world)){
-        if(!["player","rival_demon_lord"].includes(String(expedition.kind)))continue;
+        const expeditionKind=String(expedition.kind||"");
+        const demonLordTarget=["player","rival_demon_lord"].includes(expeditionKind);
+        const targetPartyId=String(expedition.partyId||"");
+        const targetParty=targetPartyId?registry?.parties?.[targetPartyId]:null;
+        const targetCharacterIds=partyMembers(registry,targetParty).map(member=>String(member.id));
+        const vendettaTargetIds=new Set(list(party?.vendettas).map(item=>
+          String(typeof item==="string"?item:(item?.targetId||item?.demonLordId||item?.siteId)||"")).filter(Boolean));
+        const personalVendetta=demonLordTarget||vendettaTargetIds.has(targetPartyId)||
+          targetCharacterIds.some(memberId=>vendettaTargetIds.has(memberId));
+        if(!personalVendetta)continue;
         const targetFaction=String(expedition.faction||"chaos").toLowerCase();
-        if(targetFaction===ownFaction)continue;
-        const tileId=expedition.kind==="player"
+        if(targetFaction===ownFaction&&!personalVendetta)continue;
+        const tileId=expeditionKind==="player"
           ?(expedition.currentTileId||expedition.visibleTileId||expedition.destinationTileId)
           :(expedition.currentTileId||expedition.originTileId||expedition.destinationTileId);
         if(!tileId)continue;
-        const enemyRank=expedition.rank||(expedition.kind==="player"?(options.engineState?.player?.overallRank||options.engineState?.player?.rank):null)||"E";
+        const enemyRank=expedition.rank||(expeditionKind==="player"
+          ?(options.engineState?.player?.overallRank||options.engineState?.player?.rank)
+          :targetParty?partyRank(targetParty,registry):null)||"E";
         if(partyRankScore(party,registry)<number(RANK_SCORE[String(enemyRank).toUpperCase()],1)-1)continue;
         const distance=estimateDistance(world,tiles,origin,tileId,options);
         if(!Number.isFinite(distance)||distance>12)continue;
         candidates.push({
-          id:"demon-party-target-"+expedition.id,expeditionId:expedition.id,tileId:String(tileId),
-          name:expedition.name||"Demon Lord Raiding Party",ownerCountryId:expedition.countryId||null,
-          ownerFaction:targetFaction,ownerDemonLordId:expedition.kind==="player"?"player":String(expedition.partyId||expedition.id),
+          id:targetPartyId||"demon-party-target-"+expedition.id,expeditionId:expedition.id,
+          targetPartyId:targetPartyId||null,targetCharacterIds,tileId:String(tileId),
+          name:expedition.name||targetParty?.name||(demonLordTarget?"Demon Lord Raiding Party":"Rival Adventurer Party"),
+          ownerCountryId:expedition.countryId||targetParty?.countryId||null,
+          ownerFaction:targetFaction,ownerDemonLordId:expeditionKind==="player"?"player":
+            expeditionKind==="rival_demon_lord"?String(expedition.partyId||expedition.id):null,
           rank:enemyRank,resourceImpact:0,xpZone:false,lootPotential:10,
           knownToCountryIds:[country.id],localDistance:distance
         });
@@ -1611,7 +1634,7 @@
     for(const [mission,baseWeight] of Object.entries(weights)){
       if(baseWeight<=0)continue;
       const site=eligibleSiteForParty(world,tiles,engineState,state,country,party,mission,options,day);
-      const weight=countryMissionWeight(engineState,country,mission,baseWeight);
+      const weight=countryMissionWeight(world,engineState,country,mission,baseWeight,day);
       if(site)choices.push({mission,site,weight});
     }
     const pick=weightedChoice(world,choices,country.id+"|national-request",day);
@@ -1897,6 +1920,14 @@
   function actorForExpedition(registry,state,expedition,operation){
     if(!expedition)return {kind:"unknown",members:[]};
     if(expedition.kind==="player")return {kind:"player_party",members:[],partyId:"player"};
+    if(expedition.kind==="dungeon_master_agent"){
+      const members=list(expedition.membersSnapshot).filter(member=>member&&member.id&&
+        !["dead","defeated","captured","retired"].includes(String(member.status||"active").toLowerCase())&&number(member.hp,1)>0)
+        .map(member=>({...clone(member),status:"active"}));
+      return {kind:"party",members,partyId:String(expedition.partyId||operation?.agentId||""),
+        party:{id:String(expedition.partyId||operation?.agentId||""),name:String(expedition.name||"Divine Raiding Party"),
+          countryId:null,faction:"divine",morality:50,isDungeonMasterTemporary:true},temporary:true};
+    }
     if(expedition.kind==="rival_demon_lord"){
       const demonLordId=String(expedition.demonLordId||operation?.rivalId||expedition.partyId||"");
       const rival=state.rivalDemonLords.find(item=>String(item.id)===demonLordId);
@@ -1941,10 +1972,12 @@
       if(!resumingDungeonAssault&&operation.autoResolveAttemptDay===day)continue;
       const expedition=world?.expeditions?.parties?.[operation.expeditionId];
       if(!expedition)continue;
-      const attacker=operation.operationType==="rival_raid"
+      const isRivalRaid=operation.operationType==="rival_raid";
+      const isDivineAgentRaid=operation.operationType==="divine_agent_raid";
+      const attacker=(isRivalRaid||isDivineAgentRaid)
         ?actorForExpedition(registry,state,expedition,operation)
         :{kind:"party",members:partyMembers(registry,registry?.parties?.[String(operation.partyId)]),partyId:operation.partyId,party:registry?.parties?.[String(operation.partyId)]};
-      if(attacker.members.length<(operation.operationType==="rival_raid"?1:2)){
+      if(attacker.members.length<((isRivalRaid||isDivineAgentRaid)?1:2)){
         operation.autoResolveAttemptDay=day;
         operation.autoResolveError="The expedition has fewer than two active combatants.";
         appendHistory(state,{day,type:"battle_waiting",operationId:operation.id,reason:operation.autoResolveError});
@@ -3624,7 +3657,25 @@
     const request=operation.requestId?state.requests.find(item=>item.id===operation.requestId):null;
     if(request){request.status=success?"completed":"failed";request.resolvedDay=day;}
     const expedition=world?.expeditions?.parties?.[operation.expeditionId];
-    if(expedition){expedition.status="arrived";expedition.missionStatus=operation.warId?"returned":(success?"succeeded":"failed");expedition.resolvedDay=day;}
+    if(operation.operationType==="divine_agent_raid"){
+      const agent=world?.dungeonMaster?.agents?.records?.find(record=>
+        record&&String(record.id)===String(operation.agentId||"")&&String(record.expeditionId||"")===String(operation.expeditionId));
+      if(agent){
+        agent.status=success?"completed":"ended";
+        agent.endedDay=day;
+        agent.endReason="temporary_world_battle_settled";
+        agent.cleanupPending=false;
+        delete agent.roster;
+      }
+      if(expedition){
+        purgeExpeditionEvents(ensure(world,day),expedition.id);
+        expedition.status="archived";expedition.missionStatus=success?"succeeded":"failed";
+        expedition.resolvedDay=day;expedition.cleanupDay=day;
+        delete expedition.membersSnapshot;
+      }
+    }else if(expedition){
+      expedition.status="arrived";expedition.missionStatus=operation.warId?"returned":(success?"succeeded":"failed");expedition.resolvedDay=day;
+    }
     if(outcome.battleReport)operation.battleReport=clone(outcome.battleReport);
     operation.status="resolved";operation.success=success;operation.resolvedDay=day;operation.outcome=String(outcome.outcome|| (success?"success":"failure"));
     logEvent(state,engineState,day,"operation_resolved",(party?.name||"An expedition")+" "+(success?"completed":"failed")+" its "+String(operation.mission||"world")+" operation.",{partyId:party?.id||null,operationId:operation.id,mission:operation.mission,success,battleReport:outcome.battleReport||null});
@@ -3671,7 +3722,7 @@
     const rank=rankValue[String(lord?.rank||"E").toUpperCase()]||2;
     return Math.max(1,memberPower+rank*4+Math.max(1,number(lord?.level,1))*.75);
   }
-  function rivalDemonLordWarOpportunityScore(world,tiles,attacker,target){
+  function rivalDemonLordWarOpportunityScore(world,tiles,attacker,target,day=1){
     const targetTerritories=[...new Set(list(target?.territoryIds).map(String).concat(target?.tileId?[String(target.tileId)]:[]))];
     const origin=String(attacker?.tileId||list(attacker?.territoryIds)[0]||"");
     const destination=String(target?.tileId||targetTerritories[0]||"");
@@ -3703,7 +3754,10 @@
     const seeksExpansion=style==="intel_broker"||preferred.includes("opportunistic_expansion");
     const preference=(analysesOpportunity?1.12:1)*(seeksExpansion?1.12+.12*Math.min(1,strengthRatio/2):1);
     const proximity=1/(1+distance*.055);
-    return Math.max(.01,vulnerability*holdingValue*hostility*preference*proximity);
+    const divineObjectiveBias=root.DungeonMasterAgentSystem?.getMissionBias?.(
+      world,"rival",String(attacker?.id||""),"divine_war",day
+    )||1;
+    return Math.max(.01,vulnerability*holdingValue*hostility*preference*proximity*divineObjectiveBias);
   }
   function processRivalDivineWarDeclarations(world,engineState,state,day,rivalDemonLordIds=null,tiles=null){
     if(!warManagement)return [];
@@ -3745,7 +3799,7 @@
         (humanTargets.length===0||roll(world,String(lord.id)+"|war-target-kind",day)<rivalTargetChance);
       let selected=null,targetType=null;
       if(preferDemonLord){
-        const scored=rivalTargets.map(target=>({target,score:rivalDemonLordWarOpportunityScore(world,tiles,lord,target)}));
+        const scored=rivalTargets.map(target=>({target,score:rivalDemonLordWarOpportunityScore(world,tiles,lord,target,day)}));
         const total=scored.reduce((sum,item)=>sum+item.score,0);
         let pick=roll(world,String(lord.id)+"|war-target",day)*total;
         selected=scored.find(item=>(pick-=item.score)<=0)?.target||scored[scored.length-1]?.target||null;
@@ -4773,6 +4827,53 @@
     for(const item of state.history.slice(0,Math.min(40,state.history.length-startIndex)))if(item.type==="party_dispatched"||item.type==="migration_dispatched")dispatches.push(clone(item));
     return {processed:true,day:target,dispatches,events:state.history.slice(0,Math.max(0,state.history.length-startIndex)).map(clone)};
   }
+  function dispatchDivineAgentRaid(world,engineState,tiles,day,options={}){
+    const currentDay=Math.max(1,Math.floor(number(day,1))),state=ensure(world,currentDay);
+    const agentId=String(options.agentId||"");
+    const site=state.dungeonSites.find(item=>String(item.id)===String(options.targetSiteId||""));
+    const members=list(options.members).filter(member=>member&&member.id&&number(member.hp,0)>0);
+    const origin=String(options.originTileId||"");
+    if(!agentId||!site?.tileId||!origin||origin===String(site.tileId)||members.length<1||members.length>5)
+      return {ok:false,reason:"temporary_raid_requires_origin_site_and_one_to_five_valid_members"};
+    if(String(site.ownerFaction||"").toLowerCase()==="order"||String(site.ownerCountryId||"").toLowerCase().startsWith("order"))
+      return {ok:false,reason:"divine_temporary_raid_cannot_target_order_territory"};
+    const expeditions=root.WorldExpeditions;
+    if(!expeditions?.dispatchNPC)return {ok:false,reason:"world_expedition_dispatch_adapter_unavailable"};
+    let expedition;
+    try{
+      expedition=expeditions.dispatchNPC(world,tiles,{
+        kind:"dungeon_master_agent",partyId:agentId,name:String(options.name||"Divine Raiding Party"),
+        originTileId:origin,destinationTileId:String(site.tileId),members,mission:"dungeon_clear",
+        faction:"divine",eventOwned:true,sourceEventId:options.sourceEventId||null
+      });
+    }catch(error){return {ok:false,reason:String(error?.message||error)};}
+    if(!expedition?.id)return {ok:false,reason:"temporary_raid_expedition_not_created"};
+    const operationId=nextId(state,"world-operation");
+    const operation={
+      id:operationId,operationType:"divine_agent_raid",agentId,sourceEventId:options.sourceEventId||null,
+      expeditionId:String(expedition.id),partyId:agentId,mission:"dungeon_clear",
+      targetSiteId:String(site.id),targetSiteSnapshot:null,destinationTileId:String(site.tileId),
+      targetDemonLordId:site.ownerDemonLordId||null,targetCountryId:site.ownerCountryId||null,
+      dispatchDay:currentDay,expectedArrivalDay:number(expedition.arrivalDay,currentDay+1),
+      status:"in_transit",eventOwned:true
+    };
+    state.pendingOperations[operationId]=operation;
+    appendHistory(state,{day:currentDay,type:"divine_agent_party_dispatched",agentId,operationId,expeditionId:expedition.id,targetSiteId:site.id});
+    return {ok:true,operationId,expeditionId:String(expedition.id),arrivalDay:expedition.arrivalDay};
+  }
+  function cancelDivineAgentRaid(world,agentId,day=1){
+    const currentDay=Math.max(1,Math.floor(number(day,1))),state=ensure(world,currentDay),key=String(agentId||"");
+    const operation=Object.values(state.pendingOperations).find(item=>item&&item.operationType==="divine_agent_raid"&&
+      String(item.agentId)===key&&!["resolved","completed","cancelled"].includes(String(item.status||"")));
+    if(!operation)return {cancelled:true,reason:"no_pending_operation"};
+    if(["awaiting_tactical_resolution","awaiting_assault_completion"].includes(String(operation.status||"")))
+      return {cancelled:false,deferred:true,reason:"battle_or_assault_settlement_in_progress"};
+    const result=root.WorldExpeditions?.cancelExpedition?.(world,operation.expeditionId,currentDay,"Dungeon Master temporary agent expired");
+    if(result?.cancelled===false)return {cancelled:false,deferred:true,reason:result.reason||"expedition_cannot_be_cancelled"};
+    operation.status="cancelled";operation.completedDay=currentDay;operation.cancelReason="temporary_divine_agent_expired";
+    appendHistory(state,{day:currentDay,type:"divine_agent_party_cancelled",agentId:key,operationId:operation.id,expeditionId:operation.expeditionId});
+    return {cancelled:true,operationId:operation.id};
+  }
   return Object.freeze({
     VERSION,ensure,registerDungeon,registerParty,registerRivalDemonLord,registerRivalDemonLords,recordEvent,processDay,resolveOperation,resolvePendingConquestChoice,processAutoBattles,
     offerDemonLordSurrender:createDemonLordSurrenderOffer,resolveDemonLordSurrenderOffer,
@@ -4783,6 +4884,6 @@
     objectiveWeights,partyRank,partyMorality,ensurePartyWorldGoals,partyMissionWeight,clearChance,canClearDungeon,canVengeance,canSnipe,dungeonAssaultDurationDays,RIVAL_DUNGEON_DEFENSE_BALANCE,
     countryAttractiveness,acceptanceChance,siteKnownToCountry,countryDungeonIntel,
     markCountryTarget,unmarkCountryTarget,getCountryTargetMarks:(engineState,countryId)=>clone(countryIntelRecord(engineState,countryId)?.targetMarks||[]),
-    processGuildWarRecruitmentContracts
+    processGuildWarRecruitmentContracts,dispatchDivineAgentRaid,cancelDivineAgentRaid
   });
 });
