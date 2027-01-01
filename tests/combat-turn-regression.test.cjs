@@ -49,6 +49,8 @@ test("End Turn resolves the active battle and advances the global turn", () => {
 
 test("the eighth tactical Battle Turn runs global-turn processing without a ReferenceError", () => {
   const state = createBattle();
+  state.meta.turn = 3;
+  state.meta.day = 1;
   const previousGlobalTurn = state.meta.turn;
   for (const enemy of state.combat.enemies) {
     enemy.maxHp = 1000000;
@@ -62,6 +64,7 @@ test("the eighth tactical Battle Turn runs global-turn processing without a Refe
   }
   assert.equal(state.combat.turn, 9);
   assert.equal(state.meta.turn, previousGlobalTurn + 1);
+  assert.equal(state.meta.day, 2);
 });
 
 test("combat and world End Turn controls retain their single current engine paths and fresh asset caches", () => {
@@ -73,4 +76,17 @@ test("combat and world End Turn controls retain their single current engine path
   assert.match(indexHtml, /type:'dungeon-world-turn'/);
   assert.match(indexHtml, /World End Turn failed:/);
   assert.match(devHtml, /Dungeon action failed:/);
+});
+
+test("world End Turn crossing the three-turn day boundary resolves an active battle", () => {
+  const state = createBattle();
+  state.meta.turn = 3;
+  state.meta.day = 1;
+  const previousGlobalTurn = state.meta.turn;
+  const result = E.endTurn(state);
+  assert.equal(result.turn, previousGlobalTurn + 1);
+  assert.equal(result.day, 2);
+  assert.equal(state.meta.turn, 4);
+  assert.equal(state.meta.day, 2);
+  assert.equal(result.combatTurns, 8);
 });
