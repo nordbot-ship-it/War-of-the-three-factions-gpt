@@ -1,3 +1,46 @@
+## Current task — Match Known Adventurer party and member detail layouts to supplied references (2026-12-31)
+
+**Status:** User requested implementation directly on `main` after pushing two layout references.
+**Baseline:** Latest `main` commit `20db824e9f489e1720bbabda9f7659a15bff4688`.
+**Reference images:**
+- `character_refs/UI LAYOUT CHANGES/adventurer party more info screen.png`
+- `character_refs/UI LAYOUT CHANGES/adventurer more info screen.png`
+**Target:** `main`.
+**Save impact:** Presentation-only. Use existing intelligence dossier facts and existing persistent party banner metadata. No new persisted fields, save schema/version change, migration, or save rewrite.
+
+### Confirmed layout requirements
+
+1. **Known Adventurer party detail screen** — when a party banner is clicked in Diplomacy > Known Adventurer Parties:
+   - Keep the country name and origin at the upper left; show the Head of Government name, rank/level and class in a compact panel at the upper right on that same header row.
+   - Put National Registry directly below the header, with Population, Field Roster and Reserves in a compact three-column row.
+   - Put party information and the existing assigned party banner in the next row. On the left show the guild name when confirmed, party name, dossier intelligence level/confidence, and leader name/rank/level/class. Place a large horizontal banner on the right, substantially wider than the previous 40% layout.
+   - Put the compact party metrics below the party/banner row: Rank, Members, Renown, Fame, Infamy, Raids Completed, Raids Failed, Demon Lords Killed, Vassals Killed and Member Losses. Guild information belongs in the party identity block, not a duplicate metric.
+   - Show Known Party Members below the metrics as a four-column desktop portrait roster with the member name under each portrait. Preserve usable tablet/mobile layouts.
+
+2. **Known Adventurer member detail screen** — when an individually identified member portrait is clicked:
+   - Open a separate, layered character-detail overlay rather than expanding a detail panel underneath the roster. Closing it returns to the still-open party registry.
+   - Follow the reference's three-column composition: large portrait, morality and the five attributes in the left column; character name, Veterancy stars and rank/class heading across the upper center/right; Active Skills and Ultimate Skills in the middle column; Equipment and Passive Skills in the right column.
+   - Keep a visible close control. On narrow screens, stack the columns without clipping content.
+   - Member summaries without an individual identity dossier remain non-interactive.
+
+3. **Information boundary and behavior**
+   - Render only information confirmed in the selected party/member intelligence dossier. Do not fill unknown facts from the live character or party registry. Continue using the existing named-character portrait resolver and saved party banner assignment.
+   - Preserve the existing banner click target, search behavior, roster identity mapping, and modal dismissal behavior. Closing member detail must not close the party registry.
+   - This is a presentation change; do not alter party generation, intelligence acquisition/visibility, facts, combat, progression, banner assignment, or save state.
+
+### Implementation and acceptance
+
+- `diplomacy-ui.js`: reorganize the party registry header and metrics; render the separate member detail overlay with separate Active/Ultimate/Passive skill groups while continuing to use dossier-backed member facts.
+- `diplomacy.css`: implement the reference-aligned party hierarchy, expanded banner proportions, portrait roster, member three-column overlay and responsive breakpoints.
+- `index.html`: bump the Diplomacy stylesheet and script cache tokens.
+- `tests/diplomacy-party-roster.test.cjs`: update/add assertions for the country/government header, three National Registry values, guild/party/banner row, ten metrics, portrait roster, separate member overlay layout, close-to-party behavior, dossier-only facts and the updated cache tokens. Retain the existing search, identity, banner-persistence and reveal-all regressions.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: record the new presentation hierarchy and the dossier-only information boundary.
+- `IMPLEMENTATION_LOG.md`: record changed files, exact focused/full test and CI results, commit SHA and no-save-impact statement after validation.
+
+**Acceptance:** The banner opens the party registry in the supplied party layout; clicking a dossier-identified member opens the supplied character layout; closing the member view returns to the party registry. Existing intelligence limits and persistence remain unchanged.
+
+---
+
 ## Current task — Apply lifetime Body SP investment to Demon Lord maximum HP (2026-12-31)
 
 **Status:** User approved the HP-only change for direct implementation on `main`.
