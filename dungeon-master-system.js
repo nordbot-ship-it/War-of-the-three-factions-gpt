@@ -485,7 +485,7 @@
     if(!request||request.status!=="pending")return {applied:false,reason:"request_not_pending",accepted:0,rejected:0};
     if(!fallback&&(!response||typeof response!=="object"||Array.isArray(response)||!Array.isArray(response.actions)))
       throw new TypeError("A world-director response must contain an actions array.");
-    const actions=fallback?[]:response.actions;
+    const actions=Array.isArray(response?.actions)?response.actions:[];
     let accepted=0,rejected=0;const results=[];
     for(let index=0;index<Math.min(actions.length,CONFIG.maxActionsPerReview);index++){
       const result=applyAction(state,engineState,request,actions[index],index,day,requestId,world);
@@ -517,8 +517,37 @@
     finishInFlight(requestId);
     return {applied:true,requestId,status:request.status,accepted,rejected,results,summary};
   }
+  function scriptedFallbackActions(world,day){
+    const state=ensure(world,{day}),expeditions=object(world.expeditions),scheduler=object(expeditions.scheduler);
+    const recent=[
+      ...array(state.eventRecords),
+      ...array(expeditions.events),
+      ...array(expeditions.notices),
+      ...array(scheduler.events),
+      ...array(scheduler.history)
+    ].filter(item=>item&&typeof item==="object")
+      .sort((a,b)=>integer(b.day??b.createdDay??b.turn)-integer(a.day??a.createdDay??a.turn));
+    const latest=recent[0]||null;
+    const trait=Object.entries(state.personality).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0]||"indifferent";
+    const flavor={
+      sadistic:"The god quietly considers which future trials might expose weakness.",
+      manipulative:"The god notes an opportunity to let competing ambitions develop.",
+      chaotic:"The god watches for an unexpected turn worth encouraging later.",
+      strategic:"The god continues observing the balance of long-running conflicts.",
+      greedy:"The god notes where ambition and rare treasures may become tempting.",
+      favoritist:"The god considers which already-marked individuals deserve more attention.",
+      vengeful:"The god remembers old insults and watches for a fitting future consequence.",
+      theatrical:"The god waits for a more spectacular moment.",
+      indifferent:"The god is bored and allows the world to continue without interference."
+    };
+    const observation=latest
+      ?("Day "+Math.max(1,integer(day,1))+": the god observed "+cleanText(latest.title||latest.name||latest.type||"a world event",100)+". "+(flavor[trait]||flavor.indifferent))
+      :("Day "+Math.max(1,integer(day,1))+": no suitable new spectacle required intervention. "+(flavor[trait]||flavor.indifferent));
+    return [{type:"memory_add",kind:"observation",importance:1,text:observation.slice(0,CONFIG.maxMemoryTextLength)}];
+  }
   function fallbackReview(world,engineState,requestId,day,reason){
-    return applyReview(world,engineState,requestId,{actions:[]},{fallback:true,day,fallbackReason:reason});
+    const actions=scriptedFallbackActions(world,day);
+    return applyReview(world,engineState,requestId,{actions},{fallback:true,day,fallbackReason:reason});
   }
   function tick(world,day){
     const state=world?.dungeonMaster;
@@ -582,7 +611,7 @@
   }
   return Object.freeze({
     VERSION,LORE_PRIMER_VERSION,CONFIG,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
-    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,describe,
+    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });
 });
