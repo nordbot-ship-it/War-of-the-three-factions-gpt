@@ -830,7 +830,8 @@
       ownerDemonLordId:site.ownerDemonLordId||site.demonLordId||null,
       territoryGroupId:site.territoryGroupId?String(site.territoryGroupId):null,
       groupOverseerVassalId:site.groupOverseerVassalId?String(site.groupOverseerVassalId):null,
-      rooms:list(site.rooms||site.dungeon?.rooms).map(room=>clone(room)),
+      rooms:list(site.rooms||site.dungeon?.rooms).map(room=>clone(room)).slice(0,200),
+      floorIds:[...new Set(list(site.floorIds||site.dungeon?.floors?.map(floor=>floor?.id)).map(String).filter(Boolean))].slice(0,30),
       dungeon:site.dungeon&&typeof site.dungeon==="object"?clone(site.dungeon):null,
       rank:String(site.rank||site.estimatedRank||"E").toUpperCase(),
       resourceImpact:clamp(number(site.resourceImpact,100),0,100),
@@ -871,7 +872,10 @@
       if(!state.dungeonSites.some(site=>site.tileId===tileId&&site.id==="player-dungeon")){
         registerDungeon(world,{
           id:"player-dungeon",tileId,name:"Demon Lord Dungeon",ownerCountryId:ownerCountry,
-          ownerFaction:"chaos",ownerDemonLordId:"player",
+          ownerFaction:"chaos",ownerDemonLordId:"player",isDemonLordLair:true,dungeonLayoutGenerated:true,
+          floorCount:Math.max(1,list(engineState?.dungeon?.floors).length),estimatedFloorCount:Math.max(1,list(engineState?.dungeon?.floors).length),
+          floorIds:list(engineState?.dungeon?.floors).map(floor=>String(floor.id)),
+          rooms:list(engineState?.dungeon?.rooms).slice(0,200),
           rank:String(engineState?.player?.rank||engineState?.player?.overallRank||"E").toUpperCase(),
           resourceImpact:number(options.playerDungeonResourceImpact,100),
           xpZone:options.playerDungeonXpZone!==false,
