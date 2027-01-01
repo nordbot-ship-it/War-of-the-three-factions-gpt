@@ -209,7 +209,8 @@
     const r=registry(engineState);
     const source=resolveCharacter(engineState,record.sourceId),target=resolveCharacter(engineState,record.targetId);
     if(["rivalry","obsession","hatred","betrayal"].includes(record.relationshipType)){
-      for(const character of [source,target]){
+      const pursuers=record.direction==="one_way"?[source]:[source,target];
+      for(const character of pursuers){
         const party=character?.partyId?r.parties?.[String(character.partyId)]:null;
         if(!party)continue;
         party.vendettas=arr(party.vendettas);
@@ -238,8 +239,16 @@
     const state=ensure(world),now=Math.max(1,int(day,1));
     let expired=0;
     for(const record of state.relationships){
-      if(record.status==="active"&&record.expiresDay!=null&&now>record.expiresDay){
-        record.status="expired";record.endedDay=now;removePartyConsequences(world,record,engineState);expired++;
+      if(record.status!=="active")continue;
+      const source=resolveCharacter(engineState,record.sourceId),target=resolveCharacter(engineState,record.targetId);
+      const participantsRemainEligible=participant(world,engineState,"character",record.sourceId,now)&&
+        participant(world,engineState,"character",record.targetId,now);
+      if(!live(source)||!live(target)||!participantsRemainEligible||
+        (record.expiresDay!=null&&now>record.expiresDay)){
+        record.status="ended";record.endedDay=now;
+        record.endReason=!live(source)||!live(target)?"participant_death":
+          !participantsRemainEligible?"interest_released_or_expired":"scheduled_lifetime_expired";
+        removePartyConsequences(world,record,engineState);expired++;
       }
     }
     for(const arc of state.arcs)if(["planning","active","paused"].includes(arc.status)&&arc.expiresDay!=null&&now>arc.expiresDay){arc.status="abandoned";arc.updatedDay=now;}
@@ -255,7 +264,8 @@
   }
   function getModifiers(world,actorId,targetId,day){
     const state=ensure(world),key=pairKey(actorId,targetId);
-    const record=state.relationships.find(r=>r.key===key&&r.status==="active"&&(r.expiresDay==null||day<=r.expiresDay));
+    const record=state.relationships.find(r=>r.key===key&&r.status==="active"&&(r.expiresDay==null||day<=r.expiresDay)&&
+      (r.direction!=="one_way"||String(r.sourceId)===String(actorId)));
     if(!record)return null;
     const intensity=clamp(record.intensity,0,100),type=record.relationshipType;
     return {relationshipId:record.id,type,intensity,
