@@ -37,7 +37,7 @@ function setup() {
 test("Units screen loads the current engine build and embedded Dungeon page cache keys", () => {
   const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
   const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  assert.ok(devHtml.includes("engine.js?v=combat-turn-global-20270101-1"));
+  assert.ok(devHtml.includes("engine.js?v=adventurer-bronze-starters-f-rank-20270101-1"));
   assert.ok(indexHtml.includes("dev.html?v=vassal-subtabs-equipment-20270101-1"));
   assert.equal(typeof E.getPlayerUnitTrainingPairs, "function");
   assert.equal(typeof E.getPlayerUnitTrainingMemberIds, "function");
