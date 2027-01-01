@@ -190,17 +190,58 @@
       state.convergenceGroups.push(group);return finish(group);
     }
     if(type==="convergence_refresh"){
-      const group=state.convergenceGroups.find(g=>g.id===id(action.groupId,140)&&g.status==="assembling");
+      const group=state.convergenceGroups.find(g=>g.id===id(action.groupId,140)&&
+        ["assembling","ready"].includes(g.status));
       if(!group)return {accepted:false,reason:"assembling_convergence_group_not_found"};
-      const current=canonicalStoryRoster(engineState),byId=new Map(current.map(c=>[String(c.id),c]));
-      group.canonicalMemberIds=group.canonicalMemberIds.filter(memberId=>{
-        const c=byId.get(memberId);return !!c&&live(c)&&c.availableForAdventure!==false&&c.status==="active";
+      const current=canonicalStoryRoster(engineState),available=current.filter(c=>live(c)&&
+        c.availableForAdventure!==false&&String(c.status||"active")==="active");
+      group.canonicalMemberIds=available.map(c=>String(c.id));
+      const locations=available.map(member=>{
+        if(typeof options.getMemberLocation==="function")return String(options.getMemberLocation(member)||"");
+        const party=registry(engineState).parties?.[String(member.partyId||"")];
+        return String(party?.worldTileId||party?.lastWorldTileId||member.worldTileId||member.tileId||
+          member.territoryId||member.homeTerritoryId||"");
       });
-      const allExistingInOneParty=group.canonicalMemberIds.length>0&&
-        group.canonicalMemberIds.every(memberId=>byId.get(memberId)?.partyId&&
-          String(byId.get(memberId).partyId)===String(byId.get(group.canonicalMemberIds[0])?.partyId));
-      group.status=allExistingInOneParty?"ready":"assembling";
-      group.updatedDay=now;group.history.push({day:now,status:group.status,memberCount:group.canonicalMemberIds.length});
+      const first=locations[0]||"";
+      const allCoLocated=available.length>=3&&!!first&&locations.every(tileId=>tileId===first);
+      group.status=allCoLocated?"ready":"assembling";
+      group.assembledAtTileId=allCoLocated?first:null;
+      group.updatedDay=now;
+      group.assemblyReason=allCoLocated?"All living and available canonical story characters are at the same world tile.":
+        "The living and available canonical story characters must legally rendezvous at one world tile.";
+      group.history.push({day:now,status:group.status,memberCount:group.canonicalMemberIds.length,
+        assembledAtTileId:group.assembledAtTileId});
+      if(group.history.length>MAX_HISTORY)group.history.splice(0,group.history.length-MAX_HISTORY);
+      return finish(group);
+    }
+    if(type==="convergence_dispatch"){
+      const group=state.convergenceGroups.find(g=>g.id===id(action.groupId,140)&&g.status==="ready");
+      if(!group)return {accepted:false,reason:"ready_convergence_group_not_found"};
+      if(now<Math.max(1,int(group.nextDispatchDay,1)))return {accepted:false,reason:"convergence_group_is_recovering"};
+      const current=canonicalStoryRoster(engineState),byId=new Map(current.map(c=>[String(c.id),c]));
+      const roster=group.canonicalMemberIds.map(memberId=>byId.get(String(memberId))).filter(c=>
+        !!c&&live(c)&&c.availableForAdventure!==false&&String(c.status||"active")==="active");
+      if(roster.length<3||roster.length!==group.canonicalMemberIds.length)
+        return {accepted:false,reason:"convergence_roster_changed_or_too_small"};
+      const origin=String(group.assembledAtTileId||"");
+      const locations=roster.map(member=>typeof options.getMemberLocation==="function"
+        ?String(options.getMemberLocation(member)||""):"");
+      if(!origin||locations.some(tileId=>tileId!==origin))
+        return {accepted:false,reason:"convergence_members_are_not_physically_assembled"};
+      const targetSiteId=id(action.targetSiteId,140);
+      const site=arr(world?.expeditions?.scheduler?.dungeonSites).find(item=>String(item.id)===targetSiteId);
+      if(!site||!site.tileId||site.isDemonLordLair!==true||!site.ownerDemonLordId)
+        return {accepted:false,reason:"convergence_target_must_be_an_existing_demon_lord_lair"};
+      if(String(site.tileId)===origin)return {accepted:false,reason:"convergence_target_must_be_a_distinct_tile"};
+      if(typeof options.dispatchConvergenceGroup!=="function")
+        return {accepted:false,reason:"convergence_dispatch_adapter_unavailable"};
+      const dispatched=options.dispatchConvergenceGroup({group:clone(group),site:clone(site),
+        roster:roster.map(clone),originTileId:origin,day:now});
+      if(!dispatched?.ok)return {accepted:false,reason:dispatched?.reason||"convergence_dispatch_rejected"};
+      group.status="in_transit";group.expeditionId=String(dispatched.expeditionId||"");
+      group.operationId=String(dispatched.operationId||"");group.targetSiteId=targetSiteId;
+      group.dispatchedDay=now;group.updatedDay=now;
+      group.history.push({day:now,status:"in_transit",targetSiteId,operationId:group.operationId});
       return finish(group);
     }
     return {accepted:false,reason:"unsupported_story_action"};
@@ -295,9 +336,13 @@
   }
   function getConvergenceRoster(world,engineState,groupId){
     const group=ensure(world).convergenceGroups.find(g=>g.id===String(groupId));
-    if(!group||!["assembling","ready"].includes(group.status))return [];
+    if(!group||!["assembling","ready","in_transit"].includes(group.status))return [];
     const map=new Map(canonicalStoryRoster(engineState).map(c=>[String(c.id),c]));
     return group.canonicalMemberIds.map(idValue=>map.get(idValue)).filter(c=>live(c)&&c.availableForAdventure!==false).map(clone);
+  }
+  function getConvergenceGroup(world,groupId){
+    const group=ensure(world).convergenceGroups.find(g=>g.id===String(groupId));
+    return group?clone(group):null;
   }
   function getDirectorContext(world,day){
     const state=ensure(world),now=Math.max(1,int(day,1));
@@ -306,5 +351,5 @@
       convergenceGroups:state.convergenceGroups.filter(g=>["assembling","ready"].includes(g.status)).map(clone)};
   }
   return Object.freeze({VERSION:1,ensure,allowedParticipants,canonicalStoryRoster,applyAction,tick,getRelationship,getModifiers,
-    wouldBreakProtectedPair,getConvergenceRoster,getDirectorContext,relationDeltas});
+    wouldBreakProtectedPair,getConvergenceRoster,getConvergenceGroup,getDirectorContext,relationDeltas});
 });

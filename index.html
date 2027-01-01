@@ -2745,7 +2745,31 @@ async function runDungeonMasterWorldReview(day,globalTurn){
     addHiddenEventSignal:signal=>frameEngine?.addHiddenWorldEventSignal?.(state.dungeonState,signal),
     applyQuestAction:(action)=>questSystem?.applyAction?.(state.world,state.dungeonState,action,day,{getItem:itemId=>frameEngine?.getCatalogItem?.(itemId)||null})||{accepted:false,reason:"quest_system_unavailable"},
     applyStoryAction:(action)=>storySystem?.applyAction?.(state.world,state.dungeonState,action,day,{
-     adjustRelationship:(fromId,toId,changes,reason)=>frameEngine?.adjustRelationship?.(state.dungeonState,fromId,toId,changes,reason)
+     adjustRelationship:(fromId,toId,changes,reason)=>frameEngine?.adjustRelationship?.(state.dungeonState,fromId,toId,changes,reason),
+     getMemberLocation:member=>{
+      const registry=state.dungeonState?.world?.order?.namedAdventurers;
+      const active=Object.values(state.world?.expeditions?.parties||{}).find(expedition=>
+       ["in_transit","encounter","arrived"].includes(String(expedition?.status||""))&&
+       String(expedition.missionStatus||"")!=="returned"&&(expedition.memberIds||[]).map(String).includes(String(member?.id||"")));
+      if(active)return "";
+      const party=registry?.parties?.[String(member?.partyId||"")],country=registry?.countries?.[String(member?.countryId||"")];
+      return String(party?.worldTileId||party?.lastWorldTileId||member?.worldTileId||member?.tileId||
+       member?.territoryId||member?.homeTerritoryId||getCountryAnchorTerritory(country?.id)||"");
+     },
+     dispatchConvergenceGroup:request=>window.WorldRaidScheduler?.dispatchStoryConvergenceRaid?.(
+      state.world,state.dungeonState,tiles,day,{
+       groupId:request.group.id,targetSiteId:request.site.id,originTileId:request.originTileId,
+       getMemberLocation:member=>{
+        const registry=state.dungeonState?.world?.order?.namedAdventurers;
+        const active=Object.values(state.world?.expeditions?.parties||{}).find(expedition=>
+         ["in_transit","encounter","arrived"].includes(String(expedition?.status||""))&&
+         String(expedition.missionStatus||"")!=="returned"&&(expedition.memberIds||[]).map(String).includes(String(member?.id||"")));
+        if(active)return "";
+        const party=registry?.parties?.[String(member?.partyId||"")],country=registry?.countries?.[String(member?.countryId||"")];
+        return String(party?.worldTileId||party?.lastWorldTileId||member?.worldTileId||member?.tileId||
+         member?.territoryId||member?.homeTerritoryId||getCountryAnchorTerritory(country?.id)||"");
+       }
+      })||{ok:false,reason:"world_scheduler_unavailable"}
     })||{accepted:false,reason:"story_system_unavailable"},
     applyAgentAction:(action)=>agentSystem?.applyAction?.(state.world,state.dungeonState,action,day,{
      getItem:itemId=>frameEngine?.getCatalogItem?.(itemId)||null,
