@@ -2855,9 +2855,11 @@ window.addEventListener('message',async event=>{
           state.world,battleTileId,reportedDay,raidEngine.catalogs?.units
          );
          const eligibility=window.DungeonMasterSystem?.buildBattleEligibility(state.world,state.dungeonState,context,reportedDay)||null;
-         return raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,
+         const outcome=raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,
           divineManifestation:manifestation,dungeonMasterEligibility:eligibility,day:reportedDay,maxCombatTurns:24,
           resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
+         if(manifestation)window.DungeonMasterSystem?.consumeDivineManifestation(state.world,manifestation.eventId,reportedDay);
+         return outcome;
         },
        onDemonLordSurrenderOffer:offer=>{
         const frame=$('dungeonFrame')?.contentWindow,combatState=frame?.getDungeonState?.()||state.dungeonState;
