@@ -16,6 +16,7 @@
 
 - Do not offer or select a starting active skill for the new Demon Lord. Keep the Aura Knight starting-skill selection entirely removed. New Demon Lords start with `activeSkills: []`; Basic Attack is an always-available combat action, not a selected starting skill. Preserve the existing race-skill unlock rules.
 - New-game character creation remains name plus Male/Female only. Persist both `gender` and `sex` from that profile and display the selected value on Stats.
+- When initializing an existing saved `engineState`, use the parent `start.playerProfile` as a safe fallback only when the saved player name/gender fields are missing or invalid. Never overwrite valid values already stored on the player; do not infer a gender when neither source has one.
 - Include actual accumulated Body SP investment in Demon Lord maximum HP, in addition to the effective Body-rank multiplier, additive level HP, and Veterancy HP. Proposed point scaling reuses the existing 0.3% per invested stat point factor.
 - A successful Dungeon initialization must precede rival cohort database generation. If initialization fails, show the real initialization error on the parent page and Diplomacy instead of leaving Reveal All / Diplomacy in a misleading “main-menu world” or indefinite-loading state.
 - Do not alter save schema/version, migrate or delete existing saves, change unrelated combat/training/race rules, or create a second rival-Demon-Lord database.
