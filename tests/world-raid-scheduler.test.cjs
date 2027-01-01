@@ -92,6 +92,7 @@ function makeParty(id, countryId, members, overrides = {}) {
     leaderId: members[0],
     memberIds: members,
     status: "active",
+    rank: "C",
     fame: 10,
     renown: 10,
     infamy: 0,
@@ -2626,4 +2627,17 @@ test("idle tracked human Adventurers and government heads recover but stale/non-
   assert.equal(game.members.m2.hp, 80);
   assert.equal(game.registry.governmentHeads["head-c1"].hp, 50);
   assert.equal(game.registry.governmentHeads["head-c2"].hp, undefined);
+});
+
+
+test("world raid scheduler uses stored earned party rank rather than member strength", () => {
+  const registry = {
+    adventurers: {
+      strongest: { id: "strongest", rank: "S", overallRank: "S", status: "active" }
+    }
+  };
+  assert.equal(Scheduler.partyRank({ rank: "F", memberIds: ["strongest"] }, registry), "F");
+  assert.equal(Scheduler.partyRank({ memberIds: ["strongest"] }, registry), "F", "missing party rank defaults to F");
+  assert.equal(Scheduler.partyRank({ rank: "B", memberIds: ["strongest"] }, registry), "B");
+  assert.equal(Scheduler.partyRank({ rank: "invalid", memberIds: ["strongest"] }, registry), "F");
 });
