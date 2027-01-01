@@ -1,3 +1,40 @@
+## 2027-01-01 — Fix stale engine cache for Unit Training API
+
+**Status:** Cache/version correction and regression wiring committed directly to `main`; final CI run is in progress.
+**Baseline:** `e3a75a97dac608e78648dac0d7802af4b5de9726`.
+**Reported runtime error:** `E.getPlayerUnitTrainingPairs is not a function` on the Units screen.
+
+### Root cause and correction
+
+- The current `engine.js` defines and exports `getPlayerUnitTrainingPairs` and `getPlayerUnitTrainingMemberIds`, and the Units screen's `unitTrainingPanel()` calls them during render.
+- `dev.html` continued to request `engine.js?v=demon-lord-race-skills-20261231-1`, a cache key that predated the player Unit Training API. The UI could therefore be current while the browser/CDN supplied an older engine script without those exports.
+- `dev.html`: changed the engine asset URL to `engine.js?v=unit-training-api-20261231-1`.
+- `index.html`: changed the embedded Dungeon iframe URL to `dev.html?v=unit-training-api-20261231-1`, forcing the parent page to request the refreshed UI.
+- `tests/unit-training.test.cjs`: added a regression verifying the engine API functions exist and that the Units page references the refreshed engine cache token.
+- `.github/workflows/tactical-skill-ai.yml`: registered the existing `tests/unit-training.test.cjs` suite in the configured Node test command.
+- Updated existing tests that asserted superseded iframe cache tokens. Updated the named-character asset inventory assertion for the newly supplied Sung Jin-Woo image and current Leon filename.
+
+### Commits and files
+
+- Requirements-first specification: `93c7a25c5b9233a25c48403a0fb3bb054660ec41`.
+- Engine/page cache refresh, focused training regression and CI inclusion: `fd703339506a5c742f8ce23748915805e52769ae`.
+- Direct cache-token assertion cleanup: `410932f9beac2cceb2a6f85c75265d23af575869`.
+- Current cache-expectation regression updates: `38fb806b9870394de5d5065c934e3f04224ea47b`.
+
+Changed files: `IMPLEMENTATION_SPEC.md`, `dev.html`, `index.html`, `tests/unit-training.test.cjs`, `tests/named-character-portraits.test.cjs`, `tests/body-part-inspection-removal.test.cjs`, `tests/named-story-character-raid.test.cjs`, `tests/player-character-creation.test.cjs`, and `.github/workflows/tactical-skill-ai.yml`.
+
+### Validation
+
+- Direct source inspection confirmed the current engine export and the matching Units screen call.
+- GitHub Actions run [#53083799850](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53083799850) on current `main` head `38fb806b9870394de5d5065c934e3f04224ea47b`: JavaScript syntax check passed; embedded Dungeon UI syntax check passed; full Node test step was still in progress when this entry was written.
+- Final suite outcome and any unrelated pre-existing failures will be recorded after the run completes.
+
+### Compatibility
+
+- No Unit Training rules, progression behavior, combat behavior, saved-state fields, save serialization/schema/version, database, or migration changed. This fix only refreshes script cache URLs and adds regression/CI coverage.
+
+---
+
 ## 2027-01-01 — Center the purple starting-territory marker pointer
 
 **Status:** Implemented directly on `main`; no feature branch or pull request.
