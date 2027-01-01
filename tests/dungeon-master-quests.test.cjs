@@ -108,7 +108,7 @@ test("quest graphs reject missing, cyclic and unreachable transitions",()=>{
    {id:"b",title:"B",publicObjective:"B",hiddenObjective:"b",condition:{type:"day_reached",day:3},nextStageId:"a"}]},1);
  assert.equal(cyclic.accepted,false);
  const unreachable=Quests.applyAction(world,engineState,{...base,questId:"bad-unreachable",idempotencyKey:"unreachable",
-  stages:[{id:"a2",title:"A",publicObjective:"A",hiddenObjective:"a",condition:{type:"day_reached",day:2}},
+  stages:[{id:"a2",title:"A",publicObjective:"A",hiddenObjective:"a",condition:{type:"day_reached",day:2},nextStageId:null},
    {id:"b2",title:"B",publicObjective:"B",hiddenObjective:"b",condition:{type:"day_reached",day:3}}]},1);
  assert.equal(unreachable.accepted,false);
 });
