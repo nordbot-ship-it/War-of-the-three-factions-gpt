@@ -63,6 +63,45 @@ PR #91's description claims to integrate:
 
 PR #89's historical report said core Phases C/D were implemented and one prior full CI run reported 902 passing tests and 4 unrelated failures. That run predated later Alchemy and documentation edits and is **not** validation of PR #91 or the final code. Do not reuse those results as current test results.
 
+
+
+### Verified PR dependency topology (checked 2027-01-01)
+
+The open Dungeon Master PRs are **not all independent**, and they are not all one simple sequential chain. Their actual GitHub base/head refs show this topology:
+
+```text
+PR #84  (guide/docs) --------------------------> main
+PR #85  (Phase A foundations) ----------------> main
+   |
+   v
+PR #86  (Phase B / event lifecycle) ----------> base = PR #85 head
+   |
+   v
+PR #87  (Phase 5 / supernatural+dungeon) -----> base = PR #86 head
+
+PR #88  (completion audit docs) ---------------> main
+PR #89  (Phases C/D integration attempt) -----> main
+PR #91  (newer consolidated A–F candidate) ---> main
+```
+
+Exact refs when checked:
+
+| PR | Base branch / base SHA | Head branch / head SHA | Meaning |
+|---|---|---|---|
+| #84 | `main` / `195cc3655e03bc2a36743e119893b90991a294aa` | `docs/dungeon-master-system-implementation-guide` / `c774c505807058d3ff1248d6e26c8e740069218d` | Separate guide and initialization-lore documentation. |
+| #85 | `main` / `ae9ab59947d38e25442bf58a70d57abe89538219` | `feat/dungeon-master-phase-a-20261231` / `4776896e135696d11f20b57a16a4fa5d79847b97` | Root of the original stacked gameplay chain. |
+| #86 | `feat/dungeon-master-phase-a-20261231` / `4776896e135696d11f20b57a16a4fa5d79847b97` | `feat/dungeon-master-phase-b-20270101` / `072e2ff1e1aadf18ee421f4665ada86ec2646ff7` | Built directly on PR #85. |
+| #87 | `feat/dungeon-master-phase-b-20270101` / `072e2ff1e1aadf18ee421f4665ada86ec2646ff7` | `feat/dungeon-master-phase-5-20270102` / `57cf26ab93baac99e01fcd167d55e2db7d247069` | Built directly on PR #86. |
+| #88 | `main` / `5baca46590e34b732f083639dab24cb11f8fb239` | `docs/dungeon-master-completion-audit-20261231` / `25f7a22ddd80ac9ff8d97e144c00e4d3f7363722` | Separate audit/spec documentation. |
+| #89 | `main` / `5baca46590e34b732f083639dab24cb11f8fb239` | `feat/dungeon-master-phases-cd-20270101` / `db6864aa07ad03798060995ece8c5f002dce8efa` | Separate C/D implementation attempt, not a Git child of #87. |
+| #91 | `main` / `e16d1ed5aa36ab754b9d54aaaa50e8042e304897` | `feat/dungeon-master-convergence-battle-20270101` / `090a1a0e338f9554ada1558204d20dfe8761c0aa` | Newer consolidated A–F candidate, not a Git child of #89 or #87. |
+
+PR #90 is not part of the Dungeon Master chain: it is the Bronze starter gear / F-rank party progression fix and was already merged into `main` when checked.
+
+**Important integration rule:** Do not merge #85, #86 and #87 independently out of order. They are stacked and depend on their preceding branch. Likewise, do not merge #89 and #91 on top of each other merely because both are Dungeon Master work. PR #91 is a newer current-main integration candidate that claims to consolidate A–F, convergence and battle intervention. First compare its complete diff against the guide and the stacked PR chain to determine exactly what it contains, what it intentionally omits, and whether any unique changes from #84–#89 are missing. Only one coherent integration route should be selected; avoid duplicate or stale implementation.
+
+PR #91 was open/draft, not merged, and GitHub reported mergeable at the time checked. Mergeability is not completeness or test success. Final validation remains required and the user has explicitly deferred test execution until the end.
+
 ## 3. Reconstructed prior-session history
 
 This section consolidates the user's supplied previous-chat transcript. The original Dungeon Master assignment was pasted twice in that transcript; it is recorded once here to avoid duplicated context.
