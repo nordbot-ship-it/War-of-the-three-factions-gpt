@@ -3706,13 +3706,16 @@
   }
   function regenerateMana(unit,percent=.05) {
     initializeMana(unit);
-    const cap=effectiveMaxMana(unit),powered=hasStatus(unit,"powered_up")?.05:0,manaSickness=statusScale(unit,"mana_sickness",.75),magicFatigue=statusScale(unit,"magic_fatigue",.5),gain=Math.max(0,Math.round((unit.baseMaxMana||maxManaFor(unit))*Math.max(0,percent+powered)*(1-manaSickness)*(1-magicFatigue)));
+    const powered=hasStatus(unit,"powered_up")?.05:0,manaSickness=statusScale(unit,"mana_sickness",.75),magicFatigue=statusScale(unit,"magic_fatigue",.5);
+    const divine=divineEffectMultiplier(unit,"manaRegenMultiplier");
+    const gain=Math.max(0,Math.round((unit.baseMaxMana||maxManaFor(unit))*Math.max(0,percent+powered)*divine*(1-manaSickness)*(1-magicFatigue)));
     restoreMana(unit,gain);
     return gain;
   }
   function manaCostForSpell(unit,{strength=0,duration=0,basePercent=5}={}) {
     initializeMana(unit);
-    const fatigue=statusScale(unit,"magic_fatigue",1),pct=clamp((basePercent+Math.max(0,Number(strength)||0)*.25+Math.max(0,Number(duration)||0))*(1+fatigue),1,90);
+    const fatigue=statusScale(unit,"magic_fatigue",1),divine=divineEffectMultiplier(unit,"manaCostMultiplier");
+    const pct=clamp((basePercent+Math.max(0,Number(strength)||0)*.25+Math.max(0,Number(duration)||0))*(1+fatigue)*divine,1,90);
     return Math.max(1,Math.ceil(effectiveMaxMana(unit)*pct/100));
   }
   function useManaPotion(s,unit=s.player) {
@@ -4265,11 +4268,21 @@
     // Only unspent progress toward the next rank may adjust the rank multiplier further.
     return Math.max(0,Math.min(99,Number(unit?.statProgress?.[key])||0));
   }
+  function divineEffectMultiplier(unit,key){
+    const effects=Array.isArray(unit?.divineEffects)?unit.divineEffects:[];
+    let value=1;
+    for(const effect of effects){
+      if(effect?.source!=="dungeon_master")continue;
+      const multiplier=Number(effect?.[key]);
+      if(Number.isFinite(multiplier)&&multiplier>0)value*=multiplier;
+    }
+    return clamp(value,.5,2.5);
+  }
   function magicStatMultiplier(unit){
     const rank=String(combatStatRank(unit,"magic")||"F").toUpperCase();
     const base=MAGIC_STAT_OUTPUT_SCALE[rank]||MAGIC_STAT_OUTPUT_SCALE.F;
     const progress=currentStatPartialProgress(unit,"Magic");
-    return base*(1+Math.min(.297,progress*.003));
+    return base*(1+Math.min(.297,progress*.003))*divineEffectMultiplier(unit,"magicMultiplier");
   }
   function manaEffectDurationMultiplier(unit){
     const rank=String(combatStatRank(unit,"mana")||"F").toUpperCase();
@@ -4278,7 +4291,7 @@
     return base*(1+Math.min(.297,progress*.003));
   }
   function spellAttackPower(unit,baseSpellDamage,count=1,hand="right") {
-    const magic=combatStatValue(unit,"magic",10).multiplier;
+    const magic=combatStatValue(unit,"magic",10).multiplier*divineEffectMultiplier(unit,"magicMultiplier");
     return Math.max(0,Math.round(Math.max(0,Number(baseSpellDamage)||0)*magic*staffEffectMultiplierFor(unit,hand)*Math.max(1,Number(count)||1)));
   }
   function skillEffectDuration(skill,actor,baseDuration) {
@@ -15559,6 +15572,6 @@ XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,con
     placeRoom,moveDungeonRoom,moveDungeonMarker,processPrisonCellRescue,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,startUrbanAssault,
     evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,recordDungeonMasterEventDiscovery,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,COUNTER_INTEL_MISSION_TYPES,COUNTER_INTEL_OUTCOMES,vassalCanPassAsHuman,intelligenceFactSensitivity,applyIntelligenceProtectionToFacts,getCountryCounterIntelligenceProfile,getDemonLordCounterIntelligenceProfile,getCounterIntelligenceDashboard,startOrderCounterIntelligenceMission,startDemonLordCounterIntelligenceMission,startDemonLordMisinformationOperation,startOrderMisinformationOperation,resolveCounterIntelligenceDetection,resolveCounterIntelAgentAction,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE,RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS,RIVAL_VASSAL_RECRUITMENT_RACE_RULES,rivalVassalRecruitmentChance,rivalVassalRecruitmentCandidateScore,rivalVassalRecruitmentRandom,recruitRivalDemonLordVassals,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,generateRivalDemonLordRaidDungeon,applyRivalDemonLordDungeonConstruction,rivalDungeonAbstractTrapCount,RIVAL_DUNGEON_DEFENSE_BALANCE,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,basicAttackSkillFor,demonLordRaceSkillsFor,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
-    applyStatusEffect,applySkillStatusEffect,applySkillSecondaryEffects,applySSRCombatStart,restoreSSRCombatForms,tickSSRClassCombatEffects,executeClassUltimate,captureShadowFromTarget,summonShadowFromPool,magicStatMultiplier,manaEffectDurationMultiplier,currentStatPartialProgress,statusIncomingDamageMultiplier,recordAdventurerEffectTurns,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,breedingRules:window.GameBreedingSystem||null,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
+    applyStatusEffect,applySkillStatusEffect,applySkillSecondaryEffects,applySSRCombatStart,restoreSSRCombatForms,tickSSRClassCombatEffects,executeClassUltimate,captureShadowFromTarget,summonShadowFromPool,magicStatMultiplier,manaEffectDurationMultiplier,divineEffectMultiplier,currentStatPartialProgress,statusIncomingDamageMultiplier,recordAdventurerEffectTurns,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,breedingRules:window.GameBreedingSystem||null,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
