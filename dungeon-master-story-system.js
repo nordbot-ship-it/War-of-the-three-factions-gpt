@@ -109,14 +109,13 @@
         intensity,direction:action.direction==="one_way"?"one_way":"mutual",reason,createdDay:now,
         expiresDay,linkedQuestId:id(action.linkedQuestId)||null,linkedEventId:id(action.linkedEventId)||null,
         status:"active",history:[{day:now,intensity,reason}]};
+      if(typeof options.adjustRelationship!=="function")return {accepted:false,reason:"canonical_relationship_adapter_unavailable"};
+      const delta=relationDeltas(relationType,intensity);
+      try{
+        options.adjustRelationship(sourceId,targetId,delta.forward,reason);
+        if(record.direction==="mutual")options.adjustRelationship(targetId,sourceId,delta.reverse,reason);
+      }catch(_){return {accepted:false,reason:"canonical_relationship_update_failed"};}
       state.relationships.push(record);
-      if(typeof options.adjustRelationship==="function"){
-        const delta=relationDeltas(relationType,intensity);
-        try{
-          options.adjustRelationship(sourceId,targetId,delta.forward,reason);
-          if(record.direction==="mutual")options.adjustRelationship(targetId,sourceId,delta.reverse,reason);
-        }catch(_){/* The durable story bond remains authoritative; retry is idempotent by action key. */}
-      }
       applyPartyConsequences(world,engineState,record,now);
       return finish(record);
     }
@@ -124,18 +123,20 @@
       const recordId=id(action.relationshipId,160),record=state.relationships.find(r=>r.id===recordId&&r.status==="active");
       const delta=int(action.intensityDelta,0);
       if(!record||!delta||Math.abs(delta)>25||!reason)return {accepted:false,reason:"invalid_story_relationship_adjustment"};
-      const previous=record.intensity;record.intensity=clamp(previous+delta,0,100);
+      if(typeof options.adjustRelationship!=="function")return {accepted:false,reason:"canonical_relationship_adapter_unavailable"};
+      const previous=record.intensity,nextIntensity=clamp(previous+delta,0,100);
+      const change=relationDeltas(record.relationshipType,Math.abs(delta));
+      const forward={trust:Math.sign(delta)*change.forward.trust,bond:Math.sign(delta)*change.forward.bond};
+      try{
+        options.adjustRelationship(record.sourceId,record.targetId,forward,reason);
+        if(record.direction==="mutual")options.adjustRelationship(record.targetId,record.sourceId,
+          {trust:Math.sign(delta)*change.reverse.trust,bond:Math.sign(delta)*change.reverse.bond},reason);
+      }catch(_){return {accepted:false,reason:"canonical_relationship_update_failed"};}
+      record.intensity=nextIntensity;
       record.history.push({day:now,intensity:record.intensity,reason});
       if(record.history.length>40)record.history.splice(0,record.history.length-40);
       record.updatedDay=now;
       if(record.intensity===0)record.status="ended";
-      if(typeof options.adjustRelationship==="function"){
-        const change=relationDeltas(record.relationshipType,Math.abs(delta));
-        const forward={trust:Math.sign(delta)*change.forward.trust,bond:Math.sign(delta)*change.forward.bond};
-        try{options.adjustRelationship(record.sourceId,record.targetId,forward,reason);
-          if(record.direction==="mutual")options.adjustRelationship(record.targetId,record.sourceId,
-            {trust:Math.sign(delta)*change.reverse.trust,bond:Math.sign(delta)*change.reverse.bond},reason);}catch(_){}
-      }
       applyPartyConsequences(world,engineState,record,now);
       return finish(record);
     }
@@ -238,16 +239,17 @@
     let expired=0;
     for(const record of state.relationships){
       if(record.status==="active"&&record.expiresDay!=null&&now>record.expiresDay){
-        record.status="expired";record.endedDay=now;removePartyConsequences(world,record);expired++;
+        record.status="expired";record.endedDay=now;removePartyConsequences(world,record,engineState);expired++;
       }
     }
     for(const arc of state.arcs)if(["planning","active","paused"].includes(arc.status)&&arc.expiresDay!=null&&now>arc.expiresDay){arc.status="abandoned";arc.updatedDay=now;}
     for(const group of state.convergenceGroups)if(["assembling","ready"].includes(group.status)){
       const roster=canonicalStoryRoster(engineState),byId=new Map(roster.map(c=>[String(c.id),c]));
+      const beforeCount=group.canonicalMemberIds.length;
       const liveIds=group.canonicalMemberIds.filter(memberId=>{const c=byId.get(memberId);return c&&live(c);});
       group.canonicalMemberIds=liveIds;
       if(!liveIds.length)group.status="abandoned";
-      if(liveIds.length!==group.canonicalMemberIds.length)group.updatedDay=now;
+      else if(liveIds.length<beforeCount){group.status="assembling";group.updatedDay=now;}
     }
     return {processed:true,expiredRelationships:expired};
   }
