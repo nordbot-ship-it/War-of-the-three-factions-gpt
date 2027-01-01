@@ -2508,6 +2508,37 @@ function grantDungeonMasterQuestReward(reward,receiptKey){
  return {ok:false,reason:"unsupported_quest_reward"};
 }
 window.getDungeonMasterPublicQuests=getDungeonMasterPublicQuests;
+function getDungeonMasterPublicAgents(){
+ return window.DungeonMasterAgentSystem?.publicAgents?.(state?.world,state?.day||1)||[];
+}
+window.getDungeonMasterPublicAgents=getDungeonMasterPublicAgents;
+window.purchaseDungeonMasterMerchantOffer=function(agentId,itemId){
+ const frame=$("dungeonFrame")?.contentWindow?.GameEngine,engine=state?.dungeonState;
+ if(!frame||!engine||!window.DungeonMasterAgentSystem)return {ok:false,reason:"merchant_purchase_engine_unavailable"};
+ engine.inventory=engine.inventory||{items:[],gold:0,silver:0,copper:0};
+ engine.inventory.items=Array.isArray(engine.inventory.items)?engine.inventory.items:[];
+ const totalCopper=()=>Math.max(0,Math.floor(Number(engine.inventory.gold)||0))*100000+
+  Math.max(0,Math.floor(Number(engine.inventory.silver)||0))*1000+Math.max(0,Math.floor(Number(engine.inventory.copper)||0));
+ const setCopperTotal=value=>{
+  let remaining=Math.max(0,Math.floor(Number(value)||0));
+  engine.inventory.gold=Math.floor(remaining/100000);remaining%=100000;
+  engine.inventory.silver=Math.floor(remaining/1000);engine.inventory.copper=remaining%1000;
+ };
+ return window.DungeonMasterAgentSystem.purchaseMerchantOffer(state.world,engine,agentId,itemId,state.day||1,{
+  getItem:id=>frame.getCatalogItem?.(id)||null,
+  spendCopper:amount=>{const before=totalCopper();if(before<amount)return {ok:false};setCopperTotal(before-amount);return {ok:true,remaining:before-amount};},
+  refundCopper:amount=>{setCopperTotal(totalCopper()+amount);return {ok:true};},
+  addItem:id=>{
+   const definition=frame.getCatalogItem?.(id),instance=frame.createCatalogItem?.(id);
+   if(!definition||!instance)return {ok:false};
+   const existing=engine.inventory.items.find(entry=>String(entry.catalogId||entry.key||entry.id)===String(id));
+   if(existing)existing.count=Math.max(0,Number(existing.count)||0)+1;
+   else engine.inventory.items.push({...instance,key:id,catalogId:id,count:1});
+   return {ok:true,itemId:id};
+  }
+ });
+};
+
 async function cleanupDungeonMasterExpiredMutations(day){
  const system=window.DungeonMasterSystem,frameEngine=$("dungeonFrame")?.contentWindow?.GameEngine;
  if(!system||!state?.world||!state?.dungeonState||!frameEngine)return {cleaned:0};
@@ -2703,7 +2734,7 @@ async function runDungeonMasterWorldReview(day,globalTurn){
    const applied=system.applyReview(state.world,state.dungeonState,start.requestId,result,{
     day,itemCatalog,applyDungeonMutation,cleanupDungeonMutation,
     addHiddenEventSignal:signal=>frameEngine?.addHiddenWorldEventSignal?.(state.dungeonState,signal),
-    applyQuestAction:(action)=>questSystem?.applyAction?.(state.world,state.dungeonState,action,day)||{accepted:false,reason:"quest_system_unavailable"},
+    applyQuestAction:(action)=>questSystem?.applyAction?.(state.world,state.dungeonState,action,day,{getItem:itemId=>frameEngine?.getCatalogItem?.(itemId)||null})||{accepted:false,reason:"quest_system_unavailable"},
     applyStoryAction:(action)=>storySystem?.applyAction?.(state.world,state.dungeonState,action,day,{
      adjustRelationship:(fromId,toId,changes,reason)=>frameEngine?.adjustRelationship?.(state.dungeonState,fromId,toId,changes,reason)
     })||{accepted:false,reason:"story_system_unavailable"},
