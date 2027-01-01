@@ -347,7 +347,7 @@ test("political pressure targets an existing country and exposes only live bound
  const {world,engineState}=fixture();
  const registry=registryForTest(engineState);
  registry.countries["country-1"]={id:"country-1",name:"Test Country"};
- const valid=Agents.applyAction(world,engineState,action("political-pressure","pressure-1",{
+ const valid=Agents.applyAction(world,engineState,action("strategic_direction","pressure-1",{
   directiveId:"pressure-1",direction:"political_pressure",targetType:"country",targetId:"country-1",
   diplomaticAction:"trade_agreement",sourceEventId:"event-1",endDay:8,strength:27
  }),1,{});
