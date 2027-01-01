@@ -3170,3 +3170,35 @@ test("abandoned convergence releases waiting support members and cancels stale r
   assert.equal(game.party.worldRaidStatus,"idle");
   assert.equal(game.party.nextWorldDecisionDay,day+3);
 });
+
+
+test("an abandoned ready convergence group releases all surviving original-party support and rally party locks",async()=>{
+  const game=fixture({partyNextDecisionDay:90});
+  const day=52,groupId="abandoned-ready-convergence";
+  const canonical=game.registry.adventurers.m1;
+  const support=game.registry.adventurers.m2;
+  canonical.storyCharacterKey="vlad_soara";
+  game.registry.storyCharacters={vlad_soara:"m1"};
+  canonical.status="dead";canonical.hp=0;canonical.availableForAdventure=false;
+  canonical.convergenceRallyGroupId=groupId;
+  support.availableForAdventure=false;support.convergenceSupportGroupId=groupId;
+  game.party.worldRaidExpeditionId=null;
+  game.party.worldRaidOperationId="convergence-rally:"+groupId;
+  game.party.worldRaidStatus="convergence_rally";
+  game.world.dungeonMaster={story:{version:1,relationships:[],arcs:[],convergenceGroups:[{
+    id:groupId,status:"abandoned",canonicalMemberIds:[],history:[]
+  }]}};
+  game.setDay(day);
+  const result=await Scheduler.processDay(game.world,game.engineState,game.tiles,day,game.schedulerOptions(717));
+  assert.ok(result.events.some(event=>event.type==="story_convergence_abandoned_cleanup"));
+  assert.equal(canonical.status,"dead");
+  assert.equal(canonical.hp,0);
+  assert.equal(canonical.availableForAdventure,false);
+  assert.equal(canonical.convergenceRallyGroupId,undefined);
+  assert.equal(support.availableForAdventure,true);
+  assert.equal(support.convergenceSupportGroupId,undefined);
+  assert.equal(game.party.worldRaidOperationId,null);
+  assert.equal(game.party.worldRaidExpeditionId,null);
+  assert.equal(game.party.worldRaidStatus,"idle");
+  assert.equal(game.party.nextWorldDecisionDay,day+3);
+});
