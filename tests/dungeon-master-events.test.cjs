@@ -430,6 +430,8 @@ test("public and rumor event discoveries are delivered through existing intellig
   const root=f.engineState.world.intelligence;
   assert.ok(root.order.countries["order-country"].reports.some(item=>item.eventId==="public-event-one"&&item.verified===true));
   assert.ok(root.order.countries["neutral-source-country"].reports.some(item=>item.eventId==="rumor-event-one"&&item.verified===false));
+  const rumorSignal=root.hiddenSignals.find(item=>item.eventId==="rumor-event-one");
+  assert.ok(rumorSignal.discoveredByOwners["order:neutral-source-country"]);
   assert.ok(root.demonLord.reports.some(item=>item.eventId==="public-event-one"));
   assert.equal(f.world.dungeonMaster.events.find(item=>item.id==="public-event-one").discoveredToDemonLord,true);
 });

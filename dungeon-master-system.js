@@ -870,7 +870,6 @@
           durationDays:Math.max(1,event.endDay-event.startDay+1),
           clue:isRumor?(event.rumorDescription||"Rumors suggest unusual conditions in the affected area."):"Scouts may detect unusual world conditions in the affected area.",
           publicTitle:isRumor?(event.title||"Unusual world conditions reported"):"Unusual world conditions reported",
-          discoveredByOwners:isRumor?Object.fromEntries(array(event.discoveryRules.visibleToCountryIds).map(countryId=>["order:"+countryId,{turn:engineState?.meta?.turn||1,operationId:"initial_rumor"}])):{}
         });
       }
       listPushBounded(state.eventRecords,{id:event.id,category:event.category,title:event.title,summary:event.summary,
@@ -1060,6 +1059,13 @@
     const record=(event,ownerType,ownerId,method)=>{
       const discovery={event:safeEvent(event),ownerType,ownerId:String(ownerId||"player"),method,day};
       records.push(discovery);discovered++;
+      if(ownerType==="country"&&event.discoveryRules?.visibility==="rumor"){
+        const signal=array(engineState?.world?.intelligence?.hiddenSignals).find(item=>String(item.eventId||"")===String(event.id));
+        if(signal){
+          signal.discoveredByOwners=object(signal.discoveredByOwners);
+          signal.discoveredByOwners["order:"+String(ownerId)]={turn:engineState?.meta?.turn||1,operationId:"dungeon_master_rumor_notice"};
+        }
+      }
       listPushBounded(state.eventRecords,{id:event.id,category:event.category,title:event.title,
         day,status:"discovered",ownerType,ownerId:String(ownerId||"player"),method},CONFIG.maxEventRecords);
     };
