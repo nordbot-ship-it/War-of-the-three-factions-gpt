@@ -187,7 +187,11 @@ These are active constraints, not optional suggestions:
 - [x] Verify convergence is a real route-based event-owned group expedition, and battle intervention delegates casualty/progression settlement to the existing resolver.
 - [x] Identify remaining source-level gaps and preserve the tests for the final validation gate.
 - [x] Obtain user approval for the exact five-part gameplay hardening scope recorded at the top of IMPLEMENTATION_SPEC.md.
-- [ ] Implement approved corrections in small groups; after each group inspect the diff and update this handoff plus IMPLEMENTATION_LOG.md.
+- [x] Implement event-update protected-lore validation and add its deferred regression cases.
+- [x] Wire bounded political-pressure directives into existing diplomacy probability inputs and add deferred regression cases.
+- [ ] Fix explicit termination/cleanup for deployed temporary divine-agent raids.
+- [ ] Validate real event/objective references for quest prerequisites.
+- [ ] Extend deterministic fallback with bounded authored low-risk validator-routed actions.
 - [ ] Only after all implementation groups are complete, run the complete deferred syntax, unit, integration, save/load, provider-failure and regression validation; inspect the prior failed Actions logs and record exact outcomes.
 - [ ] Merge only after all requirements and final validation are complete and the required user approval is explicit.
 
@@ -200,19 +204,19 @@ These are active constraints, not optional suggestions:
 5. Extend deterministic fallback with only bounded, authored low-risk behavior permitted by the guide; do not permit fallback to bypass validators or produce major intervention.
 6. Update regression coverage and documentation for the approved behavior. No tests are to be run until final integration.
 
-**Approval state:** APPROVED by the user in this conversation (2027-01-01: “yes go ahead”). The five-part hardening scope in IMPLEMENTATION_SPEC.md is authorized. Event-update public-text validation is implemented and checkpointed; the remaining four groups are still open.
+**Approval state:** APPROVED by the user in this conversation (2027-01-01: “yes go ahead”). The five-part hardening scope in IMPLEMENTATION_SPEC.md is authorized. Event-update public-text validation and political-pressure diplomacy integration are implemented and checkpointed; the remaining three groups are open.
 
 ## 6. Live status (keep this section current)
 
 **Last verified:** 2027-01-01.  
 **Latest main:** 933652065b29bcce9670ce125b557393bafa9e22.  
-**Feature branch:** feat/dungeon-master-convergence-battle-20270101; event-update implementation commit: 8ac5b3d241bf2be67dd3d8c03c4fdf3e55005bfc.  
+**Feature branch:** feat/dungeon-master-convergence-battle-20270101; current hardening head: dae3933e262f0d796c116c52bce856f753d036c9.  
 **PR:** [#91](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91), open draft, unmerged, base updated to current main.  
-**Code status:** Major A–F integrations are present at source level. Hardening group 1 is implemented: event_update rejects protected lore in title, summary, publicDescription and rumorDescription before mutation; safe hiddenTruth remains private. Political pressure, agent termination cleanup, quest prerequisite existence validation and deterministic fallback breadth remain to be implemented.  
-**Files changed in this session:** documentation synchronization/approval work changed AGENT_STARTUP_PROMPT.md, CURRENT_HANDOFF.md, DEVELOPMENT_DOCUMENTATION_WORKFLOW.md, IMPLEMENTATION_SPEC.md and IMPLEMENTATION_LOG.md. Hardening group 1 changed dungeon-master-system.js and tests/dungeon-master-events.test.cjs; the checkpoint also updates SYSTEMS.md. No save or migration files changed.  
-**Testing:** NOT RUN — deferred until final validation. Two event-update regression cases were added for all public fields/atomic rejection and safe updates/private hidden truth. No tests, syntax checks or CI have been run on this new head. PR #91's earlier head had a failed Actions run; exact failure analysis remains deferred to final validation.  
+**Code status:** Major A–F integrations are present at source level. Hardening group 1 (event-update public-text validation) and group 2 (political-pressure integration) are implemented at source level. Political pressure is routed through the existing world-turn bridge and only adjusts already-eligible leader/diplomacy decision probabilities; it cannot force outcomes. Remaining groups: temporary agent termination cleanup; quest event/objective prerequisite existence validation; bounded deterministic fallback breadth.  
+**Files changed in this session:** documentation sync/approval work changed AGENT_STARTUP_PROMPT.md, CURRENT_HANDOFF.md, DEVELOPMENT_DOCUMENTATION_WORKFLOW.md, IMPLEMENTATION_SPEC.md and IMPLEMENTATION_LOG.md. Group 1 changed dungeon-master-system.js and tests/dungeon-master-events.test.cjs. Group 2 changed dungeon-master-agent-system.js, engine.js, index.html, dev.html, api/world-director.js, tests/dungeon-master-agents.test.cjs and tests/diplomacy.test.cjs. Checkpoints update SYSTEMS.md and CURRENT_HANDOFF.md. No save or migration files changed.  
+**Testing:** NOT RUN — deferred until final validation. Group 1 added two event-update regression cases. Group 2 added political-pressure validation/expiry and diplomacy probability/prerequisite cases. No tests, syntax checks or CI have been run on this new head. PR #91's earlier head had a failed Actions run; exact failure analysis remains deferred to final validation.  
 **Save impact:** None in this session; no save schema, version, IndexedDB, cloud-save or migration changes.  
-**Exact next action:** Audit existing national-leader and diplomacy decision weight functions in engine.js; design the narrow political_pressure hook that biases normal proposals without forcing outcomes, then implement and add deferred regression coverage.
+**Exact next action:** Inspect and correct agent_update/agent_end in dungeon-master-agent-system.js so an event-owned deployed raiding party is cancelled through the scheduler when safe, or marked for deferred cleanup while battle/assault settlement is in progress. Add deferred agent/scheduler lifecycle regression cases.
 
 ## Mandatory checkpoint rule for every future agent
 

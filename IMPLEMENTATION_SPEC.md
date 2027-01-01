@@ -1,3 +1,16 @@
+## Hardening implementation progress — political-pressure diplomacy integration (2027-01-01)
+
+- **Implemented:** `dungeon-master-agent-system.js` validates optional `diplomaticAction` only for a real country-targeted `political_pressure` directive and exports active, source-event-valid, day-bounded modifiers. The server prompt documents the supported existing action IDs.
+- **Integrated:** `index.html` forwards those compact modifiers through the existing world-turn message; `dev.html` passes them to `GameEngine.endTurn`; `engine.js` carries them through `advanceGlobalTurn` and `processDiplomacyTurn`. The engine stores the current input in a module-private `WeakMap`, not in saved state.
+- **Behavior:** action-specific directives affect only the selected supported existing decision. Unscoped pressure may affect any existing eligible diplomatic decision for that country. The bounded additive adjustment is at most 12 percentage points and is scaled by the target leader's diplomacy/pragmatism/independence and directional Trust/Fear. Country-generated protection/covert-trade proposals are adjusted only after their normal prerequisites pass. Player treaty/vassalage offers still use the existing deterministic roll.
+- **Regression coverage added, not run:** `tests/dungeon-master-agents.test.cjs` checks country/action validation, projection filtering and expiry; `tests/diplomacy.test.cjs` checks action-specific chance weighting, normal roll settlement and no bypass of Trust/leadership prerequisites.
+- **Commits:** `6b5d1f67fbdf5a1a65948211d777cd2b284c1b02`, followed by test-fixture correction `dae3933e262f0d796c116c52bce856f753d036c9`.
+- **Save impact:** no new persistent engine state or schema changes; transient pressure is held in a `WeakMap`.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** fix agent_update/agent_end termination so deployed event-owned raids cancel safely or defer during authoritative battle/assault settlement.
+
+---
+
 ## Hardening implementation progress — event-update lore validation (2027-01-01)
 
 - **Implemented:** `dungeon-master-system.js` now applies `publicTextSafe` to any changed `title`, `summary`, `publicDescription` or `rumorDescription` in `event_update`. `hiddenTruth` remains private and bounded. Validation occurs while building the staged `next` record; event mutation and change-history append occur only after the entire update is valid, preserving atomic rejection.

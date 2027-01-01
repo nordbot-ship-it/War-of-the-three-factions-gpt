@@ -1,3 +1,50 @@
+**Current branch:** feat/dungeon-master-convergence-battle-20270101. **Latest audit checkpoint:** dae3933e262f0d796c116c52bce856f753d036c9. **Tests:** NOT RUN — deferred until final validation.
+
+## 2027-01-01 — Hardening group 2: political-pressure integration with existing diplomacy
+
+**Branch:** feat/dungeon-master-convergence-battle-20270101  
+**Starting head:** f36539e959a7da28222f67d4ce1a561bf6f00c8e.  
+**Implementation commit:** 6b5d1f67fbdf5a1a65948211d777cd2b284c1b02.  
+**Follow-up test-fixture correction:** dae3933e262f0d796c116c52bce856f753d036c9.  
+**PR:** #91, open draft, unmerged.
+
+### Implemented
+
+- Added optional validated `diplomaticAction` targeting to country political-pressure directives; the allowlist is limited to existing diplomacy decisions.
+- Added `getPoliticalPressureModifiers`, which exports only active directives whose source event and lifetime are valid for the supplied day.
+- Connected the outer world's day-bounded pressure input through `index.html` and `dev.html` into `GameEngine.endTurn`, `advanceGlobalTurn` and `processDiplomacyTurn`.
+- The engine keeps the modifiers in a module-private `WeakMap`, not persistent saved state. It caps aggregate directive strength and the probability adjustment; the maximum additive adjustment is 12 percentage points.
+- The adjustment is scaled by current leadership diplomacy/pragmatism/independence traits and directional Trust/Fear. Country-generated AI proposals are adjusted only after normal faction, leader, neighboring-threat and Trust requirements produce a candidate. Player-facing treaty/vassalage offers still use the existing deterministic roll. No proposal, treaty, war or leader change is created by the directive itself.
+- Updated the server-side world-director contract and `SYSTEMS.md`.
+- Added regression cases for target/action validation, active source-event/lifetime projection, action-specific treaty probability, deterministic outcome settlement, and the existing prerequisite gate.
+
+### Files changed
+
+- dungeon-master-agent-system.js
+- engine.js
+- index.html
+- dev.html
+- api/world-director.js
+- tests/dungeon-master-agents.test.cjs
+- tests/diplomacy.test.cjs
+- SYSTEMS.md
+- CURRENT_HANDOFF.md
+- IMPLEMENTATION_SPEC.md
+- IMPLEMENTATION_LOG.md
+
+### Validation and persistence
+
+**Tests:** NOT RUN — deferred until final validation per user instruction.  
+**Save impact:** No saved-state shape or schema changes. The engine receives the bounded modifier array per world turn and stores it only in a module-private WeakMap. No IndexedDB, cloud-save or migration changes.
+
+### Remaining hardening groups
+
+1. Safe explicit temporary-agent termination and event-owned raid cleanup.
+2. Quest event/objective prerequisite existence validation.
+3. Bounded deterministic fallback using the same validation boundary.
+
+---
+
 ## 2027-01-01 — Hardening group 1: event-update protected public lore validation
 
 **Branch:** feat/dungeon-master-convergence-battle-20270101  
