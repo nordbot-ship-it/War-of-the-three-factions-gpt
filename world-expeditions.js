@@ -356,7 +356,9 @@
     const members=Array.isArray(options.members)?options.members:[];
     const marchPoints=calculateMarchPoints(members,{fixedMarchPoints:options.marchPoints});
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
-    if(options.forbidDemonLordOwnedTilesBeforeDay31===true&&day<=30){
+    const dispatchFaction=String(options.faction||"").toLowerCase().replace(/[ _-]/g,"");
+    const orderRestricted=(options.forbidDemonLordOwnedTilesBeforeDay31===true||dispatchFaction==="order")&&day<=30;
+    if(orderRestricted){
       const ownerByTile=world?.territoryDemonLordOwners||{};
       const siteOwners=new Map(list(world?.expeditions?.scheduler?.dungeonSites)
         .filter(site=>site?.ownerDemonLordId).map(site=>[String(site.tileId),String(site.ownerDemonLordId)]));
