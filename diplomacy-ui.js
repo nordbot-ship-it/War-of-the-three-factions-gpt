@@ -551,7 +551,7 @@
     const value=values[actual],display=typeof value==="object"?(value.rank||value.value||value.name||"Recorded"):String(value);
     return '<div class="dip-member-profile-stat"><span>'+name+'</span><b>'+esc(display)+'</b></div>';
    }).join("");
-   const moralityValue=Number(selectedMember.morality);
+   const moralityValue=selectedMember.morality===null||selectedMember.morality===undefined||selectedMember.morality===""?NaN:Number(selectedMember.morality);
    const morality=!Number.isFinite(moralityValue)?"UNKNOWN":moralityValue>=70?"GOOD":moralityValue>=40?"NEUTRAL":"EVIL";
    const skills=Array.isArray(selectedMember.activeSkills)?selectedMember.activeSkills:[];
    const ultimate=skills.filter(skill=>typeof skill==="object"&&skill!==null&&String(skill.kind||skill.type||"").toLowerCase()==="ultimate");
