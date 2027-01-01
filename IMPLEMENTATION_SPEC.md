@@ -1,7 +1,7 @@
 ## Current task — Match Known Adventurer party and member detail layouts to supplied references (2026-12-31)
 
 **Status:** Implemented directly on main; focused party/member layout and dossier-boundary tests pass.
-**Latest main head at completion:** 6f59ca6aff02cae8b0f71b3b251a2d33266a89d6 (documentation update).
+**Source and test implementation commit:** 165be4cc180ce7d1030c25562019430d0154e233.
 **Baseline:** Latest `main` commit `20db824e9f489e1720bbabda9f7659a15bff4688`.
 **Reference images:**
 - `character_refs/UI LAYOUT CHANGES/adventurer party more info screen.png`
