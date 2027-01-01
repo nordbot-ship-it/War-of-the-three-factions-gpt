@@ -155,6 +155,8 @@ test("the validator rejects unknown targets, unbounded values, unsupported actio
     actions:[
       action("favor_adjust",{targetType:"faction",targetId:"order",delta:15,reason:"Faction preference is forbidden."}),
       action("favor_adjust",{targetType:"character",targetId:"story-vlad-soara",delta:90,reason:"Too much."}),
+      action("favor_adjust",{targetType:"character",targetId:"ordinary-hunter",delta:5,reason:"A candidate is not yet eligible."}),
+      action("objective_add",{title:"Unmarked candidate",summary:"This must be rejected.",targetIds:["ordinary-hunter"]}),
       action("interest_add",{targetType:"character",targetId:"unknown-id",chainId:"x",reason:"Unknown.",expiresDay:40}),
       action("interest_add",{targetType:"character",targetId:"ordinary-hunter",chainId:"no-expiry",reason:"No lifecycle."}),
       action("create_disaster",{targetId:"order-city",severity:100}),
@@ -162,7 +164,7 @@ test("the validator rejects unknown targets, unbounded values, unsupported actio
     ]
   },{day:30});
   assert.equal(result.accepted,0);
-  assert.equal(result.rejected,6);
+  assert.equal(result.rejected,8);
   assert.equal(DM.getFavor(world,"character","story-vlad-soara"),50);
   assert.equal(world.dungeonMaster.interests.length,0);
   assert.equal(world.dungeonMaster.memory.length,0);
