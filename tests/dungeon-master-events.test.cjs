@@ -499,18 +499,22 @@ test("divine dungeon mutations preserve AP, conceal hidden content, and clean te
   assert.equal(state.dungeon.floors[0].lightLevel,1);
   const hiddenFloorId=state.dungeon.hiddenFloors[0].id;
   const entranceId=state.dungeon.hiddenEntrances[0].id;
-  assert.ok(E.discoverDivineHiddenFloor(state,hiddenFloorId));
-  assert.ok(E.discoverDivineHiddenEntrance(state,entranceId));
-  assert.ok(state.dungeon.floors.some(floor=>floor.id===hiddenFloorId));
-  assert.ok(state.dungeon.floors[0].additionalEntrances.some(entry=>entry.id===entranceId));
-  const cleanup=E.cleanupDivineDungeonMutation(state,"divine-layout-test");
+  const persisted=E.load(E.save(state));
+  assert.equal(persisted.dungeon.hiddenFloors.length,1);
+  assert.equal(persisted.dungeon.hiddenEntrances.length,1);
+  assert.equal(persisted.dungeon.divineMutationLedger.length,4);
+  assert.ok(E.discoverDivineHiddenFloor(persisted,hiddenFloorId));
+  assert.ok(E.discoverDivineHiddenEntrance(persisted,entranceId));
+  assert.ok(persisted.dungeon.floors.some(floor=>floor.id===hiddenFloorId));
+  assert.ok(persisted.dungeon.floors[0].additionalEntrances.some(entry=>entry.id===entranceId));
+  const cleanup=E.cleanupDivineDungeonMutation(persisted,"divine-layout-test");
   assert.equal(cleanup.ok,true);
-  assert.equal(state.player.ap,ap);
-  assert.equal(state.player.dpUsed,dp);
-  assert.equal(state.dungeon.rooms.some(room=>room.divineEventId==="divine-layout-test"),false);
-  assert.equal(state.dungeon.hiddenFloors.some(floor=>floor.id===hiddenFloorId),false);
-  assert.equal(state.dungeon.hiddenEntrances.some(entry=>entry.id===entranceId),false);
-  assert.equal(state.dungeon.floors[0].lightLevel,light);
+  assert.equal(persisted.player.ap,ap);
+  assert.equal(persisted.player.dpUsed,dp);
+  assert.equal(persisted.dungeon.rooms.some(room=>room.divineEventId==="divine-layout-test"),false);
+  assert.equal(persisted.dungeon.hiddenFloors.some(floor=>floor.id===hiddenFloorId),false);
+  assert.equal(persisted.dungeon.hiddenEntrances.some(entry=>entry.id===entranceId),false);
+  assert.equal(persisted.dungeon.floors[0].lightLevel,light);
 });
 
 test("Mana Surge applies fixed magic, mana regeneration, and mana-cost modifiers only during its event",()=>{
