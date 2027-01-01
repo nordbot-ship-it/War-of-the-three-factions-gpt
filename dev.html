@@ -166,7 +166,8 @@ function humanIcon(e){
  const portrait=window.GameNamedCharacterPortraits?.getPortraitPath(e);
  if(portrait&&!["defeated","escaped"].includes(e.status)){
   const downed=e.status==="downed",name=e.displayName||e.name||"Named Adventurer";
-  return '<span class="named-character-combat-icon'+(downed?' downed':'')+'"><img class="human-glyph named-character-combat-portrait" src="'+esc(portrait)+'" alt="'+esc(name)+' portrait" loading="lazy" decoding="async">'+(downed?'<span class="named-character-downed-mark" aria-hidden="true">×</span>':'')+'</span>';
+  const fallbackInitial=esc(String(name||"?").trim().charAt(0).toLocaleUpperCase()||"?");
+  return '<span class="named-character-combat-icon'+(downed?' downed':'')+'"><img class="human-glyph named-character-combat-portrait" src="'+esc(portrait)+'" alt="'+esc(name)+' portrait" loading="lazy" decoding="async" onerror="this.nextElementSibling.hidden=false;this.remove()"><span class="named-character-combat-fallback" aria-hidden="true" hidden>'+fallbackInitial+'</span>'+(downed?'<span class="named-character-downed-mark" aria-hidden="true">×</span>':'')+'</span>';
  }
  if(e.status==="defeated")return "💀";
  if(e.status==="escaped")return "🚪";
@@ -1155,8 +1156,9 @@ function adventurers(){
   const portraitIdentity=mappedStoryKey&&(!c.storyCharacterKey||c.storyCharacterKey===mappedStoryKey)
    ?{...c,storyCharacterKey:mappedStoryKey}:c;
   const portraitSrc=window.GameNamedCharacterPortraits?.getPortraitPath(portraitIdentity);
+   const portraitInitial=esc(String(c.displayName||c.name||"?").trim().charAt(0).toLocaleUpperCase()||"?");
    const portraitMarkup=portraitSrc
-    ?'<img class="adventurer-portrait-placeholder adventurer-portrait-image" src="'+esc(portraitSrc)+'" alt="'+esc(c.displayName||c.name)+' portrait" loading="lazy" decoding="async">'
+    ?'<span class="adventurer-portrait-image-wrap"><img class="adventurer-portrait-placeholder adventurer-portrait-image" src="'+esc(portraitSrc)+'" alt="'+esc(c.displayName||c.name)+' portrait" loading="lazy" decoding="async" onerror="this.nextElementSibling.hidden=false;this.remove()"><span class="adventurer-portrait-fallback" aria-hidden="true" hidden>'+portraitInitial+'</span></span>'
     :'<span class="adventurer-portrait-placeholder">'+(isLeader?'★':'◇')+'</span>';
    return '<button type="button" class="adventurer-member '+(isLeader?'leader':'')+'" data-adventurer-character="'+esc(id)+'" aria-label="View '+esc(c.displayName||c.name)+'">'+portraitMarkup+'<span class="adventurer-veterancy-chip" title="'+esc(c.veterancyRank||'Unblooded')+' veterancy">'+esc(c.veterancyBadge||'◇')+' '+esc(c.veterancyRank||'Unblooded')+'</span><span class="adventurer-member-name">'+esc(c.displayName||c.name)+'</span><span class="adventurer-member-rank">'+esc(c.classRank||'F')+':'+esc(c.level||1)+'</span><span class="adventurer-member-class">'+esc(c.className||'Unknown Class')+'</span></button>';
  }).join('');
