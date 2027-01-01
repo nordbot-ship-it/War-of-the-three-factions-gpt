@@ -212,14 +212,14 @@ These are active constraints, not optional suggestions:
 
 **Last verified:** 2027-01-01.  
 **Latest main/base SHA:** `933652065b29bcce9670ce125b557393bafa9e22`.  
-**Feature branch:** `feat/dungeon-master-convergence-battle-20270101`; latest test fix is `cf138e7fa5e88303ecdce52f0bff941457dbf1e8`, with documentation checkpoints following.  
+**Feature branch:** `feat/dungeon-master-convergence-battle-20270101`; latest test/source head was `cf138e7fa5e88303ecdce52f0bff941457dbf1e8`; later commits are documentation-only records.  
 **PR:** [#91](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91), open draft, unmerged, base remains latest verified main.  
-**Implementation status:** All originally approved failure groups and the two additional issues found in final validation are repaired: asset/portrait and Demon Lord HP expectations; parent/iframe End Turn error handling and Worker cache coherence; deterministic ORDER intel-dispatch fixture respecting travel restrictions; Unit Training validation order and backward-compatible format-version-2 persistence. The latest exact-head workflow exposed one additional intermittent test failure: `creature active skill executes in combat and applies damage` (980/981). Its fixture competed a 1-BP skill against a separate 2-BP basic attack in weighted AI selection. The test now verifies that the skill is unlocked, sets Chase for engagement, and gives the turn exactly the skill's BP cost so the real engine skill-execution path is tested without weighted-choice flakiness. No production combat logic changed. Details in `IMPLEMENTATION_LOG.md`.  
-**Testing:** Latest exact-head result #53215080048: both syntax checks passed; 980/981 tests passed, with the single creature active-skill test failure described above. The test-only correction is committed but has not yet been run.  
-**Compatibility:** `unitTraining` remains optional in existing format-version-2 save state; no version bump, migration, IndexedDB change, cloud-save protocol change, or destructive migration. Old saves without this field continue to load as no active pairs. No live creature sprites were removed. No Demon Lord HP formula, ORDER travel rule or dispatch quota was weakened.  
-**Save impact:** Existing Unit Training assignments are now serialized; otherwise unchanged.  
-**Merge state:** PR #91 remains open, draft and unmerged. No main write.  
-**Exact next action:** Complete the docs checkpoint and run the full workflow on the newest PR head. Merge only after that latest-head run passes and the user explicitly authorizes merging.
+**Implementation:** All approved remaining bug fixes are complete. The original seven failures are cleared, as are two latent issues surfaced in the first validation pass and the intermittent creature active-skill test. This includes test corrections for live assets/portrait and Demon Lord HP formula; End Turn error propagation and Worker cache coherence; ORDER report dispatch fixture constraints; Unit Training duplicate validation and persistence; and deterministic creature-skill combat fixture.  
+**Final validation:** GitHub Actions run [#53215674461](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53215674461) passed: both JavaScript syntax checks passed; **981/981 Node tests passed, 0 failed**. The exact result and details are recorded in `IMPLEMENTATION_LOG.md` and `IMPLEMENTATION_SPEC.md`.  
+**Compatibility:** Unit Training pairs are saved through optional `unitTraining` state in existing format-version-2 save data; no version bump, migration, IndexedDB schema or cloud-save protocol change. Old saves without the field remain valid. Existing assets remain. Demon Lord HP formulas, ORDER travel/visibility and scheduler quotas remain unchanged.  
+**Save impact:** Existing Unit Training assignments now survive save/load. No other persistence changes.  
+**Merge state:** Latest validated source/test head is green. PR #91 is still draft, open and unmerged; no changes to `main`. Do not merge without explicit user authorization.  
+**Exact next action:** Verify the final PR head's workflow after this documentation checkpoint, then wait for the user's explicit merge instruction.
 
 ## Mandatory checkpoint rule for every future agent
 
