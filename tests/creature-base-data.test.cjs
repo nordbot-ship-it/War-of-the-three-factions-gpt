@@ -388,6 +388,103 @@ test("universal starter creatures carry explicit anatomy and authored natural da
   }
 });
 
+test("Constructs keep Construct race while using the existing humanoid gear path", () => {
+  const constructRoots = ["dwarf_titan", "dragon_flameknight"];
+  const expectedNames = {
+    dwarf_titan: ["Earth Golem", "Granite Titan", "Adamant Colossus", "Worldforge Titan"],
+    dragon_flameknight: ["Lava Golem", "Molten Golem", "Volcanic Colossus", "Magma Titan"]
+  };
+  for (const rootId of constructRoots) {
+    const root = units[rootId];
+    assert.ok(root, "missing Construct root " + rootId);
+    assert.equal(root.race, "construct", rootId + " race");
+    assert.equal(root.isHumanoid, true, rootId + " uses existing humanoid anatomy");
+    assert.equal(root.canUseWeapons, true, rootId + " can use weapons");
+    assert.equal(root.damage, 1, rootId + " follows existing humanoid base-damage rules");
+    assert.equal(root.baseStats.damage, 1, rootId + " baseStats follow humanoid damage rules");
+    assert.equal(root.raceSummonRequirement, rootId === "dwarf_titan" ? "dwarf" : "dragon",
+      rootId + " keeps its existing source summon requirement");
+    const chain = [root, ...[1, 2, 3].map(stage => units[rootId + "_evo" + stage])];
+    assert.deepEqual(chain.map(unit => unit.name), expectedNames[rootId]);
+    for (const form of chain) {
+      assert.equal(form.race, "construct", form.name + " race");
+      assert.equal(form.isHumanoid, true, form.name + " humanoid flag");
+      assert.equal(form.canUseWeapons, true, form.name + " weapon capability");
+    }
+    const gearUser = { ...JSON.parse(JSON.stringify(root)), id: "gear-test-" + rootId, equipment: {} };
+    const weapon = E.createWeapon("Construct Test Weapon", "F", 100);
+    const armor = E.createArmor("Construct Test Armor", "F", 100, 50);
+    assert.equal(E.unitCanUseWeapons(gearUser), true);
+    E.equipGear(gearUser, "weapon", weapon);
+    E.equipGear(gearUser, "helmet", armor);
+    assert.equal(gearUser.equipment.weapon.kind, "weapon", root.name + " accepts a weapon");
+    assert.equal(gearUser.equipment.helmet.kind, "armor", root.name + " accepts armor");
+  }
+});
+
+test("named Colossus and Titan evolutions use their confirmed race classifications", () => {
+  const constructOverrides = [
+    { id: "elf_grovewarden_evo3", name: "Verdant Colossus", root: "elf_grovewarden" },
+    { id: "elf_stormlord_evo2", name: "Storm Titan", root: "elf_stormlord" },
+    { id: "dwarf_ironbreaker_evo3", name: "Forge Colossus", root: "dwarf_ironbreaker" }
+  ];
+  for (const item of constructOverrides) {
+    const root = units[item.root], form = units[item.id];
+    assert.ok(root && form, "missing root/evolution " + item.id);
+    assert.equal(form.name, item.name);
+    assert.equal(form.race, "construct", item.name + " is Construct");
+    assert.equal(form.raceFamily, root.raceFamily, item.name + " preserves source raceFamily");
+    assert.equal(form.raceSummonRequirement, root.raceSummonRequirement,
+      item.name + " preserves source summon requirement");
+    assert.equal(form.evolutionRootId, root.id);
+    assert.equal(form.evolvesFrom, item.root + (item.id.endsWith("_evo2") ? "_evo1" : "_evo2"));
+  }
+
+  assert.equal(units.dwarf_ironbreaker_evo2.name, "Titanbreaker");
+  assert.equal(units.dwarf_ironbreaker_evo2.race, "dwarf", "Titanbreaker remains Dwarf");
+  for (const [id, name] of [
+    ["slime_colossus", "Slime Colossus"],
+    ["slime_colossus_evo1", "Slime Titan"],
+    ["slime_colossus_evo2", "Primordial Colossus"]
+  ]) {
+    assert.equal(units[id].name, name);
+    assert.equal(units[id].race, "slime", name + " remains Slime");
+  }
+  assert.equal(units.beast_behemoth_evo3.name, "Titan of the Deep");
+  assert.equal(units.beast_behemoth_evo3.race, "beast", "Titan of the Deep remains Beast");
+});
+
+test("Draconid-named Dragon-lineage forms remain Draconic humanoids, not animal-bodied Dragons", () => {
+  const draconidForms = [
+    ["dragon_glider", "Draconid Scout"],
+    ["dragon_glider_evo1", "Draconid Stalker"],
+    ["dragon_glider_evo2", "Draconid Skyguard"],
+    ["dragon_glider_evo3", "Draconic Starcaller"],
+    ["dragon_guard", "Draconid Guardian"],
+    ["dragon_guard_evo1", "Drake Guardian"],
+    ["dragon_guard_evo2", "Wyrm Guardian"],
+    ["dragon_guard_evo3", "Ancient Draconic Warden"],
+    ["dragon_warden", "Draconic Warden"],
+    ["dragon_warden_evo1", "Dragonlord Warden"],
+    ["dragon_warden_evo2", "Elder Dragon Sentinel"],
+    ["dragon_warden_evo3", "Primordial Dragon Warden"]
+  ];
+  for (const [id, name] of draconidForms) {
+    const form = units[id];
+    assert.ok(form, "missing Draconid form " + id);
+    assert.equal(form.name, name);
+    assert.equal(form.race, "draconic", name + " retains Draconic race");
+    assert.equal(form.raceSummonRequirement, "dragon", name + " remains in Dragon summon lineage");
+    assert.equal(form.isHumanoid, true, name + " is humanoid");
+    assert.equal(form.canUseWeapons, true, name + " can use weapons");
+  }
+  for (const id of ["dragon_fang", "dragon_spitter", "dragon_frost", "dragon_storm",
+    "dragon_eldersage", "dragon_skyterror", "dragon_ancient", "dragon_primordial"]) {
+    assert.equal(units[id].isHumanoid, false, id + " keeps its animal-bodied anatomy");
+    assert.equal(units[id].canUseWeapons, false, id + " does not gain humanoid weapon permission");
+  }
+});
+
 test("S-rank class specialization begins with two S attributes and other A attributes", () => {
   const system = window.GameSkillSystem;
   const catalogue = system.build([
