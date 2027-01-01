@@ -1282,4 +1282,67 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
  return {...result,diplomacyDelta:buildRivalDiplomacyDelta(diplomacyContext,diplomacyBaseline,String(index.databaseId||"rivals")+"|"+String(targetGlobalTurn))};
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,getActiveRivalDemonLordTravellingMemberIdsByLord,buildRivalDemonLordRaidProfileSchedulerAdapters,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds,attachRivalDemonLordDiplomacyContext,saveRivalSimulationWithoutSharedDiplomacyContext,mergeRivalDemonLordSimulationWorldIntoContext,buildRivalDiplomacyDelta,freshRivalReportedDungeonIds,deriveRivalKnownDungeonIds};
+function applyRivalDemonLordDivineDungeonMutation(lord,engine,effect,eventId){
+ if(!lord?.id||!engine?.applyDivineDungeonMutation)throw new Error("The rival Demon Lord dungeon mutation bridge is unavailable.");
+ const existingRaid=lord.playerRaidDungeon;
+ if(existingRaid?.generated!==true||!existingRaid.layout)
+  return {ok:false,reason:"The registered rival lair has no generated persistent dungeon layout."};
+ let sim;
+ const saved=rivalSimulationStateFromRecord(lord);
+ try{sim=saved?engine.load(saved):engine.createRivalDemonLordState(lord,{
+  country:"Chaos",countryId:String(lord.countryId||"chaos"),terrain:existingRaid.terrain||lord.dungeon?.terrain||"plains",
+  territory:{id:String(lord.homeTerritoryId||lord.territoryIds?.[0]||""),country:"Chaos",countryId:String(lord.countryId||"chaos")}
+ });}
+ catch(error){return {ok:false,reason:"The rival Demon Lord simulation could not be hydrated: "+String(error?.message||error)};}
+ hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
+ sim.dungeon=cloneRivalData(existingRaid.layout);
+ sim.player.playerRaidDungeon=cloneRivalData(existingRaid);
+ sim.player.dungeonProgression=cloneRivalData(lord.dungeon||sim.player.dungeonProgression||{});
+ sim.player.dpUsed=(sim.dungeon.rooms||[]).reduce((sum,room)=>sum+Math.max(0,Number(room.dp)||0),0)+
+  (sim.dungeon.conditions||[]).reduce((sum,item)=>sum+Math.max(0,Number(item.dp)||0),0);
+ const applied=engine.applyDivineDungeonMutation(sim,{...cloneRivalData(effect),eventId:String(eventId)});
+ const raid=cloneRivalData(sim.player.playerRaidDungeon||existingRaid);
+ raid.layout=cloneRivalData(sim.dungeon);
+ raid.floorCount=Math.max(1,(sim.dungeon.floors||[]).length);
+ raid.roomCount=(sim.dungeon.rooms||[]).length;
+ raid.dpUsed=Math.max(0,Number(sim.player.dpUsed)||0);
+ raid.trapCount=(sim.dungeon.rooms||[]).filter(room=>room?.kind==="trap"||String(room?.template||"").startsWith("trap_")).length;
+ sim.player.playerRaidDungeon=raid;
+ sim.player.dungeonProgression={...(sim.player.dungeonProgression||{}),generated:true,layoutGenerated:true,
+  floorCount:raid.floorCount,roomCount:raid.roomCount,estimatedFloorCount:Math.max(1,Number(sim.player.level)||1)};
+ syncRivalDemonLordRecordFromState(lord,sim);
+ lord.playerRaidDungeon=cloneRivalData(raid);
+ lord.dungeon={...(lord.dungeon||{}),...(sim.player.dungeonProgression||{}),generated:true,layoutGenerated:true,
+  floorCount:raid.floorCount,roomCount:raid.roomCount,estimatedFloorCount:Math.max(1,Number(sim.player.level)||1)};
+ lord.simulationState=saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim);
+ return {ok:true,receipt:applied.receipt||{eventId:String(eventId),applied:0}};
+}
+function cleanupRivalDemonLordDivineDungeonMutation(lord,engine,eventId){
+ if(!lord?.id||!engine?.cleanupDivineDungeonMutation)throw new Error("The rival Demon Lord dungeon cleanup bridge is unavailable.");
+ const raid=lord.playerRaidDungeon;
+ if(raid?.generated!==true||!raid.layout)return {ok:false,reason:"The rival Demon Lord has no generated persistent dungeon layout."};
+ const saved=rivalSimulationStateFromRecord(lord);
+ let sim=saved?engine.load(saved):engine.createRivalDemonLordState(lord,{
+  country:"Chaos",countryId:String(lord.countryId||"chaos"),terrain:raid.terrain||lord.dungeon?.terrain||"plains",
+  territory:{id:String(lord.homeTerritoryId||lord.territoryIds?.[0]||""),country:"Chaos",countryId:String(lord.countryId||"chaos")}
+ });
+ hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
+ sim.dungeon=cloneRivalData(raid.layout);
+ sim.player.playerRaidDungeon=cloneRivalData(raid);
+ const result=engine.cleanupDivineDungeonMutation(sim,eventId);
+ const nextRaid=cloneRivalData(raid);
+ nextRaid.layout=cloneRivalData(sim.dungeon);
+ nextRaid.floorCount=Math.max(1,(sim.dungeon.floors||[]).length);
+ nextRaid.roomCount=(sim.dungeon.rooms||[]).length;
+ nextRaid.dpUsed=Math.max(0,Number(sim.player.dpUsed)||0);
+ nextRaid.trapCount=(sim.dungeon.rooms||[]).filter(room=>room?.kind==="trap"||String(room?.template||"").startsWith("trap_")).length;
+ sim.player.playerRaidDungeon=nextRaid;
+ sim.player.dungeonProgression={...(sim.player.dungeonProgression||{}),floorCount:nextRaid.floorCount,roomCount:nextRaid.roomCount};
+ syncRivalDemonLordRecordFromState(lord,sim);
+ lord.playerRaidDungeon=cloneRivalData(nextRaid);
+ lord.dungeon={...(lord.dungeon||{}),...(sim.player.dungeonProgression||{}),floorCount:nextRaid.floorCount,roomCount:nextRaid.roomCount};
+ lord.simulationState=saveRivalSimulationWithoutSharedDiplomacyContext(engine,sim);
+ return {ok:true,cleaned:result.cleaned||0};
+}
+
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,applyRivalDemonLordDivineDungeonMutation,cleanupRivalDemonLordDivineDungeonMutation,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,getActiveRivalDemonLordTravellingMemberIdsByLord,buildRivalDemonLordRaidProfileSchedulerAdapters,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds,attachRivalDemonLordDiplomacyContext,saveRivalSimulationWithoutSharedDiplomacyContext,mergeRivalDemonLordSimulationWorldIntoContext,buildRivalDiplomacyDelta,freshRivalReportedDungeonIds,deriveRivalKnownDungeonIds};
