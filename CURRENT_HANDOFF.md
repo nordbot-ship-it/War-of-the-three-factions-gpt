@@ -21,7 +21,7 @@
 
 **Current main:** 933652065b29bcce9670ce125b557393bafa9e22 (PR #92 mandatory documentation-workflow merge).  
 **Feature branch:** feat/dungeon-master-convergence-battle-20270101.  
-**Last implementation-group head before this documentation checkpoint:** 58b72ffbc99c4bf5f8e676ceb398644b8696b82b.  
+**Last implementation-group head before this documentation checkpoint:** ef0764ecc3148ba8217d7437dc46fa68ea2c47ff.  
 **PR #91:** open draft, unmerged, based on current main; 95 commits, 36 changed files; GitHub currently reports mergeable.  
 **Working-tree source changes in this session:** none. The only commits made in this session so far are documentation sync/checkpoint commits.
 
@@ -211,13 +211,13 @@ These are active constraints, not optional suggestions:
 
 **Last verified:** 2027-01-01.  
 **Latest main:** 933652065b29bcce9670ce125b557393bafa9e22.  
-**Feature branch:** feat/dungeon-master-convergence-battle-20270101; current hardening head before this documentation checkpoint: 58b72ffbc99c4bf5f8e676ceb398644b8696b82b.  
+**Feature branch:** feat/dungeon-master-convergence-battle-20270101; current documentation head before this checkpoint: ef0764ecc3148ba8217d7437dc46fa68ea2c47ff.  
 **PR:** [#91](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91), open draft, unmerged, base updated to current main.  
 **Code status:** Major A–F integrations and all five approved hardening groups are present at source level. Scripted fallback supports a deterministic observation and a rare validated, low-risk Neutral prosperity event. Runtime behavior is not yet verified; final validation is now the only remaining project milestone.  
 **Files changed in this session:** mandatory-doc synchronization and approval/checkpoint work changed AGENT_STARTUP_PROMPT.md, CURRENT_HANDOFF.md, DEVELOPMENT_DOCUMENTATION_WORKFLOW.md, IMPLEMENTATION_SPEC.md and IMPLEMENTATION_LOG.md. Group 1 changed dungeon-master-system.js and tests/dungeon-master-events.test.cjs. Group 2 changed dungeon-master-agent-system.js, engine.js, index.html, dev.html, api/world-director.js, tests/dungeon-master-agents.test.cjs and tests/diplomacy.test.cjs. Group 3 changed dungeon-master-agent-system.js, world-raid-scheduler.js, index.html, api/world-director.js, tests/dungeon-master-agents.test.cjs and tests/world-raid-scheduler.test.cjs. Group 4 changed dungeon-master-quest-system.js and tests/dungeon-master-quests.test.cjs. Group 5 changed dungeon-master-system.js and tests/dungeon-master-system.test.cjs. Checkpoints update SYSTEMS.md, CURRENT_HANDOFF.md, IMPLEMENTATION_SPEC.md and IMPLEMENTATION_LOG.md. No save or migration files changed.  
-**Testing:** NOT RUN — all implementation groups and the two historical CI source corrections are now authored. The final validation gate is open but has not run. Historical Actions at old head 090a1a0e... had three DMS failures; source causes found and corrected were (a) canonical convergence members were detached clones, causing saved-member state and settlement release to be lost, and (b) duplicate same-day calls lacked the skipped:true flag. The async saved battle outcome path itself already stores and reuses the result; its failing assertion was the duplicate response flag. The full suite, syntax checks and current-head Actions remain pending.  
+**Testing:** Final validation attempt 1: syntax checks passed; Node suite 981 total, 971 passed, 10 failed on head 4c6c9235af78e355a95e8e82de98cbdfa92df046. Three failures were corrected as test-fixture issues in commit 05acf63400e68496487e0d0eb2fd71587832ced1: normalized empty publicDescription, missing registry.countries in political-pressure fixture, and ensuring both global/window expedition adapters are set/restored. Seven remaining failures were in unrelated asset/portrait, combat-page wiring/cache, Demon Lord HP/resource, rival-worker cache key, ORDER scheduling, and unit-training expectation tests. A second full workflow run is required on the corrected head.  
 **Save impact:** None in this session; no save schema, version, IndexedDB, cloud-save or migration changes.  
-**Exact next action:** Run final syntax/unit/integration validation against head 58b72ffbc99c4bf5f8e676ceb398644b8696b82b if repository execution can be made available. If the GitHub Actions trigger or local checkout is unavailable, record that as a validation blocker and do not claim tests passed. Inspect the prior failed Actions log and any new current-head results. Do not merge PR #91 until every failure is resolved and final approval is obtained.
+**Exact next action:** Trigger and inspect a second complete syntax/Node workflow on the corrected branch head. Verify the three fixture corrections, record exact pass/fail results, and retain the seven out-of-scope failures as blockers unless later evidence shows they are related. Do not merge PR #91 until current-head validation is acceptable and final approval is obtained.
 
 ## Mandatory checkpoint rule for every future agent
 
