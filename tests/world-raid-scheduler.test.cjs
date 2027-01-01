@@ -2668,7 +2668,9 @@ test("autonomous Adventurer raid completion promotes only on a successful curren
 
   state.pendingOperations["op-success"] = {
     id: "op-success", operationType: "adventurer_raid", partyId: "p1", countryId: "c1",
-    mission: "dungeon_clear", targetSiteId: "site-f", destinationTileId: "B", status: "awaiting_tactical_resolution"
+    mission: "dungeon_clear", targetSiteId: "site-f",
+    targetSiteSnapshot: { id: "site-f", tileId: "B", rank: "F" },
+    destinationTileId: "B", status: "awaiting_tactical_resolution"
   };
   Scheduler.resolveOperation(game.world, game.engineState, "op-success", { day: 3, success: true });
   assert.equal(game.party.rank, "E");
