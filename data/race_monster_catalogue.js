@@ -21689,7 +21689,7 @@
     dragon_eldersage: ["Ancient Wyrm", "Celestial Wyrm", "World Serpent"],
     dragon_skyterror: ["Tempest Wyvern", "Skybreaker Dragon", "Sky Tyrant"],
     dragon_ancient: ["Dragon Monarch", "Dragon Emperor", "World Dragon"],
-    dragon_primordial: ["Cosmic Dragon", "Dragon God", "Creator Wyrm"],
+    dragon_primordial: ["Cosmic Dragon", "Dragon God", "Creator Dragon"],
 
     fallen_angel_watcher: ["Fallen Sentinel", "Ashen Vanguard", "Harbinger of Ruin"],
     fallen_angel_penitent: ["Fallen Zealot", "Vengeful Justicar", "Ashen Executioner"],
