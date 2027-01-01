@@ -1,6 +1,8 @@
 ## Current task — Fix combat turn advancement, Leon Kennedy portrait loading, and Known Adventurer profile / registry presentation (2026-12-31)
 
-**Status:** Approved by the user for direct implementation on `main`.
+**Status:** Implemented on `main`; final day-boundary regression run is in progress. The exact undefined-`turn` runtime error has not reproduced in direct engine/UI-path regression tests. Current evidence identified stale embedded-page / engine cache keys, which have been refreshed together; full error stacks are now logged at both child-action and parent End Turn boundaries.
+**Portrait finding:** The resolver already maps `leon_kennedy` to `leon_kennedy.png`, but the PNG itself is absent from the current repository path and the accessible reference uploads. In-game portrait fallback handling is implemented; restoring the actual portrait requires the original PNG source.
+**UI implementation:** Profile, party registry and Head of Government display corrections are implemented and covered by focused regressions.
 **Baseline:** Latest inspected `main` commit `5b59b0bc589b4bd114670b6f98599c8548bafa55`.
 **Authorization:** The user approved the complete proposed change set in this conversation.
 **Save impact:** No save schema/version changes, migrations, or destructive save modifications are authorized or expected. Preserve existing combat/equipment behavior and all existing save fields.
