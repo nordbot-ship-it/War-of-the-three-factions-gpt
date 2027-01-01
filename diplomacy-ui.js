@@ -568,6 +568,7 @@
   const bannerRecord=ctx.registry?.parties?.[party.id]||null,bannerId=String(bannerRecord?.bannerId||"");
   const safeBanner=/^banner_\d{2}_[a-z0-9_]+\.png$/i.test(bannerId)?bannerId:"banner_01_lantern.png";
   const banner='<img class="dip-party-modal-banner" src="assets/party%20banners/'+encodeURIComponent(safeBanner)+'" alt="'+esc(party.name)+' banner">';
+  const guildName=partyFact("party_guild");
   const partyIntelLevel=Math.max(0,Number(party.dossier?.level)||0),partyConfidence=pct(party.dossier?.confidence);
   const detailStats=[
    intelStat("Rank",partyFact("party_rank")),intelStat("Members",partyFact("party_size")),
@@ -582,7 +583,7 @@
     '<button type="button" class="dip-party-modal-close" data-dip-party-close aria-label="Close registry">×</button></header>'+
    '<section class="dip-registry-section dip-party-national-registry"><h3>National Registry</h3><div class="dip-registry-stats">'+registryStats+'</div></section>'+
    '<section class="dip-registry-section dip-registry-party dip-party-identity-section"><div class="dip-registry-party-summary">'+
-    '<div class="dip-registry-party-title"><strong class="dip-party-guild-name">'+esc(intelDisplay(partyFact("party_guild")))+'</strong><h3>'+esc(party.name)+'</h3><p>Intel Level '+esc(partyIntelLevel||"Unknown")+' · Confidence '+esc(number(partyConfidence))+'%</p><p>Leader: '+esc(leaderName)+' · '+esc(leaderRank)+':'+esc(leaderLevel)+' · '+esc(leaderClass)+'</p></div>'+
+    '<div class="dip-registry-party-title">'+(guildName?'<strong class="dip-party-guild-name">'+esc(intelDisplay(guildName))+'</strong>':"")+'<h3>'+esc(party.name)+'</h3><p>Intel Level '+esc(partyIntelLevel||"Unknown")+' · Confidence '+esc(number(partyConfidence))+'%</p><p>Leader: '+esc(leaderName)+' · '+esc(leaderRank)+':'+esc(leaderLevel)+' · '+esc(leaderClass)+'</p></div>'+
     '<div class="dip-party-modal-banner-wrap">'+banner+'</div></div></section>'+
    '<section class="dip-party-metrics" aria-label="Party statistics">'+detailStats+'</section>'+
    '<section class="dip-registry-section dip-party-known-members"><h3>Known Party Members</h3><div class="dip-party-roster-grid">'+(memberTiles||'<div class="dip-empty">No individual member details have been confirmed by this dossier yet.</div>')+'</div></section>'+
