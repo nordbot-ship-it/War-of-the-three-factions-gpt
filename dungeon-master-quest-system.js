@@ -102,7 +102,7 @@
     const targetDay=int(c.day,0);
     return targetDay>0?{ok:true,value:{type,day:targetDay}}:{ok:false,reason:"invalid_day_condition"};
   }
-  function validateReward(reward,participants){
+  function validateReward(reward,participants,options={}){
     if(reward==null)return {ok:true,value:null};
     const r=obj(reward),type=text(r.type,24);
     if(!REWARD_TYPES.has(type))return {ok:false,reason:"unsupported_reward_type"};
@@ -116,8 +116,9 @@
     }
     if(type==="item"){
       const itemId=id(r.itemId),count=int(r.count,1);
-      if(!itemId||count<1||count>10||r.recipientType&&r.recipientType!=="player")
-        return {ok:false,reason:"invalid_item_reward"};
+      if(!itemId||count<1||count>10||r.recipientType&&r.recipientType!=="player"||
+        typeof options.getItem!=="function"||!options.getItem(itemId))
+        return {ok:false,reason:"invalid_item_reward_or_missing_catalogue_item"};
       return {ok:true,value:{type,itemId,count,recipientType:"player",recipientId:"player"}};
     }
     const targetId=id(r.targetId),amount=int(r.amount,0);
@@ -162,7 +163,13 @@
       }
       if(normalized.some(stage=>stage.nextStageId&&!stages.some(candidate=>String(candidate.id)===stage.nextStageId)))
         return {accepted:false,reason:"quest_stage_transition_target_missing"};
-      const reward=validateReward(action.reward,participantResult.participants);
+      const reached=new Set();let cursor=normalized[0]?.id||null;
+      while(cursor){
+        if(reached.has(cursor))return {accepted:false,reason:"quest_stage_cycle_detected"};
+        reached.add(cursor);cursor=normalized.find(stage=>stage.id===cursor)?.nextStageId||null;
+      }
+      if(reached.size!==normalized.length)return {accepted:false,reason:"quest_contains_unreachable_stage"};
+      const reward=validateReward(action.reward,participantResult.participants,options);
       if(!reward.ok)return {accepted:false,reason:reward.reason};
       const quest={id:questId,title,publicBrief,hiddenTruth,participants:participantResult.participants,
         startDay,deadlineDay,status:"active",stages:normalized,activeStageId:normalized[0].id,
@@ -192,6 +199,12 @@
       const stage=quest.stages.find(s=>s.id===quest.activeStageId),nextStageId=id(action.nextStageId,80);
       if(!stage||!nextStageId||!quest.stages.some(s=>s.id===nextStageId&&s.status==="locked"))
         return {accepted:false,reason:"invalid_branch_target"};
+      let cursor=nextStageId,seen=new Set();
+      while(cursor){
+        if(cursor===stage.id||seen.has(cursor))return {accepted:false,reason:"quest_branch_would_create_cycle"};
+        seen.add(cursor);
+        cursor=quest.stages.find(candidate=>candidate.id===cursor)?.nextStageId||null;
+      }
       const prior=stage.nextStageId;
       stage.nextStageId=nextStageId;
       quest.branchHistory.push({day:now,fromStageId:stage.id,oldNextStageId:prior,newNextStageId:nextStageId,reason});
