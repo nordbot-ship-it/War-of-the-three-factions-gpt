@@ -26,6 +26,14 @@
       favoritist:72,vengeful:68,theatrical:70,indifferent:35
     })
   });
+  // Fixed supernatural profiles are engine-owned; AI selects a profile ID only.
+  const DIVINE_FIELD_PROFILES=Object.freeze({
+    mana_surge:Object.freeze({magicMultiplier:1.1,manaRegenMultiplier:1.5,manaCostMultiplier:0.9,routeMultiplier:1,description:"A localized rise in magical energy."}),
+    cursed_land:Object.freeze({magicMultiplier:0.85,manaRegenMultiplier:0.75,manaCostMultiplier:1.15,routeMultiplier:1.75,description:"A hostile spiritual field that impedes travel and weakens magic."}),
+    demonic_corruption:Object.freeze({magicMultiplier:0.9,manaRegenMultiplier:0.8,manaCostMultiplier:1.1,routeMultiplier:1.35,description:"A corrupting field that makes travel harder and magic less stable."}),
+    magical_anomaly:Object.freeze({magicMultiplier:1.25,manaRegenMultiplier:1.2,manaCostMultiplier:0.85,routeMultiplier:1,description:"A localized distortion that changes magical output and Mana efficiency."})
+  });
+  const DIVINE_DUNGEON_MUTATION_TYPES=new Set(["add_room","remove_room","move_room","set_lighting","add_hidden_floor","hide_floor","reveal_floor","add_hidden_entrance","hide_entrance","reveal_entrance"]);
   const ACTIVE_STATUS=new Set(["active","available","loyal","ready","arrived","in_transit"]);
   const DEAD_STATUS=new Set(["dead","defeated","captured","retired","absorbed","surrendered","inactive","disbanded","dissolved"]);
   const activeRequestIds=new Set();
@@ -97,6 +105,7 @@
     state.objectives=array(state.objectives).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxActiveObjectives*2);
     state.eventRecords=array(state.eventRecords).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxEventRecords);
     state.events=array(state.events).filter(entry=>entry&&typeof entry==="object").slice(-CONFIG.maxEventRecords);
+    state.cleanedDivineEventIds=array(state.cleanedDivineEventIds).map(value=>safeId(value,140)).filter(Boolean).slice(-CONFIG.maxEventRecords);
     state.treasureClaims=array(state.treasureClaims).map(value=>safeId(value,140)).filter(Boolean).slice(-CONFIG.maxEventRecords);
     state.population=object(state.population);
     if(state.population.orderStartingCap==null){const initialOrderPopulation=currentFactionPopulation(world,"order");if(initialOrderPopulation!==null)state.population.orderStartingCap=initialOrderPopulation;}
@@ -516,7 +525,9 @@
     const source=object(effect),type=cleanText(source.type,48);
     const requiredType={natural_disaster:"population_disaster",economic_disruption:"income_modifier",
       prosperity:"income_modifier",population_migration:"population_migration",
-      treasure_discovery:"treasure_discovery",territorial_condition:"territory_state"}[String(category||"")];
+      treasure_discovery:"treasure_discovery",territorial_condition:"territory_state",
+      mana_surge:"divine_field",cursed_land:"divine_field",demonic_corruption:"divine_field",
+      magical_anomaly:"divine_field",dungeon_mutation:"dungeon_mutation"}[String(category||"")];
     if(!requiredType||type!==requiredType)return {ok:false,reason:"event_category_effect_mismatch"};
     if(type==="population_disaster"){
       const tile=territoryInfo(world,source.tileId),severity=cleanText(source.severity,24).toLowerCase();
@@ -592,6 +603,69 @@
       }
       return {ok:true,effect:{type,states:clean}};
     }
+    if(type==="divine_field"){
+      const profileId=cleanText(source.profile,40).toLowerCase(),profile=DIVINE_FIELD_PROFILES[profileId];
+      const tileIds=array(source.tileIds).map(value=>safeId(value));
+      const access=cleanText(source.access||"hazard",20).toLowerCase();
+      if(profileId!==category||!profile||!tileIds.length||tileIds.length>8||
+        tileIds.some(id=>!id||!territoryInfo(world,id)||["road","ocean"].includes(String(world.tileSets?.[id]||"")))||
+        new Set(tileIds).size!==tileIds.length||!["hazard","inaccessible"].includes(access)||
+        (access==="inaccessible"&&!["cursed_land","demonic_corruption"].includes(profileId)))
+        return {ok:false,reason:"invalid_supernatural_field_profile_or_location"};
+      const siteId=safeId(source.dungeonSiteId,140)||null;
+      if(siteId){
+        const sites=[...array(world?.expeditions?.scheduler?.dungeonSites),...array(world?.dungeonSites)];
+        const site=sites.find(item=>String(item?.id||"")===siteId);
+        if(!site||!site.tileId||!tileIds.includes(String(site.tileId)))return {ok:false,reason:"supernatural_field_dungeon_site_not_registered"};
+      }
+      return {ok:true,effect:{type,profile:profileId,tileIds:[...new Set(tileIds)],access,dungeonSiteId:siteId,
+        routeMultiplier:profile.routeMultiplier,magicMultiplier:profile.magicMultiplier,
+        manaRegenMultiplier:profile.manaRegenMultiplier,manaCostMultiplier:profile.manaCostMultiplier}};
+    }
+    if(type==="dungeon_mutation"){
+      const siteId=safeId(source.dungeonSiteId,140),ownerId=safeId(source.ownerDemonLordId,140);
+      const sites=[...array(world?.expeditions?.scheduler?.dungeonSites),...array(world?.dungeonSites)];
+      const site=sites.find(item=>String(item?.id||"")===siteId);
+      const mutations=array(source.mutations);
+      if(!siteId||!ownerId||!site||String(site.ownerDemonLordId||"")!==ownerId||
+        site.isDemonLordLair!==true||mutations.length<1||mutations.length>6)
+        return {ok:false,reason:"dungeon_mutation_requires_a_registered_owned_demon_lord_lair"};
+      const clean=[];
+      for(const mutation of mutations){
+        const op=cleanText(mutation?.type,32).toLowerCase();
+        if(!DIVINE_DUNGEON_MUTATION_TYPES.has(op))return {ok:false,reason:"unsupported_divine_dungeon_mutation"};
+        const item={type:op};
+        if(["add_room","move_room","add_hidden_entrance"].includes(op)){
+          item.floorId=safeId(mutation.floorId,120)||"floor-1";
+          item.x=integer(mutation.x,-1);item.y=integer(mutation.y,-1);
+          if(item.x<0||item.x>9||item.y<0||item.y>9)return {ok:false,reason:"divine_dungeon_position_out_of_bounds"};
+        }
+        if(op==="add_room"){
+          item.templateId=safeId(mutation.templateId,80);
+          if(!item.templateId||item.templateId==="throne_room")return {ok:false,reason:"divine_room_template_not_allowed"};
+          item.temporary=mutation.temporary!==false;
+        }
+        if(["remove_room","move_room"].includes(op)){
+          item.roomId=safeId(mutation.roomId,140);
+          if(!item.roomId||item.roomId==="throne-room-default")return {ok:false,reason:"divine_room_target_not_allowed"};
+        }
+        if(op==="set_lighting"){
+          item.floorId=safeId(mutation.floorId,120)||"floor-1";
+          item.level=integer(mutation.level,-1);
+          if(item.level<0||item.level>7)return {ok:false,reason:"divine_lighting_level_out_of_range"};
+          item.temporary=mutation.temporary!==false;
+        }
+        if(op==="add_hidden_floor"){item.name=cleanText(mutation.name||"Hidden Floor",60);item.temporary=true;}
+        if(["hide_floor","reveal_floor","hide_entrance","reveal_entrance"].includes(op)){
+          item.floorId=safeId(mutation.floorId,120)||"floor-1";
+          if(!item.floorId)return {ok:false,reason:"divine_dungeon_floor_required"};
+          item.temporary=mutation.temporary!==false;
+        }
+        if(op==="add_hidden_entrance")item.temporary=true;
+        clean.push(item);
+      }
+      return {ok:true,effect:{type,dungeonSiteId:siteId,ownerDemonLordId:ownerId,tileId:String(site.tileId),mutations:clean}};
+    }
     return {ok:false,reason:"unsupported_event_effect"};
   }
   function validateEventAction(action,world,engineState,day,options={}){
@@ -599,7 +673,7 @@
     const category=cleanText(action.category,40).toLowerCase(),title=cleanText(action.title,100);
     const summary=cleanText(action.summary,360),hiddenTruth=cleanText(action.hiddenTruth,500);
     const startDay=integer(action.startDay,day),endDay=integer(action.endDay,day+30);
-    const categories=new Set(["natural_disaster","economic_disruption","prosperity","population_migration","treasure_discovery","territorial_condition"]);
+    const categories=new Set(["natural_disaster","economic_disruption","prosperity","population_migration","treasure_discovery","territorial_condition","mana_surge","cursed_land","demonic_corruption","magical_anomaly","dungeon_mutation"]);
     if(!eventId||!idempotencyKey||!categories.has(category)||!title||!summary||!hiddenTruth||
       startDay<day||endDay<startDay||endDay>day+CONFIG.maxEventDurationDays)
       return {ok:false,reason:"invalid_event_identity_or_lifecycle"};
@@ -617,6 +691,8 @@
     if(effectResult.effect.tileId&&!targetTileIds.includes(effectResult.effect.tileId))targetTileIds.push(effectResult.effect.tileId);
     for(const key of ["sourceTileId","destinationTileId"])if(effectResult.effect[key]&&!targetTileIds.includes(effectResult.effect[key]))targetTileIds.push(effectResult.effect[key]);
     for(const item of effectResult.effect.states||[])if(!targetTileIds.includes(item.tileId))targetTileIds.push(item.tileId);
+    for(const tileId of effectResult.effect.tileIds||[])if(!targetTileIds.includes(tileId))targetTileIds.push(tileId);
+    if(effectResult.effect.dungeonSiteId&&effectResult.effect.tileId&&!targetTileIds.includes(effectResult.effect.tileId))targetTileIds.push(effectResult.effect.tileId);
     if(targetCountryIds.length>CONFIG.maxEventTargetCount||targetTileIds.length>CONFIG.maxEventTargetCount)
       return {ok:false,reason:"event_target_limit_exceeded"};
     const discovery=object(action.discoveryRules),visibility=cleanText(discovery.visibility||"hidden",16).toLowerCase();
@@ -859,6 +935,14 @@
         return {accepted:false,reason:"event_id_or_idempotency_key_already_exists"};
       if(state.events.filter(item=>["active","scheduled","pending_resolution"].includes(item.status)).length>=CONFIG.maxEventRecords)
         return {accepted:false,reason:"event_capacity_reached"};
+      if(event.effects.type==="dungeon_mutation"){
+        if(typeof effectOptions.applyDungeonMutation!=="function")return {accepted:false,reason:"dungeon_mutation_adapter_unavailable"};
+        let mutationResult;
+        try{mutationResult=effectOptions.applyDungeonMutation(clone(event.effects),event.id,event.endDay);}
+        catch(error){return {accepted:false,reason:"dungeon_mutation_failed:"+cleanText(error?.message||error,120)};}
+        if(!mutationResult||mutationResult.ok!==true)return {accepted:false,reason:cleanText(mutationResult?.reason||"dungeon_mutation_rejected",180)};
+        event.effects.mutationReceipt=clone(mutationResult.receipt||{});
+      }
       event.provenance.requestId=requestId;event.provenance.actionIndex=index;
       listPushBounded(state.events,event,CONFIG.maxEventRecords);
       if(event.discoveryRules.visibility!=="public"&&typeof effectOptions.addHiddenEventSignal==="function"){
@@ -955,6 +1039,10 @@
         return {accepted:false,reason:"event_not_open"};
       event.status=type==="event_cancel"?"cancelled":"ended";
       event.endDay=Math.min(integer(event.endDay,day),day);event.endedDay=day;
+      if(event.effects?.type==="dungeon_mutation"&&typeof effectOptions.cleanupDungeonMutation==="function"){
+        const cleaned=effectOptions.cleanupDungeonMutation(clone(event.effects),event.id);
+        if(cleaned?.ok===true){event.mutationsCleaned=true;listPushBounded(state.cleanedDivineEventIds,event.id,CONFIG.maxEventRecords);}
+      }
       event.endReason=reason||(type==="event_cancel"?"Cancelled by world director.":"Ended by world director.");
       event.updatedDay=day;markApplied();audit(state,{day,requestId,type,status:"applied",reason:event.endReason});
       return {accepted:true,type,eventId,status:event.status};
@@ -993,6 +1081,7 @@
       rejected+=actions.length-CONFIG.maxActionsPerReview;
       audit(state,{day,requestId,type:"action_limit",status:"rejected",reason:"Actions beyond the per-review limit were discarded."});
     }
+    const divineEffects=syncDivineFieldEffects(world,engineState,day);
     const summary=cleanText(fallback?options.fallbackReason||"The world director was unavailable; the god observed the world without issuing new commands.":response.summary,CONFIG.maxSummaryLength);
     request.status=fallback?"completed_fallback":"completed_ai";
     request.resolvedDay=day;request.acceptedActions=accepted;request.rejectedActions=rejected;
@@ -1010,7 +1099,7 @@
       acceptedActions:accepted,rejectedActions:rejected,firstReview:request.firstReview===true},CONFIG.maxReviewHistory);
     audit(state,{day,requestId,type:"world_review",status:fallback?"fallback":"completed",reason:summary});
     finishInFlight(requestId);
-    return {applied:true,requestId,status:request.status,accepted,rejected,results,summary};
+    return {applied:true,requestId,status:request.status,accepted,rejected,results,summary,divineEffects};
   }
   function scriptedFallbackActions(world,day){
     const state=ensure(world,{day}),expeditions=object(world.expeditions),scheduler=object(expeditions.scheduler);
@@ -1124,6 +1213,67 @@
     return {discovered,records};
   }
 
+  function syncDivineFieldEffects(world,engineState,day){
+    const state=world?.dungeonMaster;
+    if(!state||typeof state!=="object"||!engineState)return {updated:0,day:Math.max(1,integer(day,1))};
+    const current=Math.max(1,integer(day,1)),turn=Math.max(1,(current-1)*3+1);
+    const active=array(state.events).filter(event=>["active","scheduled"].includes(event.status)&&
+      current>=integer(event.startDay,1)&&current<=integer(event.endDay,current)&&event.effects?.type==="divine_field");
+    const actors=new Map(),add=(record,fallbackTile=null)=>{
+      if(!record||typeof record!=="object"||!record.id)return;
+      const id=String(record.id);if(!actors.has(id))actors.set(id,{record,fallbackTile});
+    };
+    const ownerTile=engineState.player?.territory?.id||world.startTerritoryId;
+    add(engineState.player,ownerTile);
+    for(const unit of array(engineState.units))add(unit,ownerTile);
+    for(const vassal of array(engineState.vassals))add(vassal,ownerTile);
+    const registry=registryOf(engineState);
+    for(const bucket of ["adventurers","governmentHeads","parties"])
+      for(const record of Object.values(object(registry[bucket])))add(record,record?.currentTileId||record?.territoryId||record?.tileId||null);
+    for(const actor of Object.values(object(world?.expeditions?.scheduler?.rivalDemonLords)))add(actor,actor?.tileId||actor?.homeTerritoryId||null);
+    let updated=0;
+    for(const {record,fallbackTile} of actors.values()){
+      const tileId=String(record.currentTileId||record.territoryId||record.tileId||record.worldTileId||fallbackTile||"");
+      const retained=array(record.divineEffects).filter(effect=>effect?.source!=="dungeon_master");
+      for(const event of active){
+        if(!array(event.effects.tileIds).includes(tileId))continue;
+        const profile=DIVINE_FIELD_PROFILES[event.effects.profile];if(!profile)continue;
+        retained.push({id:event.id+":divine:"+String(record.id),eventId:event.id,source:"dungeon_master",
+          profile:event.effects.profile,magicMultiplier:profile.magicMultiplier,
+          manaRegenMultiplier:profile.manaRegenMultiplier,manaCostMultiplier:profile.manaCostMultiplier,
+          startTurn:Math.max(1,(integer(event.startDay,1)-1)*3+1),expiresAtTurn:Math.max(turn,integer(event.endDay,current)*3)});
+      }
+      const next=retained.slice(-12);
+      if(JSON.stringify(record.divineEffects||[])!==JSON.stringify(next)){record.divineEffects=next;updated++;}
+    }
+    return {updated,day:current,activeEvents:active.length};
+  }
+  function cleanupExpiredDungeonMutations(world,engineState,day,options={}){
+    const state=world?.dungeonMaster;if(!state||typeof state!=="object")return {cleaned:0};
+    let cleaned=0;
+    for(const event of array(state.events)){
+      if(event.effects?.type!=="dungeon_mutation"||!["expired","ended","cancelled"].includes(event.status)||
+        event.mutationsCleaned===true||array(state.cleanedDivineEventIds).includes(event.id))continue;
+      if(typeof options.cleanupDungeonMutation!=="function")continue;
+      const result=options.cleanupDungeonMutation(clone(event.effects),event.id);
+      if(result?.ok===true){
+        event.mutationsCleaned=true;event.mutationsCleanedDay=Math.max(1,integer(day,1));
+        listPushBounded(state.cleanedDivineEventIds,event.id,CONFIG.maxEventRecords);cleaned++;
+      }
+    }
+    return {cleaned};
+  }
+  function getActiveDivineFieldEffects(world,day){
+    const state=world?.dungeonMaster,current=Math.max(1,integer(day,state?.currentDay||1));
+    return array(state?.events).filter(event=>["active","scheduled"].includes(event.status)&&
+      current>=integer(event.startDay,1)&&current<=integer(event.endDay,current)&&event.effects?.type==="divine_field")
+      .map(event=>({eventId:event.id,profile:event.effects.profile,tileIds:array(event.effects.tileIds).slice(),
+        access:event.effects.access,routeMultiplier:event.effects.routeMultiplier,dungeonSiteId:event.effects.dungeonSiteId||null}));
+  }
+  function getDivineFieldProfile(profileId){
+    const profile=DIVINE_FIELD_PROFILES[String(profileId||"").toLowerCase()];
+    return profile?clone(profile):null;
+  }
   function tick(world,day){
     const state=world?.dungeonMaster;
     if(!state||typeof state!=="object")return {processed:false,day:Math.max(1,integer(day,1))};
@@ -1211,8 +1361,9 @@
     };
   }
   return Object.freeze({
-    VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
-    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,recordEventDiscoveries,describe,scriptedFallbackActions,
+    VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,DIVINE_FIELD_PROFILES,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
+    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,
+    syncDivineFieldEffects,cleanupExpiredDungeonMutations,recordEventDiscoveries,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });
 });
