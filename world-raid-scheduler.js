@@ -2018,11 +2018,22 @@
         }
         if(expedition.status==="arrived"&&position===String(operation.destinationTileId||"")){
           const party=registry?.parties?.[String(operation.partyId||"")];
+          const partyHasLivingCanonical=!!party&&memberIds.some(memberId=>{
+            if(!canonicalIds.has(memberId))return false;
+            const member=registry?.adventurers?.[memberId]||registry?.governmentHeads?.[memberId];
+            return livingTargetRecord(member);
+          });
           if(party){
-            party.worldTileId=position;party.lastWorldTileId=position;party.nextWorldDecisionDay=day+3;
+            party.worldTileId=position;party.lastWorldTileId=position;
             party.worldRaidExpeditionId=null;
-            party.worldRaidOperationId="convergence-rally:"+String(operation.groupId||"");
-            party.worldRaidStatus="convergence_rally";
+            if(partyHasLivingCanonical){
+              party.nextWorldDecisionDay=day+3;
+              party.worldRaidOperationId="convergence-rally:"+String(operation.groupId||"");
+              party.worldRaidStatus="convergence_rally";
+            }else{
+              party.worldRaidOperationId=null;party.worldRaidStatus="idle";
+              party.nextWorldDecisionDay=day+3;schedulePartyDecision(state,party,party.nextWorldDecisionDay);
+            }
           }
           for(const memberId of memberIds){
             const member=registry?.adventurers?.[memberId]||registry?.governmentHeads?.[memberId];
@@ -2032,7 +2043,7 @@
             if(canonicalIds.has(memberId)&&alive){
               member.convergenceRallyGroupId=String(operation.groupId||"");
               member.availableForAdventure=false;
-            }else if(operation.partyId&&String(member.partyId||"")===String(operation.partyId)&&alive){
+            }else if(partyHasLivingCanonical&&operation.partyId&&String(member.partyId||"")===String(operation.partyId)&&alive){
               // The whole original party remains reserved at the rally point so its
               // support members cannot dispatch through normal party scheduling.
               member.convergenceSupportGroupId=String(operation.groupId||"");
