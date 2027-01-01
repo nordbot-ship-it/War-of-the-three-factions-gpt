@@ -155,7 +155,7 @@
 .stats-character-meta b{font-size:clamp(12px,1.7vw,17px);overflow-wrap:anywhere}
 .stats-character-stars{display:flex;justify-content:center;gap:clamp(2px,.8vw,9px);margin:14px 0 0;font-size:clamp(22px,3.1vw,38px);line-height:1}.stats-character-stars .earned{color:#e3b94f;text-shadow:0 1px 4px #c28e3b66}.stats-character-stars .unearned{color:#555b60}
 .stats-summary-territory{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
-.stats-summary-territory .stat{min-height:68px;padding:10px 8px;display:flex;justify-content:center;align-items:center;gap:5px;text-align:center;border:1px solid #4b463a;border-radius:10px;background:#222;box-shadow:inset 0 1px 0 #ffffff08}
+.stats-summary-territory .stat{min-height:0;padding:6px 8px;display:flex;justify-content:center;align-items:center;gap:3px;text-align:center;border:1px solid #4b463a;border-radius:10px;background:#222;box-shadow:inset 0 1px 0 #ffffff08}
 .stats-summary-territory .label{font-size:clamp(11px,1.5vw,16px);font-weight:700;color:#eee}
 .stats-summary-territory .stat b{font-size:clamp(16px,2vw,22px);font-variant-numeric:tabular-nums}
 .stats-lower-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
@@ -200,7 +200,7 @@
  .stats-character-meta>div{min-height:56px;padding:6px 3px;border-width:1px;border-radius:8px}
  .stats-character-meta span{font-size:10px}
  .stats-character-stars{font-size:clamp(18px,5.5vw,30px)}
- .stats-summary-territory .stat{min-height:60px;padding:7px 4px;border-width:1px;border-radius:9px}
+ .stats-summary-territory .stat{min-height:0;padding:5px 4px;gap:3px;border-width:1px;border-radius:9px}
  .stats-lower-panels{grid-template-columns:1fr}
  .stats-equipment-layout{grid-template-columns:1fr}
  .stats-equipment-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -213,46 +213,57 @@
 @media(max-width:620px){.stats-level-up-layout{grid-template-columns:1fr}.stats-progression-counters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 
-/* Vassals: Current Vassals / Recruitment subtabs and shared gear editor */
+/* Vassals: reference-matched roster and Recruitment layout */
 .vassals-screen{display:flex;flex-direction:column;gap:10px;min-width:0}
 .vassals-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;background:#191919;border:1px solid #383838;border-radius:10px}
 .vassal-subtabs{display:flex;gap:10px;flex-wrap:wrap}
 .vassal-subtabs button{min-width:145px;font-weight:700}
-.vassal-subtabs button.active{background:#ddd;color:#111;border-color:#eee}
+.vassal-subtabs button.active{border:2px solid #c6a45b;border-radius:9px;background:#302719;color:#fff}
 .vassals-topbar-meta{display:flex;align-items:center;gap:12px}
 .vassals-topbar-meta>div{display:flex;flex-direction:column;align-items:center;min-width:52px;line-height:1.3}
 .vassals-topbar-meta>div span{font-size:12px;color:#aaa}
 .vassals-topbar-meta>button{min-width:86px}
 .vassal-current-list,.vassal-recruitment-card{margin:0}
-.vassal-current-row{padding:12px;margin:8px 0;border:1px solid #393939;border-radius:10px;background:#181818}
-.vassal-current-heading{align-items:flex-start;gap:12px}
-.vassal-current-details,.vassal-recruit-details{min-width:0;flex:1}
-.vassal-row-actions{display:flex;align-items:flex-start;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-.vassal-row-actions button{min-width:112px}
+.vassal-current-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,365px);grid-template-rows:auto auto;align-items:start;column-gap:14px;row-gap:8px;padding:12px;margin:8px 0;border:1px solid #393939;border-radius:10px;background:#181818}
+.vassal-current-details{grid-column:1;grid-row:1/3;min-width:0}
+.vassal-current-details>b{display:block;margin-bottom:3px}
+.vassal-row-actions{grid-column:2;grid-row:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.vassal-row-actions button{width:100%;min-width:0;padding:8px 9px;font-weight:700}
 .vassal-row-actions .vassal-unable-equip{background:#303030;color:#858585;border-color:#555;opacity:1;filter:grayscale(1);cursor:not-allowed}
-.vassal-deployment-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
-.vassal-deployment-controls select{min-width:115px;max-width:100%}
-.vassal-search-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:12px}
-.vassal-search-heading h3{margin:0}
-.vassal-search-heading p{margin:4px 0 0}
-.vassal-search-label{display:flex;flex-direction:column;gap:5px;width:min(52%,390px);font-weight:700;font-size:12px}
-.vassal-search-label input{width:100%;min-width:0;padding:10px 12px;background:#101010;border:2px solid #ddd;border-radius:0;color:#fff}
-.vassal-recruit-row{align-items:center;gap:12px;padding:10px;margin:6px 0;border:3px solid #e6e6e6;border-radius:0;background:#171717}
-.vassal-recruit-row>button{min-width:142px;font-weight:700}
+.vassal-deployment-controls{grid-column:2;grid-row:2;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0;margin:0}
+.vassal-deployment-controls select{flex:1 1 88px;min-width:82px;max-width:132px;padding:8px 6px}
+.vassal-deployment-controls label{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:11px}
+.vassal-deployment-controls input[type=checkbox]{margin:0}
+.vassal-deployment-controls button{min-width:66px;padding:8px 9px}
+.vassal-search-input{display:block;width:100%;min-width:0;margin:0 0 12px;padding:10px 12px;background:#101010;border:1px solid #4a4a4a;border-radius:9px;color:#fff}
+.vassal-search-input:focus{outline:2px solid #b99755;outline-offset:1px}
+.vassal-recruitment-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,180px);gap:12px;align-items:stretch}
+.vassal-candidate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(76px,auto);gap:8px;max-height:244px;overflow-y:auto;overscroll-behavior:contain;padding:2px}
+.vassal-candidate-tile{display:flex;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;padding:10px;text-align:left;border:1px solid #454545;border-radius:10px;background:#202020;color:#eee}
+.vassal-candidate-tile b{font-size:13px;overflow-wrap:anywhere}
+.vassal-candidate-tile .label{font-size:11px;color:#c9c9c9}
+.vassal-candidate-tile:hover{border-color:#8b7449;background:#29251e}
+.vassal-candidate-tile.selected{border:2px solid #d5b15f;background:#302719;box-shadow:inset 0 0 0 1px #b58a3944}
+.vassal-candidate-empty{grid-column:1/-1;min-height:76px;display:grid;place-items:center}
+.vassal-recruit-actions{display:flex;flex-direction:column;gap:10px;min-width:0}
+.vassal-recruit-actions button{width:100%;min-height:44px;padding:9px 10px;font-weight:700}
 .vassal-equipment-heading{display:flex;flex-direction:column;gap:2px}
 @media(max-width:620px){
  .vassals-topbar{align-items:stretch;flex-direction:column}
  .vassals-topbar-meta{justify-content:space-between}
  .vassal-subtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .vassal-subtabs button{min-width:0;padding:9px 7px}
- .vassal-current-heading{flex-direction:column}
- .vassal-row-actions{justify-content:flex-start;width:100%}
- .vassal-row-actions button{flex:1;min-width:0}
- .vassal-search-heading{align-items:stretch;flex-direction:column}
- .vassal-search-label{width:100%}
- .vassal-recruit-row{align-items:stretch;flex-direction:column}
- .vassal-recruit-row>button{width:100%}
+ .vassal-current-row{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
+ .vassal-current-details{grid-column:1;grid-row:1}
+ .vassal-row-actions{grid-column:1;grid-row:2}
+ .vassal-deployment-controls{grid-column:1;grid-row:3;justify-content:flex-start}
+ .vassal-row-actions button{min-width:0}
+ .vassal-recruitment-layout{grid-template-columns:1fr}
+ .vassal-candidate-grid{max-height:270px}
+ .vassal-recruit-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .vassal-recruit-actions button{min-width:0}
 }
+@media(max-width:380px){.vassal-candidate-grid{grid-template-columns:1fr}.vassal-recruit-actions{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -278,7 +289,7 @@
 <script src="named-story-character-roster.js?v=ultimate-party-registry-20261230-1"></script>
 <script>
 (()=>{'use strict';const E=window.GameEngine;
-let embeddedMode=window.parent!==window,embeddedInitialized=false,state=null,selectedDemonLordRace='human',statsEquipmentOpen=false,statsEquipmentTab='weapon1',statsEquipmentItemIndex=-1,statsEquipmentTargetType='player',statsEquipmentTargetId='player',statsHighlightedSkillId='',statsConfirmedSkillId='',statsSkillSlot=1,vassalSubtab='current',vassalRecruitSearch='',tab='dungeon',selected={x:2,y:2},selectedDungeonFloorId='floor-1',selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='',selectedSummonTile=null,combatMenu='',combatPartyTab='party',combatSummonCount=1,selectedInspectEnemyId='',inspectDetailOpenId='',inspectDetailTab='gear',message='',alchemyMenu='',alchemyView='alchemy',vaultDeleteItemId='',vaultDeleteAmount='all',vaultActionType='delete',gearRank='F',gearMaterial='Unique',gearPiece='Helmet',gearAmount=1,itemRank='E',itemType='Resource',itemPiece='Zenny',itemAmount=1,weaponRank='F',weaponMaterial='Unique',weaponPiece='Dagger',weaponAmount=1,vassalCeremony=null,vassalCeremonyCloseTimer=null,vassalProcessTargetId="",vassalProcessResult=null,pendingDemonLordSurrenderOffer=null,pendingDemonLordSurrenderError="",debugInfiniteAPEnabled=false,debugIntelPendingRequestId=null,debugIntelRequestSequence=0;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let embeddedMode=window.parent!==window,embeddedInitialized=false,state=null,selectedDemonLordRace='human',statsEquipmentOpen=false,statsEquipmentTab='weapon1',statsEquipmentItemIndex=-1,statsEquipmentTargetType='player',statsEquipmentTargetId='player',statsHighlightedSkillId='',statsConfirmedSkillId='',statsSkillSlot=1,vassalSubtab='current',vassalRecruitSearch='',vassalRecruitSelectedId='',tab='dungeon',selected={x:2,y:2},selectedDungeonFloorId='floor-1',selectedRoomKey='corridor_horizontal',selectedMarker='room',selectedUnitId='',selectedAttackStyle='',selectedSummonTile=null,combatMenu='',combatPartyTab='party',combatSummonCount=1,selectedInspectEnemyId='',inspectDetailOpenId='',inspectDetailTab='gear',message='',alchemyMenu='',alchemyView='alchemy',vaultDeleteItemId='',vaultDeleteAmount='all',vaultActionType='delete',gearRank='F',gearMaterial='Unique',gearPiece='Helmet',gearAmount=1,itemRank='E',itemType='Resource',itemPiece='Zenny',itemAmount=1,weaponRank='F',weaponMaterial='Unique',weaponPiece='Dagger',weaponAmount=1,vassalCeremony=null,vassalCeremonyCloseTimer=null,vassalProcessTargetId="",vassalProcessResult=null,pendingDemonLordSurrenderOffer=null,pendingDemonLordSurrenderError="",debugInfiniteAPEnabled=false,debugIntelPendingRequestId=null,debugIntelRequestSequence=0;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function humanIcon(e){
  const portrait=window.GameNamedCharacterPortraits?.getPortraitPath(e);
  if(portrait&&!["defeated","escaped"].includes(e.status)){
@@ -847,8 +858,26 @@ function vassals(){
  if(race==='dwarf')recruitable=friendly;
  const searchTerm=String(vassalRecruitSearch||"").trim().toLowerCase();
  const visibleRecruitable=searchTerm?recruitable.filter(unit=>String(unit.name||"").toLowerCase().includes(searchTerm)):recruitable;
- const recruitmentCard='<div class="card vassal-recruitment-card"><div class="vassal-search-heading"><div><h3>Vassal Recruitment</h3><p class="small muted">Find eligible characters and units to vassalize through your race-specific Vassal Process.</p></div><label class="vassal-search-label" for="vassalRecruitSearch">Unit Name Search Bar<input id="vassalRecruitSearch" type="search" value="'+esc(vassalRecruitSearch)+'" placeholder="Search eligible vassal candidates by name"></label></div>'+(visibleRecruitable.length?visibleRecruitable.map(u=>{const req=E.vassalRecruitmentStatus(state,u),isDragon=race==='dragon'&&req.method==='dragon_domination',isPausedTarget=!!pausedDomination&&pausedDomination.targetId===u.id,button=isDragon?(isPausedTarget?'<button type="button" data-resume-vassal-challenge>Resume Vassal Process</button>':pausedDomination?'<button type="button" disabled>Domination Paused</button>':'<button type="button" data-start-vassal-challenge="'+esc(u.id)+'" '+(state.combat?.active||!req.allowed?'disabled':'')+'>Start Domination</button>'):'<button type="button" data-open-vassal-process="'+esc(u.id)+'" '+(state.combat?.active?'disabled':'')+'>Vassalize</button>',reason=isPausedTarget?'Domination paused · Round '+pausedDomination.round+'/5':pausedDomination&&isDragon?'Resume the current Domination challenge before starting another.':req.reason||'Ready';return '<div class="listitem row between vassal-recruit-row"><div class="vassal-recruit-details"><b>'+esc(u.name)+(u.count>1?' × '+u.count:'')+'</b><div class="label">'+esc(u.race||u.unitKey||'Unknown race')+' · Level '+(u.level||1)+' · '+(u.rank||'F')+' rank'+(u.status==='captured'?' · Captured':' · Allied')+'</div><div class="label">'+esc(reason)+'</div></div>'+button+'</div>'}).join(''):'<div class="empty">'+(searchTerm?'No eligible vassal candidates match that name.':'No eligible targets. Captured enemies become available after combat ends; Oni requires a target personally downed by the Demon Lord.')+'</div>')+'</div>';
- const vassalList='<div class="card vassal-current-list"><div class="row between"><h3>Current Vassals</h3><span class="label">'+state.vassals.length+'/'+E.vassalCapacityForLevel(state.player.level)+'</span></div>'+(state.vassals.length?state.vassals.map(v=>{E.ensureCharacterStats(v);const stats=E.vassalCombatStats(v),statSummary=E.CHARACTER_STAT_NAMES.map(stat=>stat.slice(0,3)+' '+v.statRanks[stat]).join(' · '),milestones=(v.evolution?.unlockedMilestones||[]).join(', ')||'None',deployment=v.deployment?.mode==='stack'?'Stack':v.deployment?.position?'Tile '+(v.deployment.position.x+1)+', '+(v.deployment.position.y+1):'Throne Room',equipmentButton=statsVassalCanEquipAnything(v)?'<button type="button" class="primary" data-vassal-change-equipment="'+esc(v.id)+'">Change Equipment</button>':'<button type="button" class="vassal-unable-equip" disabled aria-disabled="true">Unable to Equip</button>';return '<div class="listitem vassal-current-row"><div class="row between vassal-current-heading"><div class="vassal-current-details"><b>'+esc(v.name)+'</b><div class="label">'+esc(v.hybridDisplayName||v.race)+' · Lv '+v.level+'/100 · '+v.rank+' · '+v.status+'</div><div class="label">'+hpIcon(v.hp??stats.hp,v.maxHp??stats.hp,v.status)+' HP '+(v.hp??stats.hp)+' · DMG '+stats.damage+' · SPD '+stats.speed+'</div><div class="label">Stats: '+statSummary+' · SP '+(v.sp||0)+' · XP '+Number((v.totalXP??v.xp)||0).toLocaleString(undefined,{maximumFractionDigits:1})+' / '+Number(v.xpNext||0).toLocaleString()+' to next level</div><div class="label">Evolution milestones: '+esc(milestones)+'</div><div class="label">'+esc(deployment)+' · Trust '+Math.round(E.getRelationship(state,v.id,'player').trust)+' · Bond '+Math.round(E.getRelationship(state,v.id,'player').bond)+'</div>'+(v.apCapacityPenalty?'<div class="label">Elven Covenant: -'+v.apCapacityPenalty+' maximum AP · '+(v.lostSkills||[]).length+' skills sacrificed</div>':'')+(v.maxHpSacrifice?'<div class="label">Beast Sympathy: -15% maximum HP</div>':'')+'</div><div class="vassal-row-actions">'+equipmentButton+'<button type="button" class="danger" data-release="'+esc(v.id)+'">Release</button></div></div><div class="row vassal-deployment-controls"><select data-vassal-stack="'+esc(v.id)+'"><option value="">Selected tile</option>'+stacks.map(u=>'<option value="'+esc(u.id)+'" '+(v.stackUnitId===u.id?'selected':'')+'>'+esc(u.name)+' ('+u.count+')</option>').join('')+'</select><label class="label"><input type="checkbox" data-vassal-lead="'+esc(v.id)+'" '+(v.leadsStack?'checked':'')+'> Lead stack</label><select data-vassal-order="'+esc(v.id)+'"><option value="guard" '+((v.orders||'guard')==='guard'?'selected':'')+'>Guard</option><option value="chase" '+(v.orders==='chase'?'selected':'')+'>Chase</option><option value="ambush" '+(v.orders==='ambush'?'selected':'')+'>Ambush</option><option value="recon" '+(v.orders==='recon'?'selected':'')+'>Recon</option><option value="wait" '+(v.orders==='wait'?'selected':'')+'>Wait</option></select><button type="button" data-deploy-vassal="'+esc(v.id)+'">Deploy</button></div></div>'}).join(''):'<div class="empty">No vassals.</div>')+'</div>';
+ const selectedRecruitCandidate=visibleRecruitable.find(unit=>String(unit.id)===String(vassalRecruitSelectedId));
+ if(vassalRecruitSelectedId&&!selectedRecruitCandidate)vassalRecruitSelectedId='';
+ const selectedRecruitStatus=selectedRecruitCandidate?E.vassalRecruitmentStatus(state,selectedRecruitCandidate):null;
+ const selectedIsDragon=selectedRecruitStatus?.method==='dragon_domination';
+ const canVassalize=!!selectedRecruitCandidate&&!!selectedRecruitStatus?.allowed&&!state.combat?.active&&!(selectedIsDragon&&!!pausedDomination);
+ const pausedTarget=pausedDomination?recruitable.find(unit=>String(unit.id)===String(pausedDomination.targetId)):null;
+ const canResume=!!pausedDomination&&!!pausedTarget&&!state.combat?.active;
+ const recruitmentTiles=visibleRecruitable.length?visibleRecruitable.map(u=>{
+  const veterancyValue=u.veterancyRecord?.stars??u.veterancyStars??u.veterancyLevel??0;
+  const veterancyStars=Math.max(0,Math.min(10,Math.floor(Number(veterancyValue)||0)));
+  const selected=String(u.id)===String(vassalRecruitSelectedId);
+  return '<button type="button" class="vassal-candidate-tile'+(selected?' selected':'')+'" data-vassal-candidate="'+esc(u.id)+'" aria-pressed="'+selected+'"><b>'+esc(u.name)+(u.count>1?' × '+u.count:'')+'</b><span class="label">'+esc(u.rank||'F')+' · Lv '+(u.level||1)+' · Veterancy '+veterancyStars+'/10</span></button>';
+ }).join(''):'<div class="empty vassal-candidate-empty">No eligible candidates.</div>';
+ const recruitmentCard='<div class="card vassal-recruitment-card"><input id="vassalRecruitSearch" class="vassal-search-input" type="search" aria-label="Search candidates by name" value="'+esc(vassalRecruitSearch)+'" placeholder="Search by name"><div class="vassal-recruitment-layout"><div class="vassal-candidate-grid">'+recruitmentTiles+'</div><div class="vassal-recruit-actions"><button type="button" class="primary" data-vassalize-selected '+(canVassalize?'':'disabled')+'>Vassalize</button><button type="button" data-resume-vassal-challenge '+(canResume?'':'disabled')+'>Resume Vassal Process</button></div></div></div>';
+ const vassalList='<div class="card vassal-current-list">'+(state.vassals.length?state.vassals.map(v=>{
+  E.ensureCharacterStats(v);
+  const stats=E.vassalCombatStats(v),statSummary=E.CHARACTER_STAT_NAMES.map(stat=>stat.slice(0,3)+' '+v.statRanks[stat]).join(' · '),milestones=(v.evolution?.unlockedMilestones||[]).join(', ')||'None';
+  const equipmentButton=statsVassalCanEquipAnything(v)?'<button type="button" class="primary" data-vassal-change-equipment="'+esc(v.id)+'">Change Equipment</button>':'<button type="button" class="vassal-unable-equip" disabled aria-disabled="true">Unable to Equip</button>';
+  return '<div class="listitem vassal-current-row"><div class="vassal-current-details"><b>'+esc(v.name)+'</b><div class="label">'+esc(v.hybridDisplayName||v.race)+' · Lv '+v.level+'/100 · '+v.rank+' · '+v.status+'</div><div class="label">'+hpIcon(v.hp??stats.hp,v.maxHp??stats.hp,v.status)+' HP '+(v.hp??stats.hp)+' · DMG '+stats.damage+' · SPD '+stats.speed+'</div><div class="label">'+statSummary+'</div><div class="label">Evolution milestones: '+esc(milestones)+'</div></div><div class="vassal-row-actions">'+equipmentButton+'<button type="button" class="danger" data-release="'+esc(v.id)+'">Release</button></div><div class="vassal-deployment-controls"><select data-vassal-stack="'+esc(v.id)+'"><option value="">Selected tile</option>'+stacks.map(u=>'<option value="'+esc(u.id)+'" '+(v.stackUnitId===u.id?'selected':'')+'>'+esc(u.name)+' ('+u.count+')</option>').join('')+'</select><label class="label"><input type="checkbox" data-vassal-lead="'+esc(v.id)+'" '+(v.leadsStack?'checked':'')+'> Lead stack</label><select data-vassal-order="'+esc(v.id)+'"><option value="guard" '+((v.orders||'guard')==='guard'?'selected':'')+'>Guard</option><option value="chase" '+(v.orders==='chase'?'selected':'')+'>Chase</option><option value="ambush" '+(v.orders==='ambush'?'selected':'')+'>Ambush</option><option value="recon" '+(v.orders==='recon'?'selected':'')+'>Recon</option><option value="wait" '+(v.orders==='wait'?'selected':'')+'>Wait</option></select><button type="button" data-deploy-vassal="'+esc(v.id)+'">Deploy</button></div></div>';
+ }).join(''):'<div class="empty">No vassals.</div>')+'</div>';
  const header='<div class="vassals-topbar"><div class="vassal-subtabs" role="tablist" aria-label="Vassal sections"><button type="button" role="tab" data-vassal-subtab="current" aria-selected="'+(vassalSubtab==='current')+'" class="'+(vassalSubtab==='current'?'active':'')+'">Current Vassals</button><button type="button" role="tab" data-vassal-subtab="recruitment" aria-selected="'+(vassalSubtab==='recruitment')+'" class="'+(vassalSubtab==='recruitment'?'active':'')+'">Recruitment</button></div><div class="vassals-topbar-meta"><div><b>Vassals</b><span>'+state.vassals.length+'/'+E.vassalCapacityForLevel(state.player.level)+'</span></div><button type="button" id="closeVassalsTab">Close</button></div></div>';
  const equipmentEditor=statsEquipmentOpen&&statsEquipmentTargetType==="vassal"?statsEquipmentEditorMarkup():"";
  return '<div class="vassals-screen">'+header+equipmentEditor+(vassalSubtab==='recruitment'?recruitmentCard:vassalList)+'</div>';
@@ -1535,8 +1564,10 @@ document.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>act(()=>E.cra
  const changeEquipmentButton=$('changeEquipment');if(changeEquipmentButton)changeEquipmentButton.onclick=()=>{statsEquipmentOpen=true;statsEquipmentTargetType='player';statsEquipmentTargetId='player';statsEquipmentTab='weapon1';statsEquipmentItemIndex=-1;render()};
  const closeEquipmentButton=$('closeEquipment');if(closeEquipmentButton)closeEquipmentButton.onclick=()=>{statsEquipmentOpen=false;statsEquipmentTargetType='player';statsEquipmentTargetId='player';statsEquipmentItemIndex=-1;render()};
  document.querySelectorAll('[data-vassal-subtab]').forEach(button=>button.onclick=()=>{vassalSubtab=button.dataset.vassalSubtab;statsEquipmentOpen=false;statsEquipmentTargetType='player';statsEquipmentTargetId='player';statsEquipmentItemIndex=-1;render()});
+ document.querySelectorAll('[data-vassal-candidate]').forEach(button=>button.onclick=()=>{vassalRecruitSelectedId=button.dataset.vassalCandidate;render()});
+ document.querySelectorAll('[data-vassalize-selected]').forEach(button=>button.onclick=()=>{const target=vassalTargetLookup(vassalRecruitSelectedId);if(!target){message='Select an eligible candidate first.';render();return;}const status=E.vassalRecruitmentStatus(state,target);if(!status.allowed){message=status.reason||'That candidate is not currently eligible.';render();return;}if(status.method==='dragon_domination'){if(state.vassalChallenge?.system==='domination'&&state.vassalChallenge.status==='paused'){message='Resume the current Domination challenge first.';render();return;}act(()=>E.startVassalChallenge(state,target.id));}else{vassalProcessTargetId=target.id;vassalProcessResult=null;render()}});
  const vassalSearch=$('vassalRecruitSearch');if(vassalSearch)vassalSearch.oninput=()=>{vassalRecruitSearch=vassalSearch.value;const cursor=vassalSearch.selectionStart;render();const next=$('vassalRecruitSearch');if(next){next.focus();next.setSelectionRange(cursor,cursor)}};
- $('closeVassalsTab')&&($('closeVassalsTab').onclick=()=>{statsEquipmentOpen=false;statsEquipmentTargetType='player';statsEquipmentTargetId='player';tab='dungeon';message='';render()});
+ $('closeVassalsTab')&&($('closeVassalsTab').onclick=()=>{statsEquipmentOpen=false;statsEquipmentTargetType='player';statsEquipmentTargetId='player';vassalRecruitSelectedId='';tab='dungeon';message='';render()});
  document.querySelectorAll('[data-vassal-change-equipment]').forEach(button=>button.onclick=()=>{const vassal=(state.vassals||[]).find(item=>String(item.id)===String(button.dataset.vassalChangeEquipment));if(!vassal||!statsVassalCanEquipAnything(vassal))return;statsEquipmentOpen=true;statsEquipmentTargetType='vassal';statsEquipmentTargetId=vassal.id;statsEquipmentTab=E.unitCanUseWeapons(vassal)?'weapon1':'helmet';statsEquipmentItemIndex=-1;render()});
  document.querySelectorAll('[data-equipment-tab]').forEach(button=>button.onclick=()=>{statsEquipmentTab=button.dataset.equipmentTab;statsEquipmentItemIndex=-1;render()});
  document.querySelectorAll('[data-equipment-item]').forEach(button=>button.onclick=()=>{statsEquipmentItemIndex=Number(button.dataset.equipmentItem);render()});
