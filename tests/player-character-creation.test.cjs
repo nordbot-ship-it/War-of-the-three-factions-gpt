@@ -301,7 +301,7 @@ test("Stats page uses the reference header, three live totals, and keeps require
   const totalLabels = ["Total Territories", "Total Vassals", "Total Units"];
   let lastIndex = -1;
   for (const label of totalLabels) {
-    const index = stats.indexOf(label);
+    const index = stats.lastIndexOf(label);
     assert.ok(index > lastIndex, label + " should appear in the reference order");
     lastIndex = index;
   }
