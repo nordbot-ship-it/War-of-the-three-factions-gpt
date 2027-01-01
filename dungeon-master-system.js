@@ -154,22 +154,50 @@
       if(!interestIsActive(interest,day))continue;
       if(interest.targetType==="party")addParty(interest.targetId);else addCharacter(interest.targetId);
     }
+    return {characters:[...characters].sort(),parties:[...parties].sort()};
+  }
+  function interestCandidateSets(engineState,world,day,allowed){
+    const registry=registryOf(engineState),characters=new Map(),parties=new Map();
+    const addCharacter=member=>{
+      if(!isLiveRecord(member))return;
+      const id=String(member.id||"");
+      if(!id||allowed.characters.includes(id))return;
+      characters.set(id,publicCharacter(member));
+    };
+    const addParty=party=>{
+      if(!isLiveRecord(party))return;
+      const id=String(party.id||"");
+      if(!id||allowed.parties.includes(id))return;
+      parties.set(id,{
+        id,name:cleanText(party.name||id,100),countryId:cleanText(party.countryId,100)||null,
+        memberCount:array(party.memberIds).length,fame:Math.max(0,integer(party.fame)),
+        renown:Math.max(0,integer(party.renown)),status:cleanText(party.status||"active",24)
+      });
+    };
     const humanCandidates=Object.values(registry.adventurers||{}).filter(isLiveRecord)
       .sort((a,b)=>(Number(b.fame)||0)-(Number(a.fame)||0)||(Number(b.renown)||0)-(Number(a.renown)||0)||
         String(a.id).localeCompare(String(b.id)));
-    for(const member of humanCandidates.slice(0,CONFIG.maxCharacterCandidates))addCharacter(member.id);
+    for(const member of humanCandidates.slice(0,CONFIG.maxCharacterCandidates))addCharacter(member);
     const leaders=Object.values(registry.governmentHeads||{}).filter(isLiveRecord)
       .sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-    for(const member of leaders.slice(0,CONFIG.maxCountryCandidates))addCharacter(member.id);
-    const partiesList=Object.values(registry.parties||{}).filter(party=>!DEAD_STATUS.has(String(party.status||"active").toLowerCase()))
+    for(const member of leaders.slice(0,CONFIG.maxCountryCandidates))addCharacter(member);
+    const rivalLords=array(world?.expeditions?.scheduler?.rivalDemonLords).slice()
+      .sort((a,b)=>(Number(b.level)||0)-(Number(a.level)||0)||String(a.id).localeCompare(String(b.id)));
+    for(const lord of rivalLords.slice(0,12))addCharacter(lord);
+    const partiesList=Object.values(registry.parties||{}).filter(isLiveRecord)
       .sort((a,b)=>(Number(b.fame)||0)-(Number(a.fame)||0)||(Number(b.renown)||0)-(Number(a.renown)||0)||
         String(a.id).localeCompare(String(b.id)));
-    for(const party of partiesList.slice(0,CONFIG.maxPartyCandidates))addParty(party.id);
-    for(const lord of array(world?.expeditions?.scheduler?.rivalDemonLords).slice()
-      .sort((a,b)=>(Number(b.level)||0)-(Number(a.level)||0)||String(a.id).localeCompare(String(b.id))).slice(0,12)){
-      if(isLiveRecord(lord))addCharacter(lord.id);
-    }
-    return {characters:[...characters].sort(),parties:[...parties].sort()};
+    for(const party of partiesList.slice(0,CONFIG.maxPartyCandidates))addParty(party);
+    return {characters:[...characters.values()],parties:[...parties.values()]};
+  }
+  function isEligibleTarget(state,pending,type,id,day){
+    if(!id)return false;
+    if(allowedTarget(pending,type,id))return true;
+    return array(state?.interests).some(item=>item.targetType===type&&item.targetId===String(id)&&interestIsActive(item,day));
+  }
+  function isInterestCandidate(pending,type,id){
+    const key=type==="party"?"parties":"characters";
+    return array(pending?.interestCandidates?.[key]).some(item=>String(typeof item==="object"?item.id:item)===String(id));
   }
   function publicCharacter(member){
     return {
@@ -185,14 +213,9 @@
   }
   function buildReviewContext(world,engineState,day,globalTurn,requestId){
     const state=ensure(world,{day}),registry=registryOf(engineState),allowed=allowedTargetSets(engineState,world,day);
-    const characters=allowed.characters.map(id=>characterRecord(engineState,id,world)).filter(Boolean)
-      .map(publicCharacter);
-    const parties=allowed.parties.map(id=>partyRecord(engineState,id)).filter(Boolean).map(party=>({
-        id:String(party.id),name:cleanText(party.name||party.id,100),countryId:cleanText(party.countryId,100)||null,
-        memberCount:array(party.memberIds).length,fame:Math.max(0,integer(party.fame)),renown:Math.max(0,integer(party.renown)),
-        reputation:Math.round(clamp(party.reputation??50,0,100)),morality:Math.round(clamp(party.morality??50,0,100)),
-        status:cleanText(party.status||"active",24)
-      }));
+    const candidates=interestCandidateSets(engineState,world,day,allowed);
+    const characters=candidates.characters;
+    const parties=candidates.parties;
     const countryRecords=Object.values(registry.countries||{}).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
     const countries=countryRecords.slice(0,CONFIG.maxCountryCandidates).map(country=>({
         id:String(country.id),name:cleanText(country.name||country.id,100),
@@ -280,7 +303,8 @@
         compactMemory:state.memory.slice(-30).map(item=>clone(item)),
         recentReviewHistory:review.history.slice(-6).map(item=>clone(item))
       },
-      allowedTargets:allowed
+      allowedTargets:allowed,
+      interestCandidates:{characters:characters.map(item=>item.id),parties:parties.map(item=>item.id)}
     };
     return request;
   }
@@ -307,8 +331,8 @@
     const context=buildReviewContext(world,engineState,d,globalTurn,requestId);
     const pending={
       requestId,day:d,globalTurn:Math.max(1,integer(globalTurn,((d-1)*3)+1)),
-      status:"pending",allowedTargets:clone(context.allowedTargets),startedDay:d,
-      firstReview:context.firstReview===true,primerVersion:LORE_PRIMER_VERSION
+      status:"pending",allowedTargets:clone(context.allowedTargets),interestCandidates:clone(context.interestCandidates),
+      startedDay:d,firstReview:context.firstReview===true,primerVersion:LORE_PRIMER_VERSION
     };
     state.review.pendingRequest=pending;
     state.review.requests[requestId]=pending;
@@ -353,7 +377,7 @@
     const targetId=safeId(action.targetId);
     const markApplied=()=>listPushBounded(state.appliedActionIds,actionId,CONFIG.maxAppliedActionIds);
     if(type==="favor_adjust"){
-      if(!targetType||!targetId||!allowedTarget(pending,targetType,targetId)||!targetExists(engineState,targetType,targetId,world))
+      if(!targetType||!targetId||!isEligibleTarget(state,pending,targetType,targetId,day)||!targetExists(engineState,targetType,targetId,world))
         return {accepted:false,reason:"target_not_allowed"};
       const delta=Number(action.delta);
       if(!Number.isInteger(delta)||Math.abs(delta)>CONFIG.maxFavorDeltaPerAction||delta===0||!reason)
@@ -369,7 +393,7 @@
       return {accepted:true,type,targetType,targetId,value:existing.value};
     }
     if(type==="interest_add"){
-      if(!targetType||!targetId||!allowedTarget(pending,targetType,targetId)||!isLiveRecord(targetExists(engineState,targetType,targetId,world)))
+      if(!targetType||!targetId||(!allowedTarget(pending,targetType,targetId)&&!isInterestCandidate(pending,targetType,targetId))||!isLiveRecord(targetExists(engineState,targetType,targetId,world)))
         return {accepted:false,reason:"target_not_allowed"};
       const chainId=safeId(action.chainId,100),expires=action.expiresDay==null?null:integer(action.expiresDay,-1);
       const releaseCondition=cleanText(action.releaseCondition,180);
@@ -405,7 +429,7 @@
       const expires=action.expiresDay==null?null:integer(action.expiresDay,-1);
       const targetIds=array(action.targetIds).map(value=>safeId(value)).filter(Boolean);
       if(!title||!summary||!Array.isArray(action.targetIds)||targetIds.length!==action.targetIds.length||
-        targetIds.some(id=>!allowedTarget(pending,"character",id)&&!allowedTarget(pending,"party",id))||
+        targetIds.some(id=>!isEligibleTarget(state,pending,"character",id,day)&&!isEligibleTarget(state,pending,"party",id,day))||
         (expires!==null&&(expires<day||expires>day+730)))
         return {accepted:false,reason:"invalid_objective"};
       const objectiveId="dm-objective-"+requestId.replace(/[^A-Za-z0-9-]/g,"-")+"-"+index;
@@ -434,8 +458,8 @@
       if(!text||!["observation","promise","grievance","insight","secret","preference"].includes(kind)||importance<1||importance>3)
         return {accepted:false,reason:"invalid_memory_entry"};
       const memory={id:"dm-memory-"+requestId+"-"+index,kind,text,importance,createdDay:day,
-        targetType:allowedTarget(pending,targetType,targetId)?targetType:null,
-        targetId:allowedTarget(pending,targetType,targetId)?targetId:null,sourceRequestId:requestId};
+        targetType:isEligibleTarget(state,pending,targetType,targetId,day)?targetType:null,
+        targetId:isEligibleTarget(state,pending,targetType,targetId,day)?targetId:null,sourceRequestId:requestId};
       listPushBounded(state.memory,memory,CONFIG.maxMemoryEntries);
       markApplied();audit(state,{day,requestId,type,status:"applied",targetType:memory.targetType,targetId:memory.targetId,reason:text});
       return {accepted:true,type,memoryId:memory.id};
@@ -445,7 +469,7 @@
       const status=cleanText(action.status||"active",20);
       const targetIds=array(action.targetIds).map(value=>safeId(value));
       if(!title||!summary||!["planning","active","paused","completed","abandoned"].includes(status)||
-        targetIds.some(id=>!id||(!allowedTarget(pending,"character",id)&&!allowedTarget(pending,"party",id))))
+        targetIds.some(id=>!id||(!isEligibleTarget(state,pending,"character",id,day)&&!isEligibleTarget(state,pending,"party",id,day))))
         return {accepted:false,reason:"invalid_story_record"};
       const entry={id:"dm-story-"+requestId+"-"+index,title,summary,status,targetIds,createdDay:day,
         linkedObjectiveId:safeId(action.objectiveId,180)||null,sourceRequestId:requestId};
