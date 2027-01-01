@@ -74,6 +74,9 @@ test("combat and world End Turn controls retain their single current engine path
   assert.match(indexHtml, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
   assert.match(indexHtml, /\$\('endTurn'\)\.onclick=\(\)=>advanceTurn\(\)/);
   assert.match(indexHtml, /type:'dungeon-world-turn'/);
+  assert.match(devHtml, /type:'dungeon-world-turn-error'/);
+  assert.match(devHtml, /parent\.postMessage\(/);
+  assert.match(indexHtml, /data\.type==='dungeon-world-turn-error'/);
   assert.match(indexHtml, /World End Turn failed:/);
   assert.match(devHtml, /Dungeon action failed:/);
 });
