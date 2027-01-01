@@ -1,4 +1,5 @@
 "use strict";
+require("../dungeon-master-public-text.js");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 require("../dungeon-master-quest-system.js");
