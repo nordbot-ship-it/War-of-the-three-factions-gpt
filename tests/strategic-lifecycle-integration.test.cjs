@@ -618,6 +618,18 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
   party.worldTileId = "A";
   party.nextWorldDecisionDay = 3;
 
+  // Keep this integration case focused on the party whose report unlocks the
+  // target. Owner-country parties can legitimately see their own dungeon and
+  // otherwise consume the shared daily dispatch quota before ORDER is checked.
+  for (const otherParty of Object.values(registry.parties)) {
+    if (String(otherParty.id) !== String(party.id)) otherParty.status = "inactive";
+  }
+  assert.deepEqual(
+    Object.values(registry.parties).filter(otherParty => otherParty.status === "active").map(otherParty => otherParty.id),
+    [party.id],
+    "only the reporting ORDER party should participate in this isolated dispatch scenario"
+  );
+
   const targetSiteId = "order-intel-only-dungeon";
   const hiddenSite = {
     id: targetSiteId,
