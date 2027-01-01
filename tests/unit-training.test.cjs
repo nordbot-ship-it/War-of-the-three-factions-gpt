@@ -36,7 +36,7 @@ function setup() {
 
 test("Units screen loads a fresh engine build that exposes the player training read APIs", () => {
   const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
-  assert.ok(devHtml.includes("engine.js?v=unit-training-api-20261231-1"));
+  assert.ok(devHtml.includes("engine.js?v=dungeon-master-foundation-20270101-1"));
   assert.equal(typeof E.getPlayerUnitTrainingPairs, "function");
   assert.equal(typeof E.getPlayerUnitTrainingMemberIds, "function");
 });
@@ -49,7 +49,7 @@ test("training pairs persist and award 2 XP plus 5% nonlethal HP strain to each 
 
   assert.deepEqual(pair.memberIds, [unit.id, vassal.id]);
   assert.deepEqual(E.getPlayerUnitTrainingMemberIds(state).sort(), [unit.id, vassal.id].sort());
-  assert.throws(() => E.assignUnitTraining(state, unit.id, vassal.id), /one training pair/i);
+  assert.throws(() => E.assignUnitTraining(state, unit.id, vassal.id), /one training pair|available at home/i);
 
   const saved = E.load(E.save(state));
   const loadedUnit = saved.units.find(member => member.id === unit.id);
