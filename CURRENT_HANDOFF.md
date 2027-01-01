@@ -196,3 +196,12 @@ These are active constraints, not optional suggestions:
 **Implementation gaps:** Not yet re-audited by the next agent; do not assume none.  
 **Testing:** Deferred by user instruction; no final PR #91 test result is recorded in this handoff.  
 **Next action:** Audit PR #91 against the guide and current `main`, then implement verified remaining gaps only.
+
+
+## Mandatory checkpoint rule for every future agent
+
+This handoff is a required live project document, not an optional summary. Every future agent must read it before implementation, reconcile it against the actual Git/source state, and update it after **every meaningful implementation group**.
+
+After each meaningful group, the agent must stop before starting another group, inspect the diff and Git status, update this file with verified complete/in-progress/remaining work, changed files, branch/commit/PR, save impact and the exact next action, and update `IMPLEMENTATION_LOG.md`. The agent must not batch several implementation groups and postpone the handoff update until the end or until context is nearly full.
+
+The detailed mandatory procedure is in `DEVELOPMENT_DOCUMENTATION_WORKFLOW.md` Section 10 and `AGENT_STARTUP_PROMPT.md` Section 8. If these documents are not yet on `main`, retrieve them from `docs/context-recovery-handoff-20270101`. **Do not begin new implementation work without following this checkpoint rule.**
