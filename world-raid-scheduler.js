@@ -3688,7 +3688,7 @@
     const rank=rankValue[String(lord?.rank||"E").toUpperCase()]||2;
     return Math.max(1,memberPower+rank*4+Math.max(1,number(lord?.level,1))*.75);
   }
-  function rivalDemonLordWarOpportunityScore(world,tiles,attacker,target){
+  function rivalDemonLordWarOpportunityScore(world,tiles,attacker,target,day=1){
     const targetTerritories=[...new Set(list(target?.territoryIds).map(String).concat(target?.tileId?[String(target.tileId)]:[]))];
     const origin=String(attacker?.tileId||list(attacker?.territoryIds)[0]||"");
     const destination=String(target?.tileId||targetTerritories[0]||"");
@@ -3720,7 +3720,10 @@
     const seeksExpansion=style==="intel_broker"||preferred.includes("opportunistic_expansion");
     const preference=(analysesOpportunity?1.12:1)*(seeksExpansion?1.12+.12*Math.min(1,strengthRatio/2):1);
     const proximity=1/(1+distance*.055);
-    return Math.max(.01,vulnerability*holdingValue*hostility*preference*proximity);
+    const divineObjectiveBias=root.DungeonMasterAgentSystem?.getMissionBias?.(
+      world,"rival",String(attacker?.id||""),"divine_war",day
+    )||1;
+    return Math.max(.01,vulnerability*holdingValue*hostility*preference*proximity*divineObjectiveBias);
   }
   function processRivalDivineWarDeclarations(world,engineState,state,day,rivalDemonLordIds=null,tiles=null){
     if(!warManagement)return [];
@@ -3762,7 +3765,7 @@
         (humanTargets.length===0||roll(world,String(lord.id)+"|war-target-kind",day)<rivalTargetChance);
       let selected=null,targetType=null;
       if(preferDemonLord){
-        const scored=rivalTargets.map(target=>({target,score:rivalDemonLordWarOpportunityScore(world,tiles,lord,target)}));
+        const scored=rivalTargets.map(target=>({target,score:rivalDemonLordWarOpportunityScore(world,tiles,lord,target,day)}));
         const total=scored.reduce((sum,item)=>sum+item.score,0);
         let pick=roll(world,String(lord.id)+"|war-target",day)*total;
         selected=scored.find(item=>(pick-=item.score)<=0)?.target||scored[scored.length-1]?.target||null;
