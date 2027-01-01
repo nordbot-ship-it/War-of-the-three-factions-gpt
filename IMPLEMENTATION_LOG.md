@@ -1,3 +1,39 @@
+## 2027-01-01 — PR #91 source audit and mandatory-document checkpoint
+
+**Repository:** nordbot-ship-it/War-of-the-three-factions-gpt  
+**Current main:** 933652065b29bcce9670ce125b557393bafa9e22.  
+**Branch:** feat/dungeon-master-convergence-battle-20270101.  
+**Starting head for this checkpoint:** 5088e3a84491783ca1ee72382b5045f8252aa850.  
+**PR:** https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91 (open draft, unmerged; now based on current main).  
+**Change type:** documentation synchronization and audit record only; no gameplay code changed.
+
+### Documentation synchronization
+
+- Added the current-main AGENT_STARTUP_PROMPT.md, CURRENT_HANDOFF.md, and DEVELOPMENT_DOCUMENTATION_WORKFLOW.md to the feature branch through a documentation-only merge commit. The feature branch's existing Dungeon Master source, tests and expanded IMPLEMENTATION_SPEC.md, IMPLEMENTATION_LOG.md, and SYSTEMS.md were retained.
+- Updated the branch handoff, spec and log to record the new current-main base, source-level audit, approval boundary and deferred test gate.
+- DESIGN_DECISIONS.md was not changed because this audit did not establish a new lasting user-confirmed design decision.
+- SYSTEMS.md was not changed because no new behavior was implemented in this audit.
+
+### Source audit — findings
+
+- Verified major source integration for persistent world-director state/cadence, separate provider endpoint, event/economy/population/route effects, quests, existing relationship state, agents/directives, canonical-character convergence and filtered async battle intervention.
+- Identified unfinished work: event-update protected-text validation; political-pressure connection to national-leader diplomacy; consistent cleanup for explicit termination of a deployed temporary raid agent; existence validation for quest event/objective prerequisites; and scripted fallback breadth.
+- Quest item/currency delivery remains player-inventory-only in the current UI adapter; XP delivery supports a participating character. No unsupported recipient implementation was added.
+
+### Validation status
+
+NOT RUN — deferred until final validation per user instruction. This session did not run tests, syntax checks, browser execution or CI. PR #91's earlier head 090a1a0e338f9554ada1558204d20dfe8761c0aa had a failed Actions run; exact job/log diagnosis remains on the final validation checklist. The docs-only checkpoint is not evidence that the feature passed validation.
+
+### Save compatibility
+
+No gameplay/save code changed. No save schema/version, IndexedDB version, cloud-save protocol, migration or save wipe changes were made.
+
+### Next step
+
+Await the user's approval for the proposed hardening scope in IMPLEMENTATION_SPEC.md. After approval, implement one bounded group at a time, checkpoint this handoff and log after each group, and continue deferring all tests until the final integration phase.
+
+---
+
 ## 2027-01-01 — Dungeon Master Phases A–F: convergence, filtered battle intervention and final integration
 
 **Status:** Code integration prepared on `feat/dungeon-master-convergence-battle-20270101`; not merged. The user explicitly requested testing be deferred until the very end.

@@ -1,7 +1,42 @@
+## Current audit follow-up — PR #91 A–F source verification (2027-01-01)
+
+**Status:** Source audit completed; no gameplay files changed by this audit. A narrow hardening scope has been proposed to the user and is pending explicit approval. Do not start the gameplay corrections below until approval is received.
+**Current main:** 933652065b29bcce9670ce125b557393bafa9e22. PR #91 now has current main as a second parent through a documentation-only sync; its base is main.
+**Feature branch:** feat/dungeon-master-convergence-battle-20270101. The current PR head will advance with this documentation checkpoint.
+**Verification boundary:** Source and call-site inspection only. No unit, integration, syntax or browser tests were run. The prior PR #91 head had a failed GitHub Actions run; inspect exact logs at the final validation gate.
+
+### Source findings
+
+- Verified at source level: persistent world-scoped god state; 30-day review schedule; separate world-director endpoint; immutable lore included in stateless requests; bounded event validation and fallback path; population/economy/route effect integration; quests and exactly-once reward receipts; character relationships applied through existing Trust/Bond state; temporary agents and strategic directives; lawful canonical-character convergence group; filtered asynchronous battle review with the existing resolver retaining casualty and progression authority.
+- Partial / requires correction: public-lore sanitizer is not applied to all fields changed by dungeon-master-system.js event_update; dungeon-master-agent-system.js agent_update can mark a deployed raid agent ended without requesting expedition cleanup; political_pressure only biases scheduler expedition mission weights, not national-leader diplomacy decisions; quest event/objective conditions validate identifiers but not record existence; deterministic fallback currently records an observation only rather than optionally selecting bounded authored low-risk actions.
+- Reward boundary: currency/item quest rewards currently target player inventory; XP can target a participant character. The repository's authoritative recipient adapters must be inspected before broadening rewards to countries or parties.
+
+### Proposed hardening requirements — pending user approval
+
+1. Public event updates must reject protected-lore text in title, summary, public description and rumor description exactly as creation does; hidden truth remains private but bounded.
+2. Political pressure may influence existing leader/diplomacy decision weighting using current engine relationships/fear and normal prerequisites. It must not directly declare war, create a treaty, override a leader, or bypass current diplomacy validation.
+3. All explicit agent termination paths must safely end/cancel event-owned raids consistently. In-flight battle/committed-assault operations must defer cleanup until authoritative settlement; do not orphan, duplicate or prematurely delete the expedition.
+4. Quest creation must validate event_resolved and objective_completed references against authoritative records. Reward recipients remain limited to supported existing engine adapters; no parallel inventory/treasury implementation.
+5. Scripted fallback may select only bounded, deterministic, authored low-risk templates and must use the same engine validators/idempotency/lifecycle as AI actions. It must not create a major battle intervention or bypass any gameplay/lore rule.
+6. Add/update regression tests for each approved correction but execute them only after all implementation work is complete.
+
+### Proposed files and boundaries — pending approval
+
+- Gameplay candidates: dungeon-master-system.js, dungeon-master-agent-system.js, dungeon-master-quest-system.js, dungeon-master-story-system.js, engine.js, index.html, world-raid-scheduler.js (only the exact required integration points).
+- Regression coverage: existing tests/dungeon-master-events.test.cjs, tests/dungeon-master-agents.test.cjs, tests/dungeon-master-quests.test.cjs, plus focused additions where required.
+- Documentation: CURRENT_HANDOFF.md, IMPLEMENTATION_SPEC.md, IMPLEMENTATION_LOG.md, and SYSTEMS.md only for behavior actually implemented.
+- Explicit exclusions: save schema/version or IndexedDB changes, migrations, cloud-save changes, changes to tactical /api/dungeon-master, forced treaties/wars, ordinary party-size changes, resurrection, unrelated features and any testing before the final gate.
+
+### Save impact and test gate
+
+No save-format or persistence migration is proposed. Keep all additional state additive under the existing world.dungeonMaster namespace. Tests remain deferred until every implementation group is finished.
+
+---
+
 ## Current task — Dungeon Master convergence completion and Phase E integration (2027-01-01)
 
 **Status:** User authorized implementation on 2027-01-01. Testing is explicitly deferred until the end of the implementation work; do not run focused or full test suites during implementation. At the final integration checkpoint, run the complete relevant suite once and record actual results.
-**Baseline:** latest inspected `main` commit `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`.
+**Baseline:** latest inspected `main` commit `933652065b29bcce9670ce125b557393bafa9e22` (current after PR #92 documentation merge).
 **Implementation branch:** `feat/dungeon-master-convergence-battle-20270101`.
 **Requirements authority:** `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` on the still-unmerged documentation branch for PR #84, plus the user's attached `prev chat.txt`.
 **Scope boundary:** This is the continuation of Dungeon Master Phases A–F. PR #90 (Bronze starter weapons / F-rank party progression) is unrelated and is not part of this task.
@@ -53,7 +88,7 @@ Additive world-payload namespaces only. No format/version changes, migrations, s
 
 ### Implementation progress — 2027-01-01
 
-**Code integration status:** Implemented on `feat/dungeon-master-convergence-battle-20270101`; based on current `main` SHA `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`. Latest comparison at this update: 65 commits ahead, 0 behind. Not merged.
+**Code integration status:** The original PR #91 gameplay implementation was authored from main SHA e16d1ed5aa36ab754b9d54aaaa50e8042e304897. A documentation-only merge commit now includes current main SHA 933652065b29bcce9670ce125b557393bafa9e22 as a second parent and syncs the three mandatory PR #92 documents. Gameplay source has not been rewritten during this reconciliation. Open draft; not merged.
 
 - **Phases A/B:** persistent world-director state and review lifecycle, immutable lore on every stateless request, deterministic fallback, bounded events, discovery, population/economy/territory effects, supernatural fields, divine dungeon mutations, and world-route modifiers are integrated.
 - **Phase C:** staged quest and exactly-once reward module, public/private quest projections, character destiny records, canonical relationship updates, temporary vendettas/protection pairs, and bounded story arcs are integrated.
