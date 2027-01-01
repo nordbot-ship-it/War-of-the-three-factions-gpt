@@ -2947,7 +2947,7 @@ window.addEventListener('message',async event=>{
       const rivalActorCache=await ensureWorldRivalDemonLordActors(reportedDay,state.globalTurn||((reportedDay-1)*3+1));
       const raidProfiles=await prepareRivalDemonLordRaidProfilesForDay(reportedDay,raidEngine);
       try{
-       window.WorldRaidScheduler.processDay(state.world,state.dungeonState,tiles,reportedDay,{
+       await window.WorldRaidScheduler.processDay(state.world,state.dungeonState,tiles,reportedDay,{
        rivalDemonLordIds:rivalActorCache.rivalDemonLordIds,
        seed:state.seed,startTerritoryId:state.startTerritoryId,
       startCountryId:state.world?.countries?.territoryCountry?.[state.startTerritoryId]||null,
@@ -2964,13 +2964,13 @@ window.addEventListener('message',async event=>{
         recordVassalDeath:(vassalId,deathOptions={})=>raidEngine?.recordVassalDeath?.(state.dungeonState,vassalId,deathOptions)||false,
         ...buildRivalDemonLordRaidProfileSchedulerAdapters(raidProfiles),
         completeEncounter:(encounterId,options={})=>window.WorldExpeditions.completeEncounter(state.world,encounterId,{...options,day:reportedDay}),
-        resolveBattle:context=>{
+        resolveBattle:async context=>{
          if(!raidEngine?.resolveWorldRaidBattle)throw new Error('The tactical autoresolver is not available in the dungeon engine.');
          const battleTileId=String(context.battleTileId||context.targetSite?.tileId||context.destinationTileId||"");
          const manifestation=window.DungeonMasterSystem?.buildDivineManifestationCombatant(
           state.world,battleTileId,reportedDay,raidEngine.catalogs?.units
          );
-         const agentSystem=window.DungeonMasterAgentSystem;
+         const agentSystem=window.DungeonMasterAgentSystem,dmSystem=window.DungeonMasterSystem;
          const agentCombatants=agentSystem?.getCombatants?.(state.world,context,reportedDay)||{attacker:[],defender:[]};
          const battleContext={
           ...context,
@@ -2979,11 +2979,84 @@ window.addEventListener('message',async event=>{
           divineManifestation:manifestation
          };
          const modifiers=agentSystem?.getBattleModifiers?.(state.world,battleContext,reportedDay)||null;
-         const eligibility=window.DungeonMasterSystem?.buildBattleEligibility(state.world,state.dungeonState,battleContext,reportedDay)||null;
+         const eligibility=dmSystem?.buildBattleEligibility(state.world,state.dungeonState,battleContext,reportedDay)||null;
+         const seedText=[state.seed,state.globalTurn||((reportedDay-1)*3+1),
+          context.operation?.id||context.operation?.expeditionId||context.targetExpeditionId||"battle",
+          battleTileId,context.targetSite?.id||""].join("|");
+         let seed=2166136261;
+         for(let i=0;i<seedText.length;i++){seed^=seedText.charCodeAt(i);seed=Math.imul(seed,16777619);}
+         seed>>>=0;
+         const nextRandom=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+         const randomTape=[],previewRandom=()=>{const value=nextRandom();randomTape.push(value);return value;};
+         let tapeIndex=0;
+         const settlementRandom=()=>tapeIndex<randomTape.length?randomTape[tapeIndex++]:nextRandom();
+         let intervention=null;
+         if(eligibility?.eligible===true&&typeof raidEngine.previewWorldRaidBattle==="function"&&dmSystem?.beginBattleReview){
+          try{
+           const preview=raidEngine.previewWorldRaidBattle(state.dungeonState,{...battleContext,
+            dungeonMasterEligibility:eligibility,dungeonMasterModifiers:modifiers,day:reportedDay,
+            maxCombatTurns:24,random:previewRandom,
+            resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
+           const operationId=String(context.operation?.id||context.operation?.expeditionId||context.targetExpeditionId||"battle");
+           const safeOperationId=operationId.replace(/[^A-Za-z0-9_.:-]/g,"-").slice(0,110)||"battle";
+           const requestId=("battle-"+reportedDay+"-"+safeOperationId).slice(0,160);
+           const started=dmSystem.beginBattleReview(state.world,state.dungeonState,battleContext,reportedDay,requestId);
+           if(started.started===true){
+            const participantSummary=members=>[...(members||[])].slice(0,24).map(member=>({
+             name:String(member.displayName||member.name||member.unitKey||"Combatant").slice(0,80),
+             rank:String(member.overallRank||member.rank||"F").slice(0,4),
+             level:Math.max(1,Math.min(100,Math.floor(Number(member.level)||1))),
+             role:String(member.role||member.className||"").slice(0,48),
+             healthPercent:Math.max(0,Math.min(100,Math.round(100*Number(member.hp||0)/Math.max(1,Number(member.maxHp)||Number(member.hp)||1))))
+            }));
+            const requestContext={
+             schemaVersion:1,event:"battle_review",requestId,day:reportedDay,
+             globalTurn:Math.max(1,Math.floor(Number(state.globalTurn)||reportedDay*3)),
+             battle:{
+              baselineOutcome:preview.baselineOutcome,
+              estimatedAttackerWinChance:Math.max(0,Math.min(1,Number(preview.estimatedAttackerWinChance)||0)),
+              relativePower:Math.round((Number(preview.attackerPower)||0)/Math.max(.01,Number(preview.defenderPower)||.01)*100)/100,
+              terrain:String(context.battleTile?.terrain||context.terrain||context.targetSite?.terrain||"plains").slice(0,30),
+              target:context.targetSite?{
+               name:String(context.targetSite.name||"Unknown site").slice(0,100),
+               rank:String(context.targetSite.rank||context.targetSite.estimatedRank||"").slice(0,4),
+               kind:String(context.targetKind||"dungeon").slice(0,30)
+              }:{kind:String(context.targetKind||"world encounter").slice(0,30)},
+              attacker:participantSummary(battleContext.attackerMembers),
+              defender:participantSummary(battleContext.defenderMembers),
+              eligibilityReasons:eligibility.reasons
+             },
+             constraints:{allowedOutcomes:dmSystem.BATTLE_OUTCOMES,mayChangeOutcomeOnly:true,
+              casualtiesAndProgressionRemainEngineOwned:true,doNotRevealProtectedHumanLore:true}
+            };
+            let decision="unavailable",details={};
+            try{
+             const requestOptions={method:"POST",headers:{"Content-Type":"application/json"},
+              body:JSON.stringify({event:"battle_review",context:requestContext})};
+             if(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function")requestOptions.signal=AbortSignal.timeout(9000);
+             const response=await fetch("/api/world-director",requestOptions);
+             let result=null;try{result=await response.json();}catch(_){throw new Error("Unreadable battle-review response.");}
+             if(!response.ok)throw new Error(result?.error||("Battle-review request failed ("+response.status+")."));
+             if(String(result?.requestId||"")!==requestId)throw new Error("Battle-review request ID mismatch.");
+             if(result.decision==="proposal"&&result.proposal&&typeof result.proposal==="object"){
+              const validated=dmSystem.validateBattleIntervention(state.world,state.dungeonState,battleContext,result.proposal,reportedDay,requestId);
+              if(validated.accepted){
+               intervention={validated:true,targetOutcome:validated.targetOutcome,reason:validated.reason,requestId};
+               decision="intervention";details=validated;
+              }else{decision="invalid";details={reason:validated.reason};}
+             }else if(result.decision==="no_intervention"){
+              decision="no_intervention";details={reason:String(result.reason||"The god chose not to intervene.").slice(0,240)};
+             }else{decision="invalid";details={reason:"The battle-review response did not match the output contract."};}
+            }catch(error){details={reason:String(error?.message||error).slice(0,240)};}
+            dmSystem.finishBattleReview(state.world,requestId,decision,details,reportedDay);
+           }
+          }catch(error){console.warn("Dungeon Master battle review failed; the baseline engine result will be used.",error);}
+         }
          const outcome=raidEngine.resolveWorldRaidBattle(state.dungeonState,{...battleContext,
-          dungeonMasterEligibility:eligibility,dungeonMasterModifiers:modifiers,day:reportedDay,maxCombatTurns:24,
+          dungeonMasterEligibility:eligibility,dungeonMasterModifiers:modifiers,
+          dungeonMasterIntervention:intervention,day:reportedDay,maxCombatTurns:24,random:settlementRandom,
           resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
-         if(manifestation)window.DungeonMasterSystem?.consumeDivineManifestation(state.world,manifestation.eventId,reportedDay);
+         if(manifestation)dmSystem?.consumeDivineManifestation(state.world,manifestation.eventId,reportedDay);
          if(agentSystem&&(agentCombatants.attacker?.length||agentCombatants.defender?.length))
           agentSystem.consumeCombatants(state.world,[...(agentCombatants.attacker||[]),...(agentCombatants.defender||[])],reportedDay);
          return outcome;

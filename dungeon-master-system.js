@@ -118,6 +118,7 @@
       state.review[field]=Math.max(0,integer(state.review[field]));
     state.review.pendingRequest=state.review.pendingRequest&&typeof state.review.pendingRequest==="object"?state.review.pendingRequest:null;
     state.review.requests=object(state.review.requests);
+    state.review.battleReviews=object(state.review.battleReviews);
     const requestEntries=Object.entries(state.review.requests).slice(-CONFIG.maxRequests);
     state.review.requests=Object.fromEntries(requestEntries);
     state.review.history=array(state.review.history).slice(-CONFIG.maxReviewHistory);
@@ -1456,6 +1457,30 @@
       reasons:[...new Set(reasons)],characterIds:eligibleCharacterIds,partyIds:eligiblePartyIds,day:d};
   }
   const BATTLE_OUTCOMES=Object.freeze(["Domination","Decisive","Pyrrhic Victory","Draw","Defeat","Crushing Defeat","Wipe"]);
+  function beginBattleReview(world,engineState,battle,day,requestId){
+    const state=ensure(world,{day}),eligibility=buildBattleEligibility(world,engineState,battle,day);
+    const id=safeId(requestId,160);
+    if(!eligibility.eligible)return {started:false,reason:"battle_not_eligible",eligibility};
+    if(!id)return {started:false,reason:"battle_review_request_id_invalid",eligibility};
+    const existing=state.review.battleReviews[id];
+    if(existing)return {started:false,duplicate:true,record:clone(existing),eligibility};
+    const record={requestId:id,day:Math.max(1,integer(day,1)),status:"pending",
+      characterIds:eligibility.characterIds.slice(0,20),partyIds:eligibility.partyIds.slice(0,20)};
+    state.review.battleReviews[id]=record;
+    const keys=Object.keys(state.review.battleReviews);
+    if(keys.length>240)for(const key of keys.slice(0,keys.length-240))delete state.review.battleReviews[key];
+    return {started:true,record:clone(record),eligibility};
+  }
+  function finishBattleReview(world,requestId,decision,details={},day=1){
+    const state=ensure(world,{day}),id=safeId(requestId,160),record=state.review.battleReviews[id];
+    if(!record)return {updated:false,reason:"battle_review_not_found"};
+    if(record.status!=="pending")return {updated:false,duplicate:true,status:record.status};
+    record.status="completed";record.decision=["no_intervention","intervention","unavailable","invalid"].includes(String(decision))?String(decision):"invalid";
+    record.finishedDay=Math.max(1,integer(day,record.day||1));
+    if(details.targetOutcome&&BATTLE_OUTCOMES.includes(String(details.targetOutcome)))record.targetOutcome=String(details.targetOutcome);
+    record.reason=cleanText(details.reason||"",240);
+    return {updated:true,record:clone(record)};
+  }
   function validateBattleIntervention(world,engineState,battle,proposal,day,requestId){
     const state=ensure(world,{day}),eligibility=buildBattleEligibility(world,engineState,battle,day);
     const id=safeId(requestId,160),targetOutcome=String(proposal?.targetOutcome||"");
@@ -1499,7 +1524,7 @@
   }
   return Object.freeze({
     VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,DIVINE_FIELD_PROFILES,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
-    buildReviewContext,buildBattleEligibility,validateBattleIntervention,BATTLE_OUTCOMES,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,consumeDivineManifestation,
+    buildReviewContext,buildBattleEligibility,beginBattleReview,finishBattleReview,validateBattleIntervention,BATTLE_OUTCOMES,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,consumeDivineManifestation,
     syncDivineFieldEffects,cleanupExpiredDungeonMutations,recordEventDiscoveries,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });

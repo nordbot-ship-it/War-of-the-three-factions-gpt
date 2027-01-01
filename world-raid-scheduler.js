@@ -1962,7 +1962,7 @@
       ["dungeon_clear","grinding","vengeance","looting","exploration","questing","dungeon_snipe",
        "rival_attack","war_attack","war_recruitment"].includes(mission);
   }
-  function processAutoBattles(world,engineState,state,day,options){
+  async function processAutoBattles(world,engineState,state,day,options){
     const registry=registryOf(engineState),completed=[];
     const pending=Object.values(state.pendingOperations).filter(operation=>operation&&["awaiting_tactical_resolution","awaiting_assault_completion"].includes(operation.status));
     for(const operation of pending){
@@ -2258,7 +2258,7 @@
         }
         operation.autoResolveAttemptDay=day;
       try{
-        outcome=options.resolveBattle({
+        outcome=await options.resolveBattle({
           operation:clone(operation),targetOperation:targetOperation?clone(targetOperation):null,
           targetExpedition:targetExpedition?clone(targetExpedition):null,
           targetSite:site?clone(site):null,targetKind,
@@ -4780,7 +4780,7 @@
     return {recovered,skipped};
   }
 
-  function processDay(world,engineState,tiles,day,options={}){
+  async function processDay(world,engineState,tiles,day,options={}){
     const target=Math.max(1,Math.floor(number(day,1))),state=ensure(world,target);
     world.schedulerSeed=Math.max(1,Math.floor(number(options.seed,number(world.seed,1))));
     if(target<=state.lastProcessedDay)return {processed:false,day:target,dispatches:[],events:[]};
@@ -4798,7 +4798,7 @@
       if(state.dailyDispatchDay!==current){state.dailyDispatchDay=current;state.dailyDispatchCount=0;}
       markWorldDeploymentForDay(world,engineState,state,current);
       processArrivals(world,engineState,state,current);
-      processAutoBattles(world,engineState,state,current,runtimeOptions);
+      await processAutoBattles(world,engineState,state,current,runtimeOptions);
       processRivalDivineWarDeclarations(world,engineState,state,current,runtimeOptions.rivalDemonLordIds,tiles);
       processRivalDivineWarCampaigns(world,tiles,engineState,state,current,runtimeOptions);
       processHumanHumanWarDeclarations(world,engineState,state,current);
