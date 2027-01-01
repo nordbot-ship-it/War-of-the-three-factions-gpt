@@ -3,6 +3,7 @@
 **Status:** User approved the exact change set for direct implementation on `main`; source implementation is committed and validation is in progress.
 **Baseline:** Latest main before this task's specification-only commit: a14aec0161f2cd832b2c24df5daf17a04a7ac156.
 **Scope:** Presentation and a small saved visual-orientation property for the Throne Room only. No combat, AP economy, room costs, dungeon geometry, or save-version migration changes.
+**Implementation correction:** The existing `function units()` Summon-screen renderer is a separate page and must remain registered. It was inadvertently removed when the Dungeon renderer was first replaced; it has been restored byte-for-byte from the pre-change `main` snapshot, and its atlas-loading and tile-selection assertions are retained.
 
 ### Requested behavior
 

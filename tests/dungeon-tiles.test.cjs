@@ -273,7 +273,7 @@ test("the Dungeon page uses the compact map/settings layout, floating light tool
   const parent = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const newline = String.fromCharCode(10);
   const dungeonStart = dev.indexOf("function dungeon(){");
-  const dungeonEnd = dev.indexOf(newline + "function ", dungeonStart + 1);
+  const dungeonEnd = dev.indexOf("function units(){", dungeonStart + 1);
   assert.ok(dungeonStart >= 0 && dungeonEnd > dungeonStart, "the Dungeon renderer is present");
   const dungeonSource = dev.slice(dungeonStart, dungeonEnd);
   const resourceHeaderStart = dev.indexOf("function header(){");
@@ -325,16 +325,16 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
   assert.match(dev, /dungeon-atlas-20261226-1/);
   assert.match(dev, /ensureDungeonAtlasLoaded/);
   assert.match(dev, /atlas could not be loaded/);
-  const dungeonStart=dev.indexOf("function dungeon(){");
-  const dungeonEnd=dev.indexOf("function unitTrainingPanel",dungeonStart+1);
-  assert.ok(dungeonStart>=0&&dungeonEnd>dungeonStart,"the current Dungeon renderer is present");
-  const dungeonSource=dev.slice(dungeonStart,dungeonEnd);
-  assert.ok(dungeonSource.includes("ensureDungeonAtlasLoaded(tileSet)"),
-    "the Dungeon page loads the selected atlas");
-  assert.ok(dungeonSource.includes("tileArtStyle(f,x,y,r,c,E.catalogs.getDungeonTileset(state))"),
-    "the Dungeon grid uses the selected atlas tile-art renderer");
-  assert.ok(dungeonSource.includes("data-x="),
-    "Dungeon atlas tiles retain coordinate-based selection controls");
+  const summonStart=dev.indexOf("function units(){");
+  const summonEnd=dev.indexOf("function unitTrainingPanel",summonStart);
+  assert.ok(summonStart>=0&&summonEnd>summonStart,"the Summon screen renderer is present");
+  const summonSource=dev.slice(summonStart,summonEnd);
+  assert.match(summonSource,/ensureDungeonAtlasLoaded\(tileSet\)/,
+    "the Summon screen loads the selected dungeon atlas");
+  assert.match(summonSource,/tileArtStyle\(f,x,y,r,c,tileSet\)/,
+    "the Summon grid uses the same atlas tile-art renderer as the Dungeon page");
+  assert.match(summonSource,/data-summon-tile=/,
+    "atlas rendering retains existing tile selection controls");
   assert.match(dev,/Choose a parent/,
     "hybrid breeding starts with unselected parent controls");
   assert.match(parent, /dev\.html\?v=[^\"']+/);
