@@ -2929,10 +2929,21 @@ window.addEventListener('message',async event=>{
          const manifestation=window.DungeonMasterSystem?.buildDivineManifestationCombatant(
           state.world,battleTileId,reportedDay,raidEngine.catalogs?.units
          );
-         const outcome=raidEngine.resolveWorldRaidBattle(state.dungeonState,{...context,
-          divineManifestation:manifestation,day:reportedDay,maxCombatTurns:24,
+         const agentSystem=window.DungeonMasterAgentSystem;
+         const agentCombatants=agentSystem?.getCombatants?.(state.world,context,reportedDay)||{attacker:[],defender:[]};
+         const battleContext={
+          ...context,
+          attackerMembers:[...(context.attackerMembers||[]),...(agentCombatants.attacker||[])],
+          defenderMembers:[...(context.defenderMembers||[]),...(agentCombatants.defender||[])],
+          divineManifestation:manifestation
+         };
+         const modifiers=agentSystem?.getBattleModifiers?.(state.world,battleContext,reportedDay)||null;
+         const outcome=raidEngine.resolveWorldRaidBattle(state.dungeonState,{...battleContext,
+          dungeonMasterModifiers:modifiers,day:reportedDay,maxCombatTurns:24,
           resolveDemonLordOwner:id=>raidProfiles.getDemonLordOwner?.(id)||null});
          if(manifestation)window.DungeonMasterSystem?.consumeDivineManifestation(state.world,manifestation.eventId,reportedDay);
+         if(agentSystem&&(agentCombatants.attacker?.length||agentCombatants.defender?.length))
+          agentSystem.consumeCombatants(state.world,[...(agentCombatants.attacker||[]),...(agentCombatants.defender||[])],reportedDay);
          return outcome;
         },
        onDemonLordSurrenderOffer:offer=>{
