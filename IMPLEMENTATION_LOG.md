@@ -3824,6 +3824,116 @@ GitHub Actions run [#53059352066](https://github.com/nordbot-ship-it/War-of-the-
 - Changes were pushed directly to `main`; no PR was opened.
 
 
+---
+
+## Dungeon Master Phases C and D — quests, destinies, divine agents (2027-01-01)
+
+**Branch:** `feat/dungeon-master-phases-cd-20270101`  
+**PR:** [#89 — Dungeon Master Phases C and D](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/89)  
+**Baseline:** `5baca46590e34b732f083639dab24cb11f8fb239` plus the documentation-only Phase proposal checkpoint.  
+**Merge status:** Open draft PR. Not merged to `main`.
+
+### Implemented
+
+**Foundation port**
+- Selectively ported the Dungeon Master state, 30-day review, world-director endpoint, deterministic fallback, core event validators/lifecycles, fixed supernatural profiles, divine manifestation, dungeon mutation and owner-specific rival persistence adapters.
+- Reconnected current-main `index.html` world-day orchestration and iframe `GameEngine` adapters without replacing newer main-branch implementation.
+- Preserved the existing tactical `/api/dungeon-master` endpoint.
+
+**Phase C**
+- Added `dungeon-master-quest-system.js`: stable-ID, bounded multi-stage quests; verified arrival/event/objective/level/day conditions; explicit stage branches; deadline failure; public/private projections; catalogue-validated rewards with exactly-once receipts.
+- Added `dungeon-master-story-system.js`: exact canonical story identity resolution; participant restrictions; directional/mutual relationship arcs; Trust/Bond updates through the existing engine helper; interest/death/expiry cleanup; party protection bonds; real party vendetta/revenge records; canonical convergence-group records without changing ordinary party membership or resurrecting characters.
+- Extended the existing world scheduler so a party vendetta can target an explicitly identified active Adventurer party/member through the existing `demon_party_hunt` mission and legal route/encounter/autoresolve path.
+- Added a public “Divine Signs & Story Threads” panel showing only public quest descriptions, public story arc summaries, public agent messages/merchant offers and public prophecies.
+
+**Phase D**
+- Added `dungeon-master-agent-system.js`: fixed bounded divine profiles, source-event-owned temporary agents, explicit expiry/cleanup, public messengers, catalogue-only merchants, temporary champion/avatar combatants, temporary raiding parties, and bounded strategic directives.
+- Temporary raiding parties dispatch through existing `WorldExpeditions` routes and `WorldRaidScheduler` battle settlement; they are not registered as permanent Adventurer parties or population. Temporary agent records and snapshots are retired after authoritative battle settlement.
+- World battle handling remains synchronous and engine-authoritative. The resolver receives only fixed divine multipliers and event-owned temporary combatants; the engine continues to determine the existing seven outcomes, casualties, injuries, death handling and ordinary progression. Temporary agents receive no permanent XP/Veterancy progression.
+- Strategic directives influence existing party/country mission weights, rival Demon Lord war-target scoring, and global mission pacing within bounded ranges. They do not declare wars, bypass war requirements, create treaties or alter population/progression formulas.
+- Prophecies are stored with public text separated from hidden truth. No belief/population/leader rewrite is introduced.
+
+**Protected lore**
+- Added `dungeon-master-public-text.js` and engine-side validation for public event/quest/story/agent/messenger/prophecy text. Direct disclosures that the world is a game/simulation, Demon Lords were human, or the benevolent angel is the evil god are rejected before becoming public text.
+- This is a deterministic direct-phrase guard, not a guarantee against every euphemistic or coded paraphrase. Immutable server-side lore remains the primary instruction boundary.
+
+### Changed files
+
+Core modules: `dungeon-master-system.js`, `dungeon-master-public-text.js`, `dungeon-master-quest-system.js`, `dungeon-master-story-system.js`, `dungeon-master-agent-system.js`, `api/world-director.js`.
+
+Integration: `index.html`, `dev.html`, `engine.js`, `world-expeditions.js`, `world-raid-scheduler.js`, `rival-runner.js`.
+
+Coverage/CI: new `tests/dungeon-master-public-text.test.cjs`, `tests/dungeon-master-quests.test.cjs`, `tests/dungeon-master-story.test.cjs`, `tests/dungeon-master-agents.test.cjs`; extended the foundation/event/world integration/API, world autoresolve and raid-scheduler tests; updated `.github/workflows/tactical-skill-ai.yml` to run the new syntax checks and test files.
+
+### CI evidence
+
+Latest inspected PR-head workflow run: **902 passed / 4 failed out of 906**. JavaScript syntax checks passed, including the main page, embedded dungeon page, new DMS modules and world-director endpoint.
+
+The four remaining failures are unrelated current-main regressions observed in the same suite:
+1. Creature asset-folder inventory assertion.
+2. Demon Lord HP expected-value assertion (test expects 125 while current engine calculates 126).
+3. Missing Leon Kennedy portrait asset assertion.
+4. Existing Unit Training error-message assertion.
+
+No Dungeon Master Phase A/4/5, quest, story, agent, public-lore, scheduler, battle-modifier, or Phase C/D integration test failed in that latest run. Earlier CI runs did expose feature-specific failures; those were corrected before this latest 902/906 run. Do not describe the entire configured suite as green while these four failures remain.
+
+### Explicit remaining work / limits
+
+- Phase C convergence currently records and validates a living/available canonical story group but does not yet perform a playable multi-party coalition assembly and shared battle operation. It does not teleport members or alter ordinary party limits.
+- Phase D Alchemy opportunity currently nudges a marked party toward existing legal looting/questing goals; it does not yet create or guarantee a special recipe/material drop. No unsupported recipe or item effect is invented.
+- Religion/prophecy manipulation is represented by source-event-owned public prophecy records and private truth; a complete persistent religion/belief simulation is not added.
+- Political direction applies bounded pressure to existing decision weights, not direct political commands/treaty execution.
+- Remote AI battle-outcome intervention remains deferred to Phase E. The current synchronous scheduler/resolver boundary must be split or wrapped before an awaited battle-review HTTP request can safely occur.
+- Phase F remains: close the above C/D gaps if required by the authoritative guide, run the full suite after the unrelated current-main failures are reconciled, run full save/load/outage/long-story integration, and merge only after explicit authorization.
+
+### Persistence / save impact
+
+New quest/story/agent/effect/directive data is additive beneath `world.dungeonMaster`. Character Trust/Bond consequences reuse the existing relationship object. Temporary-agent records are owner/event scoped and clean up through the existing world expedition/scheduler path. Rival dungeon mutations persist through canonical `rival-runner.js` / `lord-records.js` adapters. No save schema/version, IndexedDB migration, cloud-save protocol, save wipe, or migration was changed.
+
+
+---
+
+## Dungeon Master Phases C and D — implementation progress (2027-01-01)
+
+**Branch:** `feat/dungeon-master-phases-cd-20270101`  
+**PR:** [#89 — Dungeon Master Phases C and D](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/89) (draft; not merged)  
+**Baseline:** `main` commit `5baca46590e34b732f083639dab24cb11f8fb239`  
+**Save impact:** Additive state under `world.dungeonMaster`; no schema/version migration, IndexedDB version, cloud-save protocol, or save wipe.
+
+### Implemented in this branch
+
+- Selectively ported the Phase A / Phase 4 / Phase 5 foundation to a fresh branch based on the latest inspected `main`, including the independent world-director endpoint, 30-day review scheduler, deterministic fallback, action validation/idempotency, event lifecycle, population/economy/territory effects, supernatural fields, primary-lair dungeon mutation, event discovery, and canonical rival-record persistence adapters.
+- Added `dungeon-master-quest-system.js`: bounded multi-stage quest chains; stable IDs; stage graph validation; exact engine-verified conditions; deadlines; hidden truth/hidden stage objective fields; public projections; catalogue-backed item rewards; player-wallet currency rewards; XP rewards; and exactly-once receipts.
+- Added `dungeon-master-story-system.js`: participant restriction to the player, living canonical story identities and explicitly marked living interests; directional/mutual Trust/Bond updates through the existing engine API; friendship/protection locks; rivalry/obsession/hatred/betrayal vendetta effects in existing party state; expiry/death cleanup; story arcs; and canonical convergence-group records.
+- Connected story rivalry vendettas to the existing Demon Party Hunt decision path. The existing expedition routing, rank/distance eligibility and world autoresolver remain authoritative.
+- Added `dungeon-master-agent-system.js`: fixed-profile blessings/curses; explicit source-event ownership and lifetimes; temporary messengers, merchants, champions, avatars and raiding parties; real catalogue-only merchant offers; existing-template combatants; bounded political/party/rival/world-pacing directives; public prophecies; and cleanup/cancellation.
+- Temporary divine raiding parties use event-owned expedition snapshots and the existing World Raid Scheduler. They do not enter permanent Adventurer/Demon Lord rosters or consume an ordinary Demon Lord party slot. Their combat still uses the existing world autoresolver; temporary champions do not receive permanent battle XP/Veterancy.
+- Bounded divine modifiers are passed into the existing world autoresolver; the engine still calculates the seven outcomes, casualties, injuries, death/protection handling, kill credit, XP and Veterancy.
+- Added `dungeon-master-public-text.js` and public-facing event/quest/story/agent/prophecy validation to reject direct disclosure of protected game-world secrets. Hidden truths remain in private director records.
+- Added the public World Map panel for active quest stages, messengers, merchants, prophecies, story arcs and Alchemy opportunities. Alchemy opportunities must reference an existing recipe and are attempted through the existing crafting API with normal costs.
+- Added focused tests: `tests/dungeon-master-quests.test.cjs`, `tests/dungeon-master-story.test.cjs`, `tests/dungeon-master-agents.test.cjs`, and `tests/dungeon-master-public-text.test.cjs`; extended the world integration, world autoresolve and world raid scheduler test files. Added all DM phase tests and syntax checks to the configured Actions workflow.
+
+### Validation evidence and remaining failures
+
+The latest *completed* full CI run observed during this work reported **902 passed, 4 failed out of 906**; the two JavaScript syntax-check jobs passed. The four failures were unrelated existing main-branch expectations/assets:
+1. Creature asset-folder assertion.
+2. Demon Lord HP expectation of 125 versus the current implementation's 126.
+3. Missing Leon Kennedy portrait asset.
+4. Existing Unit Training error-message expectation.
+
+Earlier runs failed more extensively while test fixtures and integration were being corrected; those failures were addressed in subsequent commits. The 902/906 result predates the final recipe-backed Alchemy UI/validator changes appended to this branch. Do not treat it as a passing result for the final head. The final current-head run must be checked before PR #89 is marked ready.
+
+### Explicitly not complete in this PR
+
+- Phase E remote battle AI intervention is not implemented. The async boundary remains unresolved; this branch only passes bounded deterministic divine battle modifiers and temporary combatants into the existing resolver.
+- The named-character convergence implementation currently persists a restricted convergence group and provides a living canonical roster projection, but it does not yet deploy all nine story characters as a single functional world expedition/coalition. It intentionally does not bypass ordinary party size/deployment rules.
+- Alchemy opportunities are attached to existing recipe IDs and the player's existing craft API; they do not create new recipes or grant materials for free.
+- Religion/prophecy manipulation is currently represented by temporary, public-safe prophecy text, not a separate religion-belief subsystem.
+- Legendary crafting, broad political control and detailed Adventurer/rival simulation direction remain bounded nudges/opportunities using supported existing hooks, not arbitrary AI world-state writes.
+
+No merge to `main` has occurred.
+
+
 ## 2026-12-31 — Known Adventurer party and member reference layouts
 
 **Status:** Implemented directly on main.
@@ -3853,4 +3963,52 @@ GitHub Actions run [#53059352066](https://github.com/nordbot-ship-it/War-of-the-
 - No save fields, save version, migration, game-state schema or persistent record was added or changed. The presentation reads the current country/party/member intelligence dossier facts and reuses the existing party banner assignment and named-character portrait resolver.
 - No intelligence visibility or acquisition rules were changed.
 - Implementation was committed directly to main, with no PR.
+
+
+## 2027-01-01 — Demon Lord Stats and Change Equipment reference corrections
+
+**Status:** Implemented directly on `main` following the user's approval. The red rectangles in the supplied Stats reference were treated as placement annotations for rounded controls/tiles, not literal red UI borders.
+
+### Requirements and implementation commits
+
+- Requirements-first specification: `662e7fef63a7e544a675818c2d0f3ee354f979ba`.
+- Main UI implementation: `a7fa75d04be6bc901eaca30ad5da9c854eebe64a`.
+- Legacy integration/cache compatibility adjustments: `ae5b86f18d2a9f8ca1c69f35f4f7858458b6b43c`.
+- Render-order assertion updates: `fb8b8f40ba9a69aaffb1478b52b3164bf85bc9bf`.
+- Final summary-label order assertion: `088bf15449112938ddc31ceed855533107a1c19c`.
+
+### Changed files
+
+- `IMPLEMENTATION_SPEC.md` — recorded the approved correction requirements and acceptance criteria before source edits.
+- `dev.html` — replaced decorative stars with the real ten-position Veterancy display; removed the Stats-only Wounds and Development controls panels; made Race Selection disappear after race selection; added Demon Lord Kills, Human Kills, Vassal Kills, and unique Total Units Captured tiles beside Level Up Requirements; replaced red annotation-style outlines and white equipment boxes with the established dark rounded tile/button styling and restrained gold selection accents.
+- `index.html` — refreshed the embedded `dev.html` cache key while retaining the earlier cache-key prefix for compatibility with existing checks.
+- `tests/demon-lord-stats-ui.test.cjs` — added/updated coverage for Veterancy stars, race-selection visibility, removed panels, the four counters, unique capture counting, responsive layout, and Change Equipment styling while retaining Vault/equip transfer and skill-selection checks.
+- `tests/player-character-creation.test.cjs`, `tests/demon-lord-races.test.cjs`, and `tests/intelligence-system.test.cjs` — updated existing layout assertions to match the approved Stats page composition and the removal of Wounds/Development controls.
+- `SYSTEMS.md` — updated the Stats and Change Equipment screen description.
+- `DESIGN_DECISIONS.md` — documented that hand-drawn red boxes in UI references are placement annotations, not literal styling.
+- `IMPLEMENTATION_LOG.md` — recorded this implementation and validation.
+
+### Validation
+
+GitHub Actions run [#53125851651](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53125851651) on `088bf15449112938ddc31ceed855533107a1c19c`:
+
+- JavaScript syntax check: passed.
+- Embedded Dungeon UI script syntax check: passed.
+- Configured Node integration suite: **851 passed / 855 total; 4 failed**.
+- The four remaining failures were unrelated to this Stats/equipment task:
+  1. The active creature asset folder contains no non-named image files.
+  2. The named-character portrait asset test reports the expected portrait set is incomplete.
+  3. Existing Demon Lord HP regression expects 125 after Body/Magic rank-ups but observes 126.
+  4. Existing unit-training regression expects the “one training pair” rejection but receives the broader “Both units must be alive, available at home, and free of other deployments or training” validation message.
+- No Stats UI or Change Equipment regression test failed in this run.
+
+GitHub Pages build and deployment [#53125850691](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53125850691): **success**.
+
+### Compatibility and delivery
+
+- No save schema/version change, migration, new persistent field, parallel capture counter, or inventory store was introduced.
+- Veterancy stars and kill totals use existing player/Veterancy records. Captured-unit totals deduplicate prisoner/capture records by the captured character/unit identity so temporary and permanent custody records do not double-count.
+- Existing race-selection, Level Up, active-skill selection, equipment eligibility, Vault item transfer, and `E.equipGear()` validation paths remain in use.
+- No combat formula, capture rule, equipment rule, or progression rule was changed.
+- Changes were committed directly to `main`; no pull request was opened.
 

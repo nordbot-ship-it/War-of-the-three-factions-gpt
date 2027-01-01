@@ -13,7 +13,7 @@
 
 ## Player character creation
 
-Choosing the currently playable Chaos faction opens a character-creation step before the starting-territory map. The player enters a name and chooses Male or Female; there is no starting-skill chooser. A new Demon Lord begins on the generic/base (Human-equivalent) Demon Lord racial skill pool. Racial skills unlock from effective Body rank for physical techniques and effective Magic rank for magical techniques; E rank unlocks none. At level 3, the Demon Lord may specialize into one of the eleven Demon Lord races and then uses that race's tailored pool. The name and gender remain on the existing player/Demon Lord record. Unlocked racial skills are derived from race and current effective stat ranks; no duplicate unlock roster, save-version change, or migration is introduced. The Demon Lord Stats page presents the character portrait/name, Gender, Race, Level, and current AP in its header, followed by Total Territories, Total Vassals, and Total Units. Stats Allocation retains the available Stat Points balance and per-stat investment controls. Below it, the page shows currently unlocked racial Active Skills and the player's equipment. The Select Skill control and 1–8 slot selector are presentation-only selections in this pass; no combat skill-slot assignment is saved or applied. Change Equipment lists the eligible gear currently in the Vault by primary weapon, off-hand weapon, Helmet, Cuirass, and Greaves, and uses the existing equip rules and inventory/equipment records. Level Up Requirements remains available below these panels. Race selection, wounds, and their existing actions remain available; the page does not add a save field or change the existing save format.
+Choosing the currently playable Chaos faction opens a character-creation step before the starting-territory map. The player enters a name and chooses Male or Female; there is no starting-skill chooser. A new Demon Lord begins on the generic/base (Human-equivalent) Demon Lord racial skill pool. Racial skills unlock from effective Body rank for physical techniques and effective Magic rank for magical techniques; E rank unlocks none. At level 3, the Demon Lord may specialize into one of the eleven Demon Lord races and then uses that race's tailored pool. The name and gender remain on the existing player/Demon Lord record. Unlocked racial skills are derived from race and current effective stat ranks; no duplicate unlock roster, save-version change, or migration is introduced. The Demon Lord Stats page presents the character portrait/name, Gender, Race, Level, and current AP in its header, followed by ten Veterancy positions showing only the stars actually earned in the existing Veterancy record. Rounded neutral-dark tiles show Total Territories, Total Vassals, and Total Units; red annotations in the UI reference are placement guides, not red borders or component colours. Stats Allocation retains the available Stat Points balance and per-stat investment controls. Below it, the page shows currently unlocked racial Active Skills and the player's equipment. The Select Skill control and 1–8 slot selector are presentation-only selections in this pass; no combat skill-slot assignment is saved or applied. Change Equipment lists eligible gear currently in the Vault by primary weapon, off-hand weapon, Helmet, Cuirass, and Greaves, using the existing equip rules and inventory/equipment records with the same dark rounded controls and gold selected state as the rest of the game. Level Up Requirements is shown alongside four existing-record counters: Demon Lord Kills, Human Kills, Vassal Kills, and unique Total Units Captured. Race Selection appears only until the player has chosen a race. The Stats page does not show Wounds or Development controls; wound treatment and the separate test harness remain outside this screen. No save field or save-format change is introduced.
 
 ## Diplomacy prototype
 
@@ -954,3 +954,55 @@ Training resolves once at the daily boundary (three 8-hour global turns). Both m
 A character does not passively recover for a day in which they were deployed on a world raid/expedition or participated in a world autoresolve. The player's entire owned roster receives no passive HP recovery on a daily boundary while an active tactical battle is taking place in the Combat screen. This same-day lockout also applies after a tactical battle started and finished within that day. Recovery requires an existing finite HP and max-HP record; it never invents missing health values or a parallel health database.
 
 Training pairs, per-member deployment-day markers and battle-day markers are additive fields in existing state/character records. No save-format/schema version, IndexedDB version, cloud-save protocol or destructive migration is introduced.
+
+
+## Dungeon Master world director, quests and divine agents
+
+The current implementation is in the open draft PR #89 and is not yet merged into `main`.
+
+- The world director runs at the existing 30-game-day review cadence through the separate `/api/world-director` endpoint. The tactical `/api/dungeon-master` endpoint remains unchanged.
+- Persistent director data lives in additive `world.dungeonMaster` namespaces. World proposals are passed through engine-side action allowlists and per-system validators; deterministic fallback uses the same validation route.
+- Quests use stable IDs, bounded stages, engine-verified arrival/event/objective/level/day conditions, deadlines, branch validation, public/private text projections and one-time rewards from the existing item/currency/XP systems.
+- Character destinies are restricted to the player, canonical living named story characters and explicitly marked living interests. Relationship changes reuse existing directional Trust/Bond helpers; story rivalry records create party vendetta targets that use the existing Vengeance/Demon Party Hunt scheduler, while protection bonds constrain party reorganization.
+- Convergence records contain only living/available canonical story identities and do not change ordinary party membership limits. A fully playable shared coalition battle is still pending.
+- Divine effects use fixed bounded profiles, source-event ownership, explicit expiry and centralized stacking. Temporary messengers, merchants, champions, avatars and raiding parties have bounded lifetimes. Temporary raiding parties use existing expedition routes and world battle settlement and never become permanent Adventurer parties or population.
+- Temporary champion/avatar combatants and fixed divine battle modifiers are inputs to the existing world autoresolver. The existing resolver still determines the seven outcomes and casualty/progression results. Temporary divine agents do not receive persistent XP/Veterancy.
+- Strategic direction nudges existing party/country/rival decision weights; it does not bypass diplomacy, war requirements, party movement restrictions, population rules or core progression/victory formulas.
+- Public event/quest/story/agent/prophecy text is checked against direct disclosures of protected meta-lore; hidden truth remains private to the world-director records.
+- The current draft PR implements most Phase C/D foundations. A full convergence assembly/coalition battle, complete belief/religion simulation and special recipe/material Alchemy opportunities remain incomplete. Remote battle AI intervention belongs to Phase E and has not been enabled.
+
+### Save and compatibility
+All Dungeon Master records are additive below the existing world payload. No save format/version, IndexedDB version, cloud protocol, migration or save wipe is changed. Older saves receive defaults through the system ensure functions.
+
+
+---
+
+## Dungeon Master world director — Phase C/D implementation on PR #89
+
+The Dungeon Master core, event lifecycle and supernatural Phase A/4/5 adapters are implemented on draft PR #89. The code is not on `main` until that PR is reviewed and merged.
+
+### Quests and story destiny
+
+- `world.dungeonMaster.quests` stores bounded quest chains with stable IDs, public descriptions and separate hidden actual truth, explicit stages, exact conditions, deadlines and one-time reward receipts.
+- A stage only advances after the engine verifies its configured condition (legal party arrival, event resolution, objective completion, character level or day threshold). AI proposals do not directly mark a quest complete.
+- Character-destiny actions are limited to the player, living canonical named story characters and living characters/parties explicitly marked as Dungeon Master interests. Faction membership alone does not grant eligibility.
+- Story relationships are stored separately from the canonical Trust/Bond ledger but every relationship proposal applies through `GameEngine.adjustRelationship`; existing relationship values and floors remain authoritative. Rivalry and obsession create vendetta targets consumed by existing party decision logic. Friendship/protection records can stop forced party reorganization from splitting the protected pair.
+- Story relationship and temporary effects expire and are cleaned when their source interest/participant is no longer valid.
+- The convergence record contains only existing canonical living/available named characters. Its current API exposes a roster for further event integration; it is not yet a deployed nine-character world party, and normal party/deployment limits are unchanged.
+
+### Temporary divine agents and direction
+
+- `world.dungeonMaster.agents` holds fixed-profile temporary battle effects, event-owned agents, bounded strategic directives, public prophecies and idempotency history.
+- Effects/agents/directives require an active source event, have bounded explicit lifetimes and are cleaned on expiry or source-event end. Temporary parties are cancelled through the existing expedition/scheduler path; cleanup is deferred while authoritative battle settlement is in progress.
+- Temporary champions and avatars use existing character templates and join only eligible existing world battles. They are not inserted into permanent character/Adventurer/Demon Lord rosters and do not receive progression credit.
+- Divine merchants may offer only existing catalogue items at bounded prices; purchases use the existing player wallet and item-instantiation path.
+- Temporary raiding parties use event-owned snapshots routed by `WorldExpeditions` and `WorldRaidScheduler`, without consuming ordinary Demon Lord party slots.
+- Strategic directions only influence bounded existing party/country/rival decisions. Rival objective currently supports the existing Divine War target-scoring choice only; it does not declare a war. World pacing and political pressure do not override war, movement, population, ownership or victory rules.
+- Alchemy opportunities must reference a recipe already present in the current catalogue and use the existing crafting function; ordinary AP and material costs still apply.
+- Prophecy output is public text only and is validated against protected secrets. There is no separate religion-belief simulation.
+
+### Battle integration boundary
+
+The normal world battle resolver remains authoritative. Fixed divine profile multipliers and one-time event-owned champions can influence its inputs, while the existing engine determines the outcome and consequences. The remote world-director battle-review contract is not yet called in live eligible battles; the asynchronous scheduler/resolver boundary is Phase E work.
+
+All new Dungeon Master state is additive under `world.dungeonMaster`; no save migration or version change is required.
