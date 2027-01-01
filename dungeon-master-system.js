@@ -34,7 +34,7 @@
     magical_anomaly:Object.freeze({magicMultiplier:1.25,manaRegenMultiplier:1.2,manaCostMultiplier:0.85,routeMultiplier:1,description:"A localized distortion that changes magical output and Mana efficiency."})
   });
   const DIVINE_DUNGEON_MUTATION_TYPES=new Set(["add_room","remove_room","move_room","set_lighting","add_hidden_floor","hide_floor","reveal_floor","add_hidden_entrance","hide_entrance","reveal_entrance"]);
-  const DIVINE_MANIFESTATION_TEMPLATES=new Set(["demonic_pitlord","oni_calamity","human_hero","slime_primordial","beast_behemoth","fairy_highqueen"]);
+  const DIVINE_MANIFESTATION_TEMPLATES=new Set(["demonic_pitlord","oni_calamity","slime_primordial","beast_behemoth","fairy_highqueen"]);
   const ACTIVE_STATUS=new Set(["active","available","loyal","ready","arrived","in_transit"]);
   const DEAD_STATUS=new Set(["dead","defeated","captured","retired","absorbed","surrendered","inactive","disbanded","dissolved"]);
   const activeRequestIds=new Set();
