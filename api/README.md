@@ -28,7 +28,7 @@ The world director is a separate serverless function at `POST /api/world-directo
 
 Configure `WORLD_DIRECTOR_API_KEY` (or the existing supported generic/Groq API key fallback) and optionally `WORLD_DIRECTOR_MODEL` on the deployment. Provider secrets remain server-side. The browser sends structured world-review context; the endpoint supplies the immutable director primer and phase-specific JSON action contracts. World-review proposals are validated by the engine before any effect is applied. Provider failure, timeout, malformed JSON and rate limiting are handled by the deterministic browser-side fallback.
 
-World/story reviews use the persisted 30-day cadence; battle review is a separate filtered contract and remote battle intervention is not yet enabled. Do not put provider keys in browser files or committed configuration.
+World/story reviews use the persisted 30-day cadence. Battle review is a live separate filtered contract: only the player, canonical named-story characters, and active story/event interests trigger it. The scheduler awaits this request before the engine settles the battle; the director can suggest only one of the seven existing outcomes and the game engine still owns casualties and progression. Do not put provider keys in browser files or committed configuration.
 
 
 ## Dungeon Master world director
@@ -41,3 +41,17 @@ Configure one server-side provider key:
 - Optional `AI_BASE_URL` for a compatible provider.
 
 The endpoint returns bounded JSON proposals. Browser/engine validators still independently verify all targets and effects. Do not expose provider credentials in browser code or committed files. The immutable system primer is sent on every stateless request; public descriptions are separately checked against protected-lore rules before being persisted/displayed.
+
+
+### Battle-review request
+
+The browser sends `POST /api/world-director` with `event: "battle_review"` and a bounded `context` containing schema version, request ID, in-game day, baseline outcome, estimated power balance, terrain, eligible participant summaries and allowed outcomes. The API returns either:
+
+- `{ requestId, decision: "no_intervention", reason, proposal: null }`, or
+- `{ requestId, decision: "proposal", reason, proposal: { type, targetOutcome, reason } }`.
+
+`targetOutcome` must be one of the seven existing resolver outcomes: Domination, Decisive, Pyrrhic Victory, Draw, Defeat, Crushing Defeat or Wipe. The API does not calculate or return casualties. The engine independently repeats eligibility and outcome validation; invalid, timed-out or unavailable responses leave the battle on its deterministic baseline path. The ordinary world battle resolver owns casualty rolls, permanent deaths, injuries, battle XP, Veterancy, intelligence, save/roster persistence and settlement.
+
+### Persistent state and save behavior
+
+All world-director memory, events, objectives, interests, favor, quests, relationships, story arcs, convergence groups, agents, directives and battle-review records are stored under the additive `world.dungeonMaster` namespace. The existing world save/cloud snapshot carries that object; there is no save format/version migration. The client must still call the normal engine validators for every proposed action.

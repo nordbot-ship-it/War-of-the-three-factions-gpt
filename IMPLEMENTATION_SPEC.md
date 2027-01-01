@@ -10372,8 +10372,44 @@ User approved continuing with the next two Dungeon Master phases. The draft impl
 - Phase D fixed-profile temporary effects, temporary agents, merchants, champions, event-owned raid parties, public prophecy output, and bounded strategic directions are implemented on the branch with focused tests.
 - Public event/quest/story/agent/prophecy strings are checked against a shared protected-lore validator.
 - The last completed full CI result before the final Alchemy recipe wiring reported 902/906, with four unrelated existing main-branch failures; the final PR head requires a fresh CI run.
-- Phase E battle AI intervention remains unimplemented because the world scheduler/resolver currently settles battles synchronously. No remote AI call has been inserted into a partially settled battle.
-- The named-character convergence group is a roster/story construct at this checkpoint, not yet a deployed functional world coalition. Ordinary party size limits remain unchanged.
+- Superseded by the current feature branch completion update below: Phase E now uses a filtered asynchronous review before the authoritative resolver settles casualties.
+- Superseded by the current feature branch completion update below: convergence now rallies existing parties through legal routes and operates as an event-owned coalition expedition without changing normal party limits.
 - Alchemy opportunities use a real recipe catalogue ID and the existing crafting API; they do not invent recipes or bypass AP/material costs.
 
 See draft PR #89 and the implementation log for file-level changes and test evidence. No merge, save-format migration or version change is authorized by this checkpoint.
+
+
+---
+
+## Current implementation status — Phases A–E integrated on current-main branch (2027-01-01)
+
+**Baseline:** current `main` commit inspected before porting: `1bf6a440553c0b530e3310d774e4beea5a2f110a`.
+
+**Working branch:** `feat/dungeon-master-phases-ef-20270101`. This branch was created directly from that main commit. The older stacked PR #89 branch was 118 commits ahead and 101 behind current main, so its changes were selectively ported and reconciled rather than merging the stale branch.
+
+### Implemented scope
+
+- **Phase A:** persistent `world.dungeonMaster` state; immutable server-side lore primer; personality, memories, faction-neutral individual favor, objectives, interests, idempotency and 30-day review state; structured proposals, independent validation, provider failure handling and deterministic fallback.
+- **Phase B:** event lifecycle for disasters, economy, treasure, population transfer/death, territory conditions, supernatural fields and dungeon mutations; fixed-profile magnitudes and existing engine adapters remain authoritative.
+- **Phase C:** executable multi-stage quests with verified stage conditions, deadlines, hidden actual truth, public descriptions and one-time real-catalogue rewards; restricted relationship/story actions with real Trust/Bond and party-decision consequences; canonical named-character convergence.
+- **Phase D:** temporary event-owned agents, merchants, champions, messengers, avatars and routed raid parties; fixed-profile effects; bounded party/country/rival/pacing directions; real-recipe Alchemy opportunities; public-only prophecy and religion messages.
+- **Phase E:** filtered asynchronous battle review. Only the player, live canonical named-story characters, and currently marked story interests qualify. A cloned engine preview supplies the baseline outcome; the director may propose only one of the seven existing outcomes. The original engine resolver remains responsible for casualties, injuries, deaths, XP, Veterancy, intelligence and roster persistence. Provider failure uses the unmodified baseline result.
+- **Convergence:** living/available canonical story characters can receive rally orders for their existing parties; those parties travel through the ordinary route planner and movement rules. Once co-located, the story group can be dispatched as one temporary event-owned coalition expedition against an existing registered Demon Lord lair. No ordinary party membership, size limit, or character identity is changed. Dead characters are never restored; a one-survivor storyline remains valid.
+
+### Key current-main integration files
+
+`engine.js`, `index.html`, `dev.html`, `world-expeditions.js`, `world-raid-scheduler.js`, `rival-runner.js`, `dungeon-master-system.js`, `dungeon-master-quest-system.js`, `dungeon-master-story-system.js`, `dungeon-master-agent-system.js`, `dungeon-master-public-text.js`, and `api/world-director.js`.
+
+Additional regression coverage is in the Dungeon Master test modules and the existing scheduler, strategic lifecycle, and expedition tests. The current CI workflow includes the new test modules and syntax checks.
+
+### Persistence and constraints
+
+All director records remain additive under `world.dungeonMaster` and use existing world/save/cloud snapshot serialization. The engine save format, schema version, IndexedDB structure and cloud-save protocol are unchanged; no migration is performed. `/api/dungeon-master` remains the tactical dialogue endpoint. The new world director is isolated at `/api/world-director`.
+
+### Validation status
+
+**Tests have deliberately not been run yet.** The user requested that testing be deferred until implementation is complete. The single final validation pass is still pending; no test result is claimed here. Existing historical CI results recorded earlier in this document are not evidence for this current branch head.
+
+### Delivery status
+
+The fresh branch is not merged. The older PR #89 remains stale and should not be merged. A current-main PR and its final CI result are the remaining delivery gates.

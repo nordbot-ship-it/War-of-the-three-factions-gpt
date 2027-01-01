@@ -988,7 +988,7 @@ The Dungeon Master core, event lifecycle and supernatural Phase A/4/5 adapters a
 - Character-destiny actions are limited to the player, living canonical named story characters and living characters/parties explicitly marked as Dungeon Master interests. Faction membership alone does not grant eligibility.
 - Story relationships are stored separately from the canonical Trust/Bond ledger but every relationship proposal applies through `GameEngine.adjustRelationship`; existing relationship values and floors remain authoritative. Rivalry and obsession create vendetta targets consumed by existing party decision logic. Friendship/protection records can stop forced party reorganization from splitting the protected pair.
 - Story relationship and temporary effects expire and are cleaned when their source interest/participant is no longer valid.
-- The convergence record contains only existing canonical living/available named characters. Its current API exposes a roster for further event integration; it is not yet a deployed nine-character world party, and normal party/deployment limits are unchanged.
+- The convergence group assembles only existing canonical living/available named characters. Existing parties receive legal rally expeditions through WorldExpeditions; after they arrive at one tile, the engine can dispatch a separate temporary event-owned coalition expedition through the normal scheduler/autoresolver. It never edits ordinary party memberships or size limits and never revives a dead character.
 
 ### Temporary divine agents and direction
 
@@ -1003,6 +1003,17 @@ The Dungeon Master core, event lifecycle and supernatural Phase A/4/5 adapters a
 
 ### Battle integration boundary
 
-The normal world battle resolver remains authoritative. Fixed divine profile multipliers and one-time event-owned champions can influence its inputs, while the existing engine determines the outcome and consequences. The remote world-director battle-review contract is not yet called in live eligible battles; the asynchronous scheduler/resolver boundary is Phase E work.
+The normal world battle resolver remains authoritative. Fixed divine profile multipliers and one-time event-owned champions can influence its inputs, while the existing engine determines the outcome and consequences. The remote world-director battle-review contract is live for eligible world battles only. The scheduler awaits the bounded request before authoritative settlement; an engine clone supplies the baseline result, the engine validates any existing-outcome proposal, and the normal resolver retains all casualty, injury, death, XP, Veterancy, intelligence and roster-persistence authority. An unavailable/invalid provider leaves the baseline outcome unchanged.
 
 All new Dungeon Master state is additive under `world.dungeonMaster`; no save migration or version change is required.
+
+
+## Dungeon Master integration — current implementation
+
+- The world/story director is persisted under `world.dungeonMaster`; the existing saved `world` payload and cloud snapshot retain it without a schema/version change.
+- The world director runs on the persisted 30-game-day review cadence. Scripted fallback proposals pass through the same engine validation path. Provider errors cannot prevent ordinary world-day progression.
+- The browser uses `POST /api/world-director` for world reviews and a separate `battle_review` event. The tactical `POST /api/dungeon-master` endpoint remains unchanged.
+- Live battle reviews are filtered to the player, canonical named-story characters, and actively marked story/event interests. The scheduler awaits only eligible review calls, serializes world-day processing, and preserves the engine's original random stream. The director may suggest one of the seven current world-autoresolve outcomes; the resolver still computes all casualties and progression.
+- Canonical convergence uses legal WorldExpeditions rally routes for existing parties, then an event-owned coalition expedition. Dead characters remain dead; a lone living canonical character may continue the story; standard parties and their membership caps are untouched.
+- ORDER routes are rejected if any route tile is Demon Lord-owned on days 1–30 inclusive. Day 31 is the first eligible day.
+- Public religion and prophecy directions create bounded public statements only. They do not add faith stats/resources or alter human leader or party decision formulas.

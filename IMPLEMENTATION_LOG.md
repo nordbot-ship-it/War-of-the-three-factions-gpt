@@ -4012,3 +4012,55 @@ GitHub Pages build and deployment [#53125850691](https://github.com/nordbot-ship
 - No combat formula, capture rule, equipment rule, or progression rule was changed.
 - Changes were committed directly to `main`; no pull request was opened.
 
+
+
+## 2027-01-01 — Dungeon Master Phases E, convergence integration and current-main reconciliation
+
+**Status:** Implementation committed on `feat/dungeon-master-phases-ef-20270101`; not merged. Current main base: `1bf6a440553c0b530e3310d774e4beea5a2f110a`. Current feature head at this documentation checkpoint: `bc245320d3ad576b484ade82ead774c32a0d9221`.
+
+### Work completed
+
+- Rebased the working scope logically onto current main by creating a fresh branch and selectively applying the Dungeon Master changes. Preserved newer current-main iframe/cache, UI, engine, Vassal and existing test changes instead of merging the 118-ahead/101-behind PR #89 branch.
+- Connected the dedicated `POST /api/world-director` `battle_review` contract to the world scheduler. The scheduler now awaits the callback and serializes per-world day processing to prevent overlapping asynchronous settlements.
+- Added clone-only battle preview and exported `GameEngine.previewWorldRaidBattle`. The live path builds an eligibility context first, records a bounded review request, asks the server-side director only for eligible battles, validates the proposed existing outcome in the engine, and then calls the normal resolver. The engine reports the baseline outcome and validated intervention while retaining ownership of all casualty/progression work.
+- Added deterministic random-tape replay between the clone preview and authoritative settlement so the review does not change ordinary battle randomness.
+- Connected a functional canonical convergence group: legal per-party rally expeditions, arrival handling, same-tile refresh, special event-owned coalition deployment and cleanup. Added one-survivor support without reviving other canonical characters.
+- Generalized the day-1-to-30 ORDER movement guard to every ORDER NPC expedition in `WorldExpeditions.dispatchNPC`; day 31 is the first eligible day.
+- Added bounded public religion directives/messages; no faith stat, resource, leader rewrite or human decision formula was added.
+- Reconciled async scheduler test helpers and current-main CI. Added Phase E and convergence-specific regression coverage, plus a Day-30/Day-31 ORDER-route test.
+- Updated the server immutable primer so the implemented supernatural-manifestation and separate battle-review rules are described accurately.
+
+### Principal implementation commits
+
+- `a8cdcf40b67643f9b5336323e80d0faeb7a7e5f5` — selective current-main Phase A-D foundation port.
+- `cf0adcee343f52c7586f461c48f1a338640c3e26` — world director, quests, stories, agents and protected-text modules.
+- `bf635c14722b25e4b9a350b50a1ed22b2524e180` — live asynchronous filtered battle-review integration.
+- `674c82021a013f6f8b9ab199066debb8339611b7` — convergence coalition dispatch and legal rally integration.
+- `cef6e836fda3de94a5bdb287fd0a69482e4357f8` — serialized async world-day scheduler and member deployment lock.
+- `d3ed443ea0ff6fa5515ac502ded2a9642743f79f` — exported deterministic engine battle preview.
+- `195309fc1a552c20a6823ff8fef0c25f0be340c3` — current-main CI workflow includes Dungeon Master syntax/tests.
+- `680ec10308454e9510099cd8f19e205e97c861b9` — general ORDER NPC route restriction.
+- `7db62335fda3c276adc115751bb760f3eb50a35a` — bounded public religion direction and related tests.
+
+### Changed/added files
+
+Core: `engine.js`, `index.html`, `dev.html`, `world-expeditions.js`, `world-raid-scheduler.js`, `rival-runner.js`, `dungeon-master-system.js`, `dungeon-master-quest-system.js`, `dungeon-master-story-system.js`, `dungeon-master-agent-system.js`, `dungeon-master-public-text.js`, `api/world-director.js`.
+
+Documentation: `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`, `api/README.md`.
+
+Tests/CI: `.github/workflows/tactical-skill-ai.yml`; `tests/dungeon-master-agents.test.cjs`, `tests/dungeon-master-events.test.cjs`, `tests/dungeon-master-public-text.test.cjs`, `tests/dungeon-master-quests.test.cjs`, `tests/dungeon-master-story.test.cjs`, `tests/dungeon-master-system.test.cjs`, `tests/dungeon-master-world-integration.test.cjs`, `tests/world-director-api.test.cjs`, `tests/dungeon-master-battle-intervention.test.cjs`, and extensions to `tests/world-autoresolve.test.cjs`, `tests/world-expeditions.test.cjs`, `tests/world-raid-scheduler.test.cjs`, and `tests/strategic-lifecycle-integration.test.cjs`.
+
+### Persistence and compatibility
+
+- No save schema/version change, migration, save wipe, IndexedDB migration or cloud protocol change.
+- `world.dungeonMaster` persists with the existing saved world payload/cloud snapshots.
+- Tactical `/api/dungeon-master` remains unchanged; the world director is a separate endpoint.
+- Existing battle resolver, canonical character registry, existing item/recipe catalogue, route planner and ownership systems remain authoritative.
+
+### Validation
+
+No tests have been run on this implementation branch yet; the user requested testing only after implementation is complete. The current configured test suite and CI are the final pending validation step. Historical CI counts in previous log entries refer to older commits and must not be presented as current results.
+
+### Delivery
+
+No merge was performed. The old PR #89 branch remains divergent and is superseded by this fresh current-main branch. The current implementation should be submitted as a new PR and merged only after final CI is green.
