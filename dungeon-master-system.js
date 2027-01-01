@@ -705,6 +705,30 @@
       tileId:target,monsterTemplateId:String(event.effects.monsterTemplateId),startDay:event.startDay,endDay:event.endDay}:null;
   }
 
+  function buildDivineManifestationCombatant(world,tileId,day,unitCatalog){
+    const manifestation=activeDivineManifestation(world,tileId,day);
+    if(!manifestation)return null;
+    const definition=unitCatalog?.[manifestation.monsterTemplateId];
+    if(!definition||String(definition.rank||"").toUpperCase()!=="S")return null;
+    const maxHp=Math.max(1,Number(definition.hp)||1),size=Math.max(.1,Number(definition.size)||1);
+    return {
+      id:"divine-manifestation:"+manifestation.eventId,name:String(definition.name||"Divine Monster")+" (Divine Manifestation)",
+      eventOwned:true,eventId:manifestation.eventId,divineManifestation:true,canMigrate:false,
+      rank:"S",overallRank:"S",level:100,role:definition.role,className:definition.role,
+      hp:maxHp,maxHp,unitMaxHp:maxHp,baseDamage:Math.max(1,Number(definition.damage)||1),
+      damage:Math.max(1,Number(definition.damage)||1),baseXP:Math.max(0,Number(definition.baseXP)||10),
+      size,totalSize:size,count:1,baseStats:clone(definition.baseStats||{}),
+      statRanks:{Magic:"S",Mana:"S",Body:"S",Power:"S",Knowledge:"S"},
+      unlockedActiveSkillIds:array(definition.skillPools?.active).map(skill=>String(skill?.id||"")).filter(Boolean),
+      unlockedPassiveSkillIds:array(definition.skillPools?.passive).map(skill=>String(skill?.id||"")).filter(Boolean),
+      unlockedUltimateSkillIds:[],status:"active",isHumanoid:definition.isHumanoid===true,
+      canUseWeapons:definition.canUseWeapons===true,elementalAffinity:definition.elementalAffinity||null,
+      attackElement:definition.attackElement||definition.elementalAffinity||null,
+      physicalResistance:definition.physicalResistance,magicalResistance:definition.magicalResistance,
+      magicAttackMultiplier:definition.magicAttackMultiplier
+    };
+  }
+
   function validateEventAction(action,world,engineState,day,options={}){
     const eventId=safeId(action.eventId,140),idempotencyKey=safeId(action.idempotencyKey,180);
     const category=cleanText(action.category,40).toLowerCase(),title=cleanText(action.title,100);
@@ -1405,7 +1429,7 @@
   }
   return Object.freeze({
     VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,DIVINE_FIELD_PROFILES,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
-    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,
+    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,
     syncDivineFieldEffects,cleanupExpiredDungeonMutations,recordEventDiscoveries,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });
