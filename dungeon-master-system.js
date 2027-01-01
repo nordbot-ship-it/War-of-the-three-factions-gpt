@@ -328,7 +328,13 @@
       isDemonLordLair:site.isDemonLordLair===true,resourceImpact:Math.round(clamp(site.resourceImpact??100,0,100)),
       xpZone:site.xpZone===true,lootPotential:Math.round(clamp(site.lootPotential??20,0,100)),
       publicKnowledge:site.publicKnowledge===true,knownToCountryIds:array(site.knownToCountryIds).slice(0,20).map(String),
-      floorCount:Math.max(1,integer(site.floorCount||site.estimatedFloorCount,1)),trapCount:Math.max(0,integer(site.trapCount))
+      floorCount:Math.max(1,integer(site.floorCount||site.estimatedFloorCount,1)),trapCount:Math.max(0,integer(site.trapCount)),
+      territoryGroupId:safeId(site.territoryGroupId,100)||"main",dungeonLayoutGenerated:site.dungeonLayoutGenerated===true,
+      floorIds:array(site.floorIds).slice(0,30).map(String),
+      roomCandidates:array(site.rooms||site.dungeon?.rooms).slice(0,40).map(room=>({
+        id:safeId(room?.id,140),floorId:safeId(room?.floorId,120)||"floor-1",template:cleanText(room?.template||"",80),
+        name:cleanText(room?.name||room?.template||"Room",80),x:integer(room?.x,-1),y:integer(room?.y,-1)
+      })).filter(room=>room.id&&room.x>=0&&room.y>=0)
     }));
     const activeWars=Object.values(object(world.wars?.records))
       .filter(item=>item&&item.status==="active").slice(0,30).map(item=>({
