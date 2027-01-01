@@ -548,7 +548,7 @@ test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks"
   assert.ok(ui.includes("u.isNamedAdventurer===true||u.isAdventurer===true"), "resource temperament is an adventurer-only control");
 });
 
-test("Demon Lord HP keeps Body as the base multiplier and adds flat level and Veterancy HP",()=>{
+test("Demon Lord HP scales with Body rank and lifetime investment while level and Veterancy bonuses stay flat",()=>{
   const state=createState();
   state.player.hp=80;
   const levelOneMax=state.player.maxHp;
@@ -561,8 +561,8 @@ test("Demon Lord HP keeps Body as the base multiplier and adds flat level and Ve
   state.player.sp=2;
   E.investDemonLordStat(state,"Body",2);
   assert.equal(state.player.stats.Body,"D");
-  assert.equal(state.player.baseMaxHp,Math.round(levelOneMax*1.25+2),
-    "Body multiplies the race base HP while the level bonus remains flat");
+  assert.equal(state.player.baseMaxHp,Math.round(levelOneMax*1.25*(1+2*.003)+2),
+    "Body rank and lifetime Body SP scale race-base HP while the level bonus remains flat");
   assert.equal(state.player.hp,state.player.maxHp-20,"Body investment preserves absolute missing HP");
 
   state.player.veterancyRecord={stars:0,xp:70,veterancySP:0,spAwardVersion:2};
@@ -575,8 +575,29 @@ test("Demon Lord HP keeps Body as the base multiplier and adds flat level and Ve
   state.player.level=100;
   state.player.veterancyRecord.stars=10;
   const loaded=E.load(E.save(state));
-  assert.equal(loaded.player.baseMaxHp,Math.round(levelOneMax*1.25+198+100),
-    "level 100 adds 198 HP and ten stars add 100 HP after the Body-scaled base");
+  assert.equal(loaded.player.baseMaxHp,Math.round(levelOneMax*1.25*(1+2*.003)+198+100),
+    "level 100 adds 198 HP and ten stars add 100 HP after the Body rank-and-investment-scaled base");
   assert.equal(loaded.player.hp,Math.round(loaded.player.maxHp*(state.player.hp/state.player.maxHp)),
     "save hydration preserves the existing health-percentage behavior while rebuilding derived maxima");
+});
+
+test("lifetime Body investment continues increasing Demon Lord HP after rank S",()=>{
+  const state=createState();
+  const rankUpCost=2+5+10+50+100;
+  state.player.sp=rankUpCost+5;
+
+  E.investDemonLordStat(state,"Body",rankUpCost);
+  assert.equal(state.player.stats.Body,"S");
+  assert.equal(E.demonLordStatInvestment(state,"Body").invested,rankUpCost);
+  const maxAtS=state.player.baseMaxHp;
+
+  E.investDemonLordStat(state,"Body",5);
+  const lifetimeInvestment=rankUpCost+5;
+  assert.equal(E.demonLordStatInvestment(state,"Body").invested,lifetimeInvestment);
+  const raceBaseHp=Number(E.catalogs.characterTemplates.demon_lord.baseResources.hp);
+  const bodyRankMultiplier=E.demonLordStatRankMultiplier(state.player,"Body","S");
+  const expected=Math.round(raceBaseHp*bodyRankMultiplier*(1+lifetimeInvestment*.003));
+  assert.equal(state.player.baseMaxHp,expected,
+    "post-S Body SP continues scaling race-base HP using the full lifetime investment total");
+  assert.ok(state.player.baseMaxHp>maxAtS,"additional Body SP after rank S must increase maximum HP");
 });
