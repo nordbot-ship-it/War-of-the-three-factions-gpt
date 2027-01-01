@@ -338,6 +338,33 @@ test("the dungeon screen exposes the full manual theme list and resolves cache-b
   assert.match(dev,/Choose a parent/,
     "hybrid breeding starts with unselected parent controls");
   assert.match(parent, /dev\.html\?v=[^\"']+/);
-  assert.ok(parent.includes("dev.html?v=combat-turn-engine-refresh-20270101-2"),"the embedded Dungeon page uses a fresh cache key");
+  assert.ok(parent.includes("dev.html?v=dungeon-token-portraits-20270101-1"),"the embedded Dungeon page uses a fresh cache key");
   assert.ok(dev.includes("engine.js?v=combat-turn-global-20270101-1"),"the updated Throne Room engine API is not served from the old engine cache");
+});
+
+
+test("Dungeon battle formations use four large portraits in a 2x2 tile layout without square token framing", () => {
+  const dev = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
+  assert.ok(dev.includes("grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))"));
+  assert.ok(dev.includes(".formation-stack.ally{border:0;border-radius:0;box-shadow:none}"));
+  assert.ok(dev.includes(".battlecell.player{outline:0;outline-offset:0}"));
+  assert.ok(dev.includes("max-width:none;max-height:none;min-width:0;min-height:0;object-fit:cover"));
+  assert.ok(dev.includes("border-radius:50%"), "character portraits should fill the larger token cells as circular faces");
+  assert.ok(dev.includes("width:18px;height:18px;padding:2px;border-radius:50%"), "the facing arrow remains as a small circular marker rather than a square frame");
+
+  const slotStart = dev.indexOf("function slot(role,index,face){");
+  const slotEnd = dev.indexOf("\nfunction stackGroup", slotStart);
+  assert.ok(slotStart >= 0 && slotEnd > slotStart, "formation slot resolver is present");
+  const slot = new Function(dev.slice(slotStart, slotEnd) + "; return slot;")();
+  for (const face of ["N", "E", "S", "W"]) {
+    const points = [
+      slot("frontline", 0, face), slot("frontline", 1, face),
+      slot("backline", 0, face), slot("backline", 1, face)
+    ];
+    assert.equal(new Set(points.map(point => point.r + "," + point.c)).size, 4, face + " facing places all four members in distinct cells");
+    for (const point of points) {
+      assert.ok(point.r >= 1 && point.r <= 2, face + " row must fit the 2x2 tile");
+      assert.ok(point.c >= 1 && point.c <= 2, face + " column must fit the 2x2 tile");
+    }
+  }
 });

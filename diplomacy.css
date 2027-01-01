@@ -284,3 +284,29 @@
  .dip-member-profile-class{text-align:center}
  .dip-member-profile-passive-title{margin-top:14px}
 }
+
+ 
+/* 50 responsive party banner assets, scroll-safe 20-member registry, and single portrait fallback. */
+.dip-party-banner-picture{display:block;box-sizing:border-box;width:100%;height:100%;min-width:0;overflow:hidden}
+.dip-party-banner-button .dip-party-banner-picture{height:auto;aspect-ratio:2836/176}
+.dip-party-banner-button .dip-party-banner-picture img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;object-position:center}
+.dip-party-modal-banner-wrap .dip-party-banner-picture{width:100%;height:100%;aspect-ratio:1462/192}
+.dip-party-modal-banner-wrap .dip-party-banner-picture img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;object-position:center}
+.dip-party-identity-section .dip-party-modal-banner-wrap{height:auto;aspect-ratio:1462/192}
+.dip-party-identity-section .dip-party-modal-banner{height:100%;max-height:none}
+.dip-party-overlay{align-items:flex-start;justify-content:center;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.dip-party-modal{width:100%;max-width:1600px;max-height:none;overflow:visible;flex:0 0 auto;margin:0 auto}
+.dip-party-roster-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.dip-party-portrait-image{display:block}
+.dip-party-portrait-placeholder[hidden],.dip-member-profile-portrait-placeholder[hidden]{display:none!important}
+@media(max-width:900px){
+ .dip-party-roster-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:620px){
+ .dip-party-overlay{align-items:flex-start;overflow-y:auto}
+ .dip-party-modal{max-height:none;overflow:visible}
+ .dip-party-banner-button .dip-party-banner-picture{aspect-ratio:680/136}
+ .dip-party-identity-section .dip-party-modal-banner-wrap{height:auto;aspect-ratio:224/156}
+ .dip-party-modal-banner-wrap .dip-party-banner-picture{aspect-ratio:224/156}
+ .dip-party-roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
