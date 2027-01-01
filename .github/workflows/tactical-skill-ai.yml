@@ -2,7 +2,7 @@ name: Tactical skill AI checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/dungeon-master-phase-b-20270101]
   pull_request:
     branches: [main]
 
