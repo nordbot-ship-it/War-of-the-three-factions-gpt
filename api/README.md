@@ -20,3 +20,28 @@ GitHub Pages alone cannot execute this server-side endpoint. When the frontend i
 The model returns character dialogue, a declared goal, and (when appropriate) a proposed action. The browser passes the proposal and the exact list of characters who could hear the utterance to the game engine. The engine rejects unknown action types, wrong-side or inactive targets, inaudible targets, invalid movement orders, invalid destinations, and invalid healer/target combinations.
 
 Validated ally orders and enemy flee/fear/taunt/surrender actions are applied by the engine. Surrender disarms and captures the target. Accepted trade, vassalage, and duel proposals are recorded as pending negotiations; their actual inventory, vassal, and duel mechanics still require their dedicated systems. No model response can directly mutate game state without passing the engine validator.
+
+
+# World/story Dungeon Master endpoint
+
+The separate `POST /api/world-director` endpoint serves the persistent world/story director. It is intentionally separate from the tactical `POST /api/dungeon-master` dialogue endpoint; the tactical response contract and client flow are unchanged.
+
+## Deployment configuration
+
+The world director uses the following optional overrides, then falls back to the existing provider settings:
+
+- `WORLD_DIRECTOR_API_KEY` — optional dedicated server-side key. If omitted, `GROQ_API_KEY` or `AI_API_KEY` is used.
+- `WORLD_DIRECTOR_MODEL` — optional dedicated model. If omitted, `GROQ_MODEL` or `AI_MODEL` is used.
+- `AI_BASE_URL` — shared OpenAI-compatible API base URL; defaults to Groq.
+
+Do not place any provider key in browser code, save data, or committed files. The world director request has a 15-second provider timeout and bounded input/output sizes.
+
+## World-review contract and security boundary
+
+The browser sends `{event:"world_review", context}` only at an in-game 30-day boundary. The context is a bounded snapshot; it does not send the complete 20,000-territory map or a full generated-character dump. The server sends the immutable lore primer and hard gameplay rules in the system message on every stateless request. Mutable world names, memories, rumors, quest text, and event descriptions are untrusted data in the user message.
+
+The endpoint returns `{requestId, summary, actions}`. Phase A actions are limited to `favor_adjust`, `interest_add`, `interest_release`, `objective_add`, `objective_update`, `memory_add`, and `story_record`. These actions are only proposals; the browser's `DungeonMasterSystem` validates stable IDs, explicit target eligibility, favor bounds, lifetimes, status transitions, action counts, and idempotency before storing them. Events, population, economy, items, quests with gameplay effects, agents, blessings, curses, and battle outcomes are deferred to later phases.
+
+The endpoint also defines a separate `battle_review` response contract for future eligible-battle integration. Phase A uses the deterministic battle-eligibility filter but does not call the AI or alter any world-battle result. The existing world autoresolver remains authoritative.
+
+Provider errors, timeouts, missing credentials, malformed JSON, and invalid response shapes are returned as bounded non-secret errors. The game records a deterministic no-action fallback and continues; the last-successful-AI-review marker is not advanced by a fallback.
