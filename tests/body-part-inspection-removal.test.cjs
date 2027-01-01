@@ -35,12 +35,11 @@ test("the obsolete standalone creature inspection interface and support files ar
   }
 });
 
-test("the active creature asset folder contains no non-named image files", () => {
+test("creature artwork remains in the active asset directory and named-character folder", () => {
   const directory = path.join(root, "assets", "creatures");
-  const imagePattern = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
-  const remainingImages = fs.readdirSync(directory).filter(name => imagePattern.test(name));
-  assert.deepEqual(remainingImages, [], "only the named_characters image directory is retained");
-  assert.ok(fs.existsSync(path.join(directory, ".gitkeep")));
+  assert.ok(fs.existsSync(path.join(directory, "creaturesheets")));
+  assert.ok(fs.readdirSync(directory).some(name => /\.png$/i.test(name)));
+  assert.ok(fs.existsSync(path.join(directory, "named_characters")));
 });
 
 test("all ten named-character portraits remain present", () => {
