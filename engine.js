@@ -6088,17 +6088,12 @@ function blockRatingFor(unit,category="melee") {
       window.GameSkillSystem.advance(character,1,window.GameSkillCatalogue);
     return character;
   }
-  const PARTY_BANNER_ASSETS=Object.freeze(["banner_01_lantern.png","banner_02_compass.png","banner_03_wolf.png","banner_04_phoenix.png","banner_05_moonbow.png","banner_06_stag.png","banner_07_blades.png","banner_08_raven.png","banner_09_forge.png","banner_10_frost.png","banner_11_twinaxe.png","banner_12_tide.png","banner_13_reaper.png","banner_14_sunguard.png","banner_15_ironhorn.png","banner_16_wingcrown.png","banner_17_stormhammer.png","banner_18_thornrose.png","banner_19_corsair.png","banner_20_moonmoth.png","banner_21_compass_tide.png","banner_22_compass_ember.png","banner_23_compass_gold.png","banner_24_compass_dusk.png","banner_25_compass_frost.png","banner_26_plaguedoctor.png","banner_27_kraken.png","banner_28_weaver.png","banner_29_bastion.png","banner_30_keywarden.png","banner_31_mosaic_star.png","banner_32_arrow_star.png","banner_33_wingstar.png","banner_34_galestar.png","banner_35_moonstar.png","banner_36_peakstar.png","banner_37_bladestar.png","banner_38_sunstar.png","banner_39_wyrmstar.png","banner_40_ringwyrm.png"]);
-  function partyBannerHash(value){
-    const text=String(value||"");let hash=2166136261;
-    for(let index=0;index<text.length;index++){hash^=text.charCodeAt(index);hash=Math.imul(hash,16777619);}
-    return hash>>>0;
-  }
+  const PARTY_BANNER_ASSETS=Object.freeze(["banner_01_lantern.png","banner_02_compass.png","banner_03_wolf.png","banner_04_phoenix.png","banner_05_moonbow.png","banner_06_stag.png","banner_07_blades.png","banner_08_raven.png","banner_09_forge.png","banner_10_frost.png","banner_11_twinaxe.png","banner_12_tide.png","banner_13_reaper.png","banner_14_sunguard.png","banner_15_ironhorn.png","banner_16_wingcrown.png","banner_17_stormhammer.png","banner_18_thornrose.png","banner_19_corsair.png","banner_20_moonmoth.png","banner_21_compass_tide.png","banner_22_compass_ember.png","banner_23_compass_gold.png","banner_24_compass_dusk.png","banner_25_compass_frost.png","banner_26_plaguedoctor.png","banner_27_kraken.png","banner_28_weaver.png","banner_29_bastion.png","banner_30_keywarden.png","banner_31_mosaic_star.png","banner_32_arrow_star.png","banner_33_wingstar.png","banner_34_galestar.png","banner_35_moonstar.png","banner_36_peakstar.png","banner_37_bladestar.png","banner_38_sunstar.png","banner_39_wyrmstar.png","banner_40_ringwyrm.png","banner_41_eclipsewyrm.png","banner_42_voyager.png","banner_43_greywolf.png","banner_44_duneking.png","banner_45_moonwatch.png","banner_46_tidewyrm.png","banner_47_rootwarden.png","banner_48_frostpaw.png","banner_49_emberpeak.png","banner_50_grandcrest.png"]);
   function ensurePartyBanner(party){
     if(!party||typeof party!=="object")return null;
     if(PARTY_BANNER_ASSETS.includes(String(party.bannerId||"")))return party.bannerId;
-    const key=String(party.id||party.name||"legacy-party");
-    party.bannerId=PARTY_BANNER_ASSETS[partyBannerHash(key)%PARTY_BANNER_ASSETS.length];
+    // Assign only once: the saved bannerId is the stable identity shared by all UI variants.
+    party.bannerId=randomPartyBanner();
     return party.bannerId;
   }
   function randomPartyBanner(){

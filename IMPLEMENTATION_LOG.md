@@ -1,3 +1,56 @@
+## 2027-01-01 — Known Adventurer 20-member registry, responsive 50-banner variants, and larger Dungeon portraits
+
+**Status:** Implemented on `main`. Source build and Pages deployment succeeded. The updated full CI run passed all tests added or directly touched by this task; four unrelated pre-existing tests remain failing.
+**Requirements-first specification commit:** [`395e983`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/395e98347a47dcd7ab7d28ecccfd0f020b7a0815).
+**Source implementation commit:** [`0903dea`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/0903dea6765475d207e724cd45d896e4780551f9).
+**Test expectation correction:** [`21f5c9b`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/21f5c9b75fe8046a9c24721ed3f75c935e3afb28).
+**Final validated main head:** `21f5c9b75fe8046a9c24721ed3f75c935e3afb28`.
+
+### Implemented
+
+- Verified all four newly uploaded banner folders on the latest `main` tree. Each contains 50 PNG files, and the 50 banner stems match across every folder:
+  - `assets/party banners/desktop_known_list` — `_2836x176.png`
+  - `assets/party banners/mobile_known_list` — `_680x136.png`
+  - `assets/party banners/desktop_opened_party` — `_1462x192.png`
+  - `assets/party banners/mobile_opened_party` — `_224x156.png`
+- `engine.js`: expanded the canonical banner identity pool from the previous 40-image list to all 50 uploaded identities (`banner_01_lantern` through `banner_50_grandcrest`). Newly created parties select randomly across all 50. A valid saved `bannerId` is retained; a missing/invalid assignment is randomly filled once and then stored in the existing `bannerId`.
+- `diplomacy-ui.js`: added one banner-picture resolver that maps the party's same persisted banner identity to the correct desktop/mobile asset for each context. Known Parties cards use the `known_list` folders; the expanded registry uses the `opened_party` folders. The mobile source changes only the rendered variant, not the party's banner identity.
+- `diplomacy.css`: made the Known Adventurer party overlay scroll its full content instead of clipping a roster larger than six; retained all member portraits through the existing maximum party size of 20. Added responsive roster columns (five desktop, four tablet, two narrow/mobile) and the uploaded banner aspect ratios. Added explicit `[hidden]` fallback rules so the initial placeholder does not display alongside a valid portrait.
+- `dev.html`: changed battle formation placement to four distinct positions in a 2×2 grid, enlarged token portraits to fill those positions, removed the ally formation square frame and player-tile outline, and retained the facing cue as a small circular marker.
+- `index.html`: refreshed the Diplomacy stylesheet/script and embedded Dungeon iframe cache keys:
+  - `known-party-banner-variants-20270101-1`
+  - `dungeon-token-portraits-20270101-1`
+- Updated the affected cache assertions and banner display expectations in the relevant tests.
+
+### Regression coverage
+
+- `tests/diplomacy-party-roster.test.cjs`: verifies category-specific desktop/mobile asset paths for both contexts, all 50 matching folder identities, 20 dossier-identified member controls, scrollable 20-member modal layout, and hidden fallback behavior.
+- `tests/named-adventurers.test.cjs`: verifies all four 50-image categories, random assignment at the first and last pool positions, preservation of valid assignments, and one-time random replacement for an invalid assignment.
+- `tests/dungeon-tiles.test.cjs`: verifies the 2×2 four-member formation positions for all four facing directions, larger portrait styles, and removal of square token/player outlines.
+- Updated cache-token assertions in `tests/combat-turn-regression.test.cjs`, `tests/dungeon-tiles.test.cjs`, `tests/body-part-inspection-removal.test.cjs`, `tests/player-character-creation.test.cjs`, `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/unit-training.test.cjs`. Updated the existing Reveal All banner assertion to expect the new expanded-party asset path rather than the removed legacy flat filename.
+
+### Validation
+
+- GitHub Actions run [#2823](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53114554759), final validated `main` head `21f5c9b`:
+  - JavaScript syntax check: **passed**.
+  - Embedded Dungeon UI script syntax check: **passed**.
+  - Full configured Node suite: **833 tests — 829 passed, 4 failed, 0 skipped**.
+  - Every test added or directly affected by this task passed, including the 20-member registry, the four 50-image directories, random/stable party banner identities, duplicate portrait fallback, four-character Dungeon formation, updated Reveal All banner assertion, and updated combat iframe cache assertion.
+- The four remaining failures are outside this task:
+  1. Creature asset inventory expects only `named_characters` in a directory that already contains other creature PNGs.
+  2. A stale named-character inventory test expects `leon kennedy.png`; the existing image has already been corrected to the resolver's `leon_kennedy.png` filename.
+  3. Demon Lord HP test expects 125 while the current engine returns 126.
+  4. Unit Training test fixture supplies a unit that is not alive/available at home, so the engine's availability error does not match the test's expected wording.
+- The two task-specific assertion failures from the first CI attempt were corrected in commit `21f5c9b`; the updated run confirms both now pass.
+- Pages build and deploy run [`53114294347`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53114294347): **build, report-build-status, and deploy succeeded** for the source implementation. The subsequent `21f5c9b` commit updates regression expectations only; source behavior is unchanged.
+
+### Compatibility
+
+- No save schema/version change, migration, save conversion, or new persisted field.
+- The existing `party.bannerId` is the only persisted banner identity and remains stable across list/modal views and viewport changes.
+- Existing 2–20 party membership limit, roster data, intelligence disclosure, combat rules, battle positions, and save/load behavior are unchanged. Dungeon token edits are presentation and formation display only.
+
+---
 ## 2027-01-01 — Rename existing Leon Kennedy portrait to resolver filename
 
 **Status:** Completed on `main`.

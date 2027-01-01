@@ -569,3 +569,54 @@ test("combat-copy betrayal and abandonment events write offender IDs to the cano
   assert.ok(registry.adventurers[victimId].conduct.betrayedByIds.includes(offenderId));
   assert.ok(registry.adventurers[victimId].conduct.abandonedByIds.includes(offenderId));
 });
+
+
+test("party banner assets include 50 matching desktop and mobile variants for list and expanded party views", () => {
+  const root = path.join(__dirname, "..", "assets", "party banners");
+  const categories = [
+    ["desktop_known_list", "_2836x176.png"],
+    ["desktop_opened_party", "_1462x192.png"],
+    ["mobile_known_list", "_680x136.png"],
+    ["mobile_opened_party", "_224x156.png"]
+  ];
+  const stems = categories.map(([folder, suffix]) => {
+    const rows = fs.readdirSync(path.join(root, folder)).filter(file => file.endsWith(suffix)).sort();
+    assert.equal(rows.length, 50, folder + " has 50 assigned images");
+    return rows.map(file => file.slice(0, -suffix.length));
+  });
+  assert.deepEqual(stems[1], stems[0]);
+  assert.deepEqual(stems[2], stems[0]);
+  assert.deepEqual(stems[3], stems[0]);
+});
+
+test("new parties randomly select across the 50-banner pool and existing valid assignments remain stable", () => {
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0;
+    const firstState = createState();
+    E.initializeAdventurerWorld(firstState, [{ id: "banner-test-first", name: "Banner Test First", startingAdventurerPopulation: 4000 }]);
+    const firstParty = E.getAdventurerParties(firstState, "banner-test-first")[0];
+    assert.equal(firstParty.bannerId, "banner_01_lantern.png");
+
+    Math.random = () => 0.999999;
+    const secondState = createState();
+    E.initializeAdventurerWorld(secondState, [{ id: "banner-test-second", name: "Banner Test Second", startingAdventurerPopulation: 4000 }]);
+    const secondParty = E.getAdventurerParties(secondState, "banner-test-second")[0];
+    assert.equal(secondParty.bannerId, "banner_50_grandcrest.png");
+
+    const storedParty = secondState.world.order.namedAdventurers.parties[secondParty.id];
+    storedParty.bannerId = "banner_23_compass_gold.png";
+    E.getAdventurerParties(secondState, "banner-test-second");
+    assert.equal(storedParty.bannerId, "banner_23_compass_gold.png", "valid existing identities are never reassigned");
+
+    storedParty.bannerId = "invalid-banner.png";
+    Math.random = () => 0.999999;
+    E.getAdventurerParties(secondState, "banner-test-second");
+    assert.equal(storedParty.bannerId, "banner_50_grandcrest.png", "a missing/invalid assignment is randomly filled from all 50");
+    Math.random = () => 0;
+    E.getAdventurerParties(secondState, "banner-test-second");
+    assert.equal(storedParty.bannerId, "banner_50_grandcrest.png", "the replacement is persisted and not rerolled");
+  } finally {
+    Math.random = originalRandom;
+  }
+});

@@ -183,7 +183,9 @@ test("Known Parties cards match the supplied party layout and open a separate ch
   search.oninput();
   const listHtml = view.content.innerHTML;
   assert.ok(listHtml.includes(party.name));
-  assert.ok(listHtml.includes(party.bannerId));
+  const bannerStem = party.bannerId.replace(/\.png$/i, "");
+  assert.ok(listHtml.includes("desktop_known_list/" + bannerStem + "_2836x176.png"));
+  assert.ok(listHtml.includes("mobile_known_list/" + bannerStem + "_680x136.png"));
   assert.match(listHtml, /members · .*Intel Level 5 · Confidence 100%/);
   assert.doesNotMatch(listHtml, /Vlad Soara|Party leader:|dip-party-member/);
   assert.match(listHtml, /data-dip-party-banner=/);
@@ -208,10 +210,11 @@ test("Known Parties cards match the supplied party layout and open a separate ch
   assert.match(modalHtml, /Raids Completed/);
   assert.match(modalHtml, /Demon Lords Killed/);
   assert.match(modalHtml, /Vassals Killed/);
-  assert.ok(modalHtml.includes(party.bannerId));
+  assert.ok(modalHtml.includes("desktop_opened_party/" + bannerStem + "_1462x192.png"));
+  assert.ok(modalHtml.includes("mobile_opened_party/" + bannerStem + "_224x156.png"));
   assert.ok(diplomacyCss.includes(".dip-party-national-registry .dip-registry-stats{grid-template-columns:repeat(3,minmax(0,1fr))}"));
-  assert.ok(diplomacyCss.includes(".dip-party-identity-section .dip-party-modal-banner-wrap{flex:0 0 68%;width:68%;max-width:68%;height:104px"));
-  assert.ok(diplomacyCss.includes(".dip-party-roster-grid{grid-template-columns:repeat(4,minmax(0,1fr))"));
+  assert.ok(diplomacyCss.includes(".dip-party-identity-section .dip-party-modal-banner-wrap{height:auto;aspect-ratio:1462/192}"));
+  assert.ok(diplomacyCss.includes(".dip-party-roster-grid{grid-template-columns:repeat(5,minmax(0,1fr))"));
   assert.ok(diplomacyCss.includes(".dip-party-metrics{display:grid;grid-template-columns:repeat(10,minmax(0,1fr))"));
   assert.ok(diplomacyCss.includes(".dip-member-profile-grid{display:grid;grid-template-columns:minmax(210px,.92fr) minmax(250px,1fr) minmax(210px,.92fr)"));
   assert.match(modalHtml, new RegExp('data-dip-party-member="' + vlad.id + '"'));
@@ -252,8 +255,8 @@ test("Known Parties cards match the supplied party layout and open a separate ch
   assert.doesNotMatch(view.content.innerHTML, /data-dip-member-profile-backdrop/);
   assert.match(view.content.innerHTML, /data-dip-party-backdrop/);
 
-  assert.match(indexHtml, /diplomacy\.css\?v=adventurer-profile-cleanup-20270101-2/);
-  assert.match(indexHtml, /diplomacy-ui\.js\?v=adventurer-profile-cleanup-20270101-2/);
+  assert.match(indexHtml, /diplomacy\.css\?v=known-party-banner-variants-20270101-1/);
+  assert.match(indexHtml, /diplomacy-ui\.js\?v=known-party-banner-variants-20270101-1/);
   assert.doesNotMatch(modalHtml, /Country Parties/);
 });
 test("Known Party member summaries are shown only after opening the banner modal", () => {
@@ -375,7 +378,8 @@ test("Reveal All shows level-50 characters in the banner-opened party registry",
   openPartyMember(view.content, vlad.id);
   assert.match(view.content.innerHTML, /S\+ Rank.*Level 50/);
   assert.match(view.content.innerHTML, /Aura Knight/);
-  assert.ok(view.content.innerHTML.includes(party.bannerId));
+  const bannerStem = party.bannerId.replace(/\.png$/i, "");
+  assert.ok(view.content.innerHTML.includes("desktop_opened_party/" + bannerStem + "_1462x192.png"));
 });
 
 test("a later Reveal All replaces stale Known Parties level and class facts in the opened registry", () => {
@@ -443,4 +447,63 @@ test("new party banners are asset-backed and legacy missing banners resolve dete
   assert.equal(legacyParty.bannerId, fallback, "legacy banner resolution must not reroll on later loads");
   party.bannerId = savedBanner;
   assert.equal(party.bannerId, savedBanner, "an existing party retains its assigned banner");
+});
+
+
+test("the four party banner folders contain 50 matching designs for their intended UI and device categories", () => {
+  const root = path.join(__dirname, "..", "assets", "party banners");
+  const categories = [
+    ["desktop_known_list", "_2836x176.png"],
+    ["desktop_opened_party", "_1462x192.png"],
+    ["mobile_known_list", "_680x136.png"],
+    ["mobile_opened_party", "_224x156.png"]
+  ];
+  const stemSets = categories.map(([folder, suffix]) => {
+    const files = fs.readdirSync(path.join(root, folder)).filter(file => file.endsWith(suffix)).sort();
+    assert.equal(files.length, 50, folder + " must contain exactly 50 banners");
+    return files.map(file => file.slice(0, -suffix.length));
+  });
+  assert.deepEqual(stemSets[1], stemSets[0], "desktop expanded banners must match the desktop list identities");
+  assert.deepEqual(stemSets[2], stemSets[0], "mobile list banners must match the desktop list identities");
+  assert.deepEqual(stemSets[3], stemSets[0], "mobile expanded banners must match the desktop list identities");
+});
+
+test("the Known Adventurer registry renders and scrolls all 20 dossier-identified member portraits", () => {
+  const { state, registry, party } = createWorld();
+  E.debugRevealAllWorldIntel(state);
+  const dossier = state.world.intelligence.demonLord.dossiers.parties[party.id];
+  const leader = registry.adventurers[party.leaderId] || registry.governmentHeads[party.leaderId];
+  dossier.facts = dossier.facts.filter(fact => !String(fact.key || "").startsWith("member_") && fact.key !== "party_members");
+  const sizeFact = dossier.facts.find(fact => fact.key === "party_size");
+  if (sizeFact) sizeFact.value = "20";
+  for (let index = 0; index < 20; index++) {
+    const id = index === 0 ? leader.id : "fixture-known-member-" + String(index + 1).padStart(2, "0");
+    const name = index === 0 ? leader.name : "Fixture Adventurer " + String(index + 1).padStart(2, "0");
+    dossier.facts.push(
+      { key: "member_" + id + "_identity", value: name, confidence: 100 },
+      { key: "member_" + id + "_class", value: "Test Class", confidence: 100 },
+      { key: "member_" + id + "_class_rank", value: "F", confidence: 100 },
+      { key: "member_" + id + "_level", value: "1", confidence: 100 }
+    );
+  }
+  const view = renderDiplomacyTab(state, registry, "parties");
+  openPartyBanner(view.content, party.id);
+  const html = view.content.innerHTML;
+  assert.equal((html.match(/data-dip-party-member=/g) || []).length, 20,
+    "the registry must render every one of the 20 identified member portraits");
+  assert.ok(html.includes("Fixture Adventurer 20"));
+  assert.ok(diplomacyCss.includes(".dip-party-overlay{align-items:flex-start;justify-content:center;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}"));
+  assert.ok(diplomacyCss.includes(".dip-party-modal{width:100%;max-width:1600px;max-height:none;overflow:visible;flex:0 0 auto;margin:0 auto}"));
+  assert.ok(diplomacyCss.includes(".dip-party-roster-grid{grid-template-columns:repeat(5,minmax(0,1fr))}"));
+});
+
+test("named character profile fallbacks are hidden while the actual portrait is displayed", () => {
+  assert.ok(diplomacyCss.includes(".dip-party-portrait-placeholder[hidden],.dip-member-profile-portrait-placeholder[hidden]{display:none!important}"));
+  const { state, registry, vlad, party } = createWorld();
+  E.debugRevealAllWorldIntel(state);
+  const view = renderDiplomacyTab(state, registry, "parties");
+  openPartyBanner(view.content, party.id);
+  assert.match(view.content.innerHTML, /<img class="dip-party-portrait-image"[^>]+onerror=/);
+  assert.match(view.content.innerHTML, /<span class="dip-party-portrait-placeholder"[^>]+hidden>/);
+  assert.ok(view.content.innerHTML.includes(vlad.name));
 });

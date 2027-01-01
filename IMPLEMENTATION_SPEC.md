@@ -1,3 +1,71 @@
+## Current task — Known Adventurer 20-member registry, responsive 50-banner assets, and larger Dungeon portraits (2027-01-01)
+
+**Status:** Requirements recorded before source implementation. User approved this change set.
+**Baseline:** Latest inspected `main` commit `96546bdaa3a57beb6f6d0cf6412f1f9559fba5c7`.
+**Asset verification:** The latest recursive `main` tree now contains four dedicated banner folders, each with exactly 50 PNGs. Their filenames match across all four folders by stable banner stem.
+
+### User requirements
+
+1. **Known Adventurer party detail capacity**
+   - Clicking a party banner to open its additional information must remain stable when the party has more than six members.
+   - The registry must accommodate every party member, up to the existing 20-member party limit. No six-member cap or truncation.
+   - Keep all member portraits reachable; the modal/overlay must scroll rather than clip, overlap, or break its layout.
+   - Preserve the party registry's existing information boundaries and member-profile navigation/close behavior.
+
+2. **50 party banner identities and responsive asset variants**
+   - Use the 50 supplied banner identities, `banner_01_lantern` through `banner_50_grandcrest`.
+   - Known Adventurer party-list cards use:
+     - Desktop: `assets/party banners/desktop_known_list/<stem>_2836x176.png`
+     - Mobile: `assets/party banners/mobile_known_list/<stem>_680x136.png`
+   - Expanded party-registry banner uses:
+     - Desktop: `assets/party banners/desktop_opened_party/<stem>_1462x192.png`
+     - Mobile: `assets/party banners/mobile_opened_party/<stem>_224x156.png`
+   - Use the same stable banner identity/stem for a party in both views; switch only the art/layout variant by view and viewport. Do not independently randomize each rendered view.
+   - Newly created parties randomly select from all 50 identities. Existing valid party assignments must remain stable; any missing/invalid assignment is filled once and retained. Do not add save fields or change the save schema.
+
+3. **Named-character portrait fallback**
+   - Fix the duplicate-circle presentation in party/member faces. When the real portrait is loaded, do not also show the initial placeholder beneath/alongside it.
+   - Keep one visible portrait or one fallback initial only when a portrait is absent or fails to load.
+
+4. **Dungeon battle-map character tokens**
+   - Increase the size of individual character portraits in a formation token.
+   - Show up to four character portraits clearly on one dungeon battle-map tile; use a two-by-two position layout for the four supported front/rear positions.
+   - Remove the black/white square framing around the token/player position without changing tile occupancy, combat placement, facing, movement, targeting, or battle rules.
+
+### Implementation scope
+
+- `engine.js`: change the canonical party-banner identity pool to all 50 stable banner names; new parties choose randomly across the full set; preserve a valid existing `bannerId` and only randomly fill a missing/invalid assignment once.
+- `diplomacy-ui.js`: render the correct known-list or expanded-party banner variant with responsive desktop/mobile `picture` sources derived from the party's one stable banner identity. Keep one identity in both views.
+- `diplomacy.css`: make the party-detail overlay and 20-member roster robust and scrollable at desktop/mobile sizes; fix `[hidden]` fallback portrait styles so the actual portrait and initial cannot show together.
+- `dev.html`: place the four formation members in a 2×2 grid, allow portraits to fill their larger cells, and remove the square token/player-position framing while preserving the directional facing indicator and gameplay.
+- `index.html`: refresh the Diplomacy and embedded Dungeon cache keys for the changed assets/source.
+- Focused regressions:
+  - `tests/diplomacy-party-roster.test.cjs`: 20 member portraits, no truncation, outer scrolling/responsive presentation, same banner stem in list and expanded modal, correct mobile/desktop folder mapping, and exactly one visible fallback/portrait.
+  - `tests/named-adventurers.test.cjs`: 50 valid banner identities, random assignment range, and stable preservation of valid pre-existing assignments.
+  - `tests/dungeon-tiles.test.cjs`: two-by-two four-member formation placement, larger portrait sizing, and no token/player square outline.
+  - Update only existing cache-key assertions in tests that cover those script/page URLs.
+- `.github/workflows/tactical-skill-ai.yml`: register any focused test file not already included.
+- `IMPLEMENTATION_LOG.md`: record exact changed files, test/CI outcomes, commit IDs, and compatibility after implementation.
+
+### Acceptance tests
+
+- Parties with 7–20 identified members render every member icon without layout breakage or clipping; the user can scroll to every portrait and open each identified member's separate detail overlay.
+- Every banner directory contains and resolves exactly 50 matching stems; each party's list card and expanded-registry banner use that party's same stem.
+- Desktop and mobile media sources point to the correct respective category folder and dimension-specific file.
+- New party banner selection includes all 50; a valid existing assignment never changes just because a screen re-renders or a save is hydrated.
+- A successful named-character portrait renders as one circle with no extra initial circle; a failed/missing portrait renders one fallback circle.
+- Four battle-map formation members occupy four distinct positions in a 2×2 tile grid with larger portraits and no black/white square around the token/player position.
+- Existing battle, roster, save/load and intelligence behavior remains unchanged.
+
+### Compatibility boundaries
+
+- No save schema/version changes, migration, save rewriting, or new persistent fields.
+- The existing `bannerId` remains the one persisted party-banner identity.
+- No changes to the existing maximum party size (20), party composition, character generation, intelligence, combat formulas, combat movement, targeting, or tile occupancy.
+- This is presentation and asset-resolution work only.
+
+---
+
 ## Current task — Fix combat turn advancement, Leon Kennedy portrait loading, and Known Adventurer profile / registry presentation (2026-12-31)
 
 **Status:** Implemented on `main`. Tactical, eighth-turn, and turn-3-to-turn-4 day-boundary combat regressions pass. The exact undefined-`turn` runtime error has not reproduced in direct engine/UI-path regression tests. Embedded-page / engine cache keys have been refreshed together, and full error stacks are logged at both child-action and parent End Turn boundaries.

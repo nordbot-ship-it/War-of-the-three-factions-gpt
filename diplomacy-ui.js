@@ -373,6 +373,22 @@
   if(typeof value!=="string")return value;
   try{return JSON.parse(value)}catch(error){return null}
  }
+ function partyBannerStem(value){
+  const stem=String(value||"").trim().replace(/\.png$/i,"");
+  return /^banner_(?:0[1-9]|[1-4][0-9]|50)_[a-z0-9_]+$/i.test(stem)?stem:"banner_01_lantern";
+ }
+ function partyBannerPicture(value,view,alt){
+  const stem=partyBannerStem(value),knownList=view==="known-list";
+  const desktopFolder=knownList?"desktop_known_list":"desktop_opened_party";
+  const mobileFolder=knownList?"mobile_known_list":"mobile_opened_party";
+  const desktopSize=knownList?"2836x176":"1462x192";
+  const mobileSize=knownList?"680x136":"224x156";
+  const root="assets/party%20banners/";
+  const desktopSrc=root+desktopFolder+"/"+stem+"_"+desktopSize+".png";
+  const mobileSrc=root+mobileFolder+"/"+stem+"_"+mobileSize+".png";
+  const imageClass=knownList?"dip-party-list-banner":"dip-party-modal-banner";
+  return '<picture class="dip-party-banner-picture '+(knownList?"dip-party-known-list-picture":"dip-party-opened-picture")+'"><source media="(max-width: 620px)" srcset="'+esc(mobileSrc)+'"><img class="'+imageClass+'" src="'+esc(desktopSrc)+'" alt="'+esc(alt)+'" loading="lazy" decoding="async"></picture>';
+ }
  function partyMemberFacts(facts){
   const suffixes="class_rank|story_character_key|veterancy_stars|active_skills|passive_skills|identity|race|level|rank|class|stats|equipment|status|morality";
   const memberPattern=new RegExp("^member_(.+?)_("+suffixes+")$");
@@ -566,8 +582,7 @@
    '</div></section></div>';
   })():"";
   const bannerRecord=ctx.registry?.parties?.[party.id]||null,bannerId=String(bannerRecord?.bannerId||"");
-  const safeBanner=/^banner_\d{2}_[a-z0-9_]+\.png$/i.test(bannerId)?bannerId:"banner_01_lantern.png";
-  const banner='<img class="dip-party-modal-banner" src="assets/party%20banners/'+encodeURIComponent(safeBanner)+'" alt="'+esc(party.name)+' banner">';
+  const banner=partyBannerPicture(bannerId,"opened-party",party.name+" banner");
   const guildName=partyFact("party_guild");
   const partyIntelLevel=Math.max(0,Number(party.dossier?.level)||0),partyConfidence=pct(party.dossier?.confidence);
   const detailStats=[
@@ -601,8 +616,7 @@
    const sizeLabel=parsedSize==="Unknown"?"Unknown members":parsedSize+" members";
    const meta=sizeLabel+" · "+countryName+" · Intel Level "+(level||"Unknown")+" · Confidence "+number(confidence)+"%";
    const bannerRecord=ctx.registry?.parties?.[p.id]||null,bannerId=String(bannerRecord?.bannerId||"");
-   const safeBanner=/^banner_\d{2}_[a-z0-9_]+\.png$/i.test(bannerId)?bannerId:"banner_01_lantern.png";
-   return '<article class="dip-party-card dip-party-card-compact"><div class="dip-party-card-heading"><strong>'+esc(p.name)+'</strong></div><div class="dip-party-card-meta">'+esc(meta)+'</div><button type="button" class="dip-party-banner-button" data-dip-party-banner="'+esc(p.id)+'" aria-label="Open '+esc(p.name)+' Adventurer Registry"><img src="assets/party%20banners/'+encodeURIComponent(safeBanner)+'" alt="'+esc(p.name)+' banner" loading="lazy" decoding="async"></button></article>';
+   return '<article class="dip-party-card dip-party-card-compact"><div class="dip-party-card-heading"><strong>'+esc(p.name)+'</strong></div><div class="dip-party-card-meta">'+esc(meta)+'</div><button type="button" class="dip-party-banner-button" data-dip-party-banner="'+esc(p.id)+'" aria-label="Open '+esc(p.name)+' Adventurer Registry">'+partyBannerPicture(bannerId,"known-list",p.name+" banner")+'</button></article>';
   }).join("");
   const emptyMessage=partySearchText
    ?"No identified parties or character names match that search."
