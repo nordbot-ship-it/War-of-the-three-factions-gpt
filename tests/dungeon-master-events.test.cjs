@@ -499,7 +499,10 @@ test("divine dungeon mutations preserve AP, conceal hidden content, and clean te
   assert.equal(state.dungeon.floors[0].lightLevel,1);
   const hiddenFloorId=state.dungeon.hiddenFloors[0].id;
   const entranceId=state.dungeon.hiddenEntrances[0].id;
-  const persisted=E.load(E.save(state));
+  assert.equal(state.dungeon.divineMutations.length,4);
+  const saved=E.save(state),savedData=JSON.parse(saved);
+  assert.equal(savedData.state.dungeon.divineMutations.length,4);
+  const persisted=E.load(saved);
   assert.equal(persisted.dungeon.hiddenFloors.length,1);
   assert.equal(persisted.dungeon.hiddenEntrances.length,1);
   assert.equal(persisted.dungeon.divineMutations.length,4);
