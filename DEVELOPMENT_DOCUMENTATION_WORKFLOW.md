@@ -173,3 +173,57 @@ A work session is not considered checkpointed until:
 - Systems documentation reflects only behavior that exists.
 - Deferred tests are clearly marked.
 - The next action is concrete and unambiguous.
+
+
+## 10. Mandatory CURRENT_HANDOFF gate — applies to every agent and every session
+
+`CURRENT_HANDOFF.md` is **required working state**, not an optional end-of-session summary. Every future AI agent, coding agent or replacement agent must follow this section. It applies even when the agent expects to finish in one conversation.
+
+### Before the first implementation change
+
+The agent must:
+1. Read the existing `CURRENT_HANDOFF.md` (or retrieve it from the documented recovery branch if it has not yet been integrated into the working branch).
+2. Inspect the actual repository and Git state.
+3. Reconcile the handoff with the current branch, HEAD, diffs and open PR state.
+4. Update the handoff with the current verified starting point, active task, approvals, known partial work and exact next action.
+
+If `CURRENT_HANDOFF.md` is missing, stale, or materially conflicts with source/Git state, the agent must repair it before starting new implementation. Do not proceed using an unverified handoff.
+
+### After every meaningful implementation group — mandatory stop point
+
+A meaningful implementation group means any coherent unit of work that changes code or project state, including (but not limited to):
+- Completing or substantially changing one module.
+- Wiring a module into an engine/UI/API/scheduler call site.
+- Completing one coherent gameplay behavior.
+- Finishing a small group of tightly related files.
+- Porting a subsystem from another branch.
+- Changing persistence, serialization, ownership or lifecycle behavior.
+- Creating/updating a PR or committing a significant implementation group.
+
+Immediately after each group:
+1. Inspect the actual diff and Git status.
+2. Update `CURRENT_HANDOFF.md` with verified completion, partial work, changed paths, commit/branch/PR details, save impact and the next exact action.
+3. Update `IMPLEMENTATION_LOG.md` with the durable chronological record.
+4. Update `SYSTEMS.md` or `DESIGN_DECISIONS.md` only when their specific rules above apply.
+5. Save/commit the documentation checkpoint alongside the implementation group when practical.
+
+**The next meaningful implementation group must not begin until steps 1–4 are complete.** This is a hard workflow gate, not a suggestion.
+
+### Keep the handoff small and useful
+
+- Replace the live status/checkpoint fields; do not append another whole transcript or another full project summary.
+- Keep the precise next action operational (file/function/behavior), not vague (for example, write “wire quest expiry into the daily world-day cleanup after X” rather than “continue quests”).
+- Record unfinished edits and uncommitted work explicitly.
+- Label each claim as verified complete, in progress, planned, blocked or unverified.
+- Keep full chronological details in `IMPLEMENTATION_LOG.md`; the handoff is the current snapshot.
+- Record unrun tests as **NOT RUN — deferred until final validation**.
+
+### If the agent cannot checkpoint
+
+If a tool fails, context is running low, the conversation may stop, or the agent cannot update the required files:
+- Do not start another large implementation group.
+- Preserve the actual code/Git state.
+- Explain the blocker and provide the most exact next action possible.
+- Do not claim the session is checkpointed until the handoff and log are successfully written.
+
+A coding agent that repeatedly changes code without updating `CURRENT_HANDOFF.md` is violating the project's required development workflow.
