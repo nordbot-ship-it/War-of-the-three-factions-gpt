@@ -193,13 +193,30 @@ test("rival objectives and Alchemy opportunities influence existing scheduler de
   mission:"rewrite_victory_rules",strength:30,endDay:6
  }),1,{});
  assert.equal(invalid.accepted,false);
- const alchemy=Agents.applyAction(world,engineState,action("strategic_direction","alchemy",{
-  directiveId:"alchemy-directive",sourceEventId:"event-1",direction:"alchemy_opportunity",targetType:"party",targetId:"party-1",
+ const motivation=Agents.applyAction(world,engineState,action("strategic_direction","motivation",{
+  directiveId:"motivation-directive",sourceEventId:"event-1",direction:"adventurer_motivation",targetType:"party",targetId:"party-1",
   mission:"looting",strength:20,endDay:6
  }),1,{});
- assert.equal(alchemy.accepted,true);
+ assert.equal(motivation.accepted,true);
  assert.equal(party.worldGoals.primaryGoal,"looting");
  assert.ok(Agents.getMissionBias(world,"party","party-1","looting",2)>1);
+ const alchemy=Agents.applyAction(world,engineState,action("strategic_direction","alchemy",{
+  directiveId:"alchemy-directive",sourceEventId:"event-1",direction:"alchemy_opportunity",targetType:"character",targetId:"player",
+  recipeId:"existing-recipe",publicText:"A rare recipe has been revealed.",strength:20,endDay:6
+ }),1,{getRecipe:id=>id==="existing-recipe"?{id}:null});
+ assert.equal(alchemy.accepted,true);
+ assert.equal(Agents.publicAlchemyOpportunities(world,2).length,1);
+ const religion=Agents.applyAction(world,engineState,action("strategic_direction","religion",{
+  directiveId:"religion-directive",sourceEventId:"event-1",direction:"religion",targetType:"world",targetId:"world",
+  publicText:"A vision appears above the old temples.",endDay:6
+ }),1,{});
+ assert.equal(religion.accepted,true);
+ assert.equal(Agents.publicReligiousMessages(world,2)[0].publicText,"A vision appears above the old temples.");
+ const unsafeReligion=Agents.applyAction(world,engineState,action("strategic_direction","unsafe-religion",{
+  directiveId:"unsafe-religion",sourceEventId:"event-1",direction:"religion",targetType:"world",targetId:"world",
+  publicText:"The benevolent angel is the evil god.",endDay:6
+ }),1,{});
+ assert.equal(unsafeReligion.accepted,false);
 });
 test("prophecies and messenger text cannot disclose protected human lore",()=>{
  const {world,engineState}=fixture();

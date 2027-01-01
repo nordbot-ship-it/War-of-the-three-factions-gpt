@@ -4115,9 +4115,10 @@ function renderDungeonMasterPublicPanel(){
  const director=window.DungeonMasterAgentSystem.getDirectorContext(world,day)||{};
  const agents=Array.isArray(director.agents)?director.agents:[];
  const prophecies=Array.isArray(director.prophecies)?director.prophecies:[];
+ const religiousMessages=window.DungeonMasterAgentSystem?.publicReligiousMessages?.(world,day)||[];
  const alchemyOpportunities=window.DungeonMasterAgentSystem?.publicAlchemyOpportunities?.(world,day)||[];
  const arcs=window.DungeonMasterStorySystem?.getDirectorContext?.(world,day)?.arcs||[];
- if(!quests.length&&!agents.length&&!prophecies.length&&!arcs.length&&!alchemyOpportunities.length){panel.hidden=true;content.textContent="";return;}
+ if(!quests.length&&!agents.length&&!prophecies.length&&!religiousMessages.length&&!arcs.length&&!alchemyOpportunities.length){panel.hidden=true;content.textContent="";return;}
  panel.hidden=false;
  const html=[];
  if(quests.length){
@@ -4158,6 +4159,12 @@ function renderDungeonMasterPublicPanel(){
     '</p><p class="small">'+escapeDungeonMasterPublicText(opportunity.recipeId)+' · Until Day '+Number(opportunity.endDay||0)+'</p>'+
     '<button type="button" data-dm-alchemy="'+escapeDungeonMasterPublicText(opportunity.id)+'">Attempt Crafting</button></article>');
   }
+  html.push('</section>');
+ }
+ if(religiousMessages.length){
+  html.push('<section><h3>Religious Beliefs & Public Messages</h3>');
+  for(const message of religiousMessages)html.push('<article><strong>'+escapeDungeonMasterPublicText(message.targetName||"The world")+
+   '</strong><p>'+escapeDungeonMasterPublicText(message.publicText)+'</p><p class="small">Until Day '+Number(message.endDay||0)+'</p></article>');
   html.push('</section>');
  }
  if(prophecies.length){

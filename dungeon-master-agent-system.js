@@ -187,7 +187,7 @@
     if(type==="strategic_direction"){
       const directiveId=id(action.directiveId,140),direction=txt(action.direction,40),
         targetType=txt(action.targetType,20),targetId=id(action.targetId),endDay=validateDuration(now,action.endDay);
-      const validDirections=new Set(["adventurer_motivation","political_pressure","rival_objective","prophecy","world_pacing","alchemy_opportunity"]);
+      const validDirections=new Set(["adventurer_motivation","political_pressure","rival_objective","prophecy","religion","world_pacing","alchemy_opportunity"]);
       if(!directiveId||!validDirections.has(direction)||!targetId||endDay===null||!reason||
         state.directives.some(d=>d.id===directiveId))return {accepted:false,reason:"invalid_strategic_direction"};
       const validMissions=new Set(["exploration","grinding","looting","questing","dungeon_clear","dungeon_sabotage","demon_party_hunt","vengeance","dungeon_snipe"]);
@@ -196,6 +196,14 @@
         return {accepted:false,reason:"unsupported_existing_mission"};
       if(direction==="prophecy"&&(targetType!=="world"||targetId!=="world"))
         return {accepted:false,reason:"prophecy_requires_world_target"};
+      if(direction==="religion"&&
+        !((targetType==="world"&&targetId==="world")||
+          (targetType==="country"&&!!obj(registryFor(engineState).countries)[targetId])))
+        return {accepted:false,reason:"religion_requires_world_or_existing_country_target"};
+      if(direction==="religion"&&
+        (!txt(action.publicText,360)||!publicSafe(txt(action.publicText,360))))
+        return {accepted:false,reason:"religion_requires_safe_public_text_only"};
+
       if(direction==="adventurer_motivation"&&!eligible(world,engineState,"party",targetId,now))
         return {accepted:false,reason:"adventurer_direction_requires_marked_party"};
       if(direction==="political_pressure"&&!obj(registryFor(engineState).countries)[targetId])
@@ -226,7 +234,9 @@
       const publicText=txt(action.publicText,360);
       if(action.publicText!=null&&!publicSafe(publicText))
         return {accepted:false,reason:"protected_human_lore_cannot_appear_in_public_agent_text"};
-      const directive={id:directiveId,direction,targetType,targetId,sourceEventId,
+      const targetName=direction==="religion"&&targetType==="country"
+        ?String(registryFor(engineState).countries?.[targetId]?.name||targetId):targetType==="world"?"The world":targetId;
+      const directive={id:directiveId,direction,targetType,targetId,targetName,sourceEventId,
         recipeId:alchemyRecipeId,
         createdDay:now,startDay:now,endDay,status:"active",
         strength:clamp(int(action.strength,20),1,30),mission:txt(action.mission,40),reason,publicText};
@@ -386,6 +396,12 @@
       directives:state.directives.filter(d=>d.status==="active"&&now<=d.endDay&&activeEvent(world,d.sourceEventId,now)).map(d=>clone(d)),
       prophecies:state.prophecies.filter(p=>p.status==="active"&&now<=p.endDay&&activeEvent(world,p.sourceEventId,now)).map(p=>({id:p.id,publicText:p.publicText,createdDay:p.createdDay,endDay:p.endDay}))};
   }
+  function publicReligiousMessages(world,day){
+    return getDirectorContext(world,day).directives.filter(d=>d.direction==="religion").map(d=>({
+      id:d.id,targetName:d.targetName||d.targetId,publicText:d.publicText,
+      startDay:d.startDay,endDay:d.endDay
+    }));
+  }
   function publicAgents(world,day){
     return getDirectorContext(world,day).agents;
   }
@@ -397,5 +413,5 @@
       }));
   }
   return Object.freeze({VERSION:1,PROFILES,AGENT_KINDS,ensure,applyAction,tick,getCombatants,consumeCombatants,getBattleModifiers,
-    purchaseMerchantOffer,getMissionBias,completeAlchemyOpportunity,getDirectorContext,publicAgents,publicAlchemyOpportunities});
+    purchaseMerchantOffer,getMissionBias,completeAlchemyOpportunity,getDirectorContext,publicAgents,publicAlchemyOpportunities,publicReligiousMessages});
 });
