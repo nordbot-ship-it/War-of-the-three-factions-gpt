@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feat/dungeon-master-phase-b-20270101]
   pull_request:
-    branches: [main]
+    branches: [main, feat/dungeon-master-phase-b-20270101]
 
 jobs:
   tactical-skill-ai:
