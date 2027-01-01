@@ -1,3 +1,56 @@
+## 2027-01-01 — Dungeon Master Phases A–F: convergence, filtered battle intervention and final integration
+
+**Status:** Code integration prepared on `feat/dungeon-master-convergence-battle-20270101`; not merged. The user explicitly requested testing be deferred until the very end.
+**Baseline:** current `main` commit `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`.
+**Latest branch comparison:** 58 commits ahead of `main`, 0 behind at this log update.
+**Handoff sources:** attached `prev chat.txt`, PR #89 implementation scope, and `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` previously held on the PR #84 documentation branch.
+**Important exclusion:** PR #90 concerns Bronze Adventurer starter weapons and independent F-rank party progression. It is unrelated to Dungeon Master phases and was not used as a baseline or ported into this branch.
+
+### Implemented
+
+- Added `dungeon-master-system.js` for additive world-payload persistence, 30-day world-review cadence, favor/interests/objectives/memory/audit, validated world events, discovery, deterministic expiry/fallback, supernatural fields, divine dungeon mutations, battle eligibility and intervention validation/audit.
+- Added `dungeon-master-quest-system.js` for bounded staged quests, public/private projections, branch progression, deadlines, idempotency and exactly-once rewards.
+- Added `dungeon-master-story-system.js` for canonical named-character destinies, directional relationship updates through the existing engine adapter, vendetta/protection consequences, story arcs and bounded convergence-group state.
+- Added `dungeon-master-agent-system.js` for temporary blessings/curses, messengers, merchants, champions/avatars, event-owned raiding parties, bounded strategic directives and existing mission/target bias integration.
+- Added `dungeon-master-public-text.js` and a distinct serverless `api/world-director.js` endpoint. The existing `api/dungeon-master.js` tactical dialogue endpoint was not changed.
+- Integrated the modules and 30-day review lifecycle into `index.html`. Async world-battle review is called only for eligible battles; the resolver preview and settlement share a deterministic random tape. AI failure/timeout/invalid response uses the baseline result.
+- Integrated the intervention gate into `engine.js`; the seven existing outcomes remain authoritative and the engine still computes/persists casualty, HP, injury, death, XP, Veterancy, report and roster effects.
+- Integrated DMS world events/route modifiers/temporary effects into `world-expeditions.js` and `world-raid-scheduler.js`; Phase D rival objectives were selectively connected through `rival-runner.js`.
+- Completed the optional named-character convergence flow using a distinct event-owned group expedition. Existing original party membership is not rewritten; living original party companions travel as temporary support. The coalition uses the existing world raid resolver against an existing Demon Lord lair; ordinary party-size and party-slot limits are unchanged.
+- Added convergence lifecycle protection for rally travel, rally waiting, final dispatch, in-flight battle/assault locks, support-member persistence, total party loss, ORDER route blocking, partial dispatch rollback, and abandoned-group cleanup. Dead characters remain dead; living parties/members are released and rescheduled.
+- Refreshed affected browser cache keys in `index.html` and `dev.html`.
+- Added the full `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md`, and expanded `SYSTEMS.md` and `api/README.md` with deployment, endpoint, cadence, safety, save and integration details.
+- Registered DMS syntax checks and test files in `.github/workflows/tactical-skill-ai.yml`. Workflow registration is not evidence of a run.
+
+### Regression coverage added or reconciled (not executed)
+
+- `tests/dungeon-master-system.test.cjs`
+- `tests/dungeon-master-events.test.cjs`
+- `tests/dungeon-master-public-text.test.cjs`
+- `tests/dungeon-master-quests.test.cjs`
+- `tests/dungeon-master-story.test.cjs`
+- `tests/dungeon-master-agents.test.cjs`
+- `tests/dungeon-master-battle-intervention.test.cjs` — baseline/final outcome audit, favor snapshot and temporary-agent expiry eligibility.
+- `tests/dungeon-master-world-integration.test.cjs`
+- `tests/world-director-api.test.cjs`
+- `tests/world-raid-scheduler.test.cjs` — async process-day contract, story vendetta routing, full convergence assembly/coalition battle/support writeback/assault release, total coalition loss, atomic ORDER-blocked rally rollback and abandoned-group cleanup.
+- `tests/strategic-lifecycle-integration.test.cjs` — async scheduler callers.
+- `tests/world-expeditions.test.cjs` — ORDER NPC route guard through Day 30 / Day 31 boundary.
+
+### Validation status
+
+**Not run by explicit user request.** No unit/integration tests, `node --check`, embedded script checks, browser execution, or CI workflow have been run on this branch. The test gate remains open until all implementation and static review work is finished. Do not report any test pass/fail count or call this implementation verified.
+
+### Save impact
+
+All new persistent DMS data is nested in the existing `world.dungeonMaster` namespace or existing event-owned expedition/party records. No save format/schema version, IndexedDB version, cloud-save protocol, migration, or save wipe was changed.
+
+### Not merged
+
+No merge to `main` was requested or performed. Do not merge without explicit user authorization.
+
+---
+
 ## 2027-01-01 — Bronze Adventurer starter weapons and independent F-rank party progression
 
 **Status:** Merged into `main` by PR [#90](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/90) on 2027-01-01. Merge commit: [`0db1bdb`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/0db1bdb42cb5bfbfc89d97745a3d9e4fdaead5de).
