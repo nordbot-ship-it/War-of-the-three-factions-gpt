@@ -646,6 +646,11 @@
       if(!tile||!tileId||!DIVINE_MANIFESTATION_TEMPLATES.has(templateId))
         return {ok:false,reason:"divine_manifestation_requires_an_existing_land_tile_and_approved_s_rank_template"};
       if(tile.owner==="order")return {ok:false,reason:"divine_manifestation_cannot_target_order_territory"};
+      const occupied=array(world?.dungeonMaster?.events).some(event=>
+        ["active","scheduled"].includes(String(event?.status||""))&&event.effects?.type==="divine_manifestation"&&
+        String(event.effects.tileId)===tileId&&event.manifestationConsumed!==true&&integer(event.endDay,0)>=day
+      );
+      if(occupied)return {ok:false,reason:"a_divine_manifestation_already_occupies_that_tile"};
       return {ok:true,effect:{type,tileId,monsterTemplateId:templateId}};
     }
     if(type==="dungeon_mutation"){
@@ -699,10 +704,21 @@
   function activeDivineManifestation(world,tileId,day){
     const state=ensure(world,{day}),target=String(tileId||""),currentDay=Math.max(1,integer(day,state.currentDay||1));
     if(!target)return null;
-    const event=array(state.events).find(item=>item?.status==="active"&&item.effects?.type==="divine_manifestation"&&
-      String(item.effects.tileId)===target&&integer(item.startDay,0)<=currentDay&&integer(item.endDay,0)>=currentDay);
+    const event=array(state.events).find(item=>item?.status==="active"&&item.manifestationConsumed!==true&&
+      item.effects?.type==="divine_manifestation"&&String(item.effects.tileId)===target&&
+      integer(item.startDay,0)<=currentDay&&integer(item.endDay,0)>=currentDay);
     return event?{eventId:String(event.id),title:String(event.title||"Divine Manifestation"),
       tileId:target,monsterTemplateId:String(event.effects.monsterTemplateId),startDay:event.startDay,endDay:event.endDay}:null;
+  }
+
+  function consumeDivineManifestation(world,eventId,day){
+    const state=ensure(world,{day}),event=array(state.events).find(item=>
+      String(item?.id||"")===String(eventId||"")&&item.effects?.type==="divine_manifestation"
+    );
+    if(!event||event.manifestationConsumed===true)return false;
+    event.manifestationConsumed=true;event.manifestationConsumedDay=Math.max(1,integer(day,state.currentDay||1));
+    event.updatedDay=event.manifestationConsumedDay;
+    return true;
   }
 
   function buildDivineManifestationCombatant(world,tileId,day,unitCatalog){
@@ -1030,8 +1046,9 @@
       const eventId=safeId(action.eventId,140),event=state.events.find(item=>item.id===eventId),updates=object(action.updates);
       if(!event||!["active","scheduled","pending_resolution"].includes(event.status)||event.effectResolved)
         return {accepted:false,reason:"event_not_modifiable"};
-      if(event.effects?.type==="dungeon_mutation"||object(action.updates).effects?.type==="dungeon_mutation")
-        return {accepted:false,reason:"divine_dungeon_mutations_cannot_be_retargeted_after_application"};
+      if(["dungeon_mutation","divine_manifestation"].includes(String(event.effects?.type||""))||
+        ["dungeon_mutation","divine_manifestation"].includes(String(object(action.updates).effects?.type||"")))
+        return {accepted:false,reason:"divine_dungeon_mutations_and_manifestations_cannot_be_retargeted_after_application"};
       const next={...event};
       for(const field of ["title","summary","hiddenTruth","publicDescription","rumorDescription"]){
         if(updates[field]!==undefined){
@@ -1429,7 +1446,7 @@
   }
   return Object.freeze({
     VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,DIVINE_FIELD_PROFILES,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
-    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,
+    buildReviewContext,buildBattleEligibility,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,consumeDivineManifestation,
     syncDivineFieldEffects,cleanupExpiredDungeonMutations,recordEventDiscoveries,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });
