@@ -2,7 +2,7 @@
 
 **Status:** Code integration prepared on `feat/dungeon-master-convergence-battle-20270101`; not merged. The user explicitly requested testing be deferred until the very end.
 **Baseline:** current `main` commit `e16d1ed5aa36ab754b9d54aaaa50e8042e304897`.
-**Latest branch comparison:** 58 commits ahead of `main`, 0 behind at this log update.
+**Latest branch comparison:** 65 commits ahead of `main`, 0 behind at this log update.
 **Handoff sources:** attached `prev chat.txt`, PR #89 implementation scope, and `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` previously held on the PR #84 documentation branch.
 **Important exclusion:** PR #90 concerns Bronze Adventurer starter weapons and independent F-rank party progression. It is unrelated to Dungeon Master phases and was not used as a baseline or ported into this branch.
 
