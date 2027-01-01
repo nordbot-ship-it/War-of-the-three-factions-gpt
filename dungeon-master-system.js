@@ -1429,7 +1429,25 @@
       battle?.operation?.partyId,battle?.operation?.attackerPartyId,battle?.operation?.defenderPartyId
     ].filter(Boolean).map(String));
     for(const member of members)if(member?.partyId)partyIds.add(String(member.partyId));
-    const reasons=[],eligibleCharacterIds=[],eligiblePartyIds=[];
+    const reasons=[],eligibleCharacterIds=[],eligiblePartyIds=[],eligibleAgentIds=[];
+    // Temporary divine champions and raiding-party members are eligible only while
+    // their exact combatant IDs belong to a live, unexpired, source-event-owned
+    // assignment. A decorative flag on an arbitrary combatant is not sufficient.
+    const agentCombatantOwners=new Map();
+    const agentState=object(state.agents);
+    for(const agent of array(agentState.records)){
+      const status=String(agent?.status||"").toLowerCase();
+      const sourceEvent=array(state.events).find(event=>String(event?.id||"")===String(agent?.sourceEventId||""));
+      if(!agent||!["active","arrived","deployed"].includes(status)||agent.eventUnavailable===true||
+        d<Math.max(1,integer(agent.startDay,1))||d>integer(agent.endDay,0)||
+        !sourceEvent||!["active","scheduled"].includes(String(sourceEvent.status||""))||
+        d<integer(sourceEvent.startDay,1)||d>integer(sourceEvent.endDay,d))continue;
+      const assigned=[agent.combatant,...array(agent.roster)].filter(Boolean);
+      for(const combatant of assigned){
+        const combatantId=String(combatant.id||"");
+        if(combatantId)agentCombatantOwners.set(combatantId,String(agent.id||""));
+      }
+    }
     const playerId=String(engineState?.player?.id||"player");
     for(const member of members){
       if(!isLiveRecord(member))continue;
@@ -1438,6 +1456,10 @@
       if(id===playerId&&!eligibleCharacterIds.includes(id)){eligibleCharacterIds.push(id);reasons.push("player_demon_lord");}
       if(isCanonicalStoryCharacter(engineState,member)&&!eligibleCharacterIds.includes(id)){
         eligibleCharacterIds.push(id);reasons.push("canonical_story_character");
+      }
+      const agentId=agentCombatantOwners.get(id);
+      if(agentId&&!eligibleAgentIds.includes(agentId)){
+        eligibleAgentIds.push(agentId);reasons.push("temporary_divine_agent_assignment");
       }
       const linkedCharacterIds=[id,safeId(member.vassalId)].filter(Boolean);
       for(const linkedId of linkedCharacterIds){
@@ -1453,8 +1475,9 @@
         item.targetType==="party"&&item.targetId===partyId);
       if(interest&&isLiveRecord(partyRecord(engineState,partyId))){eligiblePartyIds.push(partyId);reasons.push("marked_party_interest");}
     }
-    return {eligible:eligibleCharacterIds.length>0||eligiblePartyIds.length>0,
-      reasons:[...new Set(reasons)],characterIds:eligibleCharacterIds,partyIds:eligiblePartyIds,day:d};
+    return {eligible:eligibleCharacterIds.length>0||eligiblePartyIds.length>0||eligibleAgentIds.length>0,
+      reasons:[...new Set(reasons)],characterIds:eligibleCharacterIds,partyIds:eligiblePartyIds,
+      agentIds:eligibleAgentIds,day:d};
   }
   const BATTLE_OUTCOMES=Object.freeze(["Domination","Decisive","Pyrrhic Victory","Draw","Defeat","Crushing Defeat","Wipe"]);
   function beginBattleReview(world,engineState,battle,day,requestId){
@@ -1465,7 +1488,8 @@
     const existing=state.review.battleReviews[id];
     if(existing)return {started:false,duplicate:true,record:clone(existing),eligibility};
     const record={requestId:id,day:Math.max(1,integer(day,1)),status:"pending",
-      characterIds:eligibility.characterIds.slice(0,20),partyIds:eligibility.partyIds.slice(0,20)};
+      characterIds:eligibility.characterIds.slice(0,20),partyIds:eligibility.partyIds.slice(0,20),
+      agentIds:eligibility.agentIds.slice(0,20)};
     state.review.battleReviews[id]=record;
     const keys=Object.keys(state.review.battleReviews);
     if(keys.length>240)for(const key of keys.slice(0,keys.length-240))delete state.review.battleReviews[key];
@@ -1493,7 +1517,8 @@
       return {accepted:false,reason:"battle_outcome_not_allowed",eligibility};
     const reason=cleanText(proposal?.reason||"",240);
     const record={requestId:id,day:Math.max(1,integer(day,1)),targetOutcome,reason,
-      characterIds:eligibility.characterIds.slice(0,20),partyIds:eligibility.partyIds.slice(0,20)};
+      characterIds:eligibility.characterIds.slice(0,20),partyIds:eligibility.partyIds.slice(0,20),
+      agentIds:eligibility.agentIds.slice(0,20)};
     state.review.battleInterventions.push(record);
     if(state.review.battleInterventions.length>240)state.review.battleInterventions.splice(0,state.review.battleInterventions.length-240);
     return {accepted:true,validated:true,...clone(record),eligibility};
