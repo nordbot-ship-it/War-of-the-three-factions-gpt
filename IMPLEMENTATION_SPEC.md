@@ -1,3 +1,52 @@
+## Approved Dungeon Master hardening scope — 2027-01-01
+
+**Status:** APPROVED by the user in this conversation ("yes go ahead"). Implementation authorized on `feat/dungeon-master-convergence-battle-20270101`. User instruction remains: add/update tests during implementation, but do not execute tests or CI until all implementation work is complete.
+
+### Exact approved corrections and acceptance criteria
+
+1. **Event-update public lore validation**
+   - Apply the same `DungeonMasterPublicText` safety validator on `event_update` that `event_create` already uses.
+   - Reject updates whose title, summary, public description or rumor description disclose protected lore; preserve hidden truth as private bounded text.
+   - Rejection must be atomic: event fields, targets, lifecycle and change history remain unchanged; action is recorded rejected through the existing review audit path.
+   - Add event regression cases for each public field and a safe-update case.
+
+2. **Political-pressure integration**
+   - Connect active `political_pressure` directives to existing national-leader/diplomacy decision weighting, using current leader profile/relationship/fear inputs and the existing action/prerequisite validation.
+   - Political pressure may change probability/priority only; it must not directly force war, a treaty, alliance, leader-trait change, faction alignment or accepted result.
+   - Expiry/source-event termination must remove the pressure automatically.
+   - Add regression coverage proving a directive biases normal existing decisions without bypassing their resolver or prerequisites.
+
+3. **Temporary divine-agent termination**
+   - Make `agent_update` and `agent_end` use the same event-owned raid cleanup semantics as scheduled agent expiry.
+   - Cancel and purge an event-owned raid when cancellation is safe; defer cleanup during an in-flight battle/committed assault until authoritative settlement, without orphaning or deleting the operation.
+   - Ensure records, expeditions and operation statuses converge to one terminal state; cleanup remains idempotent.
+   - Add tests for immediate cancellation, deferred cleanup during settlement and subsequent cleanup.
+
+4. **Quest prerequisite validation**
+   - On quest creation/update/branch validation, verify `event_resolved` prerequisites refer to a real supported event record and `objective_completed` prerequisites refer to an existing objective record.
+   - Reject missing, malformed or stale references at creation/update time, and continue evaluating completion against authoritative resolved/completed state.
+   - Preserve exactly-once reward behavior and current supported reward boundaries: player inventory for currency/items and an eligible participant for XP. Do not add unsupported country/party treasury or inventory adapters.
+   - Add tests for existing and missing referenced records, plus existing stage progression/reward behavior.
+
+5. **Deterministic fallback breadth**
+   - Extend the provider-free fallback only with bounded, deterministic, authored low-risk actions explicitly supported by the feature guide and existing validator.
+   - Route every fallback action through the same engine-side validator, action idempotency and lifecycle as provider actions.
+   - No bypass of lore/public text, targeting, faction/population rules, event limits, quest eligibility, or supported mechanics; no casualty direction or direct battle intervention.
+   - Add fallback regression coverage for deterministic replay, validator rejection and safe persistence.
+
+### Files and boundaries
+
+- Gameplay modules to change only as required: `dungeon-master-system.js`, `dungeon-master-agent-system.js`, `dungeon-master-quest-system.js`, `engine.js`, `world-raid-scheduler.js`, and `index.html` only if required by an existing integration hook.
+- Regression files: `tests/dungeon-master-events.test.cjs`, `tests/dungeon-master-agents.test.cjs`, `tests/dungeon-master-quests.test.cjs`, plus a focused fallback test or existing world-integration test as required.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md`; update `SYSTEMS.md` only when behavior is implemented.
+- No change to tactical `/api/dungeon-master`, save schema/version, IndexedDB version, cloud-save protocol, migrations, ordinary party limits, resurrection, or unrelated gameplay.
+
+### Save impact and test gate
+
+All new state remains additive under the existing `world.dungeonMaster` namespace and existing event-owned scheduler records. No save-format or migration changes are authorized. Tests remain **NOT RUN — deferred until final validation**.
+
+---
+
 ## Current audit follow-up — PR #91 A–F source verification (2027-01-01)
 
 **Status:** Source audit completed; no gameplay files changed by this audit. A narrow hardening scope has been proposed to the user and is pending explicit approval. Do not start the gameplay corrections below until approval is received.

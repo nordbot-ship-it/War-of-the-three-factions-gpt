@@ -186,7 +186,7 @@ These are active constraints, not optional suggestions:
 - [x] Confirm PR #91 is now based on current main through the documentation-only second-parent sync; keep PR #91 open and draft.
 - [x] Verify convergence is a real route-based event-owned group expedition, and battle intervention delegates casualty/progression settlement to the existing resolver.
 - [x] Identify remaining source-level gaps and preserve the tests for the final validation gate.
-- [ ] Obtain user approval for the exact gameplay hardening scope below before editing gameplay source.
+- [x] Obtain user approval for the exact five-part gameplay hardening scope recorded at the top of IMPLEMENTATION_SPEC.md.
 - [ ] Implement approved corrections in small groups; after each group inspect the diff and update this handoff plus IMPLEMENTATION_LOG.md.
 - [ ] Only after all implementation groups are complete, run the complete deferred syntax, unit, integration, save/load, provider-failure and regression validation; inspect the prior failed Actions logs and record exact outcomes.
 - [ ] Merge only after all requirements and final validation are complete and the required user approval is explicit.
@@ -200,7 +200,7 @@ These are active constraints, not optional suggestions:
 5. Extend deterministic fallback with only bounded, authored low-risk behavior permitted by the guide; do not permit fallback to bypass validators or produce major intervention.
 6. Update regression coverage and documentation for the approved behavior. No tests are to be run until final integration.
 
-**Approval state:** The overall Dungeon Master completion objective was previously authorized. Approval for the five detailed follow-up corrections above has been requested and is still pending in this session. No gameplay source edits have been made.
+**Approval state:** APPROVED by the user in this conversation (2027-01-01: “yes go ahead”). The five-part hardening scope in IMPLEMENTATION_SPEC.md is authorized. No gameplay source edits have been made yet.
 
 ## 6. Live status (keep this section current)
 
@@ -212,7 +212,7 @@ These are active constraints, not optional suggestions:
 **Files changed in this session:** AGENT_STARTUP_PROMPT.md, CURRENT_HANDOFF.md, and DEVELOPMENT_DOCUMENTATION_WORKFLOW.md were synced from current main; this checkpoint also updates CURRENT_HANDOFF.md, IMPLEMENTATION_SPEC.md, and IMPLEMENTATION_LOG.md. No gameplay source files changed.  
 **Testing:** Deferred. No tests or syntax checks have been run in this session. PR #91's earlier head had a failed Actions run; exact failure analysis is deferred to final validation.  
 **Save impact:** None in this session; no save schema, version, IndexedDB, cloud-save or migration changes.  
-**Exact next action:** Await approval for the proposed gameplay hardening scope. Once approved, update the implementation spec with the confirmed acceptance criteria and begin with the event_update public-text validation gap.
+**Exact next action:** Implement and add deferred regression cases for the event_update public-text validation gap in dungeon-master-system.js and tests/dungeon-master-events.test.cjs; checkpoint before moving to political-pressure integration.
 
 ## Mandatory checkpoint rule for every future agent
 

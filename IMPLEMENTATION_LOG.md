@@ -1,3 +1,18 @@
+## 2027-01-01 — User approval for five-part Dungeon Master hardening
+
+**Approval:** User explicitly approved the exact five-part scope ("yes go ahead") in this conversation.  
+**Branch:** feat/dungeon-master-convergence-battle-20270101.  
+**Starting head:** 864b9e362db1a43f50005cd8ffc6541145a47a8d.  
+**Files changed:** IMPLEMENTATION_SPEC.md, CURRENT_HANDOFF.md and IMPLEMENTATION_LOG.md only.
+
+Recorded the approved acceptance criteria for: (1) atomic protected-lore validation on event updates, (2) non-forcing political-pressure influence on existing national-leader decisions, (3) consistent temporary divine-agent raid termination/cleanup, (4) real event/objective reference validation in quests, and (5) bounded deterministic validator-routed fallback actions. Recorded the exact gameplay/test file boundaries and explicit exclusions.
+
+**Tests:** NOT RUN — deferred until final validation per user instruction.  
+**Save impact:** No source or save behavior changed in this documentation approval checkpoint.  
+**Next task:** Implement the event-update public-text validation group first; add regression coverage without executing it.
+
+---
+
 ## 2027-01-01 — Restore full PR dependency history in live handoff
 
 **Starting branch head:** f4bfb28677322d765350e65f594f86352727964f.  
