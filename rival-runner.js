@@ -1287,6 +1287,9 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
 function applyRivalDemonLordDivineDungeonMutation(lord,engine,effect,eventId){
  if(!lord?.id||!engine?.applyDivineDungeonMutation)throw new Error("The rival Demon Lord dungeon mutation bridge is unavailable.");
  const existingRaid=lord.playerRaidDungeon;
+ const homeTile=String(lord.homeTerritoryId||lord.territoryIds?.[0]||"");
+ if(String(effect?.territoryGroupId||"main")!=="main"||String(effect?.tileId||"")!==homeTile)
+  return {ok:false,reason:"Divine mutation is limited to the Demon Lord's primary home lair."};
  if(existingRaid?.generated!==true||!existingRaid.layout)
   return {ok:false,reason:"The registered rival lair has no generated persistent dungeon layout."};
  let sim;
@@ -1321,7 +1324,9 @@ function applyRivalDemonLordDivineDungeonMutation(lord,engine,effect,eventId){
 }
 function cleanupRivalDemonLordDivineDungeonMutation(lord,engine,eventId){
  if(!lord?.id||!engine?.cleanupDivineDungeonMutation)throw new Error("The rival Demon Lord dungeon cleanup bridge is unavailable.");
- const raid=lord.playerRaidDungeon;
+ const raid=lord.playerRaidDungeon,homeTile=String(lord.homeTerritoryId||lord.territoryIds?.[0]||"");
+ if(String(effect?.territoryGroupId||"main")!=="main"||String(effect?.tileId||"")!==homeTile)
+  return {ok:false,reason:"Divine cleanup is limited to the Demon Lord's primary home lair."};
  if(raid?.generated!==true||!raid.layout)return {ok:false,reason:"The rival Demon Lord has no generated persistent dungeon layout."};
  const saved=rivalSimulationStateFromRecord(lord);
  let sim=saved?engine.load(saved):engine.createRivalDemonLordState(lord,{
