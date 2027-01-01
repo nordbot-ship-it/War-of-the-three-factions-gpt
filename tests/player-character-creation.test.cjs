@@ -291,7 +291,7 @@ test("Stats page uses the reference header, three live totals, and keeps require
   const end = dungeon.indexOf("function isDwarfDemonLord()", start);
   assert.ok(start >= 0 && end > start, "Stats renderer should remain a distinct function");
   const stats = dungeon.slice(start, end);
-  const header = stats.indexOf('class="stats-character-header"');
+  const header = stats.indexOf('class="card stats-character-header"');
   const totals = stats.indexOf('class="stats-summary-row stats-summary-territory"');
   const allocation = stats.indexOf('class="card stats-allocation-card"');
   const panels = stats.indexOf('class="stats-lower-panels"');
