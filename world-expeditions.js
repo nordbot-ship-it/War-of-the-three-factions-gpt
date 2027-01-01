@@ -102,14 +102,20 @@
     let multiplier=1,blocked=false;
     for(const event of state?.events||[]){
       if(!["active","scheduled"].includes(event?.status)||current<Number(event.startDay||1)||current>Number(event.endDay||current))continue;
-      if(event.effects?.type!=="territory_state")continue;
-      for(const effect of event.effects.states||[]){
-        if(String(effect.tileId)!==String(tileId))continue;
-        if(effect.impassable===true){blocked=true;continue;}
-        const value=Number(effect.costMultiplier);
-        if(!Number.isFinite(value))continue;
-        if(value>=1)multiplier=Math.max(multiplier,value);
-        else if(multiplier<=1)multiplier=Math.min(multiplier,value);
+      if(event.effects?.type==="territory_state"){
+        for(const effect of event.effects.states||[]){
+          if(String(effect.tileId)!==String(tileId))continue;
+          if(effect.impassable===true){blocked=true;continue;}
+          const value=Number(effect.costMultiplier);
+          if(!Number.isFinite(value))continue;
+          if(value>=1)multiplier=Math.max(multiplier,value);
+          else if(multiplier<=1)multiplier=Math.min(multiplier,value);
+        }
+      }else if(event.effects?.type==="divine_field"&&
+        Array.isArray(event.effects.tileIds)&&event.effects.tileIds.map(String).includes(String(tileId))){
+        if(event.effects.access==="inaccessible"){blocked=true;continue;}
+        const value=Number(event.effects.routeMultiplier);
+        if(Number.isFinite(value)&&value>=1)multiplier=Math.max(multiplier,Math.min(5,value));
       }
     }
     return {multiplier:Math.max(0.5,Math.min(5,multiplier)),blocked};
