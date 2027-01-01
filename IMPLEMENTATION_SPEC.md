@@ -1,3 +1,12 @@
+## Final-gate source corrections — historical Dungeon Master workflow failures (2027-01-01)
+
+- **Canonical convergence member identity:** DungeonMasterStorySystem.getConvergenceRoster deliberately returns safe snapshots. WorldRaidScheduler.dispatchStoryConvergenceRaid previously mutated those snapshots, so canonical saved members could remain unavailable/rally-locked after settlement. The scheduler now resolves every snapshot ID back to the authoritative registry.adventurers or registry.governmentHeads record, validates the live record and mutates only those canonical records. Existing convergence integration assertions cover convergenceGroupId, support membership and post-assault release/death preservation.
+- **Duplicate world-day API contract:** the per-world process queue serialized concurrent same-day calls correctly, but the later duplicate returned only processed:false. processDayInternal now explicitly returns skipped:true when target <= lastProcessedDay, matching the existing async scheduler regression contract without running any operation twice.
+- **Historical CI evidence:** the older PR #91 head had 11 failures out of 963; 3 were Dungeon Master async battle/convergence tests. The convergence failure was caused by mutating story-roster snapshots; the async test's failing line expected duplicate.skipped, not a missing committed outcome. These source corrections are committed in 58b72ffbc99c4bf5f8e676ceb398644b8696b82b. Current-head validation remains pending.
+- **Tests:** the existing historical regression assertions cover these corrections; not yet run on current head.
+
+---
+
 ## Hardening implementation progress — deterministic scripted fallback (2027-01-01)
 
 - **Implemented:** `scriptedFallbackActions(world, day, engineState)` continues to create a provenance-tagged low-importance observation using the configured god personality. It may occasionally add one authored `prosperity` event for an existing Neutral country when the deterministic world-seed/day selection roll and configured personality/category weights choose it.

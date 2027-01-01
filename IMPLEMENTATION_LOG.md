@@ -1,3 +1,43 @@
+**Current branch:** feat/dungeon-master-convergence-battle-20270101. **Latest implementation head:** 58b72ffbc99c4bf5f8e676ceb398644b8696b82b. **Tests:** NOT RUN — final validation pending.
+
+## 2027-01-01 — Final-gate correction: canonical convergence records and duplicate-day result
+
+**Branch:** feat/dungeon-master-convergence-battle-20270101  
+**Starting head:** 9a612e87e900ae7277c18e17fd5ed0588e7ed6a4.  
+**Implementation commit:** 58b72ffbc99c4bf5f8e676ceb398644b8696b82b.  
+**PR:** #91, open draft, unmerged.
+
+### Historical failure analysis
+
+The old PR #91 workflow run at head 090a1a0e... failed 11 of 963 tests. Three failures were in Dungeon Master scheduler integrations:
+- Async battle review test: failed at its assertion for duplicate same-day response skipped:true; the operation's committed outcome had already been saved.
+- Named-story convergence integration: failed because the scheduler mutated story-roster snapshots rather than the canonical records, leaving the expected saved member state absent.
+- Coalition support convergence integration: failed because canonical members remained rally-locked/unavailable after authoritative settlement; same cloned-record bug.
+
+### Implemented corrections
+
+- dispatchStoryConvergenceRaid now maps the story-system snapshot roster back to the authoritative canonical member records in registry.adventurers / registry.governmentHeads. All validation, marker writes and availability locks operate on the saved character records.
+- Duplicate world-day requests now return processed:false, skipped:true after the earlier queued request has advanced lastProcessedDay. They remain serialized and do not execute the same day twice.
+- Existing DMS integration assertions already cover canonical markers, support member writeback, dead-member preservation and duplicate scheduler calls; no duplicate new test was necessary.
+
+### Files changed
+
+- world-raid-scheduler.js
+- CURRENT_HANDOFF.md
+- IMPLEMENTATION_SPEC.md
+- IMPLEMENTATION_LOG.md
+- SYSTEMS.md
+
+### Validation
+
+**Tests:** NOT RUN — final validation gate open; no current-head syntax/test/CI pass is recorded. The old CI run is historical evidence only and does not validate current head.
+
+### Save impact
+
+No saved schema or version change. This fix ensures existing registry records are updated rather than detached clones.
+
+---
+
 **Current branch:** feat/dungeon-master-convergence-battle-20270101. **Latest implementation head:** eeb04557ab98bc477450cd2bb18be3de4e6d16ad. **Tests:** NOT RUN — final validation pending.
 
 ## 2027-01-01 — Hardening group 5: deterministic low-risk scripted fallback
