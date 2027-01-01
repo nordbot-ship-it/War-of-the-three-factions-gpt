@@ -73,15 +73,16 @@
     };
     if(type==="divine_effect_create"){
       const effectId=id(action.effectId,140),profileId=txt(action.profileId,60),targetType=txt(action.targetType,20),
-        targetId=id(action.targetId),endDay=validateDuration(now,action.endDay);
+        targetId=id(action.targetId),sourceEventId=id(action.sourceEventId,140),
+        event=activeEvent(world,sourceEventId,now),endDay=validateDuration(now,action.endDay);
       if(!effectId||!PROFILES[profileId]||!["character","party","territory","dungeon"].includes(targetType)||
-        !targetId||!eligible(world,engineState,targetType,targetId,now)||endDay===null||!reason||
+        !targetId||!eligible(world,engineState,targetType,targetId,now)||!event||endDay===null||endDay>Number(event.endDay)||!reason||
         state.effects.some(e=>e.id===effectId)||state.effects.filter(e=>e.status==="active").length>=MAX_EFFECTS)
-        return {accepted:false,reason:"invalid_divine_effect_or_target"};
+        return {accepted:false,reason:"divine_effect_requires_active_source_event_and_bounded_lifetime"};
       const stack=state.effects.filter(e=>e.status==="active"&&e.targetType===targetType&&e.targetId===targetId&&
         now<=e.endDay&&e.profileId.startsWith("power_"));
       if(stack.length>=3)return {accepted:false,reason:"divine_effect_stack_limit_reached"};
-      const record={id:effectId,profileId,targetType,targetId,sourceEventId:id(action.sourceEventId)||null,
+      const record={id:effectId,profileId,targetType,targetId,sourceEventId,
         createdDay:now,startDay:now,endDay,owner:"dungeon_master",dispellable:false,status:"active",reason};
       state.effects.push(record);return commit(record);
     }
@@ -191,15 +192,16 @@
         return {accepted:false,reason:"world_pacing_requires_world_target"};
       if(direction==="alchemy_opportunity"&&!eligible(world,engineState,"party",targetId,now))
         return {accepted:false,reason:"alchemy_opportunity_requires_marked_party"};
-      if(action.sourceEventId&&!activeEvent(world,action.sourceEventId,now))
-        return {accepted:false,reason:"strategic_direction_source_event_not_active"};
+      const sourceEventId=id(action.sourceEventId,140),sourceEvent=activeEvent(world,sourceEventId,now);
+      if(!sourceEvent||endDay===null||endDay>Number(sourceEvent.endDay))
+        return {accepted:false,reason:"strategic_direction_requires_active_source_event_and_bounded_lifetime"};
       if(direction==="prophecy"){
         const publicText=txt(action.publicText,360);
         if(!publicText)return {accepted:false,reason:"prophecy_requires_public_text"};
-        const prophecy={id:directiveId,publicText,hiddenTruth:txt(action.hiddenTruth,500),createdDay:now,endDay,status:"active",sourceEventId:id(action.sourceEventId)||null};
+        const prophecy={id:directiveId,publicText,hiddenTruth:txt(action.hiddenTruth,500),createdDay:now,endDay,status:"active",sourceEventId};
         state.prophecies.push(prophecy);if(state.prophecies.length>80)state.prophecies.splice(0,state.prophecies.length-80);
       }
-      const directive={id:directiveId,direction,targetType,targetId,sourceEventId:id(action.sourceEventId)||null,
+      const directive={id:directiveId,direction,targetType,targetId,sourceEventId,
         createdDay:now,startDay:now,endDay,status:"active",
         strength:clamp(int(action.strength,20),1,30),mission:txt(action.mission,40),reason,publicText:txt(action.publicText,360)};
       state.directives.push(directive);
