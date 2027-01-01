@@ -28,20 +28,19 @@ const E = window.GameEngine;
 const dungeonUiSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
 
 test("Demon Lord level-up requirements stay visible while the XP threshold is gated at C Knowledge", () => {
-  const statsStart = dungeonUiSource.indexOf("function stats()");
+  const statsStart = dungeonUiSource.indexOf("function stats(){");
   const statsEnd = dungeonUiSource.indexOf("\nfunction isDwarfDemonLord", statsStart);
   assert.ok(statsStart >= 0 && statsEnd > statsStart, "Stats UI should be present.");
   const statsSource = dungeonUiSource.slice(statsStart, statsEnd);
   assert.match(statsSource, /<h3>Level Up Requirements<\/h3>/);
-  assert.match(statsSource, /stats-summary-row stats-summary-primary/);
-  assert.match(statsSource, /stats-summary-row stats-summary-secondary/);
-  assert.ok(statsSource.indexOf("${levelRequirements}") > statsSource.indexOf("stats-summary-secondary"));
+  assert.match(statsSource, /stats-summary-row stats-summary-territory/);
+  assert.match(statsSource, /stats-lower-panels/);
+  assert.ok(statsSource.indexOf("woundPanel+levelRequirements") > statsSource.indexOf("stats-lower-panels"), "Level Up Requirements remains below the skill and equipment panels.");
   assert.doesNotMatch(statsSource, /knowledgeRank>=6/);
-  assert.match(statsSource, /knowledgeRank>=3\?`<div class="label">Experience points:/);
+  assert.match(statsSource, /knowledgeRank>=3\?'<div class="label">Experience points:/);
   assert.match(statsSource, /<button id="levelUp"/);
   assert.match(dungeonUiSource, /on\('levelUp',\(\)=>act\(\(\)=>E\.levelUp\(state\)\)\)/);
 });
-
 test("Demon Lord can level up once current XP and kill requirements are satisfied", () => {
   const state = createState();
   state.player.xp = state.player.xpNext;

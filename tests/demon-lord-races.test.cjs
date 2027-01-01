@@ -530,15 +530,16 @@ test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks"
   assert.ok(ui.includes("data-invest-stat="));
   assert.ok(ui.includes("Invest +1 SP"));
   assert.ok(ui.includes("SP invested"));
-  const allocationStart = ui.indexOf("<h3>Stats Allocation</h3>");
-  const allocation = ui.slice(allocationStart, ui.indexOf("<h3>Development controls</h3>", allocationStart));
+  const allocationStart = ui.indexOf('<h3>Stats Allocation</h3>');
+  const allocationEnd = ui.indexOf('<h3>Development controls</h3>', allocationStart);
+  const allocation = ui.slice(allocationStart, allocationEnd);
   const requirementsStart = ui.indexOf("const levelRequirements=");
-  const requirementsEnd = ui.indexOf("return `", requirementsStart);
+  const requirementsEnd = ui.indexOf("const skillRows=", requirementsStart);
   const requirements = ui.slice(requirementsStart, requirementsEnd);
   assert.ok(ui.includes("toward next rank"), "current-rank progress must remain visible below S");
   assert.ok(ui.includes("no investment cap"), "S-rank investments must remain available");
-  assert.ok(allocation.includes("${statRows}"), "the allocation card should render every attribute row");
-  assert.ok(allocation.indexOf("stats-points-balance") < allocation.indexOf("${statRows}"), "available SP should sit at the top of the allocation card");
+  assert.ok(allocation.includes("+statRows+"), "the allocation card should render every attribute row");
+  assert.ok(allocation.indexOf("stats-points-balance") < allocation.indexOf("+statRows+"), "available SP should sit at the top of the allocation card");
   assert.ok(requirements.includes("Player kills:"));
   assert.ok(requirements.includes("Monster kills:"));
   assert.ok(requirements.includes("knowledgeRank>=3?"));
@@ -547,7 +548,6 @@ test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks"
   assert.ok(requirements.indexOf("Player kills:") < requirements.indexOf("knowledgeRank>=3?"), "only XP should be behind the Knowledge gate");
   assert.ok(ui.includes("u.isNamedAdventurer===true||u.isAdventurer===true"), "resource temperament is an adventurer-only control");
 });
-
 test("Demon Lord HP scales with Body rank and lifetime investment while level and Veterancy bonuses stay flat",()=>{
   const state=createState();
   state.player.hp=80;

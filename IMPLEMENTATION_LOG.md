@@ -1,3 +1,56 @@
+## 2027-01-01 — Demon Lord Stats redesign, Vault equipment selector, and Active Skill selection UI
+
+**Status:** Implemented directly on `main`. GitHub Pages build and deployment succeeded. The final configured CI suite ran against the implementation/test revision `d55cd8b23886e8da8a1f11e6f0881b550e0e2633` and completed with 841 tests: **837 passed, 4 failed, 0 skipped**. All tests added or updated for this Stats/UI task passed.
+**Requirements-first specification commit:** [`1d63c49`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/1d63c497724a38518dad70ddc76d81acde1295d7).
+**Primary UI implementation:** [`0fa9499`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/0fa94995eb788e2a559e05533dd394d4772326ba).
+**Vault catalogue-resolution follow-up:** [`01e702e`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/01e702ed1757da2051b92d4b18daa56bd90d3907).
+**Latest implementation/test revision validated:** [`d55cd8b`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/d55cd8b23886e8da8a1f11e6f0881b550e0e2633).
+**Final full CI run:** [`53120612450`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53120612450).
+**Build and Pages deployment:** [`53120610804`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53120610804) — build, report-build-status, and deploy succeeded.
+
+### Implemented
+
+- `dev.html`: rebuilt the Demon Lord Stats renderer to follow the supplied `demonlord stat page.png` reference. The page now has the Demon Lord portrait/art area, centered character name, Gender/Race/Level/Total AP blocks, ten-star graphic, and live Total Territories / Total Vassals / Total Units summary row.
+- `dev.html`: retained the existing Stats Allocation rows, available SP balance, investment progress, and Invest +1 SP actions. Existing race-choice, Wounds, Bandage, Healing Potion, Level Up Requirements, and development-test controls remain present and wired.
+- `dev.html`: added the Active Skills panel using only `GameDemonLordRaceSkills.getUnlockedSkills(player)` results filtered to `kind === "active"`. The player can click an unlocked skill to highlight it, press Select Skill to confirm the highlighted choice, and choose a slot number from exactly 1 through 8. The chosen skill and slot are transient UI state only; the UI explicitly communicates that combat assignment is not active in this pass.
+- `dev.html`: added the Equipment summary and Change Equipment panel following the supplied expanded-equipment reference. The editor has Weapon 1, Weapon 2, Helmet, Cuirass, and Greaves tabs; it reads live gear from `state.inventory.items` and resolves simplified/crafted Vault records through `GameItemCatalog.get()` while preserving the actual saved inventory record.
+- `dev.html`: the gear picker renders a two-column tile grid with a 312px vertically scrollable viewport, so six tiles are visible at a time and further eligible gear remains reachable by scrolling. Selected gear shows name, rank, applicable weapon/staff/armor rating, and the Current Equipped Rating and Selected Item Rating panels.
+- `dev.html`: Equip routes through the existing `E.equipGear()` validation and equipment-slot behavior. It transfers one Vault item, decrements a stack or removes a one-count entry, preserves its catalogue key and item metadata, creates a unique instance ID for an item withdrawn from a stack, and returns previously equipped gear to the Vault with its durability and other metadata preserved. No AP charge was added.
+- `dev.html`: added responsive styles for the Stats header, summary, side-by-side Active Skills/Equipment panels, selected-skill state, equipment tabs, Vault tiles, rating detail area, and mobile layout. The empty Wounds message now correctly displays “None” when no wounds exist.
+- `index.html`: updated the embedded Dungeon page cache key to `demon-lord-stats-vault-20270101-1`.
+- `SYSTEMS.md`: updated the Stats page description and explicitly documents that the Active Skill selector and 1–8 selector are UI-only; no combat slot mapping is implemented or saved.
+- `.github/workflows/tactical-skill-ai.yml`: added `tests/demon-lord-stats-ui.test.cjs` to the configured CI command.
+
+### Regression coverage and test maintenance
+
+- Added `tests/demon-lord-stats-ui.test.cjs`: verifies the new header and three live totals; unlocked-only skill population; highlight and Select Skill controls; exact 1–8 selector; all five equipment tabs; Vault-backed category filtering; 2-column six-tile scroll viewport; ratings panels; existing equip API use; one-item/stack transfer; replaced-item return; catalogue resolution; and preservation of stat/race/wound/level-up controls.
+- Updated `tests/intelligence-system.test.cjs`, `tests/demon-lord-races.test.cjs`, and `tests/player-character-creation.test.cjs` so their Stats-page assertions target the new layout while continuing to check Knowledge-gated XP requirements and stat investment behavior.
+- Updated iframe cache-token assertions in `tests/body-part-inspection-removal.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/dungeon-tiles.test.cjs`, `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/unit-training.test.cjs`.
+- Follow-up test-only commits corrected source-string assertions where markup includes the outer card class or a concatenated UI fragment. The final full CI run confirms the new/updated task-specific tests pass.
+
+### Validation
+
+- GitHub Actions run [`53120612450`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53120612450):
+  - JavaScript syntax check: **passed**.
+  - Embedded Dungeon UI inline-script syntax check: **passed**.
+  - Full configured Node suite: **841 tests — 837 passed, 4 failed, 0 skipped**.
+  - The Stats redesign and equipment-selection regression tests pass, including the final Vault catalogue-resolution/equip-transfer test.
+- The four remaining failures are unrelated to this task:
+  1. `tests/body-part-inspection-removal.test.cjs:38` — legacy assertion expects no non-named image files in the active creature asset directory, while the directory contains existing creature assets.
+  2. `tests/body-part-inspection-removal.test.cjs:46` — legacy named-character asset inventory assertion remains stale relative to the present portrait set.
+  3. `tests/demon-lord-races.test.cjs:174` — existing Demon Lord resource test expects a 125-HP value where the current engine calculates 126.
+  4. `tests/unit-training.test.cjs:46` — existing fixture fails the engine’s alive/available-at-home eligibility validation before reaching the duplicate-training assertion.
+- GitHub Pages build and deployment run [`53120610804`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53120610804): build, report-build-status, and deploy all succeeded for the validated implementation/test revision.
+
+### Compatibility
+
+- No save schema/version update, migration, conversion, or new persisted field.
+- Active Skill highlight/confirmation and slot number 1–8 live only in the Stats iframe's transient UI variables. They do not write a saved slot map or change combat skill execution.
+- Gear remains stored in the existing player equipment fields and `state.inventory.items`; no parallel inventory or equipment store was added.
+- Existing race unlock thresholds, skill definitions, AP economy, item definitions, weapon eligibility, equipment engine validation, combat behavior, and save/load format remain unchanged.
+
+---
+
 ## 2027-01-01 — Known Adventurer 20-member registry, responsive 50-banner variants, and larger Dungeon portraits
 
 **Status:** Implemented on `main`. Source build and Pages deployment succeeded. The updated full CI run passed all tests added or directly touched by this task; four unrelated pre-existing tests remain failing.

@@ -273,71 +273,47 @@ test("legacy and direct engine initialization without a profile keeps its safe d
 test("the main flow gates Chaos behind character creation and the dungeon Stats page reads saved player fields", () => {
   const parent = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const dungeon = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
-
   assert.match(parent, /<section id="character" class="screen">/);
   assert.match(parent, /\$\('chooseChaos'\)\.onclick=\(\)=>beginCharacterCreation\(\)/);
   assert.match(parent, /name="characterGender" value="Male"/);
   assert.match(parent, /name="characterGender" value="Female"/);
   assert.doesNotMatch(parent, /loadAuraKnightStartingSkillPool|startingSkillChoices|Aura Knight/i);
   assert.match(parent, /playerProfile:state\.playerProfile\|\|null/);
-  assert.match(dungeon, /Character name/);
+  assert.match(dungeon, /stats-character-header/);
   assert.match(dungeon, /p\.gender\|\|p\.sex/);
   assert.match(dungeon, /getUnlockSummary/);
-  assert.match(dungeon, /Basic Attack/);
+  assert.match(dungeon, /Total AP/);
 });
-
-test("Stats page uses compact ordered summary rows and places level requirements and SP in their new locations", () => {
+test("Stats page uses the reference header, three live totals, and keeps requirements below the main panels", () => {
   const parent = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const dungeon = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
   const start = dungeon.indexOf("function stats(){");
   const end = dungeon.indexOf("function isDwarfDemonLord()", start);
   assert.ok(start >= 0 && end > start, "Stats renderer should remain a distinct function");
   const stats = dungeon.slice(start, end);
-
-  const primaryStart = stats.indexOf('class="stats-summary-row stats-summary-primary"');
-  const secondaryStart = stats.indexOf('class="stats-summary-row stats-summary-secondary"');
-  const requirementsStart = stats.indexOf("${levelRequirements}", secondaryStart);
-  assert.ok(primaryStart >= 0 && secondaryStart > primaryStart && requirementsStart > secondaryStart);
-
-  const primary = stats.slice(primaryStart, secondaryStart);
-  const primaryLabels = [
-    "Demon Lord Level",
-    "Territories Owned",
-    "XP",
-    "Stamina",
-    "Mana"
-  ];
+  const header = stats.indexOf('class="card stats-character-header"');
+  const totals = stats.indexOf('class="stats-summary-row stats-summary-territory"');
+  const allocation = stats.indexOf('class="card stats-allocation-card"');
+  const panels = stats.indexOf('class="stats-lower-panels"');
+  const requirements = stats.indexOf("woundPanel+levelRequirements");
+  assert.ok(header >= 0 && totals > header && allocation > totals && panels > allocation && requirements > panels);
+  for (const label of ["Gender", "Race", "Level", "Total AP"]) assert.ok(stats.includes(label));
+  const totalLabels = ["Total Territories", "Total Vassals", "Total Units"];
   let lastIndex = -1;
-  for (const label of primaryLabels) {
-    const index = primary.indexOf(label);
-    assert.ok(index > lastIndex, label + " should appear in the required first-row order");
+  for (const label of totalLabels) {
+    const index = stats.indexOf(label);
+    assert.ok(index > lastIndex, label + " should appear in the reference order");
     lastIndex = index;
   }
-
-  const secondary = stats.slice(secondaryStart, requirementsStart);
-  const secondaryLabels = ["Player Kills", "Monster Kills", "Total Vassals"];
-  lastIndex = -1;
-  for (const label of secondaryLabels) {
-    const index = secondary.indexOf(label);
-    assert.ok(index > lastIndex, label + " should appear in the required second-row order");
-    lastIndex = index;
-  }
-  assert.match(secondary, /\$\{\(state\.vassals\|\|\[\]\)\.length\}/);
-
+  const allocationMarkup = stats.slice(allocation, panels);
+  assert.ok(allocationMarkup.indexOf("stats-points-balance") < allocationMarkup.indexOf("+statRows+"));
+  assert.match(stats, /knowledgeRank>=3\?'<div class="label">Experience points:/);
   assert.doesNotMatch(stats, /Mana Transfer|Stamina, Mana & Rest/);
-  assert.ok(stats.indexOf("stats-level-requirements") < stats.indexOf("raceSelectionCard"));
-  assert.match(stats, /Stats Allocation<\/h3><div class="stats-points-balance">[\s\S]*?\$\{p\.sp\}/);
-  assert.doesNotMatch(primary, /Stat points/);
-  assert.match(stats, /data-invest-stat=/, "per-attribute investment controls remain");
-
-  assert.match(dungeon, /\.stats-summary-primary\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\)\}/);
-  assert.match(dungeon, /\.stats-summary-secondary\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
-  assert.match(parent, /dev\.html\?v=[^"']+/, "the refreshed dungeon UI should use a cache-busting version token");
-
-  assert.match(parent, /dev\.html\?v=dungeon-token-portraits-20270101-1/);
-  assert.match(dungeon, /class-catalogue\.js\?v=story-roster-catalogue-20261229-1/);
+  assert.match(stats, /raceSelectionCard\(p\)/);
+  assert.match(stats, /id="bandagePlayer"/);
+  assert.match(stats, /id="potionHealWound"/);
+  assert.match(parent, /dev\.html\?v=demon-lord-stats-vault-20270101-1/);
 });
-
 test("allied human Adventurers can execute unlocked class skills without creature skill pools", () => {
   const state = createState();
   const roster = window.GameSkillCatalogue.classes.assassin;

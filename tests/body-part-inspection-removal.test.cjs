@@ -74,6 +74,6 @@ test("body-part injury mechanics remain in the engine; this change is UI-only", 
 test("the updated dev page cache token and CI test registration are present", () => {
   const indexSource = read("index.html");
   const workflowSource = read(".github/workflows/tactical-skill-ai.yml");
-  assert.match(indexSource, /dev\.html\?v=dungeon-token-portraits-20270101-1/);
+  assert.match(indexSource, /dev\.html\?v=demon-lord-stats-vault-20270101-1/);
   assert.match(workflowSource, /tests\/body-part-inspection-removal\.test\.cjs/);
 });
