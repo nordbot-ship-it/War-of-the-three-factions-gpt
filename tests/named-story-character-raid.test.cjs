@@ -212,7 +212,7 @@ test("TEST-tab raid uses story snapshots while the existing level presets retain
   assert.match(engineSource, /if\(!hasProvidedRoster\)\{/);
   assert.match(engineSource, /const configuredPartyLimit=hasTwelveInvaderLimit\?12:100/);
   assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
-  assert.match(indexSource, /dev\.html\?v=remove-body-part-inspection-20261231-1/);
+  assert.match(indexSource, /dev\.html\?v=dungeon-master-phase-b-20270101-1/);
 });
 
 

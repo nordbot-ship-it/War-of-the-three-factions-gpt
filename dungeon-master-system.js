@@ -687,7 +687,7 @@
       world.population.populationByTile[destination.tileId]=destination.population+amount;
       sourceCountry.currentPopulation=sourceBefore-amount;destinationCountry.currentPopulation=destinationBefore+amount;
       const reconciled=reconcileOuterPopulation(world),orderAfter=currentFactionPopulation(world,"order");
-      if(!reconciled.ok||reconciled.total!==totalBefore||orderAfter!==orderBefore||
+      if(!reconciled.ok||reconciled.total!==totalBefore||orderAfter>orderBefore||
         (orderCap!==null&&orderCap!==undefined&&orderAfter>orderCap)){
         world.population.populationByTile[source.tileId]=source.population;
         world.population.populationByTile[destination.tileId]=destination.population;
