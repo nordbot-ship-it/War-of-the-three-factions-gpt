@@ -1,3 +1,65 @@
+## Current task — Dungeon HUD, crafting layout, and throne-room rotation (2026-12-31)
+
+**Status:** Requirements studied on latest main; proposed implementation is awaiting explicit user approval.
+**Baseline:** Latest main before this task's specification-only commit: a14aec0161f2cd832b2c24df5daf17a04a7ac156.
+**Scope:** Presentation and a small saved visual-orientation property for the Throne Room only. No combat, AP economy, room costs, dungeon geometry, or save-version migration changes.
+
+### Requested behavior
+
+1. **Top HUD and world turn**
+   - Remove the XP chip from the Dungeon iframe's top resource row. Keep the existing HP and AP display (and the other non-XP resource readouts).
+   - Remove the iframe-local Day/Turn text from that row; use the parent game's existing top-right Day/Turn status.
+   - Move the existing End Turn control from the World screen's Your Territory panel into the parent header directly below that top-right Day/Turn status. Keep the existing advanceTurn behavior, disabled states, and click handler; do not add a second turn action.
+
+2. **Dungeon crafting map**
+   - Remove the map card's “Dungeon floor”, selected tile/light readout, floor selector, terrain/tileset selector, and “Current atlas” text.
+   - Put the map at the top of its card and expand the 10×10 grid to the full available card width (remove the current 520px width cap).
+   - Keep the atlas-loading and invasion notices when present.
+
+3. **Dungeon Settings**
+   - Rename “Floor lighting” to “Dungeon Settings”.
+   - Move the floor selector and the Automatic (terrain)/manual terrain selector from the map card into this settings card.
+   - Retain the light-level selector, Set Lighting action, and current-default readout.
+   - Remove the lighting explanatory/cost paragraph and the stealth/entrance explanatory paragraph exactly as requested.
+
+4. **Light placement tools**
+   - Remove the separate Light sources card and its placed-source listing.
+   - Add Place Candle, Place Wall Torch, and Remove Light Source actions to the existing floating dungeon tile-placement bar (.dungeon-pad), retaining the existing AP costs, selected-tile behavior, and one-source-per-tile behavior.
+   - Make that bar vertically scrollable on short screens so the existing Place/Remove/room selector and new lighting actions remain reachable.
+
+5. **Dungeon markers and cleanup**
+   - Add a Rotate Throne Room action to Dungeon Markers. Each press rotates only the Throne Room sprite 90° clockwise and cycles 0° → 90° → 180° → 270° → 0°.
+   - Keep Move Throne Room as a separate marker action.
+   - Remove the “Place units on dungeon tiles” and “Placed rooms” cards from the Dungeon page. Do not remove the underlying engine room/unit APIs or their existing gameplay behavior.
+
+### Proposed implementation files
+
+- dev.html: update the iframe resource header, map/settings card composition, floating placement bar, light controls, marker action, and click handlers; add an inner sprite layer so rotating the Throne Room artwork does not rotate tile borders/selection.
+- index.html: move the existing End Turn button into the global header below topStatus; preserve its existing handler and disabled-state logic.
+- engine.js: add a narrow room-art rotation helper for the Throne Room. Rotation is an additive artRotation field on the existing room record, defaults to 0 when absent, and increments by 90 modulo 360. Existing saves without the field continue to load without migration or version change.
+- tests/dungeon-tiles.test.cjs: test the four-step rotation cycle, save/reload persistence, backward compatibility when old rooms lack artRotation, map/settings markup, light-placement control placement, removed cards, and sprite-only rotation CSS/markup. Add parent-HUD assertions for the top-right status and relocated single End Turn button.
+- IMPLEMENTATION_LOG.md: after approval and implementation, record exact changes, tests, commit, and save compatibility.
+- SYSTEMS.md / DESIGN_DECISIONS.md: update only if the new Throne Room orientation behavior is confirmed as a lasting design rule; no dungeon-system gameplay descriptions need changing.
+
+### Save and gameplay constraints
+
+- This adds only an optional visual artRotation value to the existing Throne Room record. It does not change schemaVersion, introduce a migration, or alter any other save records. Old saves default to 0°.
+- Rotation has no AP/DP cost and does not alter room position, collision/blocking, pathfinding, room template, or battle behavior.
+- Candle/torch placement and removal keep their existing AP costs and engine functions.
+- The End Turn button continues to call the current parent advanceTurn handler; only its location changes.
+
+### Acceptance tests
+
+- No XP or iframe-local Day/Turn appears in the Dungeon resource row; HP and AP remain.
+- The parent top-right Day/Turn status is paired with the single existing End Turn control immediately below it.
+- The Dungeon map card begins with the 10×10 map and expands to the full card width without the selected-tile/atlas/floor header.
+- Floor and terrain selectors appear in Dungeon Settings; the two requested explanatory paragraphs are absent.
+- No Light sources, Place units on dungeon tiles, or Placed rooms card is rendered. Candle, torch, and remove-light controls are available in the scrollable floating placement bar and preserve current AP/action semantics.
+- Rotate Throne Room changes only the throne sprite in 90° steps, cycles after 270°, and survives save/reload. Old saves without artRotation render at 0°.
+- Existing dungeon, save/load, turn advancement, and configured test suites remain green.
+
+---
+
 ## Current task — Match Known Adventurer party and member detail layouts to supplied references (2026-12-31)
 
 **Status:** Implemented directly on main; focused party/member layout and dossier-boundary tests pass.
