@@ -52,18 +52,23 @@ test("a save loaded on a 30-day boundary resumes its unresolved review after eng
   assert.match(block,/rivalDemonLordProcessingPromise/);
 });
 
-test("the world autoresolver remains authoritative while DMS supplies eligibility and bounded temporary battle inputs",()=>{
-  const callback=html.indexOf("resolveBattle:context=>");
+test("eligible battle reviews preview before the asynchronous world director and still settle through the authoritative resolver",()=>{
+  const callback=html.indexOf("resolveBattle:async context=>");
   const surrender=html.indexOf("onDemonLordSurrenderOffer:offer=>",callback);
   assert.ok(callback>=0&&surrender>callback);
   const resolverBlock=html.slice(callback,surrender);
+  const preview=resolverBlock.indexOf("previewWorldRaidBattle");
+  const request=resolverBlock.indexOf('fetch("/api/world-director"');
+  const settlement=resolverBlock.indexOf("resolveWorldRaidBattle(state.dungeonState");
+  assert.ok(preview>=0&&request>preview&&settlement>request,
+    "baseline preview and filtered review must finish before authoritative settlement");
   assert.match(resolverBlock,/buildBattleEligibility\(state\.world,state\.dungeonState,battleContext,reportedDay\)/);
   assert.match(resolverBlock,/getCombatants\?\.\(state\.world,context,reportedDay\)/);
   assert.match(resolverBlock,/dungeonMasterModifiers:modifiers/);
-  assert.match(resolverBlock,/resolveWorldRaidBattle\(state\.dungeonState/);
+  assert.match(resolverBlock,/dungeonMasterIntervention:intervention/);
+  assert.match(resolverBlock,/settlementRandom/);
   assert.match(resolverBlock,/dungeonMasterEligibility:eligibility/);
   assert.match(resolverBlock,/consumeCombatants/);
-  assert.doesNotMatch(resolverBlock,/fetch\(|api\/world-director/);
 });
 
 test("quest story and divine agent modules load after the DMS foundation",()=>{
