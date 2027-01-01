@@ -1,3 +1,32 @@
+## 2027-01-01 — Final current-head validation result
+
+**Run:** [GitHub Actions 53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137)  
+**Tested commit:** 8994dac548045c9150121271e7d16d204860de60  
+**Branch:** feat/dungeon-master-convergence-battle-20270101  
+**PR:** #91, open draft, unmerged; current base main SHA 933652065b29bcce9670ce125b557393bafa9e22.
+
+### Exact results
+
+- JavaScript syntax: PASS.
+- Embedded Dungeon UI script syntax: PASS.
+- Registered Node test suite: **981 total; 974 passed; 7 failed**.
+- All Dungeon Master-specific tests and new hardening regression tests passed. This includes the five approved fixes, battle intervention, convergence canonical record writeback, and duplicate-day scheduling behavior.
+- The seven failures are outside the Dungeon Master hardening scope and were present in prior PR #91 runs:
+  1. Active creature asset-folder contents.
+  2. Named-character portrait filename inventory (leon_kennedy.png vs leon kennedy.png).
+  3. Combat/World End Turn page wiring and asset-cache expectations.
+  4. Demon Lord HP/resource expectation (126 vs 125).
+  5. Rival world-raid Worker/shared-runner cache-key expectation.
+  6. ORDER-party dispatch after its intelligence report.
+  7. Unit-training validation message expectation.
+- Full repository CI is FAILED / not green due to those seven failures. Do not claim a full pass.
+
+### Validation conclusion
+
+The requested Dungeon Master hardening and previously identified Dungeon Master convergence/async scheduler regression failures are passing in the final run. The repository still has seven unrelated failing tests, so PR #91 is not merged and remains draft. No additional out-of-scope fixes were made without approval.
+
+---
+
 ## 2027-01-01 — Final validation attempt 1 and hardening test fixture corrections
 
 **Workflow run:** 53211332920  

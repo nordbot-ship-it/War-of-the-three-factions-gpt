@@ -1,3 +1,22 @@
+## Final current-head validation — 2027-01-01
+
+**Run:** [GitHub Actions 53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137)  
+**Tested source head:** 8994dac548045c9150121271e7d16d204860de60  
+**PR #91:** open draft, unmerged.
+
+- JavaScript syntax check: PASS.
+- Embedded dungeon UI script syntax check: PASS.
+- Registered Node suite: **981 total; 974 passed; 7 failed**.
+- All Dungeon Master-specific tests and the approved hardening regression cases passed on this head. The historical convergence canonical-record and duplicate-day failures are also resolved.
+- The seven remaining failures are outside the approved Dungeon Master scope and appeared in earlier PR #91 validation attempts: (1) active creature asset-folder contents; (2) named-character portrait filename inventory; (3) combat/World End Turn page wiring and asset cache expectations; (4) Demon Lord HP/resource expectation; (5) rival world-raid Worker/shared-runner cache key; (6) ORDER-party dispatch after intelligence report; (7) unit-training validation message.
+- The full repository suite is NOT GREEN. No merge was performed. Keep unrelated failures out of the current change scope unless separately approved.
+
+### Corrected final-run fixture history
+
+The earlier current-head attempt 1 had 3 newly added hardening-test fixture failures (971/981 passed). Those fixtures were corrected; the current run includes the corrected strategic_direction negative action test and global/window scheduler adapter setup. The current run has no remaining Dungeon Master hardening failures.
+
+---
+
 ## Final validation attempt 1 — results and fixture follow-up (2027-01-01)
 
 The first current-head GitHub Actions run (53211332920, head 4c6c9235af78e355a95e8e82de98cbdfa92df046) completed the two syntax jobs successfully, then the Node suite reported **981 tests: 971 passed, 10 failed**.
