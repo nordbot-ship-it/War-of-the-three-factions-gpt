@@ -1,3 +1,35 @@
+## 2026-12-31 — Remove body-part inspection UI and non-named creature art
+
+**Status:** Implemented directly on `main`; no pull request opened. Implementation commit `37c6e269f98d3063fadf851ecc554b9e59de1e77`; cache-expectation test correction commit `43077f6d42fac1e97fb7a1d8db4abe45684e4ac1`. Specification recorded in commit `4deeec93ad623dc012fe3ec4a94f6a4284a076c4`.
+
+### Implemented
+
+- `dev.html`: removed the shared Character Condition panel from the TEST page, its script/CSS references, and its mount. Removed the combat character-inspection Body tab, its panel content, and its mount. Gear, Stats, Skills, and all unrelated TEST controls remain.
+- Deleted the shared body-part inspection UI files: `condition-panel.js` and `condition-panel.css`.
+- Deleted the obsolete standalone creature inspector/test and its support files: `creature_test.html`, `creature_inspect.js`, `creature-inspector.js`, `creature-inspector.css`, and `assets/creatures/creature_zones.js`.
+- Deleted all 22 non-named creature PNGs directly under `assets/creatures/`.
+- Preserved the entire `assets/creatures/named_characters/` directory, including all nine existing portrait images. The active parent folder now contains only `.gitkeep` and `named_characters/`.
+- `index.html`: changed the embedded `dev.html` cache token to `remove-body-part-inspection-20261231-1`.
+- Added `tests/body-part-inspection-removal.test.cjs` and registered it in `.github/workflows/tactical-skill-ai.yml`.
+- Updated the three existing tests that asserted the previous `dev.html` cache token: `tests/named-character-portraits.test.cjs`, `tests/named-story-character-raid.test.cjs`, and `tests/player-character-creation.test.cjs`.
+
+### Preserved scope
+
+- `engine.js` was not changed. Localized wounds, body-part health, and limb injury effects remain combat mechanics; only their inspection/test UI was removed.
+- No save fields, save schema/version, migration, or persistence behavior changed.
+- `archive/pre-intel-diplomacy/` and all nine named-character portrait files were untouched.
+
+### Validation
+
+- Post-change tree verification confirms no non-named image files remain directly under active `assets/creatures/`; all nine named-character portraits remain; all seven obsolete inspector/support files are absent; there are no remaining condition-panel/body-tab references in active `dev.html`.
+- Both JavaScript syntax-check workflow steps passed on the validation runs.
+- The six new body-part-inspection removal regression tests passed **6/6** on GitHub Actions run [#53065936255](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53065936255).
+- Initial full-suite run #2556 passed 802/805; its three failures were existing hard-coded expectations for the prior `dev.html` cache token. Those three tests were corrected in commit `43077f6`.
+- The next full-suite run #2557 attempt 1 passed 803/805, with two unrelated existing creature combat-action failures in `tests/creature-evolution.test.cjs`. Attempt 2 passed 804/805, with a different unrelated existing allied Adventurer skill-execution failure in `tests/player-character-creation.test.cjs`. The failures differed between attempts, so they were not changed as part of this UI/assets cleanup.
+- GitHub Actions run [#53066211711](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53066211711) attempt 3 was queued when this log entry was written; a full-suite green result has not yet been confirmed.
+
+---
+
 ## 2026-12-31 — Known Party details, Demon Lord HP progression, Summon atlas, and hybrid parent validation
 
 **Status:** Implemented on a fresh branch from current `main`. Draft PR #83 is open for review/testing and is not merged.
