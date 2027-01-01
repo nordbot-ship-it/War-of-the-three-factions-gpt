@@ -561,3 +561,22 @@ test("war sides deploy ten outgoing parties with uncapped party rosters without 
   }
   assert.equal(WorldExpeditions.countDeployedExpeditions(world, "dl-a", 1), 13);
 });
+
+test("ORDER NPC expeditions cannot enter Demon Lord-owned territory before Day 31",()=>{
+ const world={
+  owners:{},tileSets:{},
+  expeditions:{scheduler:{dungeonSites:[{
+   id:"demon-lord-home",tileId:"D",isDemonLordLair:true,ownerDemonLordId:"rival-lord"
+  }]}}
+ };
+ assert.throws(()=>WorldExpeditions.dispatchNPC(world,territories,{
+  day:30,kind:"adventurer",partyId:"order-party",countryId:"order-country",faction:"ORDER",
+  originTileId:"A",destinationTileId:"D",members:[{id:"order-hero",speed:10}]
+ }),/ORDER travel cannot enter Demon Lord-owned territory before day 31/);
+ const permitted=WorldExpeditions.dispatchNPC(world,territories,{
+  day:31,kind:"adventurer",partyId:"order-party",countryId:"order-country",faction:"ORDER",
+  originTileId:"A",destinationTileId:"D",members:[{id:"order-hero",speed:10}]
+ });
+ assert.equal(permitted.destinationTileId,"D");
+ assert.equal(permitted.departureDay,31);
+});
