@@ -317,10 +317,16 @@
     for(const site of [...array(scheduler.dungeonSites),...array(world.dungeonSites)]){
       if(site?.id)siteMap.set(String(site.id),site);
     }
-    const dungeonSites=[...siteMap.values()].sort((a,b)=>
+    const sortedDungeonSites=[...siteMap.values()].sort((a,b)=>
       Number(!!b.publicKnowledge)-Number(!!a.publicKnowledge)||
       integer(b.updatedDay)-integer(a.updatedDay)||String(a.id).localeCompare(String(b.id))
-    ).slice(0,CONFIG.maxDungeonSiteCandidates).map(site=>({
+    );
+    const playerLair=sortedDungeonSites.find(site=>String(site.ownerDemonLordId||"")==="player"&&site.isDemonLordLair===true);
+    const selectedDungeonSites=[
+      ...(playerLair?[playerLair]:[]),
+      ...sortedDungeonSites.filter(site=>site!==playerLair).slice(0,Math.max(0,CONFIG.maxDungeonSiteCandidates-(playerLair?1:0)))
+    ];
+    const dungeonSites=selectedDungeonSites.map(site=>({
       id:String(site.id),tileId:safeId(site.tileId||site.territoryId,120)||null,
       name:cleanText(site.name||site.id,100),rank:cleanText(site.rank||site.estimatedRank||"E",8),
       terrain:cleanText(site.terrain||"plains",32),ownerCountryId:safeId(site.ownerCountryId,120)||null,
