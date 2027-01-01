@@ -436,3 +436,22 @@ test("public and rumor event discoveries are delivered through existing intellig
   assert.ok(root.demonLord.reports.some(item=>item.eventId==="public-event-one"));
   assert.equal(f.world.dungeonMaster.events.find(item=>item.id==="public-event-one").discoveredToDemonLord,true);
 });
+
+test("divine manifestations are temporary event-owned S-rank defenders and cannot target ORDER territory",()=>{
+  const f=makeFixture();
+  const created=review(f,[createEvent("divine-pitlord","divine_manifestation",{
+    type:"divine_manifestation",tileId:"neutral-source",monsterTemplateId:"demonic_pitlord"
+  },{endDay:44,targetTileIds:["neutral-source"]})]);
+  assert.equal(created.accepted,1);
+  const manifestation=DM.activeDivineManifestation(f.world,"neutral-source",30);
+  assert.equal(manifestation.eventId,"divine-pitlord");
+  assert.equal(manifestation.monsterTemplateId,"demonic_pitlord");
+  assert.equal(DM.activeDivineManifestation(f.world,"neutral-source",45),null);
+  assert.equal(DM.activeDivineManifestation(f.world,"demon-tile",30),null);
+  const rejected=review(f,[createEvent("order-pitlord","divine_manifestation",{
+    type:"divine_manifestation",tileId:"order-city",monsterTemplateId:"demonic_pitlord"
+  },{endDay:44,targetTileIds:["order-city"]})]);
+  assert.equal(rejected.accepted,0);
+  assert.match(rejected.results[0].reason,/ORDER territory/);
+});
+
