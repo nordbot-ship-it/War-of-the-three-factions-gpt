@@ -4137,6 +4137,16 @@
       const healthPct=clamp(Number(woundTotals(unit).healthPct)||0,0,1);
       const localized=localizedInjuryEffects(unit);
       const capacity=Math.max(.1,Number(localized.healthCapacityMultiplier)||1);
+      if(unit.bodyParts&&typeof unit.bodyParts==="object"){
+        for(const [part,multiplier] of Object.entries(BODY_PARTS)){
+          const bodyPart=unit.bodyParts[part];if(!bodyPart)continue;
+          const oldPartMax=Math.max(1,Number(bodyPart.maxHp)||Math.round(oldMaxPerUnit*multiplier));
+          const nextPartMax=Math.max(1,Math.round(nextBase*multiplier));
+          const oldPartHp=Number.isFinite(Number(bodyPart.hp))?clamp(Number(bodyPart.hp),0,oldPartMax):oldPartMax;
+          bodyPart.maxHp=nextPartMax;
+          bodyPart.hp=bodyPart.obliterated?0:clamp(Math.round(oldPartHp/oldPartMax*nextPartMax),0,nextPartMax);
+        }
+      }
       const nextEffectiveMaxPerUnit=Math.max(1,nextBase*(1-healthPct)*capacity);
       const members=individualStackHp({...unit,count:previousCount,maxHp:previousMaxTotal});
       const preserveMissing=options.preserveMissingHp!==false;
