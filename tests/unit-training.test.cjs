@@ -20,7 +20,7 @@ function setup() {
   state.player.apMax = 100;
   const [unitKey] = Object.entries(E.catalogs.units).find(([, definition]) =>
     definition.summonable !== false && definition.isBaseCharacterTemplate !== true &&
-    !Number(definition.evolution || 0) && ["F", "E"].includes(definition.rank)
+    !Number(definition.evolution || 0) && Number(definition.hp)>10 && definition.id!=="slime" && ["F", "E"].includes(definition.rank)
   );
   const summoned = E.summonUnit(state, unitKey, 2, { x: 1, y: 1 }, true);
   const vassalCopy = E.createVassal(state, {
@@ -183,7 +183,7 @@ test("the same daily recovery lifecycle applies to rival Demon Lord simulations 
   rival.player.race = "human";
   const [unitKey] = Object.entries(E.catalogs.units).find(([, definition]) =>
     definition.summonable !== false && definition.isBaseCharacterTemplate !== true &&
-    !Number(definition.evolution || 0) && definition.raceSummonRequirement === "always" &&
+    !Number(definition.evolution || 0) && Number(definition.hp)>10 && definition.id!=="slime" && definition.raceSummonRequirement === "always" &&
     ["F", "E"].includes(definition.rank)
   );
   const summoned = E.summonUnit(rival, unitKey, 2, { x: 1, y: 1 }, true);

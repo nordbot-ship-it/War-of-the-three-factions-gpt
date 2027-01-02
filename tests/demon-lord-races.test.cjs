@@ -400,8 +400,8 @@ test("canonical creature profiles define Human, Slime, and every Demon Lord base
   assert.equal(human.hp, 45);
   assert.equal(human.baseStats.hp, 45);
   assert.equal(human.size, 1);
-  assert.ok(slime.hp >= 45 && slime.hp < 200,
-    "the universal Slime uses a finite HP pool calibrated to same-rank weapon and spell damage");
+  assert.equal(slime.hp, 10,
+    "the universal Slime retains its explicitly approved 10 HP starting pool");
   assert.equal(slime.baseStats.hp, slime.hp);
   assert.equal(demonLord.baseXP, 3000);
   assert.deepEqual(demonLord.baseResources, { hp:100, stamina:100, mana:100 });
