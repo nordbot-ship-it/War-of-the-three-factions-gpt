@@ -1,6 +1,6 @@
 ## Proposed feature — Talk To The Evil God (2027-01-02)
 
-**Status: PROPOSED — awaiting approval of the exact gameplay change set.** Initial source audit/base: `b027728b163f6daf052f44bc275d7112d82a095d`. Draft PR [#94](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) is open with documentation-only changes. `main` subsequently advanced to `9dca470dbcfaf8b0113574278ec3a1fc6881930f` (separate Vassalize test commit); before any gameplay edits, reconcile this branch against that latest main and re-inspect touched files. No gameplay source changes are authorized until the user approves this scope.
+**Status: APPROVED — implementation authorized on 2027-01-02.** Initial source audit/base: `b027728b163f6daf052f44bc275d7112d82a095d`. Draft PR [#94](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) is open with documentation-only changes. `main` subsequently advanced to `9dca470dbcfaf8b0113574278ec3a1fc6881930f` (separate Vassalize test commit); before any gameplay edits, reconcile this branch against that latest main and re-inspect touched files. The user has approved implementation of this scope; no merge is authorized.
 
 ### User-confirmed requirements
 
@@ -19,9 +19,14 @@
 ### Proposed implementation defaults (not additional user-approved balance rules)
 
 - **God name:** no fixed default. During `player_chat_init`, the world-DM model chooses the god's name for that new game and returns it as structured initialization data. Validate/store it in `world.dungeonMaster.godName`; use that persisted value in all subsequent world-DM context and name answers. Name lookup reads the saved value and therefore consumes no additional provider call, free question or favor. Do not keep per-game identity in a source-code constant or shared cross-game file; the game's own save is authoritative.
-- **Favor gates:** favor 70/100 for further ordinary conversation; 85/100 for a divine-power request; 90/100 for a champion request. These are centralized configuration defaults and can be tuned later.
+- **Per-game AI-selected favor thresholds:** during the same new-game initialization call that selects the god's name, the world-DM AI must choose one integer threshold from each inclusive range and return them in structured initialization data:
+  - `ordinaryQuestions`: 20–35 favor (unlocks asking more ordinary questions after the one free gameplay question).
+  - `favoredOne`: 45–65 favor (the player becomes recognized/flagged as the god's Favored One; this is a relationship/status milestone, not an extra currency or a free action).
+  - `specificActions`: 60–85 favor (unlocks requests for more specific divine/world actions).
+  - `ultimateChaosChampion`: 85–100 favor (unlocks the player's request to become the god's Ultimate Chaos Champion, subject to existing supported champion/agent action validators).
+  Persist all four selected integers as `world.dungeonMaster.playerChat.favorThresholds`. Validate each as an integer within its exact inclusive range and ensure all four fields exist before initialization is marked complete. On every later world-DM request, pass the persisted values back to the agent and instruct it to honor those exact per-game gates without reselecting or changing them. Loading an existing save reuses all four values; a different new game chooses a new set. Do not hard-code fallback threshold values. If initialization returns an invalid or incomplete range selection, treat initialization as unavailable/invalid and retry rather than silently substituting constants.
 - **Favor gains:** completing a verified Dungeon Master quest that includes the player grants a one-time +10 favor. Other evil actions, entertaining conduct, courage, cleverness and demonstrations of power are supplied as compact, source-tagged behavior observations to the existing 30-day world review. The existing AI may propose bounded `favor_adjust` actions; the engine remains authoritative and clamps/records each change. Do not create a separate scoring currency or continuous AI polling loop.
-- **Champion request:** interpret this as asking the god to send a temporary champion to aid the player in an eligible world battle, using the existing `champion` divine-agent kind, an existing valid catalogue template, event ownership and the existing world battle resolver. Do not create a permanent unit or a new combat system.
+- **Ultimate Chaos Champion:** interpret the highest threshold as the player's request to be recognized/empowered as the god's Ultimate Chaos Champion. Reuse only existing champion/divine-agent templates and existing world battle/action systems; the AI may not invent a new permanent unit, status, stat, resource or combat mechanic. The exact accepted effect must pass the same engine-side allowlist, event ownership and lifecycle validation as other divine-agent actions.
 - **Divine powers:** requests are restricted to the existing DM power/action catalogue (temporary power/protection/curse effects, the four existing divine fields, legal dungeon mutations and bounded divine manifestations). The model cannot invent power profiles, targets, numeric effects, units or status types.
 - **Neighbor intelligence:** choose an actual adjacent rival Demon Lord dungeon using the current world/route graph; if there is no direct neighbor, use the nearest legal real rival lair. Create one report and matching dungeon dossier fact through the existing Demon Lord intelligence owner. Use the existing schema's maximum `confidence: 100`, `verified: true`, and fact confidence 100. The inspected report schema has a confidence field, not a separate canonical accuracy field; do not introduce an unrelated accuracy system or reveal hidden dungeon layouts.
 
@@ -55,16 +60,16 @@
 - Asking the god's name always works from the persisted identity without consuming the free question or favor; if initialization/provider access has not produced a name, show the exact provider-unavailable response and retry later.
 - A broad existential question receives the exact deflection and consumes nothing.
 - Exactly one valid first gameplay/mechanics question is answered free; only a successful answer grants exactly +10 player SP and adds the final gift line. Retry/reload cannot grant a second gift.
-- Subsequent conversation is blocked with the exact no-answer string below favor 70 and allowed at/above it.
+- Subsequent ordinary questions are blocked with the exact no-answer string below the AI-selected `ordinaryQuestions` threshold and allowed at/above it. The Favored One status unlocks at the saved `favoredOne` threshold. Specific divine-action requests require the saved `specificActions` threshold. The Ultimate Chaos Champion request requires the saved `ultimateChaosChampion` threshold.
 - Unavailable/token-exhausted/malformed AI requests show the exact no-hear string and are logged; they do not consume a question, favor or reward.
 - Verified player quest completion grants +10 favor once. Other player behavior reaches the existing world-DM review as bounded observations; no extra per-turn AI call is added.
-- Champion requests at/above favor 90 create only a valid temporary existing-system champion; power requests at/above favor 85 can only use existing power/action definitions and validators.
+- All four thresholds are generated by the AI once per new game, range-validated, saved and supplied back to every later AI request. Specific action requests at/above the saved `specificActions` threshold and Ultimate Chaos Champion requests at/above `ultimateChaosChampion` may invoke only existing allowlisted actions and champion/agent validators.
 - Every DM-originated action/rejection and player conversation outcome is auditable in the on-screen event log.
 - Each new rival receives exactly +10 SP once on its first turn and exactly one report/dossier fact about an actual local neighboring rival dungeon, at max supported confidence; no duplicate report or bonus after worker reload/replay.
 
 ### Scope and save boundaries
 
-- Start only from the latest main head `b027728b163f6daf052f44bc275d7112d82a095d`; do not replay old PR branches or alter unrelated phases.
+- Implementation must be based on the latest `main` head `06d3b3c416d682d6f20d17e4f7445ce7c6d23893` verified during this approval; re-check `main` before source edits and reconcile PR #94's diverged documentation branch without overwriting newer source.
 - Preserve save format v2, existing `world.dungeonMaster`, rival canonical records, intelligence ownership, worker transfers and existing temporary-agent cleanup.
 - All new state must be additive and namespaced under existing world/record owners. The per-game god identity is `world.dungeonMaster.godName` inside the existing saved world; do not create a shared mutable source file for it. No IndexedDB version/schema change, cloud-save protocol change, destructive migration, save wipe or new database.
 - Preserve the existing 30-day world-review cadence; behavior signals are added to that snapshot rather than triggering a new continuous AI schedule.
@@ -72,7 +77,7 @@
 
 ### Approval gate
 
-This exact source list, thresholds/name defaults, champion interpretation and save boundary are **proposed, not yet approved**. No gameplay file may be edited until the user approves or corrects this proposal.
+The user approved the gameplay scope on 2027-01-02 and clarified the exact per-game AI-selected favor ranges. Gameplay implementation is authorized within this scope and the save boundary. No merge without explicit user permission.
 
 
 ## User clarification — unified Vassalize flow and shared HP progression (2027-01-02)
