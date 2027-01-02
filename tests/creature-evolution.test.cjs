@@ -520,8 +520,9 @@ test("creature active skill executes in combat and applies damage", () => {
   skill.range = 5;
   unit.unlockedActiveSkillIds = [skill.id];
   unit.playstyle.action_preferences.use_skill = 100;
+  unit.playstyle.action_preferences.attack = 0;
   unit.playstyle.skill_preferences.physical = 100;
-  unit.stamina = 0; // The skill costs no stamina; exclude Basic Attack from the choice.
+  unit.stamina = 2; // Below Basic Attack's 3 stamina cost; the skill costs none.
   unit.mana = 100;
   // This regression isolates skill execution; keep the actor alive despite
   // the corrected low starting HP pool used by ordinary summoned creatures.
@@ -537,6 +538,9 @@ test("creature active skill executes in combat and applies damage", () => {
   unit.orders = "chase";
   unit.battlePoints = skill.bpCost;
   unit.turnBP = skill.bpCost;
+  unit.playstyle.action_preferences.use_skill = 100;
+  unit.playstyle.action_preferences.attack = 0;
+  unit.playstyle.skill_preferences.physical = 100;
   assert.ok(window.GameSkillSystem.getUnlockedSkills(unit, {}).some(entry => entry.id === skill.id),
     "the explicitly unlocked creature skill must be present in the combat action pool");
   const enemies = state.combat.enemies;
