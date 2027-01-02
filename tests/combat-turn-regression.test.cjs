@@ -70,8 +70,8 @@ test("the eighth tactical Battle Turn runs global-turn processing without a Refe
 test("combat and world End Turn controls retain their single current engine paths and fresh asset caches", () => {
   assert.match(devHtml, /on\('battleNext',[\s\S]{0,250}E\.nextBattleTurn\(state\)/);
   assert.match(devHtml, /on\('endTurn',[\s\S]{0,180}E\.endTurn\(state\)/);
-  assert.match(devHtml, /engine\.js\?v=multi-system-fixes-20270102-1/);
-  assert.match(indexHtml, /dev\.html\?v=multi-system-fixes-20270102-1/);
+  assert.match(devHtml, /engine\.js\?v=multi-system-fixes-20270102-2/);
+  assert.match(indexHtml, /dev\.html\?v=multi-system-fixes-20270102-2/);
   assert.match(indexHtml, /\$\('endTurn'\)\.onclick=\(\)=>advanceTurn\(\)/);
   assert.match(indexHtml, /type:'dungeon-world-turn'/);
   assert.match(devHtml, /type:'dungeon-world-turn-error'/);
