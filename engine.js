@@ -6185,6 +6185,7 @@ function blockRatingFor(unit,category="melee") {
       baseCombatProfile:rivalRecruitment?rivalCombatProfile:(isFallen?baseCombatProfile:target.baseCombatProfile),
       isHumanoid:sourceIsHumanoid,canUseWeapons:sourceCanUseWeapons,
       creatureDefinitionId:target.creatureDefinitionId||target.unitKey||null,
+      baseHp:characterBaseHpFor(target,definition),
       unitKey:target.unitKey||null,
       overallRank:target.overallRank||target.rank||definition.rank||"F",
       hybridBaseRace:isFallen?originalRace:(target.hybridBaseRace||null),
