@@ -837,7 +837,12 @@ function vassalProcessMarkup(){
  if(vassalProcessResult)return '<div class="dwarven-bout-backdrop"><section class="dwarven-bout" role="dialog" aria-modal="true"><h2>'+(vassalProcessResult.success?'Vassalization Successful':'Vassalization Failed')+'</h2><p>'+esc(vassalProcessResult.message)+'</p><button class="primary wide" data-close-vassal-result>Continue</button></section></div>';
  const target=vassalTargetLookup(vassalProcessTargetId);if(!target){vassalProcessTargetId='';return '';}
  const race=String(state.player.race||'').toLowerCase().replace(/[ -]/g,'_'),status=E.vassalRecruitmentStatus(state,target),methods={human_bond:'Human · Bonds',oni_submission:'Oni · Submission',hells_pact:"Demonic · Hell's Pact",elven_covenant:'Elf · Covenant',dwarven_drinking_bout:'Dwarf · Drinking Bout',slime_absorption:'Slime · Absorption',beast_sympathy:'Beast · Sympathy',fairy_trust:'Fairy · Trust',vampiric_bloodoath:'Vampiric · Bloodoath',dragon_domination:'Dragon · Domination',fallen_angel_convert:'Fallen Angel · Convert'};
+ const challenge=['oni_submission','slime_absorption','beast_sympathy','dragon_domination','fallen_angel_convert'].includes(status.method);
+ const dwarf=status.method==='dwarven_drinking_bout';
+ const ceremonyComplete=dwarf&&String(vassalDwarvenCeremonyCompleteTargetId)===String(target.id);
+ const capacity=E.vassalCapacityForLevel(state.player.level),capacityReached=state.vassals.length>=capacity;
  let detail=status.reason||'Review the requirements before committing.';
+ if(capacityReached)detail='Vassal capacity reached ('+state.vassals.length+'/'+capacity+'). Release a vassal before recruiting another. '+detail;
  if(status.method==='dwarven_drinking_bout'&&ceremonyComplete)detail="The nine-round Drinking Bout has been won. Confirm the oath to complete vassalization. "+detail;
  if(status.method==='human_bond')detail='Current Bond: '+Math.round(status.bond||0)+' / '+status.requiredBond+'. '+detail;
  if(status.method==='oni_submission')detail='Personal downing by the Demon Lord and capture are required. '+detail;
@@ -846,10 +851,7 @@ function vassalProcessMarkup(){
  if(status.method==='fairy_trust')detail='Trust: '+Math.round(status.trust||0)+' / '+status.requiredTrust+' · AP payment: '+status.apCost+' ('+Math.round((status.apCostRate||0)*100)+'% of '+status.apMax+' maximum AP). '+detail;
  if(status.method==='vampiric_bloodoath')detail='Blood Chalices in Vault: '+(status.chalices||0)+'. One chalice is consumed per oath. '+detail;
  if(status.method==='fallen_angel_convert')detail='Demon Lord Knowledge: '+status.knowledge+' (requires C) · Trust: '+Math.round(status.trust||0)+' / 70 · AP: '+status.apCost+' ('+Math.round((status.apCostRate||0)*100)+'% of '+status.apMax+' maximum AP). '+detail;
- const challenge=['oni_submission','slime_absorption','beast_sympathy','dragon_domination','fallen_angel_convert'].includes(status.method);
- const dwarf=status.method==='dwarven_drinking_bout';
- const ceremonyComplete=dwarf&&String(vassalDwarvenCeremonyCompleteTargetId)===String(target.id);
- const canProceed=dwarf?!!target.unitKey&&(!!status.allowed||ceremonyComplete):!!status.allowed;
+ const canProceed=dwarf?!!target.unitKey&&!capacityReached:!!status.allowed&&!capacityReached;
  return '<div class="dwarven-bout-backdrop"><section class="dwarven-bout" role="dialog" aria-modal="true"><div class="row between"><h2>'+esc(methods[status.method]||'Vassalization')+'</h2><button type="button" data-close-vassal-process>Cancel</button></div><p><b>'+esc(target.name)+'</b> · '+esc(target.race||target.unitKey||'Unknown race')+' · '+esc(target.rank||'F')+' rank</p><p>'+esc(detail)+'</p>'+(race==='fallen_angel'?'<p class="small muted">The result is a Fallen Angel × original-race hybrid. It keeps the target creature\'s base combat profile, gains Light affinity, and increases Magic by one rank (or Knowledge if Magic is already S).</p>':'')+'<div class="bout-choices">'+(challenge?'<button type="button" data-start-vassal-challenge="'+target.id+'" '+(canProceed?'':'disabled')+'><b>Begin minigame</b><span class="small">Five rounds</span></button>':dwarf?(ceremonyComplete?'<button type="button" data-confirm-vassal-process="'+target.id+'" '+(canProceed?'':'disabled')+'><b>Complete vassalization</b><span class="small">The Drinking Bout has been completed</span></button>':'<button type="button" data-start-dwarven-bout="'+target.id+'" '+(canProceed?'':'disabled')+'><b>Start Drinking Bout</b><span class="small">Existing nine-round game</span></button>'):'<button type="button" data-confirm-vassal-process="'+target.id+'" '+(canProceed?'':'disabled')+'><b>Complete vassalization</b><span class="small">Apply the race-specific cost and reward</span></button>')+'</div></section></div>';
 }
 function vassals(){
