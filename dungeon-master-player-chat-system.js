@@ -101,7 +101,9 @@
     state.favorThresholds=validated.favorThresholds;
     state.initialized=true;state.initializationStatus="initialized";
     appendEvent(world,{kind:"initialization",actor:"AI Agent",status:"success",requestId,
-      message:"AI Agent Connected And Initialized. The God Has Chosen The Name "+validated.godName+" And Set This World's Favor Gates."},day);
+      message:"AI Agent Connected And Initialized"},day);
+    appendEvent(world,{kind:"god_identity_initialized",actor:"Dungeon Master",status:"info",requestId,
+      message:"The God Has Chosen The Name "+validated.godName+" And Set This World's Favor Gates."},day);
     return {ok:true,existing:false,godName:validated.godName,favorThresholds:clone(validated.favorThresholds)};
   }
   function markUnavailable(world,day=1,reason="The World Dungeon Master Could Not Be Reached.",requestId=""){
