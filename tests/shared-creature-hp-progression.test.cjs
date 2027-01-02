@@ -135,3 +135,21 @@ test("Vassal records and deployed proxies use shared HP formula and remain compa
   assert.equal(proxy.maxHp,loaded.vassals[0].maxHp);
   assert.equal(JSON.parse(E.save(loaded)).formatVersion,2);
 });
+
+test("broken-Will prisoners remain recruitable through the same engine route while Will and duplicate guards stay authoritative",()=>{
+  const state=stateFor("human");
+  state.player.level=3;
+  E.changeDemonLordRace(state,"human");
+  const prisoner={id:"permanent-prisoner-target",name:"Permanent Prisoner",race:"Human",species:"human",creatureDefinitionId:"human",
+    isAdventurer:true,isHumanoid:true,rank:"F",overallRank:"F",level:1,status:"captured",hp:45,maxHp:45,
+    statRanks:{Body:"F",Power:"F",Magic:"F",Mana:"F",Knowledge:"F"},statInvestment:{Body:0,Power:0,Magic:0,Mana:0,Knowledge:0},
+    statProgress:{Body:0,Power:0,Magic:0,Mana:0,Knowledge:0},skills:[],equipment:{}};
+  state.prisoners=[{id:"prisoner-record",capturedFromId:prisoner.id,character:prisoner,will:40,hunger:3}];
+  E.adjustRelationship(state,prisoner.id,"player",{bond:70});
+  assert.throws(()=>E.completeVassalRecruitment(state,prisoner.id),/Will must be completely broken/i);
+  state.prisoners[0].will=0;
+  const made=E.completeVassalRecruitment(state,prisoner.id);
+  assert.equal(made.method,"human_bond");
+  assert.equal(made.baseHp,45);
+  assert.throws(()=>E.completeVassalRecruitment(state,prisoner.id),/no longer available/i);
+});
