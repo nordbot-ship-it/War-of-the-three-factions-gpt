@@ -1904,7 +1904,8 @@
     if(Array.isArray(def.attackEffects))stack.attackEffects=clone(def.attackEffects);
     if(Array.isArray(def.racialCombatTraits))stack.racialCombatTraits=[...def.racialCombatTraits];
     if(!deferRaidProfile)ensureCreatureSkillState(stack,def);
-    if(!deferRaidProfile){stack.classPersonality=normalizePlaystyle(def.playstyle||{});applyVeterancyState(stack);}
+    if(!deferRaidProfile)stack.classPersonality=normalizePlaystyle(def.playstyle||{});
+    if(!deferRaidProfile)applyVeterancyState(stack);else refreshDerivedCharacterHp(stack);
     if(unitCanUseWeapons(stack))assignPreferredWeaponLoadout(stack);
     ensureRelationships(s);s.player.unitsSpawned+=count;
     const summonedRace=String(def.raceFamily??def.raceSummonRequirement??def.race??"always").toLowerCase().replace(/[ -]/g,"_");
