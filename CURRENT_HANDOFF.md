@@ -1,21 +1,18 @@
-## Active checkpoint — approved nine-defect correction (2027-01-02)
+## Active checkpoint — approved nine-defect phase completed (2027-01-02)
 
-- **Current main baseline at task start:** `b3e20f3b35279b4f26d46bb5e1af6f5a1c4ac367`; documentation-only scope commit now at `1c04c60b6fe962273b0c89e94d0760fffdd01aa7`.
-- **User approval:** explicit approval received for the nine-item scope on 2027-01-02.
-- **Save compatibility:** preserve save format v2; no schema, migration, IndexedDB, cloud-save, or destructive rewrite.
-- **Preserve merged work:** PR #93 equipment durability / enemy raiding-loot integration remains intact; do not replay it.
-- **Approved human HP formula:** `HP = (45 × BodyMultiplier) + 2 × (Level − 1) + 10 × VeterancyStars`; BodyMultiplier uses the existing stat-rank multiplier and Body investment points. This was previously approved by the user.
-- **Confirmed code findings:** armor UI passes title-case slot names to an engine API that requires lowercase `helmet`, `cuirass`, `greaves`; unique named armor is currently catalogued only as non-equippable `armor-set` items; Dwarf Recruitment's status is intentionally false until the Drinking Bout but the Recruitment button uses that false status as its disabled state, preventing the process from opening; named story-character test raid snapshots read HP from the original record after applying test level to a copy.
-- **Mobile selectors:** Breeding/Monster Den panel has separate native select elements but does not persist selection state or explicitly handle mobile change events; add controlled selection preservation and test both second-option and second-selector behavior.
-- **Character portraits:** `character_refs/portrait_code/build.py` and `kit/engine.py` create circular portrait artwork; runtime uses `named-character-portraits.js` to load `assets/creatures/named_characters/*.png`. The RGBA PNGs have transparent corners. The apparent black square was caused by square CSS image backgrounds/corners; UI now clips the assets to a transparent circle. The unmarked Sukuna token reference is byte-identical to the runtime character PNG; marked image is only an annotation reference. No image files edited.
+- **Current `main`:** documentation closeout in progress; validated gameplay/test head `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. The latest code/test changes are included in that validated head; subsequent commits in this closeout are documentation only.
+- **Final validation:** GitHub Actions [run 53275826554](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53275826554) passed on `a28b9dd`. JavaScript syntax checks: PASS. Embedded `index.html` / `dev.html` script syntax: PASS. Full registered Node suite: **1,023 passed, 0 failed, 0 skipped**.
+- **Phase status:** all nine approved corrections are implemented on main: Vassalize/recruitment and armor-slot UI; unique equipment visibility/one-time per-piece crafting; creature and starting-unit HP; mobile Monster Den/Breeding selector-state preservation; Human HP progression/hydration/damage; and portrait/token black-square rendering.
+- **Creature BP regression fixed:** creature stacks now receive size-derived BP on summon, merge, evolution and save hydration. A 0.2-size Slime retains 8 BP, allowing its existing Devour AI action to execute; no BP band or skill cost was changed.
+- **Current outstanding work:** none within the approved nine-defect scope. There are no open PRs and nothing is waiting to merge. No additional approved implementation phase is specified in the current spec; wait for the user's next scope rather than selecting unrelated backlog work.
+- **Persistence:** save format v2 preserved. No migration, save wipe, schema/IndexedDB version change, or cloud-save protocol change.
+- **Documentation:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md` and this handoff record the completed behavior and validation. `DESIGN_DECISIONS.md` was not changed because no new durable rule was introduced.
 
-- **Implementation status:** Vassal/Equipment group implemented on main; regression tests added but NOT RUN. Remaining groups: HP, mobile selectors, token/portrait audit.
-- **Tests:** NOT RUN. Per project workflow, run tests/CI only after all implementation groups are complete.
-- **Next:** implement human/creature health corrections, mobile selector state preservation, and complete the token/portrait audit; add regressions and update this handoff after each group.
+> The sections below are retained as historical project context. Any older status text in the archive (for example, “tests NOT RUN” or “remaining groups”) is superseded by this active checkpoint and the implementation log.
 
 ---
 
-# CURRENT HANDOFF — War of the Three Factions
+# Historical project context archive — War of the Three Factions
 
 **Snapshot date:** 2027-01-02  
 **Project:** `nordbot-ship-it/War-of-the-three-factions-gpt`  
