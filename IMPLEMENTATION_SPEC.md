@@ -1,3 +1,39 @@
+## Approved gameplay/UI defect correction scope — 2027-01-02
+
+**Status:** APPROVED by the user in this conversation. Implement directly on the latest `main` branch, starting from `b3e20f3b35279b4f26d46bb5e1af6f5a1c4ac367`. Preserve save format v2.
+
+### User-reported defects and acceptance criteria
+
+1. **Recruitment / Vassalize:** At player level 10 after race selection, the eligible Vassalize action must become enabled and successfully complete for a valid target. Disabled state and action validation must use the same eligibility rule.
+2. **Equipment UI:** Helmet, Cuirass/armor, and Greaves can be equipped through the existing Vault/equipment UI and persisted on the existing character record/proxy as appropriate.
+3. **Unique equipment visibility:** Named one-of-a-kind gear appears in the appropriate equipment menu when owned and eligible; uniqueness/ownership restrictions remain enforced.
+4. **Unique armor crafting:** Each of the three armor-set pieces can be crafted once. Crafting one piece must not mark the entire set complete or prevent the other two distinct pieces. Repeated crafting of the same unique piece remains blocked.
+5. **Creature starting HP:** Audit the weakest base creature records and creation/hydration path. Correct unintended inflated base HP (reported 88 HP for a solitary weakest creature) without changing intended stack-count HP semantics.
+6. **Starting-unit HP:** Reduce unintended excessive starting health to the already-approved species/rank starting formula; preserve later level/stat progression and existing wound modifiers.
+7. **Mobile selectors:** Monster Den and Breeding partner selection must support selecting a second distinct unit on touch/mobile layouts, with the same validation and selection state as desktop.
+8. **Human HP formula:** Ensure human characters use the current approved human health formula at creation, level-up, stat/race progression where applicable, and hydration. A level-100 named human must have recalculated authoritative max/current HP; verify via actual damage resolution, not only UI text. Preserve absolute missing HP when max HP is recalculated unless the established formula specifies otherwise.
+9. **Character token PNGs:** Trace the character-token asset pipeline and renderer. Compare source character PNGs and token PNGs (dimensions, alpha/transparency, image mode, background pixels and asset paths). Correct the generation or rendering path so tokens display the intended character art without black boxes. Do not regenerate or manually edit original character artwork unless inspection proves the source PNG itself is defective.
+
+### Scope boundaries
+
+- Inspect and modify only the current-main source and relevant tests; do not replay already-merged equipment durability / enemy-loot work.
+- Preserve existing item instances, equipment durability/condition, ownership and save/load semantics.
+- Do not introduce a parallel item/equipment/HP system.
+- No save-format version, schema, IndexedDB version, cloud-save protocol, migration or save-wipe changes.
+- Do not change unrelated combat, balance, or progression rules.
+- Add targeted regression tests for each correction. Per repository workflow, do not execute tests or CI until all implementation groups are complete; mark tests NOT RUN until final validation.
+- Update `SYSTEMS.md` only for behavior actually implemented. Update `DESIGN_DECISIONS.md` only if inspection/implementation confirms a durable new rule.
+
+### Expected implementation/test areas (subject to source audit)
+
+Potential source areas: `engine.js`, `items.js`, `dev.html`, `index.html`, `breeding-system.js`, creature catalogue/data files, named-character portrait/token resolver and actual token-generation code. Reuse or extend existing regression tests for vassal recruitment, vassal equipment, equipment/loot, creature base data, breeding, and portrait assets; add focused tests where no suitable suite exists.
+
+### Final validation
+
+Run the repository's configured JavaScript syntax checks, embedded `index.html`/`dev.html` script checks, targeted regression tests, complete registered Node suite, and save/load compatibility tests. Record exact results and commit SHA. Save format must remain v2.
+
+---
+
 ## Final current-head validation — 2027-01-01
 
 **Run:** [GitHub Actions 53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137)  

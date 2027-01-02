@@ -1,3 +1,16 @@
+## 2027-01-02 — Approved multi-system defect correction started
+
+- **Base:** latest `main` at `b3e20f3b35279b4f26d46bb5e1af6f5a1c4ac367` (the main head is one documentation commit newer than PR #93's merge SHA).
+- **Approval:** user explicitly approved the exact nine-item scope recorded at the top of `IMPLEMENTATION_SPEC.md`.
+- **Scope:** Vassalize level/race gating; Helmet/Cuirass/Greaves equip; named unique gear menu visibility; independent one-time crafting of all three unique armor-set pieces; inflated creature and starting-unit HP; mobile second-unit selection for Monster Den/Breeding; authoritative human HP recalculation including level-100 named characters; character token black-box asset/rendering diagnosis and correction.
+- **Save boundary:** preserve save format v2; no schema, IndexedDB, cloud-save, migration or wipe changes.
+- **Files changed:** documentation only so far: `IMPLEMENTATION_SPEC.md`, `CURRENT_HANDOFF.md`, `IMPLEMENTATION_LOG.md`.
+- **Gameplay implementation:** NOT STARTED at this checkpoint; current-main source audit is underway.
+- **Tests:** NOT RUN — deferred until final validation per repository workflow.
+- **Next:** inspect exact current-main functions and fixtures, then implement one coherent subsystem at a time and checkpoint after each group.
+
+---
+
 ## Merge completed — 2027-01-02
 
 - Replacement PR [#93](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/93) merged successfully into `main`.
