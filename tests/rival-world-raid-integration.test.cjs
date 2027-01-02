@@ -19,6 +19,7 @@ const E = window.GameEngine;
 
 
 const path = require("node:path");
+const gameShellHtml=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
 
 const {
   runRivalTurns,
@@ -1203,6 +1204,15 @@ test("rival cohort loading hydrates world-owned territory groups, Vassals and tr
   assert.equal(observed.maxHp,480);
 });
 
+
+test("rival actor-cache eviction writes equipment, resources, and deception intelligence to the canonical record",()=>{
+  assert.match(gameShellHtml,/record\.equipment=JSON\.parse\(JSON\.stringify\(actor\.equipment\)\)/);
+  assert.match(gameShellHtml,/record\.resources=\{/);
+  assert.match(gameShellHtml,/inventoryItems:JSON\.parse\(JSON\.stringify\(actor\.resources\.inventoryItems\|\|\[\]\)\)/);
+  assert.match(gameShellHtml,/offerPool:JSON\.parse\(JSON\.stringify\(actor\.resources\.offerPool\|\|\[\]\)\)/);
+  assert.match(gameShellHtml,/dungeonIntelligence:JSON\.parse\(JSON\.stringify\(actor\.dungeonIntelligence\)\)/);
+  assert.match(gameShellHtml,/record\.scheduler\.lastSimulatedGlobalTurn=Math\.max/);
+});
 
 test("rival world-raid actor snapshots preserve daily battle and deployment markers across refresh", () => {
   const lord = makeLord({
