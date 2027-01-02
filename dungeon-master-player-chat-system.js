@@ -112,7 +112,7 @@
     return {ok:false,reason:"world_director_unreachable"};
   }
   function titleCase(value){
-    return text(value,2000).replace(/(^|[\\s-])([a-z])/g,(_,boundary,letter)=>boundary+letter.toUpperCase());
+    return text(value,2000).replace(/(^|[\\s-])(\\p{L})/gu,(_,boundary,letter)=>boundary+letter.toUpperCase());
   }
   function recordBehavior(world,signal,day=1){
     const state=ensure(world),kind=text(signal?.kind||signal?.type||"player_activity",48);
