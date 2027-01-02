@@ -353,10 +353,10 @@ This gate applies to every implementation task, including follow-up work in a lo
 
 - Portrait assignment is keyed exclusively by the existing stable `storyCharacterKey`; never infer identity from a visible name, class, race, country, or generated character attributes. Ordinary generated Adventurers with a matching display name do not receive named-story artwork.
 - The client-side `named-character-portraits.js` registry is the sole source of portrait filenames and level-based selection. It does not add persisted character fields or modify the authoritative roster.
-- Tang San uses the pre-50 portrait below level 50 and the post-50 portrait from level 50 onward.
-- Long Haochen uses `long_haochan_pre50.png` below level 50 and `long_haochan_post50.png` from level 50 onward, using the same level-50 threshold as Tang San. Selection uses the existing stable `long_haochen` story-character identity and does not alter progression or persistence.
-- Sung Jin-Woo (`sung_jin_woo`) uses the supplied `sung_jinwoo_post50.png` as the current portrait at every level until a separate pre-50 asset is supplied. This is an identity-keyed client-side portrait mapping, not a level-50 art transition or a progression/persistence change.
-- Characters without supplied portraits continue to use the existing UI glyphs/placeholders. Portrait selection has no effect on combat, progression, save data, or party membership.
+- Vlad Soara (`vlad_soara`), Holo William (`holo_william`), Lappland Saluzzo (`lappland_saluzzo`), and Leon Kennedy (`leon_kennedy`) use their respective single supplied portraits at every level.
+- Cellinia Texas, Long Haochen, Ryomen Sukuna, Sung Jin-Woo, and Tang San use pre-50 artwork below level 50 and post-50 artwork from level 50 onward. The selection threshold is exact: level 49 uses the first image; level 50 uses the second.
+- The corresponding current resolver filenames are `cellinia_texas_pre50.png` / `cellinia_texas_post50.png`, `long_haochan_pre50.png` / `long_haochan_post50.png`, `ryomen_sukuna_pre50.png` / `ryomen_sukuna_post50.png`, `sung_jinwoo_pre50.png` / `sung_jinwoo_post50.png`, and `tang_san_pre50.png` / `tang_san_post50.png`. Ryomen Sukuna's post-50 filename is the current expected mapping, but that image was not present in the starting `main` tree and must be supplied before full asset coverage can be claimed.
+- Portrait selection uses only the existing stable story key and level. It has no effect on combat, progression, save data, roster identity, or party membership. Characters without a committed mapped asset continue to use the existing UI fallback.
 
 ## Demon Lord surrender — permanent rules
 
