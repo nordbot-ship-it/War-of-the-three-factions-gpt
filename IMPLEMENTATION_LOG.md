@@ -1,3 +1,16 @@
+## 2027-01-02 — New user clarification recorded; implementation plan pending approval
+
+- **Base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
+- User clarified that every race-specific and prisoner/Force Vassal route must use the same Recruitment **Vassalize** button, and that every creature must use the already-approved `BaseHP × BodyMultiplier + 2 × (Level − 1) + 10 × VeterancyStars` formula (not only humans and Demon Lords).
+- Audited the current engine and UI entry points: `vassalRecruitmentStatus`, `completeVassalRecruitment`, challenge start/advance/resume, the Dwarf Drinking Bout ceremony, prisoner Force Vassal, and current separate human/Demon Lord/creature stack HP paths.
+- Added detailed acceptance criteria, source boundaries, proposed files and save constraints to the top of `IMPLEMENTATION_SPEC.md`.
+- **Gameplay files changed for this clarification:** none.
+- **Plan approval:** pending user confirmation before gameplay edits, as required by the repository development workflow.
+- **Tests:** NOT RUN — defer until all implementation groups are complete.
+- **Save boundary:** retain format v2 and all existing stack/member HP, wounds, body-part injuries, Veterancy and vassal challenge records; no migration or wipe.
+
+---
+
 ## 2027-01-02 — Approved nine-defect correction completed on main
 
 - **Validated source/test head:** `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. Documentation closeout commits follow this validated source; no gameplay code changed after the validation run.
