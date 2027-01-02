@@ -5354,6 +5354,9 @@ function blockRatingFor(unit,category="melee") {
     if(s.combat?.active)throw new Error("Equipment can only be repaired outside combat.");
     if(!equipmentRepairEligible(s,options))throw new Error("Return to an eligible city or dungeon in your own territory before repairing equipment.");
     const rankCosts={F:1000,E:1150,D:1350,C:1650,B:2000,A:2500,S:3250};
+    const party=options.party||null;
+    const partyWallet=options.wallet==="party";
+    if(partyWallet&&!party)throw new Error("Select an Adventurer party to repair its equipment.");
     const inventory=s.inventory||(s.inventory={items:[],copper:0});
     inventory.items=Array.isArray(inventory.items)?inventory.items:[];
     const candidates=[];
@@ -5368,12 +5371,11 @@ function blockRatingFor(unit,category="melee") {
       if(current>=max)return;
       candidates.push({item,holder,slot,max,current});
     };
-    for(const item of inventory.items)add(item,inventory,null);
-    const party=options.party||null;
-    if(party)for(const item of list(party.equipmentInventory))add(item,party,null);
+    if(!partyWallet)for(const item of inventory.items)add(item,inventory,null);
+    if(partyWallet)for(const item of list(party.equipmentInventory))add(item,party,null);
     const registry=s.world?.order?.namedAdventurers;
-    const partyMembers=party?list(party.memberIds).map(id=>registry?.adventurers?.[String(id)]||registry?.governmentHeads?.[String(id)]).filter(Boolean):[];
-    const holders=[s.player,...(s.units||[]),...(s.vassals||[]),...partyMembers];
+    const partyMembers=partyWallet?list(party.memberIds).map(id=>registry?.adventurers?.[String(id)]||registry?.governmentHeads?.[String(id)]).filter(Boolean):[];
+    const holders=partyWallet?partyMembers:[s.player,...(s.units||[]),...(s.vassals||[])];
     for(const holder of holders){
       const equipment=holder?.equipment||{};
       for(const [slot,item] of Object.entries(equipment))add(item,holder,slot);
@@ -5384,14 +5386,12 @@ function blockRatingFor(unit,category="melee") {
       return Math.ceil(apCost*10*fraction);
     };
     const total=candidates.reduce((sum,entry)=>sum+costFor(entry),0);
-    const wallet=options.wallet==="party"
-      ?(options.party||null)
-      :s.inventory;
-    const balance=options.wallet==="party"
+    const wallet=partyWallet?party:s.inventory;
+    const balance=partyWallet
       ?Math.max(0,Number(wallet?.rewardBalanceCopper)||0)
       :Math.max(0,Number(wallet?.copper)||0);
     if(total>balance)throw new Error("Not enough Copper to fully repair the selected equipment. Required: "+total+".");
-    if(options.wallet==="party")wallet.rewardBalanceCopper=balance-total;
+    if(partyWallet)wallet.rewardBalanceCopper=balance-total;
     else wallet.copper=balance-total;
     for(const entry of candidates){
       entry.item.durability=entry.max;
@@ -5399,7 +5399,7 @@ function blockRatingFor(unit,category="melee") {
         entry.item.condition="Repaired";entry.item.conditionBand="repaired";
       }
     }
-    addEvent(s,"alchemy","Repaired "+candidates.length+" equipment item(s) for "+total+" Copper.",{repaired:candidates.length,copperCost:total});
+    if(!partyWallet)addEvent(s,"alchemy","Repaired "+candidates.length+" equipment item(s) for "+total+" Copper.",{repaired:candidates.length,copperCost:total});
     return {repaired:candidates.length,copperCost:total,copperRemaining:balance-total};
   }
   function purchaseCatalogItem(s,key,count=1){
