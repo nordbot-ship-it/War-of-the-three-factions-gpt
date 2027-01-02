@@ -562,6 +562,17 @@
         id:d.id,recipeId:d.recipeId,endDay:d.endDay,publicText:d.publicText||"A rare Alchemy opportunity is available."
       }));
   }
-  return Object.freeze({VERSION:1,PROFILES,AGENT_KINDS,ensure,applyAction,tick,getCombatants,consumeCombatants,getBattleModifiers,
+  function applyActionWithEventLog(world,engineState,action,day,options={}){
+    const result=applyAction(world,engineState,action,day,options);
+    const type=String(action?.type||"divine_agent_action");
+    globalThis.DungeonMasterPlayerChatSystem?.appendEvent?.(world,{
+      kind:"divine_agent_action",actor:"Dungeon Master",
+      status:result?.accepted?"success":"rejected",
+      requestId:String(action?.idempotencyKey||action?.requestId||"").slice(0,160)||null,
+      message:(result?.accepted?"Applied ":"Rejected ")+type+" — "+String(result?.reason||result?.eventId||result?.agentId||"Divine action").slice(0,420)
+    },day);
+    return result;
+  }
+  return Object.freeze({VERSION:1,PROFILES,AGENT_KINDS,ensure,applyAction:applyActionWithEventLog,tick,getCombatants,consumeCombatants,getBattleModifiers,
     purchaseMerchantOffer,getMissionBias,getTargetBias,completeAlchemyOpportunity,getDirectorContext,publicAgents,publicAlchemyOpportunities,publicReligiousMessages,getPoliticalPressureModifiers});
 });
