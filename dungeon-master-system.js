@@ -384,7 +384,7 @@
     const playerChatState=object(world?.dungeonMaster?.playerChat);
     const playerChatContext={
       godName:cleanText(world?.dungeonMaster?.godName,48)||null,
-      favorThresholds:isRecord(playerChatState.favorThresholds)?clone(playerChatState.favorThresholds):null,
+      favorThresholds:playerChatState.favorThresholds&&typeof playerChatState.favorThresholds==="object"&&!Array.isArray(playerChatState.favorThresholds)?clone(playerChatState.favorThresholds):null,
       favoredOneUnlocked:playerChatState.favoredOne?.unlocked===true,
       freeQuestionUsed:playerChatState.freeQuestion?.used===true,
       ultimateChaosChampion:playerChatState.ultimateChaosChampion?.granted===true
@@ -1700,7 +1700,7 @@
     };
   }
   return Object.freeze({
-    VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,DIVINE_FIELD_PROFILES,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,adjustFavor,
+    VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,DIVINE_FIELD_PROFILES,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
     buildReviewContext,buildBattleEligibility,beginBattleReview,finishBattleReview,validateBattleIntervention,BATTLE_OUTCOMES,isCanonicalStoryCharacter,getFavor,adjustFavor,applyPlayerAction,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,consumeDivineManifestation,
     syncDivineFieldEffects,cleanupExpiredDungeonMutations,recordEventDiscoveries,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
