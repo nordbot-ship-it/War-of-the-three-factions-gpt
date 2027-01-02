@@ -420,19 +420,20 @@
   function tick(world,engineState,day,options={}){
     const state=ensure(world),now=Math.max(1,int(day,1));
     let expiredEffects=0,expiredAgents=0,expiredDirectives=0,expiredProphecies=0;
+    const expiredEffectRecords=[],expiredAgentRecords=[],expiredDirectiveRecords=[],expiredProphecyRecords=[];
     const sourceIsActive=eventId=>!eventId||!!activeEvent(world,eventId,now);
     for(const effect of state.effects)if(effect.status==="active"&&
       (now>effect.endDay||!sourceIsActive(effect.sourceEventId))){
       effect.status="expired";effect.endedDay=now;
-      effect.endReason=now>effect.endDay?"scheduled_lifetime_expired":"source_event_ended";expiredEffects++;
+      effect.endReason=now>effect.endDay?"scheduled_lifetime_expired":"source_event_ended";expiredEffects++;expiredEffectRecords.push(effect);
     }
     for(const directive of state.directives)if(directive.status==="active"&&
       (now>directive.endDay||!sourceIsActive(directive.sourceEventId))){
-      directive.status="expired";directive.endedDay=now;expiredDirectives++;
+      directive.status="expired";directive.endedDay=now;expiredDirectives++;expiredDirectiveRecords.push(directive);
     }
     for(const prophecy of state.prophecies)if(prophecy.status==="active"&&
       (now>prophecy.endDay||!sourceIsActive(prophecy.sourceEventId))){
-      prophecy.status="expired";prophecy.endedDay=now;expiredProphecies++;
+      prophecy.status="expired";prophecy.endedDay=now;expiredProphecies++;expiredProphecyRecords.push(prophecy);
     }
     const activeDirectiveIds=new Set(state.directives.filter(d=>d.status==="active"&&now>=d.startDay&&now<=d.endDay&&sourceIsActive(d.sourceEventId)).map(d=>String(d.id)));
     const registry=registryFor(engineState);
@@ -454,8 +455,17 @@
       const reason=cleanupDue?(agent.cleanupReason||"Deferred divine-agent cleanup completed.")
         :(lifetimeExpired?"scheduled_lifetime_expired":"source_event_ended");
       const terminated=requestAgentTermination(agent,now,targetStatus,reason,options,true);
-      if(terminated.accepted&&!terminated.deferred)expiredAgents++;
+      if(terminated.accepted&&!terminated.deferred){expiredAgents++;expiredAgentRecords.push({agent,reason});}
     }
+    const chat=globalThis.DungeonMasterPlayerChatSystem;
+    for(const effect of expiredEffectRecords)chat?.appendEvent?.(world,{kind:"divine_effect_expired",actor:"Dungeon Master",status:"info",
+      message:"A Divine Effect Has Ended: "+String(effect.profileId||effect.id||"Divine Power")+"."},now);
+    for(const item of expiredDirectiveRecords)chat?.appendEvent?.(world,{kind:"divine_directive_expired",actor:"Dungeon Master",status:"info",
+      message:"A Divine Directive Has Ended: "+String(item.title||item.id||item.direction||"World Directive")+"."},now);
+    for(const item of expiredProphecyRecords)chat?.appendEvent?.(world,{kind:"divine_prophecy_expired",actor:"Dungeon Master",status:"info",
+      message:"A Divine Prophecy Has Ended: "+String(item.title||item.id||"Prophecy")+"."},now);
+    for(const item of expiredAgentRecords)chat?.appendEvent?.(world,{kind:"divine_agent_ended",actor:"Dungeon Master",status:"info",
+      message:"A Temporary Divine Agent Has Departed: "+String(item.agent.publicTitle||item.agent.kind||item.agent.id)+". Reason: "+String(item.reason||"Event ended")+"."},now);
     return {processed:true,day:now,expiredEffects,expiredAgents,expiredDirectives,expiredProphecies};
   }
   function purchaseMerchantOffer(world,engineState,agentId,itemId,day,options={}){
