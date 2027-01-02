@@ -2759,6 +2759,36 @@ test("successful Dungeon Clear transfers actual owner gear, casualty salvage, on
 });
 
 
+test("Dungeon Clear awards one stock bonus without treating surviving defenders as a full wipe",()=>{
+  const game=fixture({partyNextDecisionDay:999});
+  const site={id:"partial-clear-dungeon",tileId:"C",ownerDemonLordId:"partial-owner",rank:"B",threat:80};
+  game.world.dungeonSites.push(site);
+  const state=Scheduler.ensure(game.world,1);
+  state.dungeonSites.push(site);
+  const remainingOne={instanceId:"remaining-stock-one",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",
+    apCost:10,durability:800,maxDurability:1000,count:1};
+  const remainingTwo={instanceId:"remaining-stock-two",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",
+    apCost:12,durability:750,maxDurability:1000,count:1};
+  const owner={id:"partial-owner",playstyle:{id:"fighter"},equipment:{weapon:null},
+    resources:{gold:0,silver:0,copper:0,inventoryItems:[remainingOne,remainingTwo],offerPool:[]}};
+  state.rivalDemonLords.push(owner);
+  const operation={id:"partial-clear-operation",status:"active",operationType:"dungeon_raid",mission:"dungeon_clear",
+    partyId:"p1",targetSiteId:site.id,targetDemonLordId:owner.id};
+  state.pendingOperations[operation.id]=operation;
+  const result=Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:5,battleReport:{attackerOutcome:"Decisive",defenderOutcome:"Pyrrhic Victory"},
+    attackerRoster:[{id:"m1",status:"active",hp:90}],
+    defenderRoster:[{id:"defender-still-alive",status:"active",hp:30,equipment:{}}]
+  });
+  assert.equal(result.equipmentSettlement.objectiveBonus,1);
+  assert.equal(game.party.equipmentInventory.length,1,"only the distinct objective bonus is awarded");
+  assert.equal(owner.resources.inventoryItems.length,1,"the non-bonus owner stock remains with the surviving owner");
+  assert.equal(owner.resources.inventoryItems[0].instanceId,"remaining-stock-one",
+    "the bonus consumes exactly one stock item and leaves the other untouched");
+  assert.ok(owner.resources.inventoryItems.every(item=>item.instanceId!=="remaining-stock-two"));
+  assert.equal(owner.equipment.weapon,null,"unrelated to the bonus, owner equipment remains unchanged");
+});
+
 test("rival-versus-rival dungeon victories send casualty salvage, owner gear, and currency to the attacking Lord",()=>{
   const game=fixture({partyNextDecisionDay:999});
   const site={id:"rival-equipment-dungeon",tileId:"C",ownerDemonLordId:"defender-lord",rank:"B",threat:120};
