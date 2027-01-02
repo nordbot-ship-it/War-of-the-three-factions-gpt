@@ -93,7 +93,7 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
   assert.match(devSource, /mappedStoryKey=Object\.entries\(world\.storyCharacters/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.ok(worldSource.includes("dev.html?v=equipment-durability-loot-20270102-1"));
+  assert.ok(worldSource.includes("dev.html?v=multi-system-fixes-20270102-1"));
   assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-2/);
   assert.match(diplomacySource, /dip-party-portrait-image/);
   assert.match(diplomacySource, /getPortraitPath\(\{storyCharacterKey:member\.storyCharacterKey,level:member\.level\}\)/);

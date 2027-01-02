@@ -1,3 +1,17 @@
+## 2027-01-02 — Character portrait black-square rendering corrected
+
+- **Files:** `dev.html`, `index.html`, `tests/named-character-portraits.test.cjs`, `tests/vassal-equipment-ui.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`.
+- Inspected the portrait generator instructions, portrait-code build pipeline, runtime portrait resolver, and actual PNG assets.
+- Confirmed the named-character PNGs are 1024×1024 8-bit RGBA circular badges with transparent corners. The black square was caused by the Adventurer portrait tile rendering a transparent PNG over a dark square background with 7px corners. Updated the tile and human-list icon to circular clipping, transparent backgrounds, and `object-fit: contain`.
+- Confirmed `character_refs/sukuna test/sukuna token unmarked.png` and `assets/creatures/named_characters/ryomen_sukuna_pre50.png` are byte-identical. The marked token file is an annotated reference. No image files were modified or regenerated.
+- Runtime portrait resolver uses the character PNGs in `assets/creatures/named_characters/`; the portrait-code scripts create circular character portraits, not a separate in-game token PNG pipeline.
+- Bumped the embedded game cache key to `multi-system-fixes-20270102-1`.
+- Added a regression test for RGBA transparency, byte-identical reference/runtime assets, and circular rendering.
+- **Tests:** NOT RUN — final validation still pending.
+- **Save compatibility:** no save schema or format change.
+
+---
+
 ## 2027-01-02 — Mobile selector state preservation implemented
 
 - **Files:** `dev.html`, `tests/mobile-selectors.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`.

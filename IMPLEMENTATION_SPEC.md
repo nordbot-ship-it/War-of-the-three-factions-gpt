@@ -10862,3 +10862,10 @@ The gameplay scope has been approved by the user for implementation on PR #82. T
 
 - Breeding Chamber, Monster Den, hybrid Mother/Father, and Unit Training First/Second selects now maintain independent selected-value state and restore it after rerender. Their action handlers read the matching selector value.
 - Selects have touch-friendly minimum height and explicit touch interaction styling.
+
+### Implementation notes — HP and portrait corrections
+
+- Human Adventurers and named humans now receive `(45 × BodyMultiplier) + 2 × (Level − 1) + 10 × VeterancyStars`, including the existing Body investment factor, wound capacity modifiers, and absolute missing-HP preservation. The corrected value is used by save hydration, progression, named-character test snapshots, and real combat damage.
+- Creature health calibration now uses a 2.0 standard same-rank hit budget; Slime uses the approved 10 HP override.
+- The black square was not part of the portrait artwork: the RGBA PNGs have transparent corners, but the Adventurer portrait tile used a square dark background and 7px corners. The UI now clips these portraits to a transparent circle. No source images were edited. The unmarked Sukuna token reference and runtime character PNG were byte-identical.
+- Runtime portrait resolution remains `assets/creatures/named_characters/`; the portrait-code scripts generate artwork but do not create a separate in-game token asset pipeline.

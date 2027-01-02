@@ -1025,3 +1025,17 @@ This feature does not add free-roaming wild monsters. The sole temporary monster
 - Breeding Chamber and Monster Den assignment selectors, both hybrid-parent selectors, and both Unit Training selectors preserve their independently selected IDs across UI rerenders.
 - Each selector handles its native `change` event and action handlers submit the selected value from the corresponding control/state; the second unit/parent selector is not overwritten by the first selector.
 - Select controls retain a minimum 44px touch target and explicit touch interaction styling on narrow/mobile layouts.
+
+## Human Adventurer HP progression
+
+- Human Adventurers and named human characters use the approved Body/level/Veterancy health progression, anchored to the canonical Human base of 45 HP: `HP = (45 × BodyMultiplier) + 2 × (Level − 1) + 10 × VeterancyStars`.
+- BodyMultiplier uses the existing Body rank multiplier (F .75, E 1.0, D 1.25, C 1.6, B 2.1, A 2.8, S 3.8) and the existing Body investment factor of `1 + BodyInvestment × 0.003`.
+- Recalculation occurs on human character creation, level-up, stat investment/rank advancement, Veterancy updates, named-character test-level changes, active-combat progression sync, and save hydration. Existing missing absolute HP is preserved when the maximum changes; existing wound and localized-injury capacity modifiers remain applied. The updated authoritative HP is used by combat damage resolution and raid snapshots.
+- Creature health calibration uses a 2.0 standard same-rank hit budget (reduced from 3.5 to address excessive starting-unit HP). Slime retains its explicitly approved 10 HP authored override; stack HP remains per-individual and is not multiplied into a single creature's base HP.
+
+## Character portrait transparency and rendering
+
+- `named-character-portraits.js` resolves runtime portraits from `assets/creatures/named_characters/`; the game does not load the separate annotated token-reference files from `character_refs/`.
+- The supplied portrait PNGs are 8-bit RGBA circular badges with transparent corners. The apparent black square is the transparent corner area shown against a square dark image background, not black pixels painted into the art. Render these assets with a circular clip, transparent image background, and `object-fit: contain`; do not flatten or manually edit the original PNGs.
+- The unmarked Sukuna token reference PNG is byte-identical to the runtime `ryomen_sukuna_pre50.png` character asset. The yellow-marked image is an annotation reference, not a runtime asset.
+- `character_refs/portrait_code/build.py` and its SVG portrait engine produce portrait artwork; they are not a separate in-game token renderer. Runtime display is handled by the central portrait resolver and the UI CSS.
