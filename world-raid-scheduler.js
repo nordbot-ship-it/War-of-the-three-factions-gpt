@@ -3394,7 +3394,7 @@
     const winningOwner=outcome.success?attackerRival:defenderOwner;
     const canonicalWinnerMembers=winningParty?partyMembers(registryOf(engineState),winningParty):[];
     const ownerWinnerMembers=list(winningOwner?.members||winningOwner?.armies?.stacks);
-    const winnerHasSurvivor=[...winningRoster,...(winningRoster.length?[]:canonicalWinnerMembers),...(winningRoster.length||canonicalWinnerMembers.length?[]:ownerWinnerMembers)]
+    const winnerHasSurvivor=[...winningRoster,...canonicalWinnerMembers,...ownerWinnerMembers]
       .some(member=>!["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(String(member?.status||"active").toLowerCase())&&number(member?.hp,1)>0);
     const winnerLordAlive=!!winningOwner&&!["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(String(winningOwner.status||"active").toLowerCase())&&number(winningOwner.hp,1)>0;
     if(!winnerHasSurvivor&&!winnerLordAlive){
@@ -3453,7 +3453,7 @@
     const stockKey=ownerId==="player"?"items":"inventoryItems";
     const ownerStock=list(ownerInventory?.[stockKey]||ownerInventory?.items||ownerInventory?.inventoryItems);
     let objectiveBonus=0;
-    if(outcome.success===true&&String(operation.mission||"")==="dungeon_clear"&&ownerStock.length){
+    if(outcome.success===true&&String(operation.mission||"")==="dungeon_clear"&&(recipient||recipientOwner)&&ownerStock.length){
       const eligible=ownerStock.filter(equipmentLootItem);
       if(eligible.length){
         const selected=eligible[Math.floor(roll(world,"dungeon-clear-bonus|"+operation.id,day)*eligible.length)];
