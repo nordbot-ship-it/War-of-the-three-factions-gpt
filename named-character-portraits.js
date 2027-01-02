@@ -44,8 +44,8 @@
 
   function getPortraitFilename(character){
     const key=String(character?.storyCharacterKey||"").trim().toLowerCase();
+    if(!Object.prototype.hasOwnProperty.call(PORTRAITS,key))return null;
     const entry=PORTRAITS[key];
-    if(!entry)return null;
     if(entry.file)return entry.file;
     const rawLevel=Number(character?.level??character?.characterLevel);
     const level=Number.isFinite(rawLevel)?Math.max(1,Math.floor(rawLevel)):1;
