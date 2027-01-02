@@ -34,6 +34,75 @@ const {
   deriveRivalKnownDungeonIds
 } = require("../rival-runner.js");
 
+test("rival world actors preserve salvaged gear stock and deception intel across stale refreshes",()=>{
+  const sourceRecord=makeLord({
+    scheduler:{lastSimulatedGlobalTurn:20},
+    resources:{
+      gold:5,silver:25,copper:500,
+      inventoryItems:[{instanceId:"persisted-salvage",catalogId:"f-bronze-spear",kind:"weapon",durability:450,maxDurability:1000,condition:"Damaged"}],
+      offerPool:[{id:"curated-item",count:2,weight:5}]
+    },
+    worldRaidState:{
+      dungeonIntelligence:{
+        "site-1":{perceivedRank:"C",perceivedThreat:72,deceptionAppliedDay:19}
+      }
+    },
+    simulationState:{
+      meta:{turn:60},
+      world:{intelligence:{demonLord:{reports:[],dossiers:{dungeons:{
+        "site-1":{id:"site-1",rank:"B",confidence:90,facts:[{key:"dungeon_identity",value:"Known Lair"}]}
+      }}}}}
+    }
+  });
+  const incoming=buildRivalDemonLordWorldRaidActor(sourceRecord,21);
+  assert.equal(incoming.lastSimulatedGlobalTurn,20);
+  assert.equal(incoming.resources.inventoryItems[0].instanceId,"persisted-salvage");
+  assert.equal(incoming.dungeonIntelligence["site-1"].rank,"B");
+  assert.equal(incoming.dungeonIntelligence["site-1"].perceivedRank,"C");
+  assert.equal(incoming.dungeonIntelligence["site-1"].perceivedThreat,72);
+
+  const settled={...incoming,
+    resources:{
+      ...incoming.resources,
+      copper:375,
+      inventoryItems:[...incoming.resources.inventoryItems,
+        {instanceId:"new-battle-salvage",catalogId:"f-bronze-dagger",kind:"weapon",durability:600,maxDurability:1000}]
+    },
+    equipment:{weapon:null},
+    dungeonIntelligence:{
+      ...incoming.dungeonIntelligence,
+      "site-1":{...incoming.dungeonIntelligence["site-1"],perceivedRank:"C",perceivedThreat:58,deceptionAppliedDay:21}
+    }
+  };
+  const staleRefresh=buildRivalDemonLordWorldRaidActor(sourceRecord,22);
+  const retained=mergeRivalDemonLordWorldRaidActor(settled,staleRefresh);
+  assert.deepEqual(retained.resources.inventoryItems.map(item=>item.instanceId),["persisted-salvage","new-battle-salvage"],
+    "a stale cohort refresh cannot resurrect a consumed/removed stock snapshot or erase newly recovered gear");
+  assert.equal(retained.resources.copper,375);
+  assert.equal(retained.dungeonIntelligence["site-1"].perceivedThreat,58);
+  assert.equal(retained.dungeonIntelligence["site-1"].deceptionAppliedDay,21);
+
+  const nextRecord=makeLord({
+    scheduler:{lastSimulatedGlobalTurn:21},
+    resources:{
+      gold:5,silver:25,copper:300,
+      inventoryItems:[...retained.resources.inventoryItems,
+        {instanceId:"newly-crafted-stock",catalogId:"f-bronze-long-sword",kind:"weapon",durability:1000,maxDurability:1000}],
+      offerPool:[{id:"curated-item",count:1,weight:5}]
+    },
+    worldRaidState:{dungeonIntelligence:retained.dungeonIntelligence},
+    simulationState:sourceRecord.simulationState
+  });
+  const advanced=mergeRivalDemonLordWorldRaidActor(retained,buildRivalDemonLordWorldRaidActor(nextRecord,23));
+  assert.equal(advanced.lastSimulatedGlobalTurn,21);
+  assert.ok(advanced.resources.inventoryItems.some(item=>item.instanceId==="newly-crafted-stock"),
+    "a completed newer strategic turn can add freshly crafted gear to persistent stock");
+  assert.equal(advanced.resources.copper,300);
+  assert.equal(advanced.resources.offerPool[0].count,1);
+  assert.equal(advanced.dungeonIntelligence["site-1"].perceivedThreat,58,
+    "newer cohort hydration retains the existing world-owned deception modifier");
+});
+
 const applyRivalRoster = (sim, members) => applyRivalDemonLordRaidRosterToSimulation(sim, members, E);
 
 function makeLord(overrides = {}) {
