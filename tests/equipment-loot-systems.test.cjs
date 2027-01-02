@@ -188,6 +188,42 @@ test("first loot acquisition rolls the documented condition and transfer does no
   assert.equal(worn.durability,durability);
 });
 
+test("party repairs use only party stock and member gear from the party Copper wallet",()=>{
+  const s=state();
+  const playerItem=E.createCatalogItem("f-bronze-long-sword");
+  playerItem.durability=500;
+  s.inventory.items.push(playerItem);
+  s.inventory.copper=777;
+  const partyStock=E.createCatalogItem("f-bronze-dagger");
+  partyStock.durability=500;
+  const memberWeapon=E.createCatalogItem("f-bronze-spear");
+  memberWeapon.durability=500;
+  const member={id:"order-repair-member",equipment:{weapon:memberWeapon}};
+  const party={
+    id:"order-repair-party",countryId:"order-repair-country",status:"active",
+    worldTileId:"order-repair-city",memberIds:[member.id],
+    equipmentInventory:[partyStock],rewardBalanceCopper:1000
+  };
+  s.world=s.world||{};
+  s.world.owners={"order-repair-city":"order"};
+  s.world.tiles={"order-repair-city":{type:"city"}};
+  s.world.order={namedAdventurers:{
+    countries:{"order-repair-country":{id:"order-repair-country",factionAlignment:"order",territoryIds:["order-repair-city"]}},
+    adventurers:{[member.id]:member},governmentHeads:{},parties:{[party.id]:party}
+  }};
+  const quote=E.equipmentRepairEligible(s,{party,tileId:party.worldTileId});
+  assert.equal(quote,true,"the party can repair in its own home city");
+  const result=E.repairEquipment(s,{party,wallet:"party",tileId:party.worldTileId});
+  const expected=Math.ceil(partyStock.apCost*10*.5)+Math.ceil(memberWeapon.apCost*10*.5);
+  assert.equal(result.repaired,2);
+  assert.equal(result.copperCost,expected);
+  assert.equal(party.rewardBalanceCopper,1000-expected,"party Copper pays for the party's repairs");
+  assert.equal(s.inventory.copper,777,"party repairs do not debit the Demon Lord's Copper");
+  assert.equal(partyStock.durability,partyStock.maxDurability);
+  assert.equal(memberWeapon.durability,memberWeapon.maxDurability);
+  assert.equal(playerItem.durability,500,"party repair never repairs the Demon Lord's private stock");
+});
+
 test("repairs restore full durability using Copper and the AP-based formula",()=>{
   const s=state();
   const item=E.createCatalogItem("f-bronze-long-sword");
