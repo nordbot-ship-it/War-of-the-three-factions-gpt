@@ -1,11 +1,23 @@
+## 2027-01-02 — Approved nine-defect correction completed on main
+
+- **Validated source/test head:** `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. Documentation closeout commits follow this validated source; no gameplay code changed after the validation run.
+- **Implementation:** completed the approved vassal recruitment/equipment UI corrections; separate one-time unique armor pieces and uniqueness safeguards; creature and starting-unit health corrections; mobile Monster Den/Breeding selector-state handling; the approved Human HP formula across progression, hydration and actual combat damage; and circular transparent portrait/token rendering. The source audit found no separate runtime token-PNG generator requiring original artwork edits.
+- **Additional creature combat correction:** preserved existing size-derived BP on creature summon, stack merge, evolution and save hydration. This corrected the missing 8-BP budget for 0.2-size Slimes and lets the existing Uncaring Slime feeding skill (Devour) execute. Added summon, evolution and legacy-v2 hydration coverage; added generic creature skill-selection regression coverage.
+- **Files:** `engine.js`, `items.js`, `dev.html`, `index.html`, portrait resolver/UI assets, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `tests/vassal-equipment-ui.test.cjs`, `tests/equipment-loot-systems.test.cjs`, `tests/mobile-selectors.test.cjs`, `tests/human-health-progression.test.cjs`, `tests/creature-evolution.test.cjs`, `tests/named-character-portraits.test.cjs`, and related current cache/portrait assertions.
+- **Final validation:** GitHub Actions [run 53275826554](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53275826554) — success on the exact `a28b9dd` head. JavaScript syntax and embedded `index.html` / `dev.html` syntax passed; complete registered Node suite **1,023/1,023 passed, 0 failed, 0 skipped**.
+- **Merge status:** changes committed directly to `main`; final PR search returned no open PRs, so nothing is waiting to merge.
+- **Save compatibility:** format v2 retained; no migration, save wipe, IndexedDB schema/version, or cloud-save protocol change.
+
+---
+
 ## 2027-01-02 — Full regression validation enabled
 
 - **Files:** `.github/workflows/tactical-skill-ai.yml`, `IMPLEMENTATION_SPEC.md`.
 - Expanded the main-branch Actions validation from a manually enumerated subset to the complete registered Node test suite: `node --test tests/*.test.cjs`.
 - Added syntax checks for the creature catalogue files and new human-health/mobile-selector regression tests.
 - This commit triggers the final full validation run on main. Results will be recorded in the next checkpoint.
-- **Tests:** pending GitHub Actions execution.
-- **Save compatibility:** no save changes.
+- **Final tests:** GitHub Actions [run 53275826554](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53275826554) passed on main source/test head `a28b9dde52f14abaa8cf524a2fc1341d59d568da`: JavaScript syntax passed, embedded UI syntax passed, full Node suite **1,023 passed / 0 failed / 0 skipped**.
+- **Save compatibility:** save format v2 retained; no migration or schema change.
 
 ---
 
