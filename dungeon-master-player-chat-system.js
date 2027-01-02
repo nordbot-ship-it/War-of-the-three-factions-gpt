@@ -14,7 +14,7 @@
   const obj=value=>value&&typeof value==="object"&&!Array.isArray(value)?value:{};
   const arr=value=>Array.isArray(value)?value:[];
   const int=(value,fallback=0)=>Number.isFinite(Number(value))?Math.floor(Number(value)):fallback;
-  const text=(value,max=2000)=>String(value??"").replace(/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]/g," ").replace(/\\s+/g," ").trim().slice(0,max);
+  const text=(value,max=2000)=>String(value??"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
   const safeId=value=>/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(String(value??""))?String(value):"";
   const clone=value=>value==null?value:JSON.parse(JSON.stringify(value));
   function makeState(){
@@ -24,7 +24,7 @@
       firstGift:{granted:false,receiptKey:null,grantedAtDay:null},
       favoredOne:{unlocked:false,unlockedAtDay:null},
       ultimateChaosChampion:{requested:false,granted:false,grantedAtDay:null,requestId:null},
-      chatHistory:[],eventLog:[],requests:{},lastRequestId:null
+      chatHistory:[],eventLog:[],behaviorSignals:[],requests:{},lastRequestId:null
     };
   }
   function ensure(world){
@@ -53,6 +53,7 @@
     state.ultimateChaosChampion.grantedAtDay=state.ultimateChaosChampion.grantedAtDay==null?null:Math.max(1,int(state.ultimateChaosChampion.grantedAtDay,1));
     state.ultimateChaosChampion.requestId=safeId(state.ultimateChaosChampion.requestId)||null;
     state.chatHistory=arr(state.chatHistory).filter(item=>item&&typeof item==="object").slice(-MAX_CHAT);
+    state.behaviorSignals=arr(state.behaviorSignals).filter(item=>item&&typeof item==="object").slice(-120);
     state.eventLog=arr(state.eventLog).filter(item=>item&&typeof item==="object").slice(-MAX_EVENTS);
     state.requests=obj(state.requests);
     for(const key of Object.keys(state.requests))if(!safeId(key))delete state.requests[key];
@@ -67,7 +68,7 @@
   }
   function isValidGodName(value){
     const name=text(value,48);
-    return name.length>=2&&name.length<=48&&/^[\\p{L}][\\p{L} '’-]*[\\p{L}]$/u.test(name);
+    return name.length>=2&&name.length<=48&&/^[\p{L}][\p{L} '’-]*[\p{L}]$/u.test(name);
   }
   function isValidFavorThresholds(value){
     const gates=obj(value);
@@ -111,7 +112,22 @@
     return {ok:false,reason:"world_director_unreachable"};
   }
   function titleCase(value){
-    return text(value,2000).replace(/\\b([a-z])/gi,letter=>letter.toUpperCase());
+    return text(value,2000).replace(/\b([a-z])/gi,letter=>letter.toUpperCase());
+  }
+  function recordBehavior(world,signal,day=1){
+    const state=ensure(world),kind=text(signal?.kind||signal?.type||"player_activity",48);
+    const description=text(signal?.summary||signal?.description||signal?.reason||"",360);
+    if(!description)return {recorded:false,reason:"behavior_summary_required"};
+    const record={
+      id:safeId(signal?.id)||("dm-behavior-"+(state.behaviorSignals.length+1)+"-"+Math.max(1,int(day,1))),
+      day:Math.max(1,int(day,1)),kind,summary:description,
+      source:text(signal?.source||"player_gameplay",48),
+      targetId:safeId(signal?.targetId)||null,
+      significance:Math.max(1,Math.min(5,int(signal?.significance,1)))
+    };
+    state.behaviorSignals.push(record);
+    if(state.behaviorSignals.length>120)state.behaviorSignals.splice(0,state.behaviorSignals.length-120);
+    return {recorded:true,record:clone(record)};
   }
   function appendChatMessage(world,message,day=1){
     const state=ensure(world),speaker=message?.speaker==="player"?"player":"god";
@@ -216,7 +232,7 @@
   }
   return Object.freeze({
     VERSION,FAVOR_RANGES,ensure,isValidGodName,isValidFavorThresholds,validateInitialization,
-    appendEvent,applyInitialization,markUnavailable,titleCase,appendChatMessage,appendPlayerMessage,
+    appendEvent,applyInitialization,markUnavailable,titleCase,appendChatMessage,appendPlayerMessage,recordBehavior,
     recordRequest,finishRequest,getThreshold,getFavor,updateMilestones,canAskMore,
     canRequestSpecificAction,canRequestUltimateChaosChampion,commitFirstGameplayGift,
     markFreeQuestionUsed,grantUltimateChaosChampion,snapshot
