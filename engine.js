@@ -4157,6 +4157,18 @@
     const previousHp=Number.isFinite(Number(unit.hp))?Math.max(0,Number(unit.hp)):previousMax;
     const missingHp=Math.max(0,previousMax-previousHp);
     const nextBase=humanMaxHpFor(unit);
+    const previousBase=Math.max(1,Number(unit.baseMaxHp)||previousMax);
+    if(unit.bodyParts&&typeof unit.bodyParts==="object"){
+      for(const [part,multiplier] of Object.entries(BODY_PARTS)){
+        const bodyPart=unit.bodyParts[part];
+        if(!bodyPart)continue;
+        const oldPartMax=Math.max(1,Number(bodyPart.maxHp)||Math.round(previousBase*multiplier));
+        const nextPartMax=Math.max(1,Math.round(nextBase*multiplier));
+        const oldPartHp=Number.isFinite(Number(bodyPart.hp))?clamp(Number(bodyPart.hp),0,oldPartMax):oldPartMax;
+        bodyPart.maxHp=nextPartMax;
+        bodyPart.hp=bodyPart.obliterated?0:clamp(Math.round(oldPartHp/oldPartMax*nextPartMax),0,nextPartMax);
+      }
+    }
     unit.baseMaxHp=nextBase;
     const wounds=woundTotals(unit),localized=localizedInjuryEffects(unit);
     const nextMax=Math.max(1,Math.floor(nextBase*(1-(Number(wounds.healthPct)||0))*Math.max(.1,Number(localized.healthCapacityMultiplier)||1)));

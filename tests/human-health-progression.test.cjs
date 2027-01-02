@@ -16,3 +16,16 @@ test("human HP recalculation preserves absolute missing HP and does not revive a
 test("named level-100 raid snapshots use recalculated HP for actual damage resolution",()=>{const source=human({id:"vlad-test",storyCharacterKey:"vlad_soara",statRanks:{Magic:"F",Mana:"F",Body:"E",Power:"F",Knowledge:"F"},maxHp:45,hp:45});const registry={storyCharacters:{vlad_soara:"vlad-test"},adventurers:{"vlad-test":source},governmentHeads:{}};const [snapshot]=R.createRaidSnapshots(registry,100);assert.equal(snapshot.level,100);assert.equal(snapshot.maxHp,243);assert.equal(snapshot.hp,243);const battle={turn:1,round:1,log:[]};const before=snapshot.hp;E.resolveHumanDamage(battle,snapshot,10,"blunt","melee",0,0,null,null);assert.ok(snapshot.hp<before);assert.ok(snapshot.hp<=before-10);});
 test("active combat progression sync carries recalculated human HP from the persistent named record",()=>{const bodyE={Magic:"F",Mana:"F",Body:"E",Power:"F",Knowledge:"F"};const source=human({id:"story-sync",storyCharacterKey:"vlad_soara",level:100,statRanks:bodyE,maxHp:243,baseMaxHp:243,hp:243});const combatant=human({id:"story-sync",level:1,statRanks:bodyE,maxHp:45,baseMaxHp:45,hp:37});const result=R.syncActiveCombatProgression({storyCharacters:{vlad_soara:"story-sync"},adventurers:{"story-sync":source},governmentHeads:{}},{active:true,enemies:[combatant]});assert.equal(result.updated,1);assert.equal(combatant.level,100);assert.equal(source.maxHp,243);assert.equal(combatant.maxHp,45,"active combat snapshot keeps its own max HP");assert.equal(combatant.hp,37,"active combat snapshot keeps its own current HP");});
 test("normal save hydration recalculates existing named human HP without a save migration",()=>{const state=E.createInitialState({id:"human-hp-hydration-test",country:"Chaos",lat:0,lng:0});const source=human({id:"saved-named-human",storyCharacterKey:"vlad_soara",level:100,statRanks:{Magic:"F",Mana:"F",Body:"E",Power:"F",Knowledge:"F"},maxHp:45,baseMaxHp:45,hp:45});state.world=state.world||{};state.world.order=state.world.order||{};state.world.order.namedAdventurers=state.world.order.namedAdventurers||{};Object.assign(state.world.order.namedAdventurers,{initialized:true,storyCharacters:{vlad_soara:source.id},adventurers:{[source.id]:source},governmentHeads:{}});const loaded=E.load(state);const restored=loaded.world.order.namedAdventurers.adventurers[source.id];assert.equal(restored.maxHp,243);assert.equal(restored.hp,243);});
+
+test("human HP recalculation preserves localized body-part injury ratios instead of inventing new injuries",()=>{
+  const character=human();
+  E.refreshHumanDerivedHp(character);
+  const parts=E.initializeBodyParts(character);
+  parts.torso.hp=Math.round(parts.torso.maxHp*.5);
+  const beforeRatio=parts.torso.hp/parts.torso.maxHp;
+  character.level=100;
+  E.refreshHumanDerivedHp(character);
+  const after=character.bodyParts.torso.hp/character.bodyParts.torso.maxHp;
+  assert.ok(Math.abs(after-beforeRatio)<.02,"torso damage ratio remains stable when the HP pool scales");
+  assert.ok(character.maxHp<character.baseMaxHp,"existing localized torso damage continues to reduce effective maximum HP");
+});

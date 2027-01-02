@@ -311,7 +311,7 @@ test("Stats page uses the reference header, three live totals, and keeps require
   assert.doesNotMatch(stats, /Mana Transfer|Stamina, Mana & Rest/);
   assert.match(stats, /raceSelectionCard\(p\)/);
   assert.doesNotMatch(stats, /Wounds|bandagePlayer|potionHealWound|Development controls|testXP|testKills/);
-  assert.match(parent, /dev\.html\?v=equipment-durability-loot-20270102-1/);
+  assert.match(parent, /dev\.html\?v=multi-system-fixes-20270102-1/);
 });
 test("allied human Adventurers can execute unlocked class skills without creature skill pools", () => {
   const state = createState();

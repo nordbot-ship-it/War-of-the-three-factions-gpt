@@ -80,6 +80,6 @@ test("body-part injury mechanics remain in the engine; this change is UI-only", 
 test("the updated dev page cache token and CI test registration are present", () => {
   const indexSource = read("index.html");
   const workflowSource = read(".github/workflows/tactical-skill-ai.yml");
-  assert.match(indexSource, /dev\.html\?v=equipment-durability-loot-20270102-1/);
+  assert.match(indexSource, /dev\.html\?v=multi-system-fixes-20270102-1/);
   assert.match(workflowSource, /node --test tests\/\*\.test\.cjs/);
 });
