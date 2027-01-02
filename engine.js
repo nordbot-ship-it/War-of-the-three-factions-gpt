@@ -11768,8 +11768,8 @@ function blockRatingFor(unit,category="melee") {
         }
       }
       if(b.defeat)recordSuccessfulRaid(s,(b.enemies||[]).filter(e=>["active","escaped"].includes(e.status)).map(e=>e.id));
-      syncPersistentRaidOutcome(s,b);
       settleTacticalPlayerDungeonEquipment(s,b);
+      syncPersistentRaidOutcome(s,b);
       settleGuildDungeonEarnings(s,b);
       finalizeTemporaryCaptives(s,b);
       recordCombatKnowledgeDiscoveries(s,b);
