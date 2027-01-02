@@ -102,10 +102,10 @@
     "For any optional action, return only an existing action definition and its existing field schema. Never return code, patches, arbitrary stat changes, custom status effects, items, units or unsupported power profiles. Do not expose protected human secrets."
   ].join("\n\n");
   const system=event==="player_chat_init"
-    ?[immutablePrimer,identityPrimer,thresholdPrimer,playerChatInitContract].join("\n\n")
+    ?[immutablePrimer,playerChatInitContract].join("\n\n")
     :event==="player_chat"
-      ?[immutablePrimer,identityPrimer,thresholdPrimer,playerChatContract].join("\n\n")
-      :[immutablePrimer,event==="world_review"?worldContract:battleContract].join("\n\n");
+      ?[immutablePrimer,identityPrimer,thresholdPrimer,playerChatContract,worldContract].join("\n\n")
+      :[immutablePrimer,identityPrimer,thresholdPrimer,event==="world_review"?worldContract:battleContract].join("\n\n");
   try{
     const upstream=await fetch(baseUrl+"/chat/completions",{
       method:"POST",
