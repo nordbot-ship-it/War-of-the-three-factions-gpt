@@ -1,12 +1,24 @@
+## 2027-01-02 — Per-game Evil God identity clarified
+
+- User rejected the fixed name `Vaelzhar` and clarified that the world-DM AI must choose a new name for itself in each new game.
+- Updated the feature proposal: `player_chat_init` obtains the name from the world-DM AI; the game stores it as `world.dungeonMaster.godName` in that game's existing save data and injects it into all later world-DM prompts.
+- Loading an existing save reuses its name; starting another new game performs a fresh selection. No shared source-code name constant or cross-game name file is used. If provider initialization is unavailable, do not invent a fallback; retry when available and use the established exact provider-unavailable response.
+- **Files changed:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md` only. No gameplay code changed.
+- **Tests:** NOT RUN — testing remains deferred until all approved implementation groups are complete.
+- **Approval status:** this corrects the proposed god-name default; the remaining gameplay scope, favor gates and champion interpretation still await explicit approval.
+- **Save impact:** additive `world.dungeonMaster.godName` under existing save format v2; no migration, IndexedDB/schema or cloud-save protocol changes.
+
+---
+
 ## 2027-01-02 — Evil God player-chat feature scoped; awaiting approval
 
 - **Base:** latest `main` at `b027728b163f6daf052f44bc275d7112d82a095d`.
 - **Branch:** `feat/evil-god-player-chat-main-20270102`.
 - **Request:** new Talk To The Evil God tab after TEST, talking to the world Dungeon Master (not combat AI), with one free eligible gameplay question, a name exception, favor-gated conversation/champion/divine powers, player/rival starting gifts, and a persistent AI event log.
 - **Source audit:** confirmed the existing world DM provider endpoint is `/api/world-director`; `/api/dungeon-master` remains tactical combat dialogue. Confirmed the player SP wallet is `player.sp`; favor is 0–100 with neutral 50 and existing `favor_adjust`; the current world-DM agent catalogue already contains champion, avatar, battle blessing/curse profiles, divine fields, dungeon mutation and manifestation paths; rival records originate from `demon-lord-simulation.js:createRivalRecord`; the canonical Demon Lord intel report writer is `GameEngine.addDemonLordIntelReport` and its store is `world.intelligence.demonLord` with `dossiers.dungeons`.
-- **Proposal recorded:** `IMPLEMENTATION_SPEC.md` now contains a detailed pending-approval scope, acceptance criteria, implementation defaults (god name Vaelzhar; favor 70/85/90 gates), exact proposed source/test files, and the v2 persistence boundary.
+- **Proposal recorded:** `IMPLEMENTATION_SPEC.md` now contains a detailed pending-approval scope, acceptance criteria, implementation defaults (no fixed god name; the AI chooses and the save persists a per-game name; favor 70/85/90 gates), exact proposed source/test files, and the v2 persistence boundary.
 - **Documentation changes on branch:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md` only. No gameplay/source changes.
-- **Approval gate:** awaiting user approval/correction of the exact gameplay file list, thresholds/name defaults, champion interpretation and save boundary before source edits.
+- **Approval gate:** awaiting user approval/correction of the exact gameplay file list, favor thresholds, champion interpretation and save boundary; the user has now confirmed dynamic per-game god naming before source edits.
 - **Tests:** NOT RUN — feature is still at proposal/documentation stage and the user requested testing only at the end.
 - **Save impact:** proposed additive state under existing `world.dungeonMaster` and existing rival records only; preserve save format v2, IndexedDB/cloud protocol and existing report ownership. No migration/wipe.
 - **PR:** [#94 — Talk To The Evil God — player chat, favor and divine requests](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) is OPEN / DRAFT and documentation-only (3 files; no gameplay code). PR head: `f2500bf8950bda4a9075795c116735aa87aeb473`.
