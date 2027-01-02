@@ -289,7 +289,7 @@
       record.initialNeighborIntel={
         receiptKey:"starting-neighbor-intel-v1",neighborDemonLordId:String(neighbor.id),
         neighborName:String(neighbor.name||neighbor.id),neighborTileId,
-        dungeonSiteId:"dungeon-"+neighborTileId,terrain:String(options.terrainByTerritory?.[neighborTileId]||"plains")
+        dungeonSiteId:"war-dungeon-"+String(neighbor.id)+"-"+neighborTileId,terrain:String(options.terrainByTerritory?.[neighborTileId]||"plains")
       };
     }
     const counts=Object.fromEntries(RACE_DISTRIBUTION.map(race=>[race.id,0]));
