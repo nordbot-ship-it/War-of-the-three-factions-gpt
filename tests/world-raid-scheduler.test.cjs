@@ -2674,10 +2674,11 @@ test("successful Dungeon Clear transfers actual owner gear, casualty salvage, on
   state.dungeonSites.push(site);
   const ownerWeapon={instanceId:"owner-equipped-weapon",kind:"weapon",catalogId:"f-bronze-long-sword",rank:"F",apCost:12,durability:700,maxDurability:1000};
   const stockWeapon={instanceId:"owner-stock-weapon",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",apCost:10,durability:800,maxDurability:1000,count:1};
+  const secondStockWeapon={instanceId:"owner-stock-weapon-2",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",apCost:10,durability:750,maxDurability:1000,count:1};
   const casualtyWeapon={instanceId:"casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:600,maxDurability:1000};
   const owner={
     id:"equipment-lord",playstyle:{id:"trickster"},equipment:{weapon:ownerWeapon},
-    resources:{gold:10,silver:100,copper:100000,inventoryItems:[stockWeapon],offerPool:[]}
+    resources:{gold:10,silver:100,copper:100000,inventoryItems:[stockWeapon,secondStockWeapon],offerPool:[]}
   };
   state.rivalDemonLords.push(owner);
   const operation={
@@ -2697,6 +2698,7 @@ test("successful Dungeon Clear transfers actual owner gear, casualty salvage, on
   const ids=game.party.equipmentInventory.map(item=>item.instanceId);
   assert.ok(ids.includes("owner-equipped-weapon"));
   assert.ok(ids.includes("owner-stock-weapon"));
+  assert.ok(ids.includes("owner-stock-weapon-2"));
   assert.ok(ids.includes("casualty-weapon"));
   assert.equal(result.equipmentSettlement.objectiveBonus,1,"Dungeon Clear receives exactly one distinct bonus item");
   assert.ok(game.party.equipmentInventory.length>=4);
