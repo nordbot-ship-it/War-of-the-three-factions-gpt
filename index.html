@@ -4281,6 +4281,20 @@ async function initializeRivalDemonLordCohorts(){
   state.world.demonLordCohorts=generated.index;
   state.world.demonLordCohorts.initializedAtGlobalTurn=Number(state.globalTurn)||1;
   updateRivalDemonLordMenuProgress({phase:"starting",stage:"actor-cache-preparing",globalTurn:Math.max(1,Number(state.globalTurn)||1)});
+  if(typeof window.WorldRaidScheduler?.registerDungeon!=="function")
+   throw new Error("The world scheduler cannot register rival home dungeons.");
+  for(const rival of generated.records){
+   const territoryId=String(rival.homeTerritoryId||rival.territoryIds?.[0]||"");
+   if(!territoryId||!rival.id)continue;
+   window.WorldRaidScheduler.registerDungeon(state.world,{
+    id:"war-dungeon-"+String(rival.id)+"-"+territoryId,
+    tileId:territoryId,name:String(rival.name||rival.id)+" Dungeon",
+    ownerDemonLordId:String(rival.id),ownerCountryId:String(rival.countryId||"")||null,
+    ownerFaction:"chaos",rank:String(rival.rank||"E"),territoryGroupId:"main",
+    resourceImpact:100,xpZone:false,lootPotential:25,
+    isDemonLordLair:true,publicKnowledge:false,knownToCountryIds:[]
+   });
+  }
   await processRivalDemonLordCohorts(Math.max(1,Number(state.globalTurn)||1));
   renderGame();
   if($("game")?.classList.contains("active"))drawMap("game");
