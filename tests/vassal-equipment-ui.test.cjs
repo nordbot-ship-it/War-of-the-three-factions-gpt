@@ -123,7 +123,7 @@ test("Opening and closing vassal equipment resets the selected target safely and
   assert.match(dev, /data-vassal-change-equipment/);
   assert.match(dev, /statsEquipmentTargetType='vassal';statsEquipmentTargetId=vassal\.id/);
   assert.match(dev, /statsEquipmentTargetType='player';statsEquipmentTargetId='player'/);
-  assert.match(index, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
+  assert.match(index, /dev\.html\?v=multi-system-fixes-20270102-2/);
 });
 
 test("Documentation records Vassal Process-only Recruitment and shared-Vault vassal equipment", () => {
@@ -131,4 +131,17 @@ test("Documentation records Vassal Process-only Recruitment and shared-Vault vas
   assert.match(systems, /Recruitment/);
   assert.match(systems, /Vassal Process/);
   assert.match(systems, /shared Vault/);
+});
+
+test("Armor equipment passes canonical lowercase slot keys and reads legacy title-case saves", () => {
+  assert.match(equip, /else slot=tabKey/);
+  assert.match(gearHelpers, /equipment\[tabKey\]\|\|equipment\[slot\]/);
+  assert.match(dev, /E\.equipGear\(target,slot,item\)/);
+});
+
+test("Dwarf Recruitment can open the existing Drinking Bout even though completion eligibility is false until the ceremony", () => {
+  assert.match(vassals, /canBeginDwarvenBout=selectedRecruitStatus\?\.method===["']dwarven_drinking_bout["']&&!!selectedRecruitCandidate\?\.unitKey/);
+  assert.match(vassals, /selectedRecruitStatus\?\.allowed\|\|canBeginDwarvenBout/);
+  assert.match(dev, /!status\.allowed&&status\.method!=='dwarven_drinking_bout'/);
+  assert.match(dev, /canProceed=dwarf\?!!target\.unitKey/);
 });

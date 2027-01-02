@@ -1,3 +1,189 @@
+## 2027-01-02 — Approved nine-defect correction completed on main
+
+- **Validated source/test head:** `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. Documentation closeout commits follow this validated source; no gameplay code changed after the validation run.
+- **Implementation:** completed the approved vassal recruitment/equipment UI corrections; separate one-time unique armor pieces and uniqueness safeguards; creature and starting-unit health corrections; mobile Monster Den/Breeding selector-state handling; the approved Human HP formula across progression, hydration and actual combat damage; and circular transparent portrait/token rendering. The source audit found no separate runtime token-PNG generator requiring original artwork edits.
+- **Additional creature combat correction:** preserved existing size-derived BP on creature summon, stack merge, evolution and save hydration. This corrected the missing 8-BP budget for 0.2-size Slimes and lets the existing Uncaring Slime feeding skill (Devour) execute. Added summon, evolution and legacy-v2 hydration coverage; added generic creature skill-selection regression coverage.
+- **Files:** `engine.js`, `items.js`, `dev.html`, `index.html`, portrait resolver/UI assets, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`, `tests/vassal-equipment-ui.test.cjs`, `tests/equipment-loot-systems.test.cjs`, `tests/mobile-selectors.test.cjs`, `tests/human-health-progression.test.cjs`, `tests/creature-evolution.test.cjs`, `tests/named-character-portraits.test.cjs`, and related current cache/portrait assertions.
+- **Final validation:** GitHub Actions [run 53275826554](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53275826554) — success on the exact `a28b9dd` head. JavaScript syntax and embedded `index.html` / `dev.html` syntax passed; complete registered Node suite **1,023/1,023 passed, 0 failed, 0 skipped**.
+- **Merge status:** changes committed directly to `main`; final PR search returned no open PRs, so nothing is waiting to merge.
+- **Save compatibility:** format v2 retained; no migration, save wipe, IndexedDB schema/version, or cloud-save protocol change.
+
+---
+
+## 2027-01-02 — Full regression validation enabled
+
+- **Files:** `.github/workflows/tactical-skill-ai.yml`, `IMPLEMENTATION_SPEC.md`.
+- Expanded the main-branch Actions validation from a manually enumerated subset to the complete registered Node test suite: `node --test tests/*.test.cjs`.
+- Added syntax checks for the creature catalogue files and new human-health/mobile-selector regression tests.
+- This commit triggers the final full validation run on main. Results will be recorded in the next checkpoint.
+- **Final tests:** GitHub Actions [run 53275826554](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53275826554) passed on main source/test head `a28b9dde52f14abaa8cf524a2fc1341d59d568da`: JavaScript syntax passed, embedded UI syntax passed, full Node suite **1,023 passed / 0 failed / 0 skipped**.
+- **Save compatibility:** save format v2 retained; no migration or schema change.
+
+---
+
+## 2027-01-02 — Character portrait black-square rendering corrected
+
+- **Files:** `dev.html`, `index.html`, `tests/named-character-portraits.test.cjs`, `tests/vassal-equipment-ui.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`.
+- Inspected the portrait generator instructions, portrait-code build pipeline, runtime portrait resolver, and actual PNG assets.
+- Confirmed the named-character PNGs are 1024×1024 8-bit RGBA circular badges with transparent corners. The black square was caused by the Adventurer portrait tile rendering a transparent PNG over a dark square background with 7px corners. Updated the tile and human-list icon to circular clipping, transparent backgrounds, and `object-fit: contain`.
+- Confirmed `character_refs/sukuna test/sukuna token unmarked.png` and `assets/creatures/named_characters/ryomen_sukuna_pre50.png` are byte-identical. The marked token file is an annotated reference. No image files were modified or regenerated.
+- Runtime portrait resolver uses the character PNGs in `assets/creatures/named_characters/`; the portrait-code scripts create circular character portraits, not a separate in-game token PNG pipeline.
+- Bumped the embedded game cache key to `multi-system-fixes-20270102-1`.
+- Added a regression test for RGBA transparency, byte-identical reference/runtime assets, and circular rendering.
+- **Tests:** NOT RUN — final validation still pending.
+- **Save compatibility:** no save schema or format change.
+
+---
+
+## 2027-01-02 — Mobile selector state preservation implemented
+
+- **Files:** `dev.html`, `tests/mobile-selectors.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`.
+- Added independent selection state and change handlers for Breeding Chamber stack/room, Monster Den stack/den, Hybrid Gestation mother/father, and Unit Training first/second members.
+- Each selector restores its own selection after rerender; action handlers read the matching control/state instead of allowing the second selector to fall back to the first.
+- Added touch-friendly 44px select controls and mobile interaction styling.
+- **Tests:** NOT RUN — token/portrait audit and final validation remain.
+- **Save compatibility:** selector state is transient UI state only; no save fields or schema changed.
+
+---
+
+## 2027-01-02 — Unique equipment ownership and allocation hardened
+
+- **Files:** `items.js`, `engine.js`, `tests/equipment-loot-systems.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`.
+- Corrected integer remainder allocation for unique armor-set pieces so all three pieces sum exactly to the original set's physical rating, magic rating, durability, and AP cost.
+- Added a shared `purchaseCatalogItem` uniqueness guard so unique named weapons and armor pieces cannot be acquired twice through the engine inventory API.
+- Extended regression coverage to assert exact AP-cost conservation and rejection of duplicate unique-piece acquisition.
+- **Tests:** NOT RUN — mobile selectors and asset audit remain in progress.
+- **Save compatibility:** existing item instance IDs and durability are preserved; no save schema change.
+
+---
+
+## 2027-01-02 — Vassal Recruitment and Equipment UI fixes implemented
+
+- **Files:** `dev.html`, `items.js`, `tests/vassal-equipment-ui.test.cjs`, `tests/equipment-loot-systems.test.cjs`, `SYSTEMS.md`.
+- Fixed armor-slot casing: equipment UI now sends lowercase engine slot keys; current equipment reads canonical lowercase keys and legacy title-case keys.
+- Fixed Dwarf Vassal Process entry: eligible active unit selection can open the existing Drinking Bout before the ceremony-completion status becomes true; completion still requires the existing ceremony.
+- Added per-slot unique armor catalog pieces for every named unique armor-set template. Set totals (physical rating, magic rating, durability, AP cost) are divided across the three pieces; each is independently one-of-a-kind.
+- Updated Gear crafting UI to select Unique by armor slot, retain the Unique choice after one piece is crafted, allow selection of the remaining two pieces, and reject recrafting an already-owned piece.
+- Added regression tests for lowercase slot handling, Dwarf Drinking Bout entry, three-piece unique set definitions, conserved set totals, and independent one-time crafting.
+- **Tests:** NOT RUN — deferred until all implementation groups are complete per repository workflow.
+- **Save compatibility:** no save-format or schema changes.
+
+---
+
+## 2027-01-02 — Source audit checkpoint before gameplay edits
+
+- Confirmed main head after the scope-documentation commit: `1c04c60b6fe962273b0c89e94d0760fffdd01aa7`.
+- User approved implementation on main and preservation of save format v2.
+- Confirmed the approved human formula from prior project decisions: `(45 × BodyMultiplier) + 2 × (Level − 1) + 10 × VeterancyStars`; Body investment points use the existing 0.3% per-point factor.
+- Confirmed equipment failure: UI supplies `Helmet`/`Cuirass`/`Greaves`, while `engine.equipGear` accepts lowercase slot keys.
+- Confirmed named unique armor definitions are `armor-set` items with no per-slot armor pieces; equipment UI only lists `kind === "armor"`.
+- Confirmed Dwarf Vassal Process cannot be opened because the recruitment button is disabled by `vassalRecruitmentStatus.allowed === false` before the existing Drinking Bout entry path.
+- Confirmed named-character test raid snapshot reads HP from the source record rather than the level-adjusted copy.
+- Confirmed current repository contains portrait PNGs and two token reference PNGs, but no token-generation script/renderer was located in the current tree.
+- No gameplay code changed in this checkpoint. Tests NOT RUN, per workflow.
+
+---
+
+## 2027-01-02 — Approved multi-system defect correction started
+
+- **Base:** latest `main` at `b3e20f3b35279b4f26d46bb5e1af6f5a1c4ac367` (the main head is one documentation commit newer than PR #93's merge SHA).
+- **Approval:** user explicitly approved the exact nine-item scope recorded at the top of `IMPLEMENTATION_SPEC.md`.
+- **Scope:** Vassalize level/race gating; Helmet/Cuirass/Greaves equip; named unique gear menu visibility; independent one-time crafting of all three unique armor-set pieces; inflated creature and starting-unit HP; mobile second-unit selection for Monster Den/Breeding; authoritative human HP recalculation including level-100 named characters; character token black-box asset/rendering diagnosis and correction.
+- **Save boundary:** preserve save format v2; no schema, IndexedDB, cloud-save, migration or wipe changes.
+- **Files changed:** documentation only so far: `IMPLEMENTATION_SPEC.md`, `CURRENT_HANDOFF.md`, `IMPLEMENTATION_LOG.md`.
+- **Gameplay implementation:** NOT STARTED at this checkpoint; current-main source audit is underway.
+- **Tests:** NOT RUN — deferred until final validation per repository workflow.
+- **Next:** inspect exact current-main functions and fixtures, then implement one coherent subsystem at a time and checkpoint after each group.
+
+---
+
+## Merge completed — 2027-01-02
+
+- Replacement PR [#93](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/93) merged successfully into `main`.
+- Verified merge commit / `main` SHA: `bda4b8159c31599e255e531acd010648cad8f755`.
+- Validated source head before the documentation-only merge checkpoint: `74999159ec263f546752bf0f6ecad663e9b4715a`.
+- GitHub Actions [run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333) passed: JavaScript syntax checks passed; embedded `index.html` / `dev.html` script syntax passed; **999/999 Node tests passed, 0 failed, 0 skipped**.
+- Original PR [#82](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/82) was closed as superseded and commented with a link to PR #93 and the merge commit.
+- PR #90's already-merged Order F-rank Bronze starter gear and independent party rank progression were preserved; PR #82's obsolete starter/refill hunk was not replayed.
+- Save format version 2 retained. No save migration, wipe, IndexedDB schema change, or cloud-save protocol change.
+
+---
+
+## 2027-01-02 — Final validation passed for replacement PR #93
+
+- Validated head: `74999159ec263f546752bf0f6ecad663e9b4715a`.
+- GitHub Actions: [run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333) — **success**.
+- JavaScript syntax: passed.
+- Embedded `index.html` / `dev.html` script syntax: passed.
+- Full Node suite: **999/999 passed; 0 failed; 0 skipped**.
+- During validation, corrected the party repair helper to use local array checks (no undefined `list()` dependency), aligned Cellinia portrait selection with the supplied pre/post-50 assets, updated the portrait asset inventory to the 13 files present, fixed stale cache-token test expectations, and made the rival persistence fixture match the canonical world-raid intelligence record.
+- Current latest-main asset commits were inspected; they add the Sukuna reference images only and remain preserved by the PR merge.
+- Save format version 2 unchanged. No migration, save wipe, IndexedDB version bump or cloud-save protocol change.
+- **Next action:** merge PR #93, verify the merge commit on latest `main`, then close original PR #82 as superseded.
+
+---
+
+## 2027-01-02 — Implementation groups 2–3: world loot, rival persistence and party equipment management
+
+### Implemented
+
+- `world-raid-scheduler.js`: added idempotent final-operation settlement for dead losing-side casualty salvage, one distinct consumed-stock Dungeon Clear bonus, owner equipped/stock transfer on Demon Lord kill or dungeon wipe, bounded owner-funded currency rewards, and Trickster/Mastermind perception-only appeasement.
+- `world-raid-scheduler.js`: removed transferred/destroyed casualty and owner equipment from the relevant snapshot/canonical slots; draws and wiped/no-recipient results grant no salvage/rewards. Casualty loot uses the same one-time condition roll as other first acquisitions.
+- `rival-runner.js`: rival simulation now hydrates and synchronizes actual `resources.inventoryItems` and separate `resources.offerPool`, without legacy empty `weapons` / `armor` placeholders. World actor refresh retains newer battle loot and deception intel across stale cohort refreshes.
+- `index.html`: actor cache eviction now writes rival equipment, resource stock, curated offer pool, dungeon perception/deception intel, and strategic-turn watermark into the canonical Demon Lord IndexedDB record. Subsequent actor construction rehydrates those fields.
+- `dev.html`: Adventurer Registry now displays Party Equipment Stock, recovered item condition/durability and Copper balance. Party Repair All only repairs party-held/member gear and charges the party Copper wallet.
+- Refreshed game shell and Worker cache keys for world raid, rival simulation, runner, Worker and engine/catalogue updates.
+- Added world casualty salvage/draw and owner stock/bonus regression coverage; added party-wallet isolation and rival stale-refresh/actor-cache persistence coverage.
+- Updated `SYSTEMS.md` and `ITEM_CATALOG.md` with actual durability, salvage, currency recipe, repair and persistence behavior.
+
+### Final implementation status
+
+- PR #90's Order F-rank Bronze starter behavior remains unchanged; its obsolete PR #82 hunk was not ported.
+- The fresh branch is based on current `main` commit `357b718ff0723d8879dd960b7dd3b20423416708` and retains save format v2.
+- All planned gameplay/UI/data integration groups are complete at source level. Tests and syntax checks remain deferred until the final validation gate.
+- Final validation checklist: configured full GitHub Actions workflow; Node suite including new equipment/rival/world salvage regressions; JS syntax; embedded `index.html` and `dev.html` scripts; check merge result and re-read current main.
+
+---
+## 2027-01-02 — Implementation group 1: item durability, tactical equipment settlement and Alchemy
+
+**Branch:** `feat/equipment-loot-durability-main-20270102`.  
+**Current source commit:** `19c21dc2823894ad556e19eec8a62c02423b9555`.
+
+### Implemented
+
+- `items.js`: added 1 Gold / 100 Silver / 100,000 Copper recipes for 350 AP and 200 Gold / 20,000 Silver / 20,000,000 Copper bulk recipes for 70,000 AP. Currency catalogue records derive denomination, amount, AP cost and descriptions from the recipe table. New weapon/staff catalogue instances receive rank-based durability maxima.
+- `engine.js`: added rank-scaled fixed-point weapon/staff durability, per-action weapon-use tracking, fixed 15-point block/parry wear, zero effectiveness for broken weapons/staffs, one-time loot condition, Alchemy gating for item/equipment purchases and rival craft actions, equipment repairs, and tactical player-dungeon source/carrier settlement.
+- `engine.js`: added preservation of loot condition, source/carrier identity and provenance in saved item instances. Exposed the new repair/durability/loot methods on `GameEngine`.
+- `engine.js`: moved tactical player-dungeon equipment settlement before persistent raid roster synchronization to avoid losing canonical records/items during wipe/death cleanup.
+- `dev.html` / `index.html`: ported Alchemy and Vault/Repair UI, denomination-specific currency feedback and refreshed `items.js`, `engine.js`, and iframe cache keys.
+- `demon-lord-races.test.cjs` and new `equipment-loot-systems.test.cjs`: ported relevant test fixtures/coverage. Updated current cache-key expectations in dungeon tile and unit-training tests.
+- Intentionally did not port PR #82's old Order starter/refill hunk because PR #90 already supplies the current-main implementation.
+
+### Files changed in this group
+
+- `items.js`, `engine.js`, `dev.html`, `index.html`
+- `tests/equipment-loot-systems.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/dungeon-tiles.test.cjs`, `tests/unit-training.test.cjs`
+- `CURRENT_HANDOFF.md`, `IMPLEMENTATION_LOG.md`, `IMPLEMENTATION_SPEC.md`
+
+### Save / validation
+
+- Save format remains version 2; no migration or cloud-save protocol changes.
+- **Tests and syntax checks: NOT RUN — deferred until all implementation groups are complete.**
+- World-autoresolve winner salvage, AI dungeon reward settlement, rival stock synchronization and offer-pool persistence remain incomplete and are the next implementation group.
+
+---
+## 2027-01-02 — Current-main equipment/raiding loot integration authorized
+
+- User clarified that they expected enemy raiding parties to acquire gear and instructed: merge PR #82 to main and make the changes necessary.
+- Inspected PR #82's actual changed files and compared them with current `main` at `357b718ff0723d8879dd960b7dd3b20423416708`. PR #82 is not mergeable as-is because its branch is based on an older main and later work has modified overlapping files.
+- Confirmed PR #90 is already merged and supersedes the Order Adventurer F-rank Bronze starter gear / independent party rank progression. These #82 starter changes are intentionally excluded from the port.
+- Created fresh branch `feat/equipment-loot-durability-main-20270102` from current main. Added the original #82 requirements plus a current-main reconciliation/acceptance overlay to `IMPLEMENTATION_SPEC.md` before source edits.
+- Planned scope: fixed-point weapon/staff wear, loot-condition rolls, Alchemy-gated equipment crafting, world winner-only casualty salvage, tactical player-dungeon source/carrier recovery, AI dungeon assault reward and Demon Lord gear inheritance, rival equipment stock/worker persistence, currency recipes, Copper repair, focused tests and CI registration.
+- Save boundary: retain save format version 2; no migration, cloud-save schema change, or wipe.
+- Tests and syntax checks: **NOT RUN — deferred until implementation is complete**, per user's standing instruction.
+- No gameplay source files changed in this checkpoint.
+
+---
 ## 2027-01-01 — Final current-head validation result
 
 **Run:** [GitHub Actions 53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137)  

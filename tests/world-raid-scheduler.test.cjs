@@ -2665,6 +2665,170 @@ test("idle tracked human Adventurers and government heads recover but stale/non-
   assert.equal(game.registry.governmentHeads["head-c2"].hp, undefined);
 });
 
+
+test("world-raiding winners receive only dead losing-side equipment and draws transfer nothing",()=>{
+  const game=fixture({partyNextDecisionDay:999});
+  const state=Scheduler.ensure(game.world,1);
+  const deadGear={instanceId:"dead-loser-gear",kind:"weapon",catalogId:"f-bronze-sword",rank:"F",
+    apCost:10,durability:450,maxDurability:1000,condition:"Damaged",conditionBand:"damaged",conditionRollApplied:true};
+  game.registry.adventurers["dead-loser"]={id:"dead-loser",status:"dead",hp:0,equipment:{weapon:JSON.parse(JSON.stringify(deadGear))}};
+  const survivorGear={instanceId:"survivor-gear",kind:"weapon",catalogId:"f-bronze-sword",rank:"F",
+    apCost:10,durability:900,maxDurability:1000};
+  const capturedGear={instanceId:"captured-gear",kind:"weapon",catalogId:"f-bronze-sword",rank:"F",
+    apCost:10,durability:900,maxDurability:1000};
+  const operation={
+    id:"general-salvage-operation",status:"active",operationType:"adventurer_raid",
+    mission:"demon_party_hunt",partyId:"p1",targetSiteId:"remote-party-battle"
+  };
+  state.pendingOperations[operation.id]=operation;
+  const result=Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:3,battleReport:{attackerOutcome:"Decisive",defenderOutcome:"Defeat"},
+    attackerRoster:[{id:"m1",status:"active",hp:80},{id:"m2",status:"active",hp:60}],
+    defenderRoster:[
+      {id:"dead-loser",status:"dead",hp:0,equipment:{weapon:deadGear}},
+      {id:"survivor",status:"active",hp:50,equipment:{weapon:survivorGear}},
+      {id:"captured",status:"captured",hp:40,equipment:{weapon:capturedGear}}
+    ]
+  });
+  assert.equal(result.status,"resolved");
+  assert.deepEqual(game.party.equipmentInventory.map(item=>item.instanceId),["dead-loser-gear"]);
+  assert.equal(game.registry.adventurers["dead-loser"].equipment.weapon,null,
+    "the canonical defeated member no longer owns gear that was transferred to the winner");
+  assert.equal(result.equipmentSettlement.transferred,1);
+  assert.equal(operation.equipmentSettlement.settled,true);
+
+  const drawOperation={
+    id:"draw-salvage-operation",status:"active",operationType:"adventurer_raid",
+    mission:"demon_party_hunt",partyId:"p1",targetSiteId:"remote-draw-battle"
+  };
+  state.pendingOperations[drawOperation.id]=drawOperation;
+  const before=game.party.equipmentInventory.length;
+  const draw=Scheduler.resolveOperation(game.world,game.engineState,drawOperation.id,{
+    success:false,day:3,outcome:"draw",
+    battleReport:{attackerOutcome:"Draw",defenderOutcome:"Draw",outcome:"Draw"},
+    attackerRoster:[{id:"m1",status:"active",hp:80}],
+    defenderRoster:[{id:"dead-draw",status:"dead",hp:0,equipment:{weapon:{...deadGear,instanceId:"draw-dead-gear"}}}]
+  });
+  assert.equal(draw.equipmentSettlement.draw,true);
+  assert.equal(game.party.equipmentInventory.length,before,"draws grant no world-autoresolve casualty salvage");
+});
+
+test("successful Dungeon Clear transfers actual owner gear, casualty salvage, one bonus, and bounded treasury currency once",()=>{
+  const game=fixture({partyNextDecisionDay:999});
+  const site={id:"equipment-dungeon",tileId:"C",ownerDemonLordId:"equipment-lord",rank:"B",threat:100};
+  game.world.dungeonSites.push(site);
+  const state=Scheduler.ensure(game.world,1);
+  state.dungeonSites.push(site);
+  const ownerWeapon={instanceId:"owner-equipped-weapon",kind:"weapon",catalogId:"f-bronze-long-sword",rank:"F",apCost:12,durability:700,maxDurability:1000};
+  const stockWeapon={instanceId:"owner-stock-weapon",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",apCost:10,durability:800,maxDurability:1000,count:1};
+  const secondStockWeapon={instanceId:"owner-stock-weapon-2",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",apCost:10,durability:750,maxDurability:1000,count:1};
+  const casualtyWeapon={instanceId:"casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:600,maxDurability:1000,condition:"Damaged",conditionBand:"damaged",conditionRollApplied:true};
+  const owner={
+    id:"equipment-lord",playstyle:{id:"trickster"},equipment:{weapon:ownerWeapon},
+    resources:{gold:10,silver:100,copper:100000,inventoryItems:[stockWeapon,secondStockWeapon],offerPool:[]}
+  };
+  state.rivalDemonLords.push(owner);
+  const operation={
+    id:"equipment-operation",status:"active",operationType:"dungeon_raid",mission:"dungeon_clear",
+    partyId:"p1",targetSiteId:site.id,targetDemonLordId:owner.id
+  };
+  state.pendingOperations[operation.id]=operation;
+  const result=Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:3,
+    battleReport:{attackerOutcome:"Domination",defenderOutcome:"Wipe"},
+    attackerRoster:[{id:"m1",status:"active",hp:100},{id:"m2",status:"active",hp:100}],
+    defenderRoster:[{id:"dead-defender",status:"dead",hp:0,equipment:{weapon:casualtyWeapon}}]
+  });
+  assert.equal(result.status,"resolved");
+  assert.equal(owner.equipment.weapon,null,"transferred owner equipment is removed from the source");
+  assert.equal(owner.resources.inventoryItems.length,0,"transferred stock is removed from the source");
+  const ids=game.party.equipmentInventory.map(item=>item.instanceId);
+  assert.ok(ids.includes("owner-equipped-weapon"));
+  assert.ok(ids.includes("owner-stock-weapon"));
+  assert.ok(ids.includes("owner-stock-weapon-2"));
+  assert.ok(ids.includes("casualty-weapon"));
+  assert.equal(result.equipmentSettlement.objectiveBonus,1,"Dungeon Clear receives exactly one distinct bonus item");
+  assert.ok(game.party.equipmentInventory.length>=4);
+  assert.ok(game.party.rewardBalanceZenny>0||game.party.rewardBalanceSilver>0||game.party.rewardBalanceCopper>0);
+  assert.ok(owner.resources.gold>=0&&owner.resources.silver>=0&&owner.resources.copper>=0);
+  const count=game.party.equipmentInventory.length;
+  Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:3,battleReport:{attackerOutcome:"Domination"}
+  });
+  assert.equal(game.party.equipmentInventory.length,count,"repeat settlement cannot duplicate equipment");
+});
+
+
+test("Dungeon Clear awards one stock bonus without treating surviving defenders as a full wipe",()=>{
+  const game=fixture({partyNextDecisionDay:999});
+  const site={id:"partial-clear-dungeon",tileId:"C",ownerDemonLordId:"partial-owner",rank:"B",threat:80};
+  game.world.dungeonSites.push(site);
+  const state=Scheduler.ensure(game.world,1);
+  state.dungeonSites.push(site);
+  const remainingOne={instanceId:"remaining-stock-one",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",
+    apCost:10,durability:800,maxDurability:1000,count:1};
+  const remainingTwo={instanceId:"remaining-stock-two",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",
+    apCost:12,durability:750,maxDurability:1000,count:1};
+  const owner={id:"partial-owner",playstyle:{id:"fighter"},equipment:{weapon:null},
+    resources:{gold:0,silver:0,copper:0,inventoryItems:[remainingOne,remainingTwo],offerPool:[]}};
+  state.rivalDemonLords.push(owner);
+  const operation={id:"partial-clear-operation",status:"active",operationType:"dungeon_raid",mission:"dungeon_clear",
+    partyId:"p1",targetSiteId:site.id,targetDemonLordId:owner.id};
+  state.pendingOperations[operation.id]=operation;
+  const result=Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:5,battleReport:{attackerOutcome:"Decisive",defenderOutcome:"Pyrrhic Victory"},
+    attackerRoster:[{id:"m1",status:"active",hp:90}],
+    defenderRoster:[{id:"defender-still-alive",status:"active",hp:30,equipment:{}}]
+  });
+  assert.equal(result.equipmentSettlement.objectiveBonus,1);
+  assert.equal(game.party.equipmentInventory.length,1,"only the distinct objective bonus is awarded");
+  assert.equal(owner.resources.inventoryItems.length,1,"the non-bonus owner stock remains with the surviving owner");
+  assert.equal(owner.resources.inventoryItems[0].instanceId,"remaining-stock-one",
+    "the bonus consumes exactly one stock item and leaves the other untouched");
+  assert.ok(owner.resources.inventoryItems.every(item=>item.instanceId!=="remaining-stock-two"));
+  assert.equal(owner.equipment.weapon,null,"unrelated to the bonus, owner equipment remains unchanged");
+});
+
+test("rival-versus-rival dungeon victories send casualty salvage, owner gear, and currency to the attacking Lord",()=>{
+  const game=fixture({partyNextDecisionDay:999});
+  const site={id:"rival-equipment-dungeon",tileId:"C",ownerDemonLordId:"defender-lord",rank:"B",threat:120};
+  game.world.dungeonSites.push(site);
+  const state=Scheduler.ensure(game.world,1);
+  state.dungeonSites.push(site);
+  const attacker={
+    id:"attacker-lord",playstyle:{id:"zerger"},
+    resources:{gold:0,silver:0,copper:0,inventoryItems:[],offerPool:[]},
+    equipment:{}
+  };
+  const ownerWeapon={instanceId:"rival-owner-weapon",kind:"weapon",catalogId:"f-bronze-long-sword",rank:"F",apCost:12,durability:700,maxDurability:1000};
+  const casualtyWeapon={instanceId:"rival-casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:650,maxDurability:1000,condition:"Damaged",conditionBand:"damaged",conditionRollApplied:true};
+  const defender={
+    id:"defender-lord",playstyle:{id:"fighter"},equipment:{weapon:ownerWeapon},
+    resources:{gold:20,silver:100,copper:50000,inventoryItems:[],offerPool:[]}
+  };
+  state.rivalDemonLords.push(attacker,defender);
+  const operation={
+    id:"rival-equipment-operation",status:"active",operationType:"rival_raid",rivalId:attacker.id,
+    partyId:"rival-attack-party",targetSiteId:site.id,targetDemonLordId:defender.id
+  };
+  state.pendingOperations[operation.id]=operation;
+  const result=Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:4,dungeonWiped:true,
+    battleReport:{attackerOutcome:"Domination",defenderOutcome:"Wipe",dungeonWiped:true},
+    attackerRoster:[{id:"attacker-stack",status:"active",hp:100}],
+    defenderRoster:[{id:"dead-defender",status:"dead",hp:0,equipment:{weapon:casualtyWeapon}}]
+  });
+  assert.equal(result.status,"resolved");
+  assert.equal(defender.equipment.weapon,null);
+  assert.equal(defender.resources.inventoryItems.length,0);
+  const lootIds=attacker.resources.inventoryItems.map(item=>item.instanceId);
+  assert.ok(lootIds.includes("rival-owner-weapon"));
+  assert.ok(lootIds.includes("rival-casualty-weapon"));
+  assert.equal(result.equipmentSettlement.objectiveBonus,0,"a rival raid is not a human-party Dungeon Clear objective");
+  assert.ok(attacker.resources.gold>0||attacker.resources.silver>0||attacker.resources.copper>0);
+  assert.ok(defender.resources.gold>=0&&defender.resources.silver>=0&&defender.resources.copper>=0);
+});
+
 test("an asynchronous eligible battle review is awaited once before scheduler settlement", async () => {
   const game=fixture({
     partyNextDecisionDay:1,

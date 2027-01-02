@@ -1,110 +1,77 @@
-# CURRENT HANDOFF — War of the Three Factions
+## Active checkpoint — approved nine-defect phase completed (2027-01-02)
 
-**Snapshot date:** 2027-01-01  
+- **Validated source/test head:** `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. Main immediately before this handoff-only commit: `2d27c01df3e92838721d36db71d873a879d57a98`; this closeout changes documentation only, not source or tests.
+- **Final validation:** GitHub Actions [run 53275826554](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53275826554) passed on `a28b9dd`. JavaScript syntax checks: PASS. Embedded `index.html` / `dev.html` script syntax: PASS. Full registered Node suite: **1,023 passed, 0 failed, 0 skipped**.
+- **Phase status:** all nine approved corrections are implemented on main: Vassalize/recruitment and armor-slot UI; unique equipment visibility/one-time per-piece crafting; creature and starting-unit HP; mobile Monster Den/Breeding selector-state preservation; Human HP progression/hydration/damage; and portrait/token black-square rendering.
+- **Creature BP regression fixed:** creature stacks now receive size-derived BP on summon, merge, evolution and save hydration. A 0.2-size Slime retains 8 BP, allowing its existing Devour AI action to execute; no BP band or skill cost was changed.
+- **Current outstanding work:** none within the approved nine-defect scope. There are no open PRs and nothing is waiting to merge. No additional approved implementation phase is specified in the current spec; wait for the user's next scope rather than selecting unrelated backlog work.
+- **Persistence:** save format v2 preserved. No migration, save wipe, schema/IndexedDB version change, or cloud-save protocol change.
+- **Documentation:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md` and this handoff record the completed behavior and validation. `DESIGN_DECISIONS.md` was not changed because no new durable rule was introduced.
+
+> The sections below are retained as historical project context. Any older status text in the archive (for example, “tests NOT RUN” or “remaining groups”) is superseded by this active checkpoint and the implementation log.
+
+---
+
+# Historical project context archive — War of the Three Factions
+
+**Snapshot date:** 2027-01-02  
 **Project:** `nordbot-ship-it/War-of-the-three-factions-gpt`  
-**Feature:** Dungeon Master / Evil God world-director system  
+**Feature:** Equipment durability, enemy raiding-party loot, salvage, rival gear stock and repair  
 **Purpose:** Recover the latest working state without replaying multiple full chat transcripts.
 
 > This is a live checkpoint, not a replacement for the authoritative feature guide or implementation history. Update the status sections whenever work changes. Do not treat an AI's previous completion claim as proof that code exists.
 
+
+
+
+## Checkpoint — equipment and enemy raiding loot integration merged
+
+- **Current `main`:** `bda4b8159c31599e255e531acd010648cad8f755`.
+- **Merged PR:** [#93 — Integrate equipment durability, raiding salvage, rival gear and repairs](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/93).
+- **Original PR #82:** closed as superseded; its relevant remaining work was ported to PR #93. PR #90's already-merged starter gear / party-rank behavior was preserved.
+- **Final validation:** GitHub Actions [run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333) passed both JavaScript syntax stages and **999/999 Node tests, 0 failed, 0 skipped**.
+- **Save compatibility:** save format v2; no migrations or cloud-save protocol changes.
+- **Next step:** continue the next explicitly approved project phase from this `main`.
+
 ## 1. Immediate continuation instructions
 
-1. Read this file, `DEVELOPMENT_DOCUMENTATION_WORKFLOW.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md`, `README.txt`, and `api/README.md`.
-2. Read `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md`. The prior session said this guide was introduced in PR #84; verify whether it is on the current branch. If it is not on `main`, read it from the appropriate PR/branch before implementing.
-3. Inspect the actual latest `main`, the current working tree, current PR #91, and its full diff. Do not infer current implementation from the historical transcript or PR title/body.
-4. Treat PR #91 as the current Dungeon Master integration candidate, not as proof of completion. Identify which requirements are genuinely implemented, which are partial, and which remain missing.
-5. Continue only with the next verified unfinished implementation task. Do not redo work already present and correct.
-6. **Do not run tests during implementation. The user explicitly requires testing to be deferred until the very end** to avoid long-running/stalled sessions. Keep a deferred validation checklist and run the planned final validation only after implementation is complete. Do not claim tests passed when they have not been run.
-7. Preserve all existing user approval gates, save/persistence boundaries, and documentation requirements described below.
+1. Read this file, `DEVELOPMENT_DOCUMENTATION_WORKFLOW.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md`, `ITEM_CATALOG.md`, and `README.txt` before starting a new phase.
+2. Treat the equipment durability / enemy raiding loot task as complete and merged. Do not replay PR #82 or PR #93.
+3. Use the latest `main` as the source of truth; PR #93 merged at `bda4b8159c31599e255e531acd010648cad8f755`.
+4. Final validation for the merged source passed immediately before merge: JavaScript syntax, embedded UI syntax, and 999/999 Node tests.
+5. Preserve save format version 2 unless a new explicitly approved requirement changes the save boundary.
 
 ## 2. Verified repository snapshot
 
-**Current main:** 933652065b29bcce9670ce125b557393bafa9e22 (PR #92 mandatory documentation-workflow merge).  
-**Feature branch:** feat/dungeon-master-convergence-battle-20270101.  
-**Latest tested implementation head:** 8994dac548045c9150121271e7d16d204860de60.  
-**Current branch head:** 5a58820eb37795f39ae76fb1c9a34c6e8956e586 (documentation-only validation checkpoint after the tested source head).  
-**PR #91:** open draft, unmerged, based on current main; 104 commits, 36 changed files; GitHub reports mergeable.  
-**Working-tree source changes in this session:** none. The only commits made in this session so far are documentation sync/checkpoint commits.
+**Current main:** `bda4b8159c31599e255e531acd010648cad8f755`.  
+**Merged implementation:** PR [#93](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/93).  
+**Original PR #82:** closed as superseded after PR #93 merged.  
+**PR #90:** remains the authoritative earlier merge for Order F-rank Bronze starter gear and independent F-rank party progression.  
+**Validated source head:** `74999159ec263f546752bf0f6ecad663e9b4715a`.  
+**Final validation:** GitHub Actions [run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333) — syntax checks passed and **999/999 Node tests passed; 0 failed; 0 skipped**.  
+**Save compatibility:** format v2 retained; no migration, wipe, IndexedDB schema change, or cloud-save protocol change.
 
-### Current Dungeon Master integration PR
+### Integrated equipment and enemy-raiding systems
 
-**PR #91 — Complete Dungeon Master Phases A–F: convergence and filtered battle intervention**
+- Rank-based weapon/staff durability; per-action wear; fixed defensive block/parry wear; broken weapons/staffs have zero effect.
+- One-time loot condition rolls and item-instance metadata preserved through transfer/save/load.
+- Alchemy-gated equipment crafting and denomination-aware Gold/Silver/Copper recipes; Creation remains the creature-summoning gate.
+- World-autoresolve winner-only death salvage; no draw/survivor/escaped/captured drops; canonical defeated sources cleared.
+- Distinct Dungeon Clear stock bonus and full owner gear/stock transfer on successful Demon Lord kill or full dungeon wipe.
+- Bounded owner-funded dungeon currency rewards and perception-only Trickster/Mastermind appeasement.
+- Rival Demon Lord equipment crafting, separate `resources.inventoryItems` / `offerPool`, Worker/cohort/cache persistence.
+- Tactical player-dungeon provenance/carrier recovery and Copper repairs.
+- Adventurer Registry party equipment stock display and party-Copper repair.
+- Documentation and regression coverage are recorded in the implementation spec/log and system/catalogue guides.
 
-- URL: https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91
-- State: open; draft: yes; merged: no.
-- Base branch / SHA: main / 933652065b29bcce9670ce125b557393bafa9e22.
-- Head branch / SHA before this checkpoint: feat/dungeon-master-convergence-battle-20270101 / eeb04557ab98bc477450cd2bb18be3de4e6d16ad.
-- The feature branch now includes the three mandatory PR #92 documents as a second-parent merge from current main; gameplay diffs from PR #91 were not overwritten.
-- Not merged. Not finally validated.
+### Related PR status
 
-PR #91's description claims the A–F scope. Source review has verified the major integration paths but also found unfinished items below; do not treat the description as proof of completion.
-
-### Source-audit results — checked 2027-01-01
-
-PR #91's actual source has been inspected. Treat these as source-level findings, not runtime-verified behavior.
-
-- Verified integrated: additive world.dungeonMaster persistence and 30-day cadence; separate immutable-lore world-director endpoint and deterministic provider-failure fallback; bounded event validation; population disaster and migration reconciliation; existing country-income and expedition-route hooks; quest/story/agent modules; story relationship changes through the existing directional Trust/Bond engine; rival and party scheduling hooks; lawful named-character rally and event-owned convergence expedition; filtered asynchronous battle review with the existing seven-outcome resolver retaining casualty/progression authority.
-- **Completed at source level in this session:** event_update protected-public-lore validation; bounded political-pressure integration with existing diplomacy probabilities; safe explicit temporary-agent termination with deferred authoritative-settlement cleanup; quest event/objective prerequisite reference validation.
-- **All five approved hardening groups are implemented at source level.** Scripted fallback retains a provenance-tagged deterministic observation and may occasionally create one authored, bounded prosperity event for an existing Neutral country. The event is selected using world seed/day plus personality/category weights, lasts 30 days, adds only 5% income, is skipped when an overlapping income event exists, and passes the same event validator/idempotency/lifecycle. It never targets ORDER/Chaos and never changes battle outcomes. Final-gate source review also corrected two historical Dungeon Master CI defects: canonical story members are now resolved to actual registry records before convergence flags/availability are mutated, and duplicate same-day scheduler requests now return an explicit skipped result without re-running the day.
-- **Reward boundary retained:** quest currency/item rewards remain player-inventory-only; XP rewards may target an eligible participating character. No country/party inventory or treasury support was added.
-- **Not runtime-verified:** convergence lifecycle, battle intervention, save/load, provider failure and the new hardening behavior remain untested in this session. PR #91 had a failed Actions run on an earlier head; inspect the exact failure during final validation.
-
-The four completed hardening groups have regression coverage authored but not executed. No gameplay tests, syntax checks, browser execution or CI were run.
-
-### Related PR history
-
-| PR | Historical scope | Current interpretation |
+| PR | Status | Relevance |
 |---|---|---|
-| #84 | Expanded Dungeon Master guide, initialization lore and rules | Documentation/requirements source. Check whether guide is on the current base. |
-| #85 | Phase A foundations | Earlier stacked implementation; do not merge blindly. |
-| #86 | Event lifecycle, economy, population and territory effects | Earlier stacked implementation; do not merge blindly. |
-| #87 | Supernatural fields and dungeon mutations | Earlier stacked implementation; do not merge blindly. |
-| #88 | Completion audit and Phase C1 proposal | Documentation checkpoint; the user subsequently approved proceeding with Phases C and D. |
-| #89 | Phase C quests/destinies and Phase D divine agents | Earlier C/D implementation PR; open draft when last checked. PR #91 is the newer current-main integration candidate. |
-| #90 | Bronze starter-weapon / F-rank party progression fixes | **Unrelated to Dungeon Master. Do not mistake it for a Dungeon Master milestone.** |
-| #92 | Mandatory startup, live handoff and documentation workflow | Merged into current main; its three required documents are synchronized into PR #91. |
-| #91 | Current-main integration candidate for Phases A–F, including convergence and filtered battle review | Current Dungeon Master candidate; source-audited, hardening gaps remain, then final validation. |
-
-PR #89's historical report said core Phases C/D were implemented and one prior full CI run reported 902 passing tests and 4 unrelated failures. That run predated later Alchemy and documentation edits and is **not** validation of PR #91 or the final code. Do not reuse those results as current test results.
-
-
-
-### Verified PR dependency topology (checked 2027-01-01)
-
-The open Dungeon Master PRs are **not all independent**, and they are not all one simple sequential chain. Their actual GitHub base/head refs show this topology:
-
-```text
-PR #84  (guide/docs) --------------------------> main
-PR #85  (Phase A foundations) ----------------> main
-   |
-   v
-PR #86  (Phase B / event lifecycle) ----------> base = PR #85 head
-   |
-   v
-PR #87  (Phase 5 / supernatural+dungeon) -----> base = PR #86 head
-
-PR #88  (completion audit docs) ---------------> main
-PR #89  (Phases C/D integration attempt) -----> main
-PR #91  (newer consolidated A–F candidate) ---> main
-```
-
-Exact refs when checked:
-
-| PR | Base branch / base SHA | Head branch / head SHA | Meaning |
-|---|---|---|---|
-| #84 | `main` / `195cc3655e03bc2a36743e119893b90991a294aa` | `docs/dungeon-master-system-implementation-guide` / `c774c505807058d3ff1248d6e26c8e740069218d` | Separate guide and initialization-lore documentation. |
-| #85 | `main` / `ae9ab59947d38e25442bf58a70d57abe89538219` | `feat/dungeon-master-phase-a-20261231` / `4776896e135696d11f20b57a16a4fa5d79847b97` | Root of the original stacked gameplay chain. |
-| #86 | `feat/dungeon-master-phase-a-20261231` / `4776896e135696d11f20b57a16a4fa5d79847b97` | `feat/dungeon-master-phase-b-20270101` / `072e2ff1e1aadf18ee421f4665ada86ec2646ff7` | Built directly on PR #85. |
-| #87 | `feat/dungeon-master-phase-b-20270101` / `072e2ff1e1aadf18ee421f4665ada86ec2646ff7` | `feat/dungeon-master-phase-5-20270102` / `57cf26ab93baac99e01fcd167d55e2db7d247069` | Built directly on PR #86. |
-| #88 | `main` / `5baca46590e34b732f083639dab24cb11f8fb239` | `docs/dungeon-master-completion-audit-20261231` / `25f7a22ddd80ac9ff8d97e144c00e4d3f7363722` | Separate audit/spec documentation. |
-| #89 | `main` / `5baca46590e34b732f083639dab24cb11f8fb239` | `feat/dungeon-master-phases-cd-20270101` / `db6864aa07ad03798060995ece8c5f002dce8efa` | Separate C/D implementation attempt, not a Git child of #87. |
-| #91 | `main` / `933652065b29bcce9670ce125b557393bafa9e22` | `feat/dungeon-master-convergence-battle-20270101` / `f4bfb28677322d765350e65f594f86352727964f` (checkpoint before this documentation repair) | Consolidated A–F candidate, now includes current-main PR #92 documentation as a second parent. |
-
-PR #90 is not part of the Dungeon Master chain: it is the Bronze starter gear / F-rank party progression fix and was already merged into `main` when checked.
-
-**Important integration rule:** Do not merge #85, #86 and #87 independently out of order. They are stacked and depend on their preceding branch. Likewise, do not merge #89 and #91 on top of each other merely because both are Dungeon Master work. PR #91 is a newer current-main integration candidate that claims to consolidate A–F, convergence and battle intervention. First compare its complete diff against the guide and the stacked PR chain to determine exactly what it contains, what it intentionally omits, and whether any unique changes from #84–#89 are missing. Only one coherent integration route should be selected; avoid duplicate or stale implementation.
-
-PR #91 was open/draft, not merged, and GitHub reported mergeable at the time checked. Mergeability is not completeness or test success. Final validation remains required and the user has explicitly deferred test execution until the end.
+| #82 | Closed, superseded | Original stale equipment/loot implementation; do not reopen unless a distinct requirement remains. |
+| #90 | Merged | Bronze starter gear and independent F-rank party progression. |
+| #93 | Merged | Remaining equipment durability, raiding salvage, rival gear persistence and repairs. |
+| #91 | Merged | Dungeon Master Phases A–F; separate feature. |
 
 
 ## 3. Reconstructed prior-session history
@@ -183,43 +150,25 @@ These are active constraints, not optional suggestions:
 
 ## 5. Next-action checklist
 
-- [x] Read the mandatory startup, handoff and documentation-workflow files from current main.
-- [x] Inspect current main, PR #91 metadata, full changed-file list, feature implementation modules and relevant engine/scheduler integration points.
-- [x] Confirm PR #91 is now based on current main through the documentation-only second-parent sync; keep PR #91 open and draft.
-- [x] Verify convergence is a real route-based event-owned group expedition, and battle intervention delegates casualty/progression settlement to the existing resolver.
-- [x] Identify remaining source-level gaps and preserve the tests for the final validation gate.
-- [x] Obtain user approval for the exact five-part gameplay hardening scope recorded at the top of IMPLEMENTATION_SPEC.md.
-- [x] Implement event-update protected-lore validation and add its deferred regression cases.
-- [x] Wire bounded political-pressure directives into existing diplomacy probability inputs and add deferred regression cases.
-- [x] Fix explicit termination/cleanup for deployed temporary divine-agent raids; cancellation, deferral, resolver settlement and stale-operation recovery are source-integrated with deferred regression coverage.
-- [x] Validate real event/objective references for quest prerequisites during quest creation and revalidate stored references before quest update/branch mutations; add deferred regression cases.
-- [x] Extend deterministic fallback with a bounded authored low-risk prosperity template that passes the normal event validator and records scripted-fallback provenance.
-- [ ] Run the final deferred validation once: complete workflow syntax checks and registered Node test suite, inspect the prior failed Actions logs, and address any genuine failures before merge.
-- [ ] Merge only after all requirements and final validation are complete and the required user approval is explicit.
-
-### Approved gameplay hardening scope — implementation in progress
-
-1. Apply the protected-lore public-text sanitizer to every public field changed by event_update, with event regression coverage.
-2. Wire political-pressure directives into existing national-leader diplomacy decision inputs without directly forcing treaties, declarations or outcomes.
-3. Make agent_update / agent_end use the same safe event-owned raid cleanup and in-flight deferral lifecycle as scheduled expiry.
-4. Validate quest event/objective prerequisites against real records; keep reward delivery within existing authoritative inventory/treasury/XP adapters and explicitly preserve any unsupported recipient boundary.
-5. Extend deterministic fallback with only bounded, authored low-risk behavior permitted by the guide; do not permit fallback to bypass validators or produce major intervention.
-6. Update regression coverage and documentation for the approved behavior. No tests are to be run until final integration.
-
-**Approval state:** APPROVED by the user in this conversation (2027-01-01: “yes go ahead”). The five-part hardening scope in IMPLEMENTATION_SPEC.md is authorized. All five approved hardening groups are implemented and checkpointed at source level. The next milestone is final validation; tests have not yet been run.
+- [x] Audit PR #82 against the latest main and identify superseded starter-gear work.
+- [x] Port the remaining equipment durability, loot, enemy raid salvage, rival gear stock, reward and repair systems onto a fresh current-main branch.
+- [x] Preserve PR #90 starter-gear and party-rank behavior.
+- [x] Add regression tests and register them in CI.
+- [x] Update `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md`, `SYSTEMS.md`, and `ITEM_CATALOG.md`.
+- [x] Complete final syntax checks and full Node suite: 999/999 passed.
+- [x] Merge PR #93 to main at `bda4b8159c31599e255e531acd010648cad8f755`.
+- [x] Close PR #82 as superseded with a comment linking to PR #93.
+- [ ] Continue the next explicitly approved project phase.
 
 ## 6. Live status (keep this section current)
 
-**Last verified:** 2027-01-01.  
-**Latest main/base SHA:** `933652065b29bcce9670ce125b557393bafa9e22`.  
-**Feature branch:** `feat/dungeon-master-convergence-battle-20270101`; latest test/source head was `cf138e7fa5e88303ecdce52f0bff941457dbf1e8`; later commits are documentation-only records.  
-**PR:** [#91](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/91), open draft, unmerged, base remains latest verified main.  
-**Implementation:** All approved remaining bug fixes are complete. The original seven failures are cleared, as are two latent issues surfaced in the first validation pass and the intermittent creature active-skill test. This includes test corrections for live assets/portrait and Demon Lord HP formula; End Turn error propagation and Worker cache coherence; ORDER report dispatch fixture constraints; Unit Training duplicate validation and persistence; and deterministic creature-skill combat fixture.  
-**Final validation:** GitHub Actions run [#53215674461](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53215674461) passed: both JavaScript syntax checks passed; **981/981 Node tests passed, 0 failed**. The exact result and details are recorded in `IMPLEMENTATION_LOG.md` and `IMPLEMENTATION_SPEC.md`.  
-**Compatibility:** Unit Training pairs are saved through optional `unitTraining` state in existing format-version-2 save data; no version bump, migration, IndexedDB schema or cloud-save protocol change. Old saves without the field remain valid. Existing assets remain. Demon Lord HP formulas, ORDER travel/visibility and scheduler quotas remain unchanged.  
-**Save impact:** Existing Unit Training assignments now survive save/load. No other persistence changes.  
-**Merge state:** Latest validated source/test head is green. PR #91 is still draft, open and unmerged; no changes to `main`. Do not merge without explicit user authorization.  
-**Exact next action:** Verify the final PR head's workflow after this documentation checkpoint, then wait for the user's explicit merge instruction.
+**Last updated:** 2027-01-02.  
+**Current main SHA:** `bda4b8159c31599e255e531acd010648cad8f755`.  
+**Equipment / enemy raiding loot task:** complete and merged via [PR #93](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/93).  
+**Original PR #82:** closed as superseded.  
+**Validation:** [GitHub Actions run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333) passed; JavaScript syntax passed, embedded UI syntax passed, and **999/999 Node tests passed, 0 failed, 0 skipped**.  
+**Compatibility:** save format version 2; no migrations, save wipe, IndexedDB schema bump, or cloud-save protocol change.  
+**Next:** begin the next approved project phase from current `main`.
 
 ## Mandatory checkpoint rule for every future agent
 

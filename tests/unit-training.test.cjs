@@ -20,7 +20,7 @@ function setup() {
   state.player.apMax = 100;
   const [unitKey] = Object.entries(E.catalogs.units).find(([, definition]) =>
     definition.summonable !== false && definition.isBaseCharacterTemplate !== true &&
-    !Number(definition.evolution || 0) && ["F", "E"].includes(definition.rank)
+    !Number(definition.evolution || 0) && Number(definition.hp)>10 && definition.id!=="slime" && ["F", "E"].includes(definition.rank)
   );
   const summoned = E.summonUnit(state, unitKey, 2, { x: 1, y: 1 }, true);
   const vassalCopy = E.createVassal(state, {
@@ -37,8 +37,8 @@ function setup() {
 test("Units screen loads the current engine build and embedded Dungeon page cache keys", () => {
   const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
   const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  assert.ok(devHtml.includes("engine.js?v=dungeon-master-convergence-20270101-1"));
-  assert.ok(indexHtml.includes("dev.html?v=vassal-subtabs-equipment-20270101-1"));
+  assert.ok(devHtml.includes("engine.js?v=multi-system-fixes-20270102-2"));
+  assert.ok(indexHtml.includes("dev.html?v=multi-system-fixes-20270102-2"));
   assert.equal(typeof E.getPlayerUnitTrainingPairs, "function");
   assert.equal(typeof E.getPlayerUnitTrainingMemberIds, "function");
 });
@@ -183,7 +183,7 @@ test("the same daily recovery lifecycle applies to rival Demon Lord simulations 
   rival.player.race = "human";
   const [unitKey] = Object.entries(E.catalogs.units).find(([, definition]) =>
     definition.summonable !== false && definition.isBaseCharacterTemplate !== true &&
-    !Number(definition.evolution || 0) && definition.raceSummonRequirement === "always" &&
+    !Number(definition.evolution || 0) && Number(definition.hp)>10 && definition.id!=="slime" && definition.raceSummonRequirement === "always" &&
     ["F", "E"].includes(definition.rank)
   );
   const summoned = E.summonUnit(rival, unitKey, 2, { x: 1, y: 1 }, true);

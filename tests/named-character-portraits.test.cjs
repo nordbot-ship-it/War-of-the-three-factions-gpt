@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const zlib = require("node:zlib");
 
 const portraits = require("../named-character-portraits.js");
 const devSource = fs.readFileSync(require.resolve("../dev.html"), "utf8");
@@ -27,7 +28,6 @@ test("all currently supplied static named-character portraits map to their exact
   const expected = {
     vlad_soara: "vlad_soara.png",
     holo_william: "holo_william.png",
-    cellinia_texas: "cellinia_texas.png",
     lappland_saluzzo: "lappland_saluzzo.png",
     leon_kennedy: "leon_kennedy.png",
     sung_jin_woo: "sung_jinwoo_post50.png"
@@ -42,6 +42,13 @@ test("all currently supplied static named-character portraits map to their exact
       key + " uses the central asset directory and cache key"
     );
   }
+});
+
+test("Cellinia Texas switches between the supplied portraits at level 50",()=>{
+  assert.equal(portraits.getPortraitFilename(character("cellinia_texas",1)),"cellinia_texas_pre50.png");
+  assert.equal(portraits.getPortraitFilename(character("cellinia_texas",49)),"cellinia_texas_pre50.png");
+  assert.equal(portraits.getPortraitFilename(character("cellinia_texas",50)),"cellinia_texas_post50.png");
+  assert.equal(portraits.getPortraitFilename(character("cellinia_texas",51)),"cellinia_texas_post50.png");
 });
 
 test("Tang San switches portraits exactly at level 50", () => {
@@ -86,7 +93,7 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
   assert.match(devSource, /mappedStoryKey=Object\.entries\(world\.storyCharacters/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
+  assert.ok(worldSource.includes("dev.html?v=multi-system-fixes-20270102-2"));
   assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-2/);
   assert.match(diplomacySource, /dip-party-portrait-image/);
   assert.match(diplomacySource, /getPortraitPath\(\{storyCharacterKey:member\.storyCharacterKey,level:member\.level\}\)/);
@@ -104,4 +111,30 @@ test("dungeon test tab summons only mapped story characters and preserves the ex
   assert.match(devSource, /isNamedAdventurer\|\|character\.storyCharacterKey/);
   assert.doesNotMatch(devSource, /ignoreDungeonInvaderRestrictions/);
   assert.match(devSource, /ordinary generated named Adventurers and non-story government heads are excluded/);
+});
+
+test("circular portrait PNGs keep transparent corners and are rendered as circles rather than black square tiles",()=>{
+  const characterPngPath=path.join(__dirname,"..",portraits.PORTRAIT_DIRECTORY,"ryomen_sukuna_pre50.png");
+  const tokenReferencePath=path.join(__dirname,"..","character_refs","sukuna test","sukuna token unmarked.png");
+  const png=fs.readFileSync(characterPngPath);
+  assert.equal(png.toString("hex",0,8),"89504e470d0a1a0a","character portrait is a PNG");
+  assert.equal(png[24],8,"portrait uses 8-bit channels");
+  assert.equal(png[25],6,"portrait is RGBA and carries transparency");
+  let offset=8;
+  const idat=[];
+  while(offset<png.length){
+    const length=png.readUInt32BE(offset);
+    const type=png.toString("ascii",offset+4,offset+8);
+    if(type==="IDAT")idat.push(png.subarray(offset+8,offset+8+length));
+    offset+=length+12;
+    if(type==="IEND")break;
+  }
+  const decoded=zlib.inflateSync(Buffer.concat(idat));
+  assert.equal(decoded[4],0,"the transparent top-left corner has alpha zero, not a painted black pixel");
+  assert.deepEqual(fs.readFileSync(tokenReferencePath),png,
+    "the unmarked Sukuna token reference and runtime character PNG are the same asset bytes");
+  assert.match(devSource,/adventurer-portrait-image-wrap\{[^}]*overflow:hidden;[^}]*border-radius:50%/);
+  assert.match(devSource,/adventurer-portrait-placeholder\.adventurer-portrait-image\{[^}]*object-fit:contain;[^}]*border-radius:50%;background:transparent/);
+  assert.match(devSource,/human-list-icon \.named-character-combat-portrait\{[^}]*border-radius:50%;background:transparent/);
+  assert.equal(portraits.PORTRAIT_DIRECTORY,"assets/creatures/named_characters/");
 });

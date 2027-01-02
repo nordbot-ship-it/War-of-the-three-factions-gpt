@@ -69,3 +69,21 @@ Add the definition to the `items` object in `items.js` with a unique stable `id`
 ## Rank data
 
 Rank multipliers and the material roster are exported on `GameItemCatalog`. Equipment AP prices and ratings are catalogue data; balancing can be revised by editing the records without changing the catalogue API.
+
+
+## Currency recipes and equipment durability
+
+Currency catalogue entries are generated from the `recipes` table in `items.js`; recipe denomination, output amount, description, and AP cost have one source of truth:
+
+| Recipe | Output | AP cost |
+|---|---:|---:|
+| `gold_bundle` | 1 Gold | 350 |
+| `silver_bundle` | 100 Silver | 350 |
+| `copper_bundle` | 100,000 Copper | 350 |
+| `gold_bundle_200` | 200 Gold | 70,000 |
+| `silver_bundle_20000` | 20,000 Silver | 70,000 |
+| `copper_bundle_20000000` | 20,000,000 Copper | 70,000 |
+
+New weapon and staff instances use rank-based maximum durability: F 1,000; E 1,150; D 1,350; C 1,650; B 2,000; A 2,500; S 3,250. Weapon/staff use consumes one point per used item per action; block/parry consumes 15 points from each defensive item actually used. A broken weapon/staff contributes zero rating/effect.
+
+Equipment acquisition may add a one-time condition roll (Broken 40%, Heavily damaged 30%, Damaged 25%, Worn 5%). Existing instances retain condition and durability when transferred or loaded. Alchemy rank gates equipment crafting; Creation remains the creature-summoning rank.

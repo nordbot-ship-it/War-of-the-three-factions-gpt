@@ -389,6 +389,7 @@ A monster stack is a single collective unit, not a collection of individually th
 - Splitting a stack preserves its root identity, shared Trust, current orders, and objective. It does not create a new loyalty relationship.
 - After combat, surviving fragments return toward their original stack and merge automatically when the original stack has room. If the size-based capacity is full, the fragment remains separate rather than exceeding the stack limit.
 - Individually summoned monsters appear on the tile selected by the player. Vassals are a separate system: newly recruited, unassigned vassals begin in the Throne Room; assigned vassals deploy with their chosen monster stack or selected tile.
+- Each creature stack's combat-turn BP budget is derived from its individual size: 0.1–0.2 = 8, 0.3–0.4 = 7, 0.5–0.6 = 6, 0.7–0.8 = 5, 0.9–2 = 4, 2.5–5 = 3, and 6–10 = 2. The engine refreshes this value when a stack is summoned, evolves, or is hydrated from a save, so combat does not silently substitute a smaller speed-category BP budget.
 
 
 ## Vassal deployment and stack integration
@@ -978,3 +979,64 @@ Named-character convergence is an optional major storyline. The canonical living
 World-autobattle intervention is strictly filtered. Only battles involving the player Demon Lord, a live canonical named story character, a currently active explicitly marked character/party, or a temporary divine agent whose source event/assignment is still active are eligible. All other battles use the ordinary resolver without contacting the model. The engine previews the baseline outcome deterministically, then the AI may decline or propose one of the seven established outcomes. The preview and final resolver share the same random sequence; accepted interventions change only the result category/edge. The engine alone recalculates and persists casualties, HP, injuries, deaths, progression, Veterancy and reports. Provider failure, timeout, invalid response or absent credentials safely falls back to the baseline result.
 
 This feature does not add free-roaming wild monsters. The sole temporary monster exception is a bounded, event-owned divine manifestation from an approved existing S-rank template, consumed by the existing world-battle resolver and removed on expiry/cancellation. Ordinary monsters remain owned by their Demon Lord and dungeon. Temporary divine agents and manifestations are not inserted into permanent registries or ordinary party slots. Explicitly ending a deployed temporary raiding party uses the existing world scheduler cancellation adapter; if its battle or committed assault is already settling, the agent is immediately hidden and its cleanup is deferred until the authoritative resolver archives the expedition.
+
+
+## Equipment durability, raiding salvage, and repair (2027-01-02)
+
+**Catalogue and crafting**
+
+- `items.js` is the source of truth for equipment definitions and currency recipes. Item/equipment purchases and rival Demon Lord equipment crafting are gated by the owner's Alchemy rank. Creation continues to gate creature summoning; it does not unlock equipment.
+- Currency recipes credit the denomination declared by the recipe: 1 Gold, 100 Silver, or 100,000 Copper for 350 AP. Bulk recipes create 200 Gold, 20,000 Silver, or 20,000,000 Copper for 70,000 AP.
+- The already-merged PR #90 Bronze starter policy remains authoritative: newly generated Order Adventurers receive only class-preferred F-rank Bronze weapon/staff starter gear, including required dual wield. The equipment-loot integration does not restore the obsolete PR #82 starter/refill behavior.
+
+**Weapon and staff durability**
+
+- New weapon and staff instances receive rank-based maximum durability: F 1,000; E 1,150; D 1,350; C 1,650; B 2,000; A 2,500; S 3,250.
+- Each weapon-use action spends one durability from each weapon/staff actually used. Multi-target actions charge once per item/action, not once per target. A block/parry spends 15 durability from each defensive item actually used.
+- A broken weapon or staff contributes zero weapon/staff rating or staff effect. Existing armor wear behavior is unchanged.
+- The first acquisition of world loot rolls one condition: Broken 40% (destroyed), Heavily damaged 30% (10–30% durability), Damaged 25% (31–60%), or Worn 5% (61–85%). Pristine is not rolled in this profile. Condition and durability are applied once; later transfer, save/load, and worker synchronization preserve the same item instance and do not reroll it.
+
+**World raiding and dungeon rewards**
+
+- In world-autoresolved party and rival raids, actual equipment from dead/defeated losing-side combatants transfers to the winning party or Demon Lord. Survivors, escaped/captured members, and draws do not yield salvage. The source equipment slot is cleared from the canonical defeated record when transferred or destroyed.
+- A successful Dungeon Clear can award one distinct equipment item from the dungeon owner's actual equipment stock. On a successful Demon Lord kill or dungeon wipe, the owner's equipped gear and remaining stored equipment stock transfer to the winning party/Lord. The bonus item is consumed from owner stock and is not duplicated with the full-wipe stock transfer. Broken items are destroyed.
+- AI dungeon currency grants debit the owner's actual Gold/Silver/Copper balances and credit the surviving attacking party/Lord, without overdrawing or creating currency: Domination 30–40%, Decisive 20–30%, and Pyrrhic Victory 10–20% of available balances. Trickster/Mastermind appeasement may grant 0–5% on a Draw, or 0–5% on Defeat/Crushing Defeat only after a peaceful withdrawal. A wiped party or one without a living recipient receives no reward.
+- Trickster/Mastermind appeasement reduces only the attacker's perceived dungeon rank by one band and perceived threat by 20%; actual dungeon rank, defenses, and battle strength are unchanged.
+
+**Rival Demon Lord equipment and Adventurer party stock**
+
+- Rival Demon Lords may spend their strategic AP to craft catalogue weapons, staffs, and armor up to their Alchemy rank. An item is equipped on an eligible Demon Lord, troop, or Vassal only when it improves that slot; otherwise a real item instance is retained in `resources.inventoryItems`.
+- Rival equipment stock is separate from the curated dungeon `offerPool`. Both persist independently through simulation hydration, cohort save, worker processing, and world-actor cache eviction.
+- Winning Adventurer parties retain recovered equipment in their party `equipmentInventory`. The Adventurer Registry's Party Equipment Stock panel displays the recovered items and party Copper balance. Party repairs act only on that party's stored/member equipment and debit that party's Copper wallet.
+
+**Tactical player-dungeon loot and repair**
+
+- Source/carrier provenance applies only to tactical raids against the player's own dungeon. Source-tagged loot carried by a dead character or a wiped party returns to the player's inventory. A fleeing individual drops 2–5 carried player-dungeon items; an ordered withdrawal drops 0–2 per living carrier. Carrier-owned and pre-existing equipment is not dropped.
+- Repair is available outside combat after returning to an eligible own-territory city/town or registered dungeon. The cost per damaged item is `ceil(item AP cost × 10 × missing durability fraction)` Copper, and repair restores it to full durability. Player-owned equipment uses the player's Copper; a party's recovered/member equipment uses the party's Copper.
+- Save format remains version 2. These fields are additive state within existing save payloads; no migration, destructive save rewrite, IndexedDB version bump, or cloud-save protocol change is introduced.
+
+## Equipment and named unique armor
+
+- The shared Vault equipment editor equips armor using the canonical lowercase engine slots `helmet`, `cuirass`, and `greaves`; older title-case slot keys remain readable for existing saves.
+- Each named one-of-a-kind armor set has three distinct unique catalog pieces (Helmet, Cuirass, Greaves). Each piece is crafted and owned independently; crafting one piece does not consume or block the other two. The set template's total physical rating, magic rating, durability, and AP cost are apportioned across the three pieces with integer remainders distributed deterministically, preserving each exact set total. The shared catalogue purchase API enforces one-of-a-kind ownership for all unique items, including unique weapons and individual armor pieces.
+- Unique named weapons remain single one-of-a-kind items and continue to appear in the corresponding Vault weapon tab.
+
+## Mobile selection in Breeding, Monster Den, and paired-unit workflows
+
+- Breeding Chamber and Monster Den assignment selectors, both hybrid-parent selectors, and both Unit Training selectors preserve their independently selected IDs across UI rerenders.
+- Each selector handles its native `change` event and action handlers submit the selected value from the corresponding control/state; the second unit/parent selector is not overwritten by the first selector.
+- Select controls retain a minimum 44px touch target and explicit touch interaction styling on narrow/mobile layouts.
+
+## Human Adventurer HP progression
+
+- Human Adventurers and named human characters use the approved Body/level/Veterancy health progression, anchored to the canonical Human base of 45 HP: `HP = (45 × BodyMultiplier) + 2 × (Level − 1) + 10 × VeterancyStars`.
+- BodyMultiplier uses the existing Body rank multiplier (F .75, E 1.0, D 1.25, C 1.6, B 2.1, A 2.8, S 3.8) and the existing Body investment factor of `1 + BodyInvestment × 0.003`.
+- Recalculation occurs on human character creation, level-up, stat investment/rank advancement, Veterancy updates, named-character test-level changes, active-combat progression sync, and save hydration. Existing missing absolute HP is preserved when the maximum changes; existing wound and localized-injury capacity modifiers remain applied. The updated authoritative HP is used by combat damage resolution and raid snapshots.
+- Creature health calibration uses a 2.0 standard same-rank hit budget (reduced from 3.5 to address excessive starting-unit HP). Slime retains its explicitly approved 10 HP authored override; stack HP remains per-individual and is not multiplied into a single creature's base HP.
+
+## Character portrait transparency and rendering
+
+- `named-character-portraits.js` resolves runtime portraits from `assets/creatures/named_characters/`; the game does not load the separate annotated token-reference files from `character_refs/`.
+- The supplied portrait PNGs are 8-bit RGBA circular badges with transparent corners. The apparent black square is the transparent corner area shown against a square dark image background, not black pixels painted into the art. Render these assets with a circular clip, transparent image background, and `object-fit: contain`; do not flatten or manually edit the original PNGs.
+- The unmarked Sukuna token reference PNG is byte-identical to the runtime `ryomen_sukuna_pre50.png` character asset. The yellow-marked image is an annotation reference, not a runtime asset.
+- `character_refs/portrait_code/build.py` and its SVG portrait engine produce portrait artwork; they are not a separate in-game token renderer. Runtime display is handled by the central portrait resolver and the UI CSS.

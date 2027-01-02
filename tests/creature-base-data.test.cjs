@@ -161,7 +161,8 @@ test("creature health pools follow the shared rank-specific weapon, staff, skill
     const defenseFactor = 1 + Math.min(calibration.defenseFactorMaxBonus, defense * calibration.defenseFactorPerPoint);
     const raceFamily = String(definition.raceFamily || definition.raceSummonRequirement || definition.race || "").toLowerCase();
     const elite = rank === "S" && (raceFamily === "dragon" || /golem/i.test(definition.name)) ? calibration.sRankDragonGolemMultiplier : 1;
-    return { hp: Math.max(1, Math.round(reference * calibration.standardHitBudget * sizeFactor * defenseFactor * elite)), reference };
+    const authoredOverride=Math.max(0,Number(definition.healthCalibrationOverride)||0);
+    return { hp: authoredOverride>0?Math.round(authoredOverride):Math.max(1, Math.round(reference * calibration.standardHitBudget * sizeFactor * defenseFactor * elite)), reference };
   };
   const ranks = ["F", "E", "D", "C", "B", "A", "S"];
   const byRank = Object.fromEntries(ranks.map(rank => [rank, []]));
@@ -175,8 +176,10 @@ test("creature health pools follow the shared rank-specific weapon, staff, skill
     assert.equal(base.hp, expected.hp, id + " calibrated per-individual HP");
     assert.equal(base.baseStats.hp, expected.hp, id + " calibrated baseStats HP");
     const standardHitsToDefeat = base.hp / expected.reference;
-    assert.ok(standardHitsToDefeat >= 2.9 && standardHitsToDefeat <= 8.6,
-      id + " should take several same-rank standard attacks, not one hit or 100 hits: " + standardHitsToDefeat);
+    if(!(Number(base.healthCalibrationOverride)>0)){
+      assert.ok(standardHitsToDefeat >= 1.5 && standardHitsToDefeat <= 5.5,
+        id + " should take multiple same-rank standard attacks, not one hit or 100 hits: " + standardHitsToDefeat);
+    }
     byRank[String(base.rank || "E").toUpperCase()].push(base.hp);
     if (base.isHumanoid) {
       assert.equal(base.damage, 1, id + " humanoid base damage");
@@ -217,6 +220,14 @@ test("creature health pools follow the shared rank-specific weapon, staff, skill
   assert.ok(units.beast_thunderbird.damage * E.maxStackForSize(units.beast_thunderbird.size) > 68,
     "legal stack output may exceed the old single-Dragon reference cap");
   assert.equal(units.beast_thunderbird_evo1.damage, 50, "evolved natural damage is not recapped");
+  assert.equal(units.slime.hp, 10, "ordinary Slime retains its explicitly approved 10 HP base pool");
+  assert.equal(units.slime.baseStats.hp, 10, "Slime baseStats retain the same 10 HP override");
+  assert.equal(window.GameRaceMonsterCatalog.healthCalibration.standardHitBudget, 2.0,
+    "the reduced standard hit budget corrects excessive starting creature health");
+  const ordinaryStartingCreatures=baseIds.map(id=>units[id]).filter(unit=>unit.rank==="F"&&Number(unit.size)<=1.5&&unit.id!=="slime");
+  assert.ok(ordinaryStartingCreatures.length>0);
+  assert.ok(ordinaryStartingCreatures.every(unit=>unit.hp<88),
+    "ordinary F-rank starting creatures with size at most 1.5 remain below the reported 88 HP starting value");
   assert.equal(units.slime.damage, 1, "ordinary Slime retains its authored 1 base damage");
   assert.equal(units.wolf.damage, 7, "ordinary Wolf retains its authored 7 base damage");
   assert.equal(units.vampiric_ancient.damage, 1, "humanoid Vampire base damage remains one");
