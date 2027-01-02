@@ -3444,6 +3444,8 @@
       const candidates=[
         registryOf(engineState)?.adventurers?.[id],
         registryOf(engineState)?.governmentHeads?.[id],
+        ...(engineState?.units||[]).filter(record=>String(record?.id||"")===id),
+        ...(engineState?.vassals||[]).filter(record=>String(record?.id||"")===id),
         ...state.rivalDemonLords.flatMap(actor=>[
           ...list(actor?.members),...list(actor?.vassals),...list(actor?.armies?.stacks)
         ]).filter(record=>String(record?.id||"")===id)
