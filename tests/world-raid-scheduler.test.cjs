@@ -2671,6 +2671,7 @@ test("world-raiding winners receive only dead losing-side equipment and draws tr
   const state=Scheduler.ensure(game.world,1);
   const deadGear={instanceId:"dead-loser-gear",kind:"weapon",catalogId:"f-bronze-sword",rank:"F",
     apCost:10,durability:450,maxDurability:1000,condition:"Damaged",conditionBand:"damaged",conditionRollApplied:true};
+  game.registry.adventurers["dead-loser"]={id:"dead-loser",status:"dead",hp:0,equipment:{weapon:JSON.parse(JSON.stringify(deadGear))}};
   const survivorGear={instanceId:"survivor-gear",kind:"weapon",catalogId:"f-bronze-sword",rank:"F",
     apCost:10,durability:900,maxDurability:1000};
   const capturedGear={instanceId:"captured-gear",kind:"weapon",catalogId:"f-bronze-sword",rank:"F",
@@ -2691,6 +2692,8 @@ test("world-raiding winners receive only dead losing-side equipment and draws tr
   });
   assert.equal(result.status,"resolved");
   assert.deepEqual(game.party.equipmentInventory.map(item=>item.instanceId),["dead-loser-gear"]);
+  assert.equal(game.registry.adventurers["dead-loser"].equipment.weapon,null,
+    "the canonical defeated member no longer owns gear that was transferred to the winner");
   assert.equal(result.equipmentSettlement.transferred,1);
   assert.equal(operation.equipmentSettlement.settled,true);
 
