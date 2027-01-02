@@ -46,10 +46,11 @@ test("live creature artwork remains available while obsolete inspection support 
     "obsolete body-part inspection metadata must remain removed");
 });
 
-test("all ten named-character portraits remain present", () => {
+test("all supplied named-character portrait assets remain present", () => {
   const directory = path.join(root, "assets", "creatures", "named_characters");
   const expected = [
-    "cellinia_texas.png",
+    "cellinia_texas_post50.png",
+    "cellinia_texas_pre50.png",
     "holo_william.png",
     "lappland_saluzzo.png",
     "leon_kennedy.png",
@@ -58,6 +59,8 @@ test("all ten named-character portraits remain present", () => {
     "tang_san_post50.png",
     "tang_san_pre50.png",
     "sung_jinwoo_post50.png",
+    "sung_jinwoo_pre50.png",
+    "ryomen_sukuna_pre50.png",
     "vlad_soara.png"
   ].sort();
   const actual = fs.readdirSync(directory).filter(name => /\.png$/i.test(name)).sort();
@@ -77,6 +80,6 @@ test("body-part injury mechanics remain in the engine; this change is UI-only", 
 test("the updated dev page cache token and CI test registration are present", () => {
   const indexSource = read("index.html");
   const workflowSource = read(".github/workflows/tactical-skill-ai.yml");
-  assert.match(indexSource, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
+  assert.match(indexSource, /dev\.html\?v=equipment-durability-loot-20270102-1/);
   assert.match(workflowSource, /tests\/body-part-inspection-removal\.test\.cjs/);
 });

@@ -13,7 +13,11 @@
   const PORTRAITS=Object.freeze({
     vlad_soara:Object.freeze({file:"vlad_soara.png"}),
     holo_william:Object.freeze({file:"holo_william.png"}),
-    cellinia_texas:Object.freeze({file:"cellinia_texas.png"}),
+    cellinia_texas:Object.freeze({
+      switchLevel:LEVEL_50,
+      pre50:"cellinia_texas_pre50.png",
+      post50:"cellinia_texas_post50.png"
+    }),
     lappland_saluzzo:Object.freeze({file:"lappland_saluzzo.png"}),
     leon_kennedy:Object.freeze({file:"leon_kennedy.png"}),
     sung_jin_woo:Object.freeze({file:"sung_jinwoo_post50.png"}),

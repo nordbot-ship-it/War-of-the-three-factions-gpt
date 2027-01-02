@@ -3332,6 +3332,279 @@
     if (typeof options.onResolved === "function") options.onResolved(clone(offer));
     return {accepted:false,offer:clone(offer),execution};
   }
+  function equipmentLootItem(item){
+    if(!item||typeof item!=="object")return false;
+    const id=String(item.catalogId||item.key||item.id||"");
+    const catalog=root?.GameItemCatalog||root?.window?.GameItemCatalog;
+    const definition=id?catalog?.get?.(id):null;
+    const kind=String(item.kind||definition?.kind||"").toLowerCase();
+    return ["weapon","staff","armor","armor-set"].includes(kind);
+  }
+  function equipmentInstance(item){
+    let copy=clone(item);
+    const id=String(item?.catalogId||item?.key||item?.id||"");
+    const catalog=root?.GameItemCatalog||root?.window?.GameItemCatalog;
+    if(!item?.instanceId&&id&&catalog?.createInstance){
+      const created=catalog.createInstance(id);
+      copy={...created,...copy};
+    }
+    if(!copy.instanceId)copy.instanceId="world-loot-"+hash(JSON.stringify(copy)).toString(36)+"-"+Math.floor(Math.random()*1e8).toString(36);
+    copy.count=1;
+    return copy;
+  }
+  function appendEquipmentOnce(party,item){
+    party.equipmentInventory=list(party.equipmentInventory);
+    const instance=equipmentInstance(item),id=String(instance.instanceId);
+    if(party.equipmentInventory.some(existing=>String(existing?.instanceId||"")===id))return false;
+    party.equipmentInventory.push(instance);return true;
+  }
+  function conditionWorldLoot(item,world,key,day){
+    if(item.conditionRollApplied===true||item.condition)return item.conditionBand!=="broken"&&number(item.durability,1)>0?item:null;
+    const chance=roll(world,"gear-condition|"+key,day);
+    item.conditionRollApplied=true;item.conditionRoll=chance;
+    const max=Math.max(1,number(item.maxDurability,number(item.durability,1000)));
+    item.maxDurability=max;
+    if(chance<.40){item.condition="Broken";item.conditionBand="broken";item.durability=0;return null;}
+    const min=chance<.70?10:chance<.95?31:61,maxPct=chance<.70?30:chance<.95?60:85;
+    const pct=min+(maxPct-min)*roll(world,"gear-condition-percent|"+key,day);
+    item.condition=chance<.70?"Heavily damaged":chance<.95?"Damaged":"Worn";
+    item.conditionBand=item.condition.toLowerCase().replace(/[^a-z]+/g,"_");
+    item.durability=Math.max(1,Math.min(max,Math.round(max*pct/100)));
+    return item;
+  }
+  function settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day){
+    if(operation.equipmentSettlement?.settled)return operation.equipmentSettlement||{settled:false};
+    const report=object(outcome.battleReport||operation.battleReport||{});
+    const attackerOutcome=String(report.attackerOutcome||outcome.attackerOutcome||"").toLowerCase();
+    const defenderOutcome=String(report.defenderOutcome||outcome.defenderOutcome||"").toLowerCase();
+    if(attackerOutcome==="draw"||defenderOutcome==="draw"||String(outcome.outcome||"").toLowerCase()==="draw")
+      return operation.equipmentSettlement={settled:true,day,draw:true,transferred:0,destroyed:0,objectiveBonus:0};
+    const winningRoster=outcome.success?list(outcome.attackerRoster):list(outcome.defenderRoster);
+    const losingRoster=outcome.success?list(outcome.defenderRoster):list(outcome.attackerRoster);
+    const ids=new Set(),transferred=[],destroyed=[];
+    const site=state.dungeonSites.find(item=>String(item.id)===String(operation.targetSiteId))||operation.targetSiteSnapshot||null;
+    const defenderPartyId=String(operation.targetPartyId||operation.defenderPartyId||site?.ownerPartyId||"");
+    const defenderParty=defenderPartyId?registryOf(engineState)?.parties?.[defenderPartyId]:null;
+    const defenderOwnerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
+    const defenderOwner=defenderOwnerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===defenderOwnerId);
+    const attackerRival=state.rivalDemonLords.find(item=>String(item.id)===String(operation.rivalId||""))||null;
+    const recipient=outcome.success?party:(defenderParty||null);
+    const recipientOwner=outcome.success?attackerRival:defenderOwner;
+    const winningParty=outcome.success?party:defenderParty;
+    const winningOwner=outcome.success?attackerRival:defenderOwner;
+    const canonicalWinnerMembers=winningParty?partyMembers(registryOf(engineState),winningParty):[];
+    const ownerWinnerMembers=list(winningOwner?.members||winningOwner?.armies?.stacks);
+    const winnerHasSurvivor=[...winningRoster,...canonicalWinnerMembers,...ownerWinnerMembers]
+      .some(member=>!["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(String(member?.status||"active").toLowerCase())&&number(member?.hp,1)>0);
+    const winnerLordAlive=!!winningOwner&&!["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(String(winningOwner.status||"active").toLowerCase())&&number(winningOwner.hp,1)>0;
+    if(!winnerHasSurvivor&&!winnerLordAlive){
+      operation.equipmentSettlement={settled:true,day,transferred:0,destroyed:0,objectiveBonus:0,noSurvivingRecipient:true};
+      return operation.equipmentSettlement;
+    }
+    const appendOwnerStock=(owner,item)=>{
+      if(!owner)return false;
+      if(String(owner.id||"")==="player"){
+        const inventory=engineState?.inventory;
+        if(!inventory)return false;
+        inventory.items=list(inventory.items);
+        const id=String(item.instanceId||"");
+        if(inventory.items.some(existing=>String(existing?.instanceId||"")===id))return false;
+        inventory.items.push(item);return true;
+      }
+      owner.resources=object(owner.resources);
+      owner.resources.inventoryItems=list(owner.resources.inventoryItems);
+      const id=String(item.instanceId||"");
+      if(owner.resources.inventoryItems.some(existing=>String(existing?.instanceId||"")===id))return false;
+      owner.resources.inventoryItems.push(item);return true;
+    };
+    const transfer=(item,key,rollCondition=false)=>{
+      if(!equipmentLootItem(item))return false;
+      const copy=equipmentInstance(item),id=String(copy.instanceId);
+      if(ids.has(id))return false;
+      const condition=rollCondition
+        ?conditionWorldLoot(copy,world,String(operation.id)+"|"+key,day)
+        :(String(copy.conditionBand||"").toLowerCase()==="broken"||number(copy.durability,1)<=0?null:copy);
+      if(!condition){ids.add(id);destroyed.push(id);return false;}
+      ids.add(id);
+      if(recipient&&appendEquipmentOnce(recipient,copy)){transferred.push(id);return true;}
+      if(recipientOwner&&appendOwnerStock(recipientOwner,copy)){transferred.push(id);return true;}
+      return false;
+    };
+    const clearCanonicalEquipment=(memberId,slot,item)=>{
+      const id=String(memberId||"");
+      if(!id||!item)return;
+      const sameItem=current=>{
+        if(!current||typeof current!=="object")return false;
+        const originalInstance=String(item.instanceId||"");
+        if(originalInstance)return String(current.instanceId||"")===originalInstance;
+        const originalId=String(item.catalogId||item.key||item.id||"");
+        return !!originalId&&String(current.catalogId||current.key||current.id||"")===originalId&&
+          Number(current.durability??0)===Number(item.durability??0);
+      };
+      const candidates=[
+        registryOf(engineState)?.adventurers?.[id],
+        registryOf(engineState)?.governmentHeads?.[id],
+        ...(engineState?.units||[]).filter(record=>String(record?.id||"")===id),
+        ...(engineState?.vassals||[]).filter(record=>String(record?.id||"")===id),
+        ...state.rivalDemonLords.flatMap(actor=>[
+          ...list(actor?.members),...list(actor?.vassals),...list(actor?.armies?.stacks)
+        ]).filter(record=>String(record?.id||"")===id)
+      ].filter(Boolean);
+      for(const canonical of candidates){
+        if(canonical.equipment&&sameItem(canonical.equipment[slot]))canonical.equipment[slot]=null;
+      }
+    };
+    // Only actual losing-side deaths yield casualty salvage. Remove each source
+    // from the canonical dead record as well as its battle snapshot, preventing
+    // the same item instance from remaining equipped and also entering winner stock.
+    for(const member of losingRoster){
+      if(!["dead","defeated"].includes(String(member?.status||"").toLowerCase())||number(member?.hp,0)>0)continue;
+      member.equipment=object(member.equipment);
+      for(const [slot,item] of Object.entries(member.equipment)){
+        if(!equipmentLootItem(item))continue;
+        transfer(item,"casualty|"+String(member.id)+"|"+String(item.instanceId||item.id||item.name),true);
+        member.equipment[slot]=null;
+        clearCanonicalEquipment(member.id,slot,item);
+      }
+    }
+    const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
+    const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
+    const ownerInventory=ownerId==="player"?engineState?.inventory:(owner?(owner.resources||(owner.resources={})):null);
+    const lordDeath=outcome.demonLordKilled===true||report.defenderLordKilled===true||
+      losingRoster.some(member=>(member?.isDemonLord===true||String(member?.id||"")===ownerId)&&
+        ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
+    const defendersWiped=losingRoster.length>0&&losingRoster.every(member=>
+      ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
+    const dungeonWiped=outcome.dungeonWiped===true||report.dungeonWiped===true||report.dungeonCoreDestroyed===true||
+      report.coreDestroyed===true||report.lastCoreDestroyed===true||defendersWiped;
+    const stockKey=ownerId==="player"?"items":"inventoryItems";
+    const ownerStock=list(ownerInventory?.[stockKey]||ownerInventory?.items||ownerInventory?.inventoryItems);
+    let objectiveBonus=0;
+    if(outcome.success===true&&String(operation.mission||"")==="dungeon_clear"&&(recipient||recipientOwner)&&ownerStock.length){
+      const eligible=ownerStock.filter(equipmentLootItem);
+      if(eligible.length){
+        const selected=eligible[Math.floor(roll(world,"dungeon-clear-bonus|"+operation.id,day)*eligible.length)];
+        const sourceIndex=ownerStock.indexOf(selected);
+        const hadInstance=!!selected.instanceId;
+        const bonus=equipmentInstance(selected);
+        const sourceCount=Math.max(1,Math.floor(number(selected.count,1)));
+        if(hadInstance){
+          if(sourceCount>1){selected.count=sourceCount-1;delete selected.instanceId;}
+          else ownerStock.splice(sourceIndex,1);
+        }else if(sourceCount>1)selected.count=sourceCount-1;
+        else ownerStock.splice(sourceIndex,1);
+        if(!hadInstance&&!bonus.conditionRollApplied&&!bonus.condition)
+          conditionWorldLoot(bonus,world,"objective-bonus|"+operation.id,day);
+        const usable=bonus.conditionBand!=="broken"&&number(bonus.durability,1)>0;
+        const received=usable&&(recipient
+          ?appendEquipmentOnce(recipient,bonus)
+          :appendOwnerStock(recipientOwner,bonus));
+        if(received)objectiveBonus=1;
+        else if(!usable)destroyed.push(String(bonus.instanceId||selected.catalogId||selected.key||selected.id));
+      }
+      ownerInventory[stockKey]=ownerStock;
+    }
+    if(outcome.success===true&&owner&&(lordDeath||dungeonWiped)){
+      owner.equipment=object(owner.equipment);
+      for(const [slot,item] of Object.entries(owner.equipment)){
+        if(!equipmentLootItem(item))continue;
+        transfer(item,"owner-equipped|"+String(item.instanceId||item.id||item.name));
+        owner.equipment[slot]=null;
+      }
+      const stock=list(ownerInventory?.[stockKey]);
+      const kept=[];
+      for(const entry of stock){
+        if(!equipmentLootItem(entry)){kept.push(entry);continue;}
+        const count=Math.max(1,Math.floor(number(entry.count,1)));
+        if(entry.instanceId){
+          transfer(entry,"owner-stock|"+entry.instanceId);
+          for(let n=1;n<count;n++){
+            const extra=(root?.GameItemCatalog||root?.window?.GameItemCatalog)?.createInstance?.(entry.catalogId||entry.key||entry.id)||clone(entry);
+            extra.instanceId="world-loot-"+hash(operation.id+"|"+entry.instanceId+"|"+n).toString(36);
+            transfer(extra,"owner-stock|"+entry.instanceId+"|"+n,true);
+          }
+        }else{
+          for(let n=0;n<count;n++){
+            const extra=(root?.GameItemCatalog||root?.window?.GameItemCatalog)?.createInstance?.(entry.catalogId||entry.key||entry.id)||clone(entry);
+            extra.instanceId="world-loot-"+hash(operation.id+"|"+(entry.catalogId||entry.key||entry.id)+"|"+n).toString(36);
+            transfer(extra,"owner-stock|"+(entry.catalogId||entry.key||entry.id)+"|"+n,true);
+          }
+        }
+      }
+      ownerInventory[stockKey]=kept;
+    }
+    // The one objective bonus is a distinct item instance, separate from casualty salvage.
+    operation.equipmentSettlement={settled:true,day,transferred:transferred.length,destroyed:destroyed.length,objectiveBonus};
+    return operation.equipmentSettlement;
+  }
+  function settleDungeonCurrencyReward(world,state,engineState,operation,outcome,party,day){
+    if(operation.currencyRewardSettlement?.settled)return operation.currencyRewardSettlement||{settled:false};
+    const attackerRival=state.rivalDemonLords.find(item=>String(item.id)===String(operation.rivalId||""))||null;
+    if(!party&&!attackerRival)return {settled:false};
+    const site=state.dungeonSites.find(item=>String(item.id)===String(operation.targetSiteId))||operation.targetSiteSnapshot||null;
+    const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
+    const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
+    const resources=ownerId==="player"?engineState?.inventory:(owner?(owner.resources||(owner.resources={})):null);
+    if(!site||!owner||!resources)return {settled:false};
+    const report=object(outcome.battleReport||operation.battleReport||{});
+    const receivingMembers=[
+      ...list(report.attackerRoster||outcome.attackerRoster),
+      ...(party?partyMembers(registryOf(engineState),party):[]),
+      ...list(attackerRival?.members)
+    ];
+    const hasLivingRecipient=receivingMembers.some(member=>!["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(String(member?.status||"active").toLowerCase())&&number(member?.hp,1)>0)||
+      (!!attackerRival&&!["dead","defeated","captured","imprisoned","released","retired","inactive"].includes(String(attackerRival.status||"active").toLowerCase())&&number(attackerRival.hp,1)>0);
+    if(!hasLivingRecipient){
+      operation.currencyRewardSettlement={settled:true,day,amounts:{gold:0,silver:0,copper:0},reason:"no_surviving_recipient"};
+      return operation.currencyRewardSettlement;
+    }
+    const label=String(report.attackerOutcome||outcome.attackerOutcome||report.outcome||outcome.outcome||"").toLowerCase().replace(/[_-]+/g," ").trim();
+    const appeases=[owner.playstyle?.id,owner.playstyle?.name,owner.personality?.id,owner.personality?.name,owner.personality,owner.aiPersonality]
+      .some(value=>["trickster","mastermind"].includes(String(value||"").toLowerCase().replace(/[^a-z]/g,"")));
+    let low=0,high=0;
+    if(label==="domination"){low=.30;high=.40;}
+    else if(label==="decisive"||label==="decisive victory"){low=.20;high=.30;}
+    else if(label==="pyrrhic victory"){low=.10;high=.20;}
+    else if(label==="draw"&&appeases){low=0;high=.05;}
+    else if(["defeat","crushing defeat"].includes(label)&&appeases&&
+      (outcome.peacefulWithdrawal===true||report.peacefulWithdrawal===true||outcome.withdrawalDisposition==="peaceful")&&
+      list(outcome.attackerRoster||report.attackerRoster).some(member=>!["dead","defeated","captured"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)>0)){
+      low=0;high=.05;
+    }else{
+      operation.currencyRewardSettlement={settled:true,day,amounts:{gold:0,silver:0,copper:0},reason:label||"no_reward"};
+      return operation.currencyRewardSettlement;
+    }
+    const fraction=low+(high-low)*roll(world,"dungeon-currency-reward|"+operation.id,day);
+    const amounts={gold:0,silver:0,copper:0};
+    for(const currency of ["gold","silver","copper"]){
+      const available=Math.max(0,Math.floor(number(resources[currency])));
+      const amount=Math.min(available,Math.floor(available*fraction));
+      resources[currency]=available-amount;amounts[currency]=amount;
+    }
+    if(party){
+      party.rewardBalanceZenny=Math.max(0,number(party.rewardBalanceZenny))+amounts.gold;
+      party.rewardBalanceSilver=Math.max(0,number(party.rewardBalanceSilver))+amounts.silver;
+      party.rewardBalanceCopper=Math.max(0,number(party.rewardBalanceCopper))+amounts.copper;
+    }else{
+      attackerRival.resources=object(attackerRival.resources);
+      for(const currency of ["gold","silver","copper"])
+        attackerRival.resources[currency]=Math.max(0,number(attackerRival.resources[currency]))+amounts[currency];
+    }
+    if(appeases&&fraction>0){
+      const perception=party?(party.dungeonIntelligence=object(party.dungeonIntelligence),party.dungeonIntelligence):
+        (attackerRival.dungeonIntelligence=object(attackerRival.dungeonIntelligence),attackerRival.dungeonIntelligence);
+      const key=String(site.id||operation.targetSiteId);
+      const intel=perception[key]=object(perception[key]);
+      const rank=String(intel.perceivedRank||intel.rank||site.rank||"F").toUpperCase();
+      const rankIndex=RANKS.indexOf(rank);
+      if(rankIndex>0)intel.perceivedRank=RANKS[rankIndex-1];
+      const threat=Math.max(0,number(intel.perceivedThreat,number(site.threat)));
+      intel.perceivedThreat=threat*.8;
+      intel.deceptionAppliedDay=day;
+    }
+    operation.currencyRewardSettlement={settled:true,day,fraction,amounts,appeasement:appeases};
+    return operation.currencyRewardSettlement;
+  }
   function resolveOperation(world,engineState,operationIdOrExpeditionId,outcome={}){
     const day=Math.max(1,Math.floor(number(outcome.day,engineState?.meta?.day||1))),state=ensure(world,day),registry=registryOf(engineState);
     const operation=Object.values(state.pendingOperations).find(item=>item.id===String(operationIdOrExpeditionId)||item.expeditionId===String(operationIdOrExpeditionId));
@@ -3727,6 +4000,11 @@
           }
         }
       }
+    }
+    if(party)ensureParty(party,day);
+    if(party||operation.operationType==="rival_raid"){
+      settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day);
+      settleDungeonCurrencyReward(world,state,engineState,operation,outcome,party,day);
     }
     if(party){
       party.rank=partyRank(party,registry);

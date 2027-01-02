@@ -27,7 +27,6 @@ test("all currently supplied static named-character portraits map to their exact
   const expected = {
     vlad_soara: "vlad_soara.png",
     holo_william: "holo_william.png",
-    cellinia_texas: "cellinia_texas.png",
     lappland_saluzzo: "lappland_saluzzo.png",
     leon_kennedy: "leon_kennedy.png",
     sung_jin_woo: "sung_jinwoo_post50.png"
@@ -42,6 +41,13 @@ test("all currently supplied static named-character portraits map to their exact
       key + " uses the central asset directory and cache key"
     );
   }
+});
+
+test("Cellinia Texas switches between the supplied portraits at level 50",()=>{
+  assert.equal(portraits.getPortraitFilename(character("cellinia_texas",1)),"cellinia_texas_pre50.png");
+  assert.equal(portraits.getPortraitFilename(character("cellinia_texas",49)),"cellinia_texas_pre50.png");
+  assert.equal(portraits.getPortraitFilename(character("cellinia_texas",50)),"cellinia_texas_post50.png");
+  assert.equal(portraits.getPortraitFilename(character("cellinia_texas",51)),"cellinia_texas_post50.png");
 });
 
 test("Tang San switches portraits exactly at level 50", () => {
@@ -86,7 +92,7 @@ test("combat and Adventuring Parties UIs both consume the central portrait resol
   assert.match(devSource, /mappedStoryKey=Object\.entries\(world\.storyCharacters/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
-  assert.match(worldSource, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
+  assert.ok(worldSource.includes("dev.html?v=equipment-durability-loot-20270102-1"));
   assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-2/);
   assert.match(diplomacySource, /dip-party-portrait-image/);
   assert.match(diplomacySource, /getPortraitPath\(\{storyCharacterKey:member\.storyCharacterKey,level:member\.level\}\)/);

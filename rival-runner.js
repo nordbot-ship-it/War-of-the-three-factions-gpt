@@ -97,6 +97,31 @@ function mergeRivalDemonLordWorldRaidActor(existing, incoming) {
  else if (Array.isArray(existing.knownDungeonIds))
   actor.knownDungeonIds = [...existing.knownDungeonIds];
  actor.currentExpeditionId = existing.currentExpeditionId || actor.currentExpeditionId || null;
+ const incomingSimulationTurn=Math.max(0,Math.floor(Number(actor.lastSimulatedGlobalTurn)||0));
+ const existingSimulationTurn=Math.max(0,Math.floor(Number(existing.lastSimulatedGlobalTurn)||0));
+ const incomingWorldStateIsNewer=incomingSimulationTurn>existingSimulationTurn;
+ if(existing.resources&&!incomingWorldStateIsNewer)
+  actor.resources=JSON.parse(JSON.stringify(existing.resources));
+ else if(actor.resources)
+  actor.resources=JSON.parse(JSON.stringify(actor.resources));
+ if(existing.equipment&&!incomingWorldStateIsNewer)
+  actor.equipment=JSON.parse(JSON.stringify(existing.equipment));
+ else if(actor.equipment)
+  actor.equipment=JSON.parse(JSON.stringify(actor.equipment));
+ if(existing.dungeonIntelligence){
+  const incomingIntel=actor.dungeonIntelligence&&typeof actor.dungeonIntelligence==="object"?actor.dungeonIntelligence:{};
+  const priorIntel=existing.dungeonIntelligence&&typeof existing.dungeonIntelligence==="object"?existing.dungeonIntelligence:{};
+  const mergedIntel={...incomingIntel};
+  for(const [siteId,prior] of Object.entries(priorIntel)){
+   const fresh=mergedIntel[siteId]&&typeof mergedIntel[siteId]==="object"?mergedIntel[siteId]:{};
+   const mergedSite={...prior,...fresh};
+   for(const key of ["perceivedRank","perceivedThreat","deceptionAppliedDay"])
+    if(Object.prototype.hasOwnProperty.call(prior,key))mergedSite[key]=prior[key];
+   mergedIntel[siteId]=mergedSite;
+  }
+  actor.dungeonIntelligence=mergedIntel;
+ }
+ actor.lastSimulatedGlobalTurn=Math.max(incomingSimulationTurn,existingSimulationTurn);
  actor.divineWarCooldownUntilTurn=Math.max(Number(actor.divineWarCooldownUntilTurn)||0,Number(existing.divineWarCooldownUntilTurn)||0);
  actor.divineWarAPLockStartTurn=Math.max(Number(actor.divineWarAPLockStartTurn)||0,Number(existing.divineWarAPLockStartTurn)||0);
  actor.divineWarAPLockUntilTurn=Math.max(Number(actor.divineWarAPLockUntilTurn)||0,Number(existing.divineWarAPLockUntilTurn)||0);
@@ -472,7 +497,22 @@ function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
   dungeonFloorCount:Math.max(1,Math.floor(Number(lord.playerRaidDungeon?.floorCount||lord.dungeon?.floorCount||1)||1)),
   dungeonTrapCount:Math.max(0,Math.floor(Number(lord.playerRaidDungeon?.trapCount||lord.dungeon?.trapCount)||0)),
   dungeonTerrain:String(lord.playerRaidDungeon?.terrain||lord.dungeon?.terrain||"plains"),
-  dungeonIntelligence:cloneRivalData(persistedSimulationState?.world?.intelligence?.demonLord?.dossiers?.dungeons||{}),
+  dungeonIntelligence:(()=>{
+   const dossiers=cloneRivalData(persistedSimulationState?.world?.intelligence?.demonLord?.dossiers?.dungeons||{});
+   const saved=cloneRivalData(worldRaidState.dungeonIntelligence||{});
+   const merged={...dossiers,...saved};
+   for(const [siteId,prior] of Object.entries(saved)){
+    if(!prior||typeof prior!=="object")continue;
+    const target=merged[siteId]&&typeof merged[siteId]==="object"?merged[siteId]:{};
+    for(const key of ["perceivedRank","perceivedThreat","deceptionAppliedDay"])
+     if(Object.prototype.hasOwnProperty.call(prior,key))target[key]=prior[key];
+    merged[siteId]=target;
+   }
+   return merged;
+  })(),
+  resources:cloneRivalData(lord.resources||{gold:0,silver:0,copper:0,inventoryItems:[],offerPool:[]}),
+  equipment:cloneRivalData(lord.equipment||{}),
+  lastSimulatedGlobalTurn:Math.max(0,Math.floor(Number(lord.scheduler?.lastSimulatedGlobalTurn)||0)),
   ap:JSON.parse(JSON.stringify(lord.ap||{})),surrenderAPBonus:Math.max(0,Number(lord.surrenderAPBonus)||Number(lord.ap?.surrenderBonus)||0),
   divineWarCooldownUntilTurn:Math.max(0,Number(lord.divineWarCooldownUntilTurn)||0),
   divineWarAPLockStartTurn:Math.max(0,Number(lord.divineWarAPLockStartTurn)||0),
@@ -526,13 +566,18 @@ function syncRivalDemonLordRecordFromState(lord,sim,live=false){
  lord.intelligence=copy((sim.world?.intelligence?.demonLord||lord.intelligence||{knownTargets:[],reports:[]}));
  lord.resources={
   ...(lord.resources||{}),
+  // Equipment is authoritative only in owner.equipment, army/Vassal equipment,
+  // and inventoryItems. The old weapons/armor arrays were empty placeholders.
   gold:Math.max(0,Number(sim.inventory?.gold)||0),
   silver:Math.max(0,Number(sim.inventory?.silver)||0),
   copper:Math.max(0,Number(sim.inventory?.copper)||0),
   food:Math.max(0,Math.floor(Number(sim.inventory?.rations)||0)),
   materials:copy((sim.inventory?.materials||{})),
-  inventoryItems:copy((sim.inventory?.items||[]))
+  inventoryItems:copy((sim.inventory?.items||[])),
+  offerPool:copy((sim.inventory?.offerPool||[]))
  };
+ delete lord.resources.weapons;
+ delete lord.resources.armor;
  lord.armies={stacks:copy((sim.units||[]))};
  lord.vassals=copy((sim.vassals||[]));
  lord.prisoners=copy((sim.prisoners||[]));
@@ -925,6 +970,7 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
  sim.player.surrenderAPBonus=Math.max(0,Number(lord.surrenderAPBonus)||Number(lord.ap?.surrenderBonus)||0);
  sim.inventory=sim.inventory&&typeof sim.inventory==="object"?sim.inventory:{};
  if(Array.isArray(lord.resources?.inventoryItems))sim.inventory.items=cloneRivalData(lord.resources.inventoryItems);
+ sim.inventory.offerPool=Array.isArray(lord.resources?.offerPool)?cloneRivalData(lord.resources.offerPool):[];
  for(const currency of ["gold","silver","copper"])if(Number.isFinite(Number(lord.resources?.[currency])))sim.inventory[currency]=Math.max(0,Number(lord.resources[currency])||0);
  sim.units=cloneRivalData(lord.armies?.stacks||sim.units||[]);
  sim.vassals=cloneRivalData(lord.vassals||sim.vassals||[]);

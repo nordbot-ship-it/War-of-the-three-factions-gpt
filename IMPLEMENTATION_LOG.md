@@ -1,3 +1,78 @@
+## 2027-01-02 — Final validation passed for replacement PR #93
+
+- Validated head: `74999159ec263f546752bf0f6ecad663e9b4715a`.
+- GitHub Actions: [run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333) — **success**.
+- JavaScript syntax: passed.
+- Embedded `index.html` / `dev.html` script syntax: passed.
+- Full Node suite: **999/999 passed; 0 failed; 0 skipped**.
+- During validation, corrected the party repair helper to use local array checks (no undefined `list()` dependency), aligned Cellinia portrait selection with the supplied pre/post-50 assets, updated the portrait asset inventory to the 13 files present, fixed stale cache-token test expectations, and made the rival persistence fixture match the canonical world-raid intelligence record.
+- Current latest-main asset commits were inspected; they add the Sukuna reference images only and remain preserved by the PR merge.
+- Save format version 2 unchanged. No migration, save wipe, IndexedDB version bump or cloud-save protocol change.
+- **Next action:** merge PR #93, verify the merge commit on latest `main`, then close original PR #82 as superseded.
+
+---
+
+## 2027-01-02 — Implementation groups 2–3: world loot, rival persistence and party equipment management
+
+### Implemented
+
+- `world-raid-scheduler.js`: added idempotent final-operation settlement for dead losing-side casualty salvage, one distinct consumed-stock Dungeon Clear bonus, owner equipped/stock transfer on Demon Lord kill or dungeon wipe, bounded owner-funded currency rewards, and Trickster/Mastermind perception-only appeasement.
+- `world-raid-scheduler.js`: removed transferred/destroyed casualty and owner equipment from the relevant snapshot/canonical slots; draws and wiped/no-recipient results grant no salvage/rewards. Casualty loot uses the same one-time condition roll as other first acquisitions.
+- `rival-runner.js`: rival simulation now hydrates and synchronizes actual `resources.inventoryItems` and separate `resources.offerPool`, without legacy empty `weapons` / `armor` placeholders. World actor refresh retains newer battle loot and deception intel across stale cohort refreshes.
+- `index.html`: actor cache eviction now writes rival equipment, resource stock, curated offer pool, dungeon perception/deception intel, and strategic-turn watermark into the canonical Demon Lord IndexedDB record. Subsequent actor construction rehydrates those fields.
+- `dev.html`: Adventurer Registry now displays Party Equipment Stock, recovered item condition/durability and Copper balance. Party Repair All only repairs party-held/member gear and charges the party Copper wallet.
+- Refreshed game shell and Worker cache keys for world raid, rival simulation, runner, Worker and engine/catalogue updates.
+- Added world casualty salvage/draw and owner stock/bonus regression coverage; added party-wallet isolation and rival stale-refresh/actor-cache persistence coverage.
+- Updated `SYSTEMS.md` and `ITEM_CATALOG.md` with actual durability, salvage, currency recipe, repair and persistence behavior.
+
+### Final implementation status
+
+- PR #90's Order F-rank Bronze starter behavior remains unchanged; its obsolete PR #82 hunk was not ported.
+- The fresh branch is based on current `main` commit `357b718ff0723d8879dd960b7dd3b20423416708` and retains save format v2.
+- All planned gameplay/UI/data integration groups are complete at source level. Tests and syntax checks remain deferred until the final validation gate.
+- Final validation checklist: configured full GitHub Actions workflow; Node suite including new equipment/rival/world salvage regressions; JS syntax; embedded `index.html` and `dev.html` scripts; check merge result and re-read current main.
+
+---
+## 2027-01-02 — Implementation group 1: item durability, tactical equipment settlement and Alchemy
+
+**Branch:** `feat/equipment-loot-durability-main-20270102`.  
+**Current source commit:** `19c21dc2823894ad556e19eec8a62c02423b9555`.
+
+### Implemented
+
+- `items.js`: added 1 Gold / 100 Silver / 100,000 Copper recipes for 350 AP and 200 Gold / 20,000 Silver / 20,000,000 Copper bulk recipes for 70,000 AP. Currency catalogue records derive denomination, amount, AP cost and descriptions from the recipe table. New weapon/staff catalogue instances receive rank-based durability maxima.
+- `engine.js`: added rank-scaled fixed-point weapon/staff durability, per-action weapon-use tracking, fixed 15-point block/parry wear, zero effectiveness for broken weapons/staffs, one-time loot condition, Alchemy gating for item/equipment purchases and rival craft actions, equipment repairs, and tactical player-dungeon source/carrier settlement.
+- `engine.js`: added preservation of loot condition, source/carrier identity and provenance in saved item instances. Exposed the new repair/durability/loot methods on `GameEngine`.
+- `engine.js`: moved tactical player-dungeon equipment settlement before persistent raid roster synchronization to avoid losing canonical records/items during wipe/death cleanup.
+- `dev.html` / `index.html`: ported Alchemy and Vault/Repair UI, denomination-specific currency feedback and refreshed `items.js`, `engine.js`, and iframe cache keys.
+- `demon-lord-races.test.cjs` and new `equipment-loot-systems.test.cjs`: ported relevant test fixtures/coverage. Updated current cache-key expectations in dungeon tile and unit-training tests.
+- Intentionally did not port PR #82's old Order starter/refill hunk because PR #90 already supplies the current-main implementation.
+
+### Files changed in this group
+
+- `items.js`, `engine.js`, `dev.html`, `index.html`
+- `tests/equipment-loot-systems.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/dungeon-tiles.test.cjs`, `tests/unit-training.test.cjs`
+- `CURRENT_HANDOFF.md`, `IMPLEMENTATION_LOG.md`, `IMPLEMENTATION_SPEC.md`
+
+### Save / validation
+
+- Save format remains version 2; no migration or cloud-save protocol changes.
+- **Tests and syntax checks: NOT RUN — deferred until all implementation groups are complete.**
+- World-autoresolve winner salvage, AI dungeon reward settlement, rival stock synchronization and offer-pool persistence remain incomplete and are the next implementation group.
+
+---
+## 2027-01-02 — Current-main equipment/raiding loot integration authorized
+
+- User clarified that they expected enemy raiding parties to acquire gear and instructed: merge PR #82 to main and make the changes necessary.
+- Inspected PR #82's actual changed files and compared them with current `main` at `357b718ff0723d8879dd960b7dd3b20423416708`. PR #82 is not mergeable as-is because its branch is based on an older main and later work has modified overlapping files.
+- Confirmed PR #90 is already merged and supersedes the Order Adventurer F-rank Bronze starter gear / independent party rank progression. These #82 starter changes are intentionally excluded from the port.
+- Created fresh branch `feat/equipment-loot-durability-main-20270102` from current main. Added the original #82 requirements plus a current-main reconciliation/acceptance overlay to `IMPLEMENTATION_SPEC.md` before source edits.
+- Planned scope: fixed-point weapon/staff wear, loot-condition rolls, Alchemy-gated equipment crafting, world winner-only casualty salvage, tactical player-dungeon source/carrier recovery, AI dungeon assault reward and Demon Lord gear inheritance, rival equipment stock/worker persistence, currency recipes, Copper repair, focused tests and CI registration.
+- Save boundary: retain save format version 2; no migration, cloud-save schema change, or wipe.
+- Tests and syntax checks: **NOT RUN — deferred until implementation is complete**, per user's standing instruction.
+- No gameplay source files changed in this checkpoint.
+
+---
 ## 2027-01-01 — Final current-head validation result
 
 **Run:** [GitHub Actions 53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137)  

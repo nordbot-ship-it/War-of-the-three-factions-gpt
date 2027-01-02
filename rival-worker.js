@@ -69,16 +69,16 @@ async function loadDependencies(){
   if(runtimeItemsPresent)storedItems.set('wotf.runtimeItems.v1',runtimeItemParts.join(''));
   // Items registered during play must exist before items.js reads them.
   importScripts('lord-records.js?v=1');
-  importScripts('items.js?v=prisoner-management-20261225-1');
+  importScripts('items.js?v=equipment-loot-20270102-1');
   importScripts('class-skill-profiles.js?v=class-skill-redesign-20261228-3','skill-system.js?v=class-skill-redesign-20261228-3',
    'character-names.js?v=gendered-name-pools-20261228-1','class-catalogue.js?v=raid-leadership-2',
    'data/monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/race_monster_catalogue.js?v=creature-health-rebalance-20261226-1',
    'data/demon_lord_race_skills.js?v=demon-lord-race-skills-20261231-1',
    'breeding-system.js?v=creature-breeding-20261230-1',
-   'engine.js?v=dungeon-master-convergence-20270101-1',
-   'demon-lord-simulation.js?v=creature-breeding-20261230-1',
-   'rival-runner.js?v=dungeon-master-convergence-20270101-1');
+   'engine.js?v=equipment-loot-20270102-1',
+   'demon-lord-simulation.js?v=equipment-loot-20270102-1',
+   'rival-runner.js?v=equipment-loot-20270102-1');
   await Promise.all([self.GameClassCatalogReady,self.GameCharacterNameDataReady]);
   postLifecycle({stage:"dependencies-ready"});
   db=await openDatabase();

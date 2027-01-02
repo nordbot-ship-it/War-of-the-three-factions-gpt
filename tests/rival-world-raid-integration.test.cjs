@@ -19,6 +19,7 @@ const E = window.GameEngine;
 
 
 const path = require("node:path");
+const gameShellHtml=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
 
 const {
   runRivalTurns,
@@ -33,6 +34,75 @@ const {
   freshRivalReportedDungeonIds,
   deriveRivalKnownDungeonIds
 } = require("../rival-runner.js");
+
+test("rival world actors preserve salvaged gear stock and deception intel across stale refreshes",()=>{
+  const sourceRecord=makeLord({
+    scheduler:{lastSimulatedGlobalTurn:20},
+    resources:{
+      gold:5,silver:25,copper:500,
+      inventoryItems:[{instanceId:"persisted-salvage",catalogId:"f-bronze-spear",kind:"weapon",durability:450,maxDurability:1000,condition:"Damaged"}],
+      offerPool:[{id:"curated-item",count:2,weight:5}]
+    },
+    worldRaidState:{
+      dungeonIntelligence:{
+        "site-1":{id:"site-1",rank:"B",confidence:90,facts:[{key:"dungeon_identity",value:"Known Lair"}],perceivedRank:"C",perceivedThreat:72,deceptionAppliedDay:19}
+      }
+    },
+    simulationState:{
+      meta:{turn:60},
+      world:{intelligence:{demonLord:{reports:[],dossiers:{dungeons:{
+        "site-1":{id:"site-1",rank:"B",confidence:90,facts:[{key:"dungeon_identity",value:"Known Lair"}]}
+      }}}}}
+    }
+  });
+  const incoming=buildRivalDemonLordWorldRaidActor(sourceRecord,21);
+  assert.equal(incoming.lastSimulatedGlobalTurn,20);
+  assert.equal(incoming.resources.inventoryItems[0].instanceId,"persisted-salvage");
+  assert.equal(incoming.dungeonIntelligence["site-1"].rank,"B");
+  assert.equal(incoming.dungeonIntelligence["site-1"].perceivedRank,"C");
+  assert.equal(incoming.dungeonIntelligence["site-1"].perceivedThreat,72);
+
+  const settled={...incoming,
+    resources:{
+      ...incoming.resources,
+      copper:375,
+      inventoryItems:[...incoming.resources.inventoryItems,
+        {instanceId:"new-battle-salvage",catalogId:"f-bronze-dagger",kind:"weapon",durability:600,maxDurability:1000}]
+    },
+    equipment:{weapon:null},
+    dungeonIntelligence:{
+      ...incoming.dungeonIntelligence,
+      "site-1":{...incoming.dungeonIntelligence["site-1"],perceivedRank:"C",perceivedThreat:58,deceptionAppliedDay:21}
+    }
+  };
+  const staleRefresh=buildRivalDemonLordWorldRaidActor(sourceRecord,22);
+  const retained=mergeRivalDemonLordWorldRaidActor(settled,staleRefresh);
+  assert.deepEqual(retained.resources.inventoryItems.map(item=>item.instanceId),["persisted-salvage","new-battle-salvage"],
+    "a stale cohort refresh cannot resurrect a consumed/removed stock snapshot or erase newly recovered gear");
+  assert.equal(retained.resources.copper,375);
+  assert.equal(retained.dungeonIntelligence["site-1"].perceivedThreat,58);
+  assert.equal(retained.dungeonIntelligence["site-1"].deceptionAppliedDay,21);
+
+  const nextRecord=makeLord({
+    scheduler:{lastSimulatedGlobalTurn:21},
+    resources:{
+      gold:5,silver:25,copper:300,
+      inventoryItems:[...retained.resources.inventoryItems,
+        {instanceId:"newly-crafted-stock",catalogId:"f-bronze-long-sword",kind:"weapon",durability:1000,maxDurability:1000}],
+      offerPool:[{id:"curated-item",count:1,weight:5}]
+    },
+    worldRaidState:{dungeonIntelligence:retained.dungeonIntelligence},
+    simulationState:sourceRecord.simulationState
+  });
+  const advanced=mergeRivalDemonLordWorldRaidActor(retained,buildRivalDemonLordWorldRaidActor(nextRecord,23));
+  assert.equal(advanced.lastSimulatedGlobalTurn,21);
+  assert.ok(advanced.resources.inventoryItems.some(item=>item.instanceId==="newly-crafted-stock"),
+    "a completed newer strategic turn can add freshly crafted gear to persistent stock");
+  assert.equal(advanced.resources.copper,300);
+  assert.equal(advanced.resources.offerPool[0].count,1);
+  assert.equal(advanced.dungeonIntelligence["site-1"].perceivedThreat,58,
+    "newer cohort hydration retains the existing world-owned deception modifier");
+});
 
 const applyRivalRoster = (sim, members) => applyRivalDemonLordRaidRosterToSimulation(sim, members, E);
 
@@ -146,13 +216,19 @@ test("rival raid knowledge is reconstructed only from fresh, positive-confidence
   assert.equal(refreshed.nextDecisionDay, 20, "scheduler decision cadence remains scheduler-owned");
 });
 
-test("returned rival Vassal intelligence updates the persistent raid-target list", async () => {
+test("returned rival Vassal intelligence and equipment stock persist across simulation turns", async () => {
   const lord = makeLord({
+    resources: {
+      gold: 100, silver: 25, copper: 900,
+      inventoryItems: [{ instanceId: "stock-sword", catalogId: "f-bronze-long-sword", kind: "weapon", durability: 500, maxDurability: 1000, condition: "Damaged" }],
+      offerPool: [{ id: "curated-offer", count: 3, weight: 5 }],
+      weapons: [], armor: []
+    },
     simulationState: {
       meta: { turn: 9, day: 3 },
       player: { id: "rival-demon-lord:T-17", level: 12, hp: 480, maxHp: 500, stamina: 90, maxStamina: 100, mana: 80, maxMana: 100, sp: 0, stats: {}, equipment: {}, injuries: [], skills: [], rank: "B", territoryCount: 1 },
       world: { intelligence: { demonLord: { reports: [], dossiers: { dungeons: {} } } } },
-      inventory: { gold: 100, silver: 0, copper: 0, rations: 0, materials: {}, items: [] },
+      inventory: { gold: 100, silver: 25, copper: 900, rations: 0, materials: {}, items: [], offerPool: [] },
       units: [],
       vassals: [],
       prisoners: [],
@@ -176,6 +252,15 @@ test("returned rival Vassal intelligence updates the persistent raid-target list
     },
     processDiplomacyTurn: () => {},
     tickIntelOperations: sim => {
+      assert.deepEqual(sim.inventory.items.map(item => item.instanceId), ["stock-sword"],
+        "the rival's canonical equipment stock must hydrate before each strategic turn");
+      assert.deepEqual(sim.inventory.offerPool.map(item => item.id), ["curated-offer"],
+        "the separate curated chest offer pool must hydrate independently from equipment stock");
+      sim.inventory.items.push({
+        instanceId: "newly-crafted-spear", catalogId: "f-bronze-spear", kind: "weapon",
+        durability: 1000, maxDurability: 1000
+      });
+      sim.inventory.offerPool[0].count = 1;
       const intel = sim.world.intelligence.demonLord;
       intel.reports.push({
         id: "returned-vassal-report",
@@ -226,6 +311,15 @@ test("returned rival Vassal intelligence updates the persistent raid-target list
   assert.deepEqual(progressionOrder, ["creature-evolution", "veterancy"],
     "creature form progression is processed before the existing Veterancy refresh");
   assert.deepEqual(lord.knownDungeonIds, ["scouted-world-dungeon"]);
+  assert.deepEqual(lord.resources.inventoryItems.map(item => item.instanceId), ["stock-sword", "newly-crafted-spear"],
+    "canonical rival gear stock must persist and retain item instance identity after the strategic turn");
+  assert.equal(lord.resources.inventoryItems[0].condition, "Damaged");
+  assert.deepEqual(lord.resources.offerPool, [{ id: "curated-offer", count: 1, weight: 5 }],
+    "offer-pool consumption must persist without being merged into equipment stock");
+  assert.equal(lord.resources.weapons, undefined);
+  assert.equal(lord.resources.armor, undefined);
+  assert.deepEqual(lord.simulationState.inventory.items.map(item => item.instanceId), ["stock-sword", "newly-crafted-spear"]);
+  assert.deepEqual(lord.simulationState.inventory.offerPool, [{ id: "curated-offer", count: 1, weight: 5 }]);
   assert.ok(lord.simulationState.world.intelligence.demonLord.reports.some(
     report => report.id === "returned-vassal-report"
   ));
@@ -1110,6 +1204,15 @@ test("rival cohort loading hydrates world-owned territory groups, Vassals and tr
   assert.equal(observed.maxHp,480);
 });
 
+
+test("rival actor-cache eviction writes equipment, resources, and deception intelligence to the canonical record",()=>{
+  assert.match(gameShellHtml,/record\.equipment=JSON\.parse\(JSON\.stringify\(actor\.equipment\)\)/);
+  assert.match(gameShellHtml,/record\.resources=\{/);
+  assert.match(gameShellHtml,/inventoryItems:JSON\.parse\(JSON\.stringify\(actor\.resources\.inventoryItems\|\|\[\]\)\)/);
+  assert.match(gameShellHtml,/offerPool:JSON\.parse\(JSON\.stringify\(actor\.resources\.offerPool\|\|\[\]\)\)/);
+  assert.match(gameShellHtml,/dungeonIntelligence:JSON\.parse\(JSON\.stringify\(actor\.dungeonIntelligence\)\)/);
+  assert.match(gameShellHtml,/record\.scheduler\.lastSimulatedGlobalTurn=Math\.max/);
+});
 
 test("rival world-raid actor snapshots preserve daily battle and deployment markers across refresh", () => {
   const lord = makeLord({
