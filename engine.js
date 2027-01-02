@@ -4113,9 +4113,10 @@
   }
   function characterBaseHpFor(unit={},definition=null){
     const race=String(unit?.race||unit?.species||"").trim().toLowerCase().replace(/[ -]/g,"_");
-    if(race==="human"||isHumanAdventurerCharacter(unit))return Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
+    if(isHumanAdventurerCharacter(unit))return Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
     const def=definition||UNIT_CATALOG[unit?.unitKey];
     if(Number(def?.hp)>0)return Math.max(1,Number(def.hp));
+    if(race==="human")return Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
     const explicit=Number(unit?.baseHp??unit?.baseHP??unit?.baseCombatProfile?.hp);
     if(explicit>0)return explicit;
     const vassalBaseline=VASSAL_RACE_BASELINES[race]||null;
