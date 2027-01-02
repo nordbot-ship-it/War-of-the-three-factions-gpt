@@ -6257,10 +6257,20 @@ function blockRatingFor(unit,category="melee") {
         promotedProxy.evolution=clone(v.evolution);}
     }
     if(isFriendly&&target.unitKey){
-      const count=Math.max(1,Number(target.count)||1),unitHp=Math.max(1,Number(target.unitMaxHp)||Number(target.maxHp)/count||1000000),ratio=Math.max(0,Math.min(1,(Number(target.hp)||0)/Math.max(1,Number(target.maxHp)||unitHp*count)));
+      const count=Math.max(1,Number(target.count)||1);
       v.sourceUnitKey=target.unitKey;
       if(count===1)s.units=s.units.filter(unit=>unit.id!==target.id);
-      else {target.count=count-1;target.maxHp=Math.max(1,(Number(target.maxHp)||unitHp*count)-unitHp);target.hp=Math.max(0,(Number(target.hp)||0)-unitHp*ratio);target.totalSize=stackSizeFor(target);target.poise=target.totalSize*10;}
+      else{
+        const previousMax=Math.max(1,Number(target.maxHp)||Number(target.unitMaxHp)*count||count);
+        const previousMaxPerUnit=Math.max(1,previousMax/count);
+        const members=individualStackHp(target),remainingMembers=members.slice(0,-1);
+        target.individualHp=remainingMembers;
+        target.count=remainingMembers.length;
+        target.hp=remainingMembers.reduce((sum,value)=>sum+value,0);
+        target.maxHp=Math.max(1,previousMax-previousMaxPerUnit);
+        target.baseMaxHp=Math.max(1,Number(target.unitMaxHp)||previousMaxPerUnit)*target.count;
+        normalizeUnitStack(target);
+      }
     }else if(isEnemy){
       target.status="captured";target.vassalizedById=v.id;
       if(isPrisoner)setPrisonerFate(s,heldPrisoner,"vassalized",{vassalId:v.id,vassalName:v.name});
@@ -15833,6 +15843,8 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
           member.availableForAdventure=false;
           result.deaths.push(String(member.id));
         }else{
+          const hasCreatureStack=Number(member.count)>1&&!!UNIT_CATALOG[member.unitKey];
+          const previousMembers=hasCreatureStack?individualStackHp(member):null;
           if(Number(member.count)>1||member.count!==undefined){
             member.count=remaining;
             const perUnitMax=Math.max(1,Number(member.unitMaxHp)||oldMax/oldCount);
@@ -15840,7 +15852,20 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
           }else member.maxHp=oldMax;
           const scaledHp=oldHp*(remaining/oldCount);
           const damageRatio=profile.hpLoss*(.65+rand()*.7);
-          member.hp=Math.max(1,Math.min(member.maxHp,Math.round(scaledHp*(1-damageRatio))));
+          const finalHp=Math.max(1,Math.min(member.maxHp,Math.round(scaledHp*(1-damageRatio))));
+          member.hp=finalHp;
+          if(hasCreatureStack){
+            const survivors=previousMembers.slice(0,remaining);
+            while(survivors.length<remaining)survivors.push(1);
+            const survivorTotal=survivors.reduce((sum,value)=>sum+value,0);
+            const scale=finalHp/Math.max(1,survivorTotal);
+            member.individualHp=survivors.map(value=>Math.max(1,Math.min(Number(member.unitMaxHp)||oldMax/oldCount,Number(value)*scale)));
+            let difference=finalHp-member.individualHp.reduce((sum,value)=>sum+value,0);
+            if(Math.abs(difference)>.0001&&member.individualHp.length){
+              const last=member.individualHp.length-1;
+              member.individualHp[last]=Math.max(1,Math.min(Number(member.unitMaxHp)||oldMax/oldCount,member.individualHp[last]+difference));
+            }
+          }
           const wasVassal=member._raidMemberType==="vassal"||member.vassal===true;
           member.status=wasVassal?((source.status&&source.status!=="active")?source.status:"loyal"):"active";
           member.availableForAdventure=true;
