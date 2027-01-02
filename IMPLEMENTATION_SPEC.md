@@ -1,6 +1,19 @@
 ## Approved gameplay/UI defect correction scope — 2027-01-02
 
-**Status:** APPROVED by the user in this conversation. Implement directly on the latest `main` branch, starting from `b3e20f3b35279b4f26d46bb5e1af6f5a1c4ac367`. Preserve save format v2.
+**Status:** COMPLETED on `main` and validated on current head `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. The nine approved corrections are implemented; save format v2 is preserved.
+
+## Completion and final validation — 2027-01-02
+
+- **Current main:** `a28b9dde52f14abaa8cf524a2fc1341d59d568da`.
+- **GitHub Actions:** [run 53275826554](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53275826554) — success on this exact head.
+- JavaScript syntax checks: PASS.
+- Embedded `index.html` / `dev.html` script syntax checks: PASS.
+- Complete registered Node suite (`node --test tests/*.test.cjs`): **1,023 passed, 0 failed, 0 skipped**.
+- The final creature BP regression verifies that 0.2-size Slimes retain their 8-BP size-derived turn budget after summon and legacy save hydration; evolution recalculates the budget when size changes. Uncaring Slime Devour and generic creature active-skill selection regressions pass.
+- No open pull requests remained at the final repository check. This correction was committed directly to main; nothing is waiting to merge.
+- **Persistence:** save format v2 retained; no save migration, save wipe, schema/IndexedDB version change, or cloud-save protocol change.
+
+---
 
 ### User-reported defects and acceptance criteria
 
