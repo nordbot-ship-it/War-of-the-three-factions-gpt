@@ -11813,7 +11813,8 @@ function blockRatingFor(unit,category="melee") {
     for(const detached of [...(s.units||[])].filter(u=>!u.vassal&&u.stackRootId&&u.stackRootId!==u.id&&u.status==="active"&&u.hp>0)){
       const root=s.units.find(u=>u.id===detached.stackRootId&&!u.vassal&&u.status==="active"&&u.hp>0);if(!root||root.unitKey!==detached.unitKey)continue;
       const limit=maxStackForSize(unitSize(root));if(root.count+detached.count>limit)continue;
-      detached.position={...root.position};detached.floorId=root.floorId;root.count+=detached.count;root.hp+=detached.hp;root.maxHp=(root.unitMaxHp||detached.unitMaxHp||1)*root.count;root.totalSize=stackSizeFor(root);root.poise=root.totalSize*10;detached.status="combined";detached.count=0;detached.hp=0;
+      const rootMembers=individualStackHp(root),detachedMembers=individualStackHp(detached),rootMax=Math.max(1,Number(root.maxHp)||Number(root.unitMaxHp)*root.count||1),detachedMax=Math.max(1,Number(detached.maxHp)||Number(detached.unitMaxHp)*detached.count||1);
+      detached.position={...root.position};detached.floorId=root.floorId;root.individualHp=[...rootMembers,...detachedMembers];root.count=root.individualHp.length;root.hp=root.individualHp.reduce((sum,value)=>sum+value,0);root.maxHp=rootMax+detachedMax;root.baseMaxHp=(Number(root.unitMaxHp)||Number(detached.unitMaxHp)||1)*root.count;root.totalSize=stackSizeFor(root);root.poise=root.totalSize*10;detached.status="combined";detached.count=0;detached.hp=0;detached.individualHp=[];
       addEvent(s,"unit",detached.name+" rejoined its original stack after combat. Shared Trust, orders, and objective were retained.");
     }
     for(const v of s.vassals||[])syncVassalUnit(s,v);
