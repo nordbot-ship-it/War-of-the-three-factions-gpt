@@ -4583,3 +4583,41 @@ All seven originally reported failures, both latent failures found in the first 
 - Unit Training assignments are serialized through optional `unitTraining` state in the existing format-version-2 save payload. No save version bump, migration, IndexedDB schema change, cloud-save protocol change or destructive migration; legacy saves without the optional field remain valid.
 - The existing creature sprites and named-character portraits remain in place. Demon Lord HP formula, ORDER travel/visibility restrictions, and dispatch quotas are unchanged.
 - PR #91 remains open, draft and unmerged. No write to `main` was made; await explicit user authorization before merging.
+
+
+## Named story portrait integration — implementation checkpoint (2027-01-01)
+
+**Approved scope:** The user approved integrating all nine named story portraits through the existing central resolver, with pre-50 art below level 50 and post-50 art at level 50+ for Cellinia Texas, Long Haochen, Ryomen Sukuna, Sung Jin-Woo and Tang San. Vlad Soara, Holo William, Lappland Saluzzo and Leon Kennedy keep their single portraits. Work is isolated on `feat/named-story-portrait-level-variants-20270101`, based on latest `main` `7e1730cc04b0d5515278ccad9fb152da0664ab3b`.
+
+### Implemented at source/documentation level
+
+- `named-character-portraits.js`: added the complete nine-key map; corrected Cellinia Texas to pre/post files; corrected Sung Jin-Woo to pre/post selection; retained Tang San and Long Haochen level-50 transitions; added Ryomen Sukuna pre/post selection. Identity lookup now requires an own registered key, so inherited object properties such as `toString` do not resolve as characters.
+- `dev.html` and `index.html`: changed the resolver script query token to `named-character-portraits-20270101-1`. Existing combat, Adventurers and Diplomacy resolver integration points were retained.
+- `tests/named-character-portraits.test.cjs`: expanded coverage to all nine stable keys, exact static filenames, all five level-50 transitions at levels 1/49/50/51/100, asset existence, character-level fallback, the identity guard, the shared UI resolver, and cache coherence.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md`: replaced stale statements about Cellinia, Long Haochen, Sung Jin-Woo and Sukuna with the current nine-character resolver behavior and explicit artwork dependency.
+- `IMPLEMENTATION_SPEC.md` was updated before source edits. `CURRENT_HANDOFF.md` was refreshed before implementation and checkpointed again after this group.
+
+### Outstanding asset dependency
+
+The latest-main tree used as the baseline contains `assets/creatures/named_characters/ryomen_sukuna_pre50.png` but no post-50 Sukuna portrait was found in the repository. The resolver and regression test use the expected filename `ryomen_sukuna_post50.png`; the test requires the file to exist. Until the actual image is committed at that path (or its real path is confirmed and the mapping adjusted), Sukuna's post-50 visual is **not complete** and the asset-existence assertion is expected to fail. No substitute artwork was fabricated or selected. The other mapped art files were present in the starting tree.
+
+### Validation and compatibility
+
+- Tests, syntax checks and browser validation: **NOT RUN — deferred until final validation** under the user's standing instruction.
+- No engine, roster, identity, progression, combat, save schema/version, IndexedDB, cloud-save protocol, migration or persistence behavior was changed. Portrait selection remains derived from the existing story key and level.
+- No changes were made to `main`; no merge was performed.
+
+### Commits in this implementation group
+
+- Spec: `05b9f713f1f1a890394017bdaa896115fca1e59a`
+- Handoff before code: `9d40825b7188bcd3900d5ab78044d882c6bde47a`
+- Resolver: `aab7323249ac653bd74747236194a0cf85409e61`, followed by identity-guard correction `b71923a090a4bc10711b6d7503cf7af37f4554d7`
+- Combat page cache: `ac97d055c04af006367e6ab6fc4100b1f5128ea5`
+- World page cache: `c511aaab6cd1dafc979743df63c997027eccd86c`
+- Portrait regression test: `76be4b58b29879b3500b55ed967931dccfc9c270`
+- Systems doc: `54e09f230f66057c0f5d5eb175ebe1d4da601076`
+- Design decisions: `37ff1f7fbcc466a2314e49ba3b624ebea5bc2d12`
+
+### Next action
+
+Supply the Ryomen Sukuna post-50 portrait at `assets/creatures/named_characters/ryomen_sukuna_post50.png` (or identify the committed asset's exact path), reconcile the resolver/test if its name differs, then perform final validation on the completed branch head. Keep the branch unmerged until the artwork dependency is closed and validation results are recorded.
