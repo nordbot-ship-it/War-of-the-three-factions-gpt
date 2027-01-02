@@ -110,6 +110,7 @@ test("stack split and merge preserve individual injury instead of healing member
 test("Vassal records and deployed proxies use shared HP formula and remain compatible with save format v2",()=>{
   const state=stateFor("human");
   state.player.level=3;
+  E.changeDemonLordRace(state,"human");
   E.summonUnit(state,"slime",1,{x:1,y:1},true);
   const source=state.units[0];
   E.adjustRelationship(state,source.id,"player",{bond:70});
