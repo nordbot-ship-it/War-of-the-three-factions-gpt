@@ -4,13 +4,21 @@ const fs = require("node:fs");
 
 global.window = {
   GameItemCatalog: {
-    get: () => null,
-    list: () => [],
+    get: id => id === "iron_blade"
+      ? {id:"iron_blade",kind:"weapon",name:"Iron Blade",rank:"E",weaponType:"Long Sword",rating:1000,apCost:20}
+      : id === "leather_armor"
+        ? {id:"leather_armor",kind:"armor",name:"Leather Armor",rank:"E",slot:"Cuirass",physicalRating:100,magicRating:50,apCost:18}
+        : null,
+    list: filters => ["iron_blade","leather_armor"].map(id=>({
+      id,kind:id==="iron_blade"?"weapon":"armor",name:id==="iron_blade"?"Iron Blade":"Leather Armor",
+      rank:"E",weaponType:"Long Sword",slot:"Cuirass",rating:1000,physicalRating:100,magicRating:50,
+      apCost:id==="iron_blade"?20:18
+    })).filter(item=>(!filters?.kind||item.kind===filters.kind)&&(!filters?.rank||item.rank===filters.rank)),
     register: () => null,
     createInstance: id => id === "iron_blade"
-      ? {id:"test-iron-blade",kind:"weapon",name:"Iron Blade",rank:"E",rating:1000,durability:100,maxDurability:100}
+      ? {id:"test-iron-blade",catalogId:"iron_blade",kind:"weapon",name:"Iron Blade",rank:"E",weaponType:"Long Sword",rating:1000,apCost:20,durability:100,maxDurability:100}
       : id === "leather_armor"
-        ? {id:"test-leather-armor",kind:"armor",name:"Leather Armor",rank:"E",physicalRating:100,magicRating:50,durability:100,maxDurability:100}
+        ? {id:"test-leather-armor",catalogId:"leather_armor",kind:"armor",name:"Leather Armor",rank:"E",physicalRating:100,magicRating:50,apCost:18,durability:100,maxDurability:100}
         : null,
     recipes: {
       iron_blade:{name:"Iron Blade",ap:20,materials:{},kind:"weapon",rank:"E"},
@@ -487,13 +495,25 @@ test("rival ordinary strategic actions exclude dungeon construction while summon
   assert.equal(beforeSummonAP-state.player.ap,summoned.apCost);
   assert.ok(state.units.some(unit=>unit.unitKey===summonAction.unitKey&&unit.status==="active"));
 
-  const gearAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_and_equip");
-  assert.ok(gearAction,"a missing gear slot should offer a real crafting/equipment action");
+  // Give the crafting assertion its own AP budget; the summon above may consume
+  // the entire previous budget and should not make equipment crafting free.
+  state.player.ap=1000;
+  const gearAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_equipment");
+  assert.ok(gearAction,"an eligible recipient or the equipment stock should offer a real Alchemy-funded crafting action");
   const beforeGearAP=state.player.ap;
   const crafted=E.executeRivalDemonLordAction(state,gearAction);
   assert.equal(beforeGearAP-state.player.ap,crafted.apCost);
-  assert.ok(state.player.equipment[gearAction.slot],"crafted equipment should be installed");
-  assert.equal((state.inventory.items||[]).filter(item=>item.key===gearAction.recipeKey).length,0,
+  if(crafted.result.stored){
+    assert.ok(state.inventory.items.some(item=>item.instanceId===crafted.result.item.instanceId),
+      "equipment without an upgrade recipient is stored as a real instance");
+  }else{
+    const target=gearAction.targetType==="demon_lord"?state.player:
+      gearAction.targetType==="unit"?state.units.find(unit=>String(unit.id)===String(gearAction.targetId)):
+      state.vassals.find(vassal=>String(vassal.id)===String(gearAction.targetId));
+    assert.ok(target?.equipment?.[gearAction.slot]||target?.equipment?.weapon||target?.equipment?.staff,
+      "crafted equipment should be installed on its selected recipient");
+  }
+  assert.equal((state.inventory.items||[]).filter(item=>item.key===gearAction.itemId).length,0,
     "equipped gear must not remain duplicated in the inventory");
 
   const currencyAction=E.getRivalDemonLordAvailableActions(state).find(action=>action.type==="craft_currency");
