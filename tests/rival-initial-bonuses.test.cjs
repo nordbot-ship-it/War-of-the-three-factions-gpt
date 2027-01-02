@@ -34,7 +34,7 @@ test("each rival receives ten SP and one verified max-confidence neighboring dun
       neighborDemonLordId:"rival-demon-lord:tile-12",
       neighborName:"The Ash Tyrant",
       neighborTileId:"tile-12",
-      dungeonSiteId:"dungeon-tile-12"
+      dungeonSiteId:"war-dungeon-rival-demon-lord:tile-12-tile-12"
     }
   };
   const sim={player:{id:lord.id,isRivalDemonLord:true,sp:10},meta:{turn:1,day:1},world:{}};
@@ -47,13 +47,13 @@ test("each rival receives ten SP and one verified max-confidence neighboring dun
 
   const root=sim.world.intelligence.demonLord;
   assert.equal(root.reports.length,1);
-  assert.equal(root.reports[0].targetId,"dungeon-tile-12");
+  assert.equal(root.reports[0].targetId,"war-dungeon-rival-demon-lord:tile-12-tile-12");
   assert.equal(root.reports[0].targetType,"dungeon");
   assert.equal(root.reports[0].confidence,100);
   assert.equal(root.reports[0].verified,true);
   assert.equal(root.reports[0].facts[0].confidence,100);
   assert.equal(root.reports[0].facts[0].verified,true);
-  const dossier=root.dossiers.dungeons["dungeon-tile-12"];
+  const dossier=root.dossiers.dungeons["war-dungeon-rival-demon-lord:tile-12-tile-12"];
   assert.equal(dossier.confidence,100);
   assert.equal(dossier.reports.length,1);
 
