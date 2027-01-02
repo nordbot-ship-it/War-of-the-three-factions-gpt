@@ -3824,7 +3824,7 @@
       const nextDef=UNIT_CATALOG[nextId];
       if(!nextDef)break;
       const previousDef=UNIT_CATALOG[character.unitKey]||currentDef;
-remove evolution HP preamble      character.unitKey=nextDef.id;
+      character.unitKey=nextDef.id;
       character.veterancyBaseName=nextDef.name;
       character.name=nextDef.name;
       character.rank=nextDef.rank;
@@ -3872,7 +3872,7 @@ remove evolution HP preamble      character.unitKey=nextDef.id;
       if(Array.isArray(nextDef.racialCombatTraits))character.racialCombatTraits=[...nextDef.racialCombatTraits];
       else delete character.racialCombatTraits;
 
-remove evolution HP ratio block      character.statRanks=character.statRanks&&typeof character.statRanks==="object"?character.statRanks:{};
+      character.statRanks=character.statRanks&&typeof character.statRanks==="object"?character.statRanks:{};
       applyCreatureEvolutionStatRanks(character,nextDef);
       const calculatedRank=calculateCharacterOverallRank(character);
       character.rank=calculatedRank;
