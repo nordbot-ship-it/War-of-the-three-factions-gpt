@@ -2,6 +2,8 @@
 
 **Status:** APPROVED by the user on 2027-01-02. Gameplay implementation is authorized within the exact scope and boundaries below. This amendment supersedes any narrower wording below that limits the shared health formula to humans and Demon Lords or treats the Prisoner `Force Vassal` control as a separate recruitment entry point.
 
+**Implementation status (2027-01-02):** Source implementation is committed on `main` in `dev.html` and `engine.js`; `SYSTEMS.md` and the embedded `index.html` cache token have been updated. Regression coverage is authored in `tests/vassal-equipment-ui.test.cjs` and `tests/shared-creature-hp-progression.test.cjs`. Tests remain **NOT RUN** by design and are reserved for the final validation step, per the user’s instruction. Save format v2 and existing persistence protocols are unchanged.
+
 ### A. Every vassalization route must enter through the Recruitment Vassalize button
 
 **User requirement:** All race-specific vassalization methods and prisoner/Force Vassal recruitment routes must be discoverable and initiated through the single **Vassalize** button in Vassals > Recruitment.
