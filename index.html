@@ -173,6 +173,7 @@ body.in-game>header{display:none}body.in-game>#mainInterfaceNav{height:28px;min-
 <script src="world-raid-scheduler.js?v=equipment-loot-20270102-1"></script>
 <script src="dungeon-master-public-text.js?v=public-text-20270101-1"></script>
 <script src="dungeon-master-system.js?v=dungeon-master-convergence-20270101-1"></script>
+<script src="dungeon-master-player-chat-system.js?v=evil-god-chat-20270102-1"></script>
 <script src="dungeon-master-quest-system.js?v=quests-20270101-1"></script>
 <script src="dungeon-master-story-system.js?v=story-20270101-1"></script>
 <script src="dungeon-master-agent-system.js?v=agents-20270101-1"></script>
@@ -2870,12 +2871,254 @@ async function runDungeonMasterWorldReview(day,globalTurn){
    console.warn("Dungeon Master used its deterministic world-review fallback.",{day,reason});
    return fallback;
   }finally{
+   sendDungeonPlayerChatSync();
    dungeonMasterReviewPromise=null;
   }
  })();
  return dungeonMasterReviewPromise;
 }
 
+
+let dungeonMasterPlayerChatInitPromise=null;
+let playerChatRequestSequence=0;
+function playerChatDay(){return Math.max(1,Math.floor(Number(state?.day)||1));}
+function playerChatGlobalTurn(){const day=playerChatDay();return Math.max(1,Math.floor(Number(state?.globalTurn)||((day-1)*3+(Number(state?.turn)||1))));}
+function getPlayerChatCoordinator(){return window.DungeonMasterPlayerChatSystem||null;}
+function getPlayerChatFavor(){
+ const chat=getPlayerChatCoordinator(),system=window.DungeonMasterSystem;
+ try{return chat?.getFavor?.(state?.world,system,state?.dungeonState)||system?.getFavor?.(state?.world,"character","player")||50;}
+ catch(_){return 50;}
+}
+function sendDungeonPlayerChatSync(){
+ if(!state?.world||!state?.started)return;
+ const chat=getPlayerChatCoordinator();if(!chat)return;
+ const player=state.dungeonState?.player||{};
+ const favor=getPlayerChatFavor(),day=playerChatDay();
+ const snapshot=chat.snapshot(state.world);
+ snapshot.favor=favor;snapshot.playerSp=Math.max(0,Math.floor(Number(player.sp)||0));
+ snapshot.playerLevel=Math.max(1,Math.floor(Number(player.level)||1));
+ snapshot.favoredOneUnlocked=snapshot.favoredOne?.unlocked===true;
+ chat.updateMilestones(state.world,favor,day);
+ snapshot.favoredOne=chat.snapshot(state.world).favoredOne;
+ const frame=$('dungeonFrame')?.contentWindow;
+ if(frame)frame.postMessage({type:'dungeon-player-chat-sync',snapshot,playerSp:snapshot.playerSp,favor},'*');
+}
+function nextPlayerChatRequestId(prefix='player-chat'){
+ playerChatRequestSequence=(playerChatRequestSequence+1)%1000000;
+ return prefix+'-'+String(state?.seed||1)+'-'+String(playerChatDay())+'-'+Date.now()+'-'+playerChatRequestSequence;
+}
+async function ensureDungeonMasterPlayerChatInitialized(){
+ if(!state?.started||!state.world||!state.dungeonState)return {ok:false,reason:'game_not_ready'};
+ const chat=getPlayerChatCoordinator(),system=window.DungeonMasterSystem;
+ if(!chat||!system)return {ok:false,reason:'player_chat_system_unavailable'};
+ system.ensure(state.world,{day:playerChatDay()});
+ const saved=chat.ensure(state.world);
+ if(saved.initialized){sendDungeonPlayerChatSync();return {ok:true,existing:true};}
+ if(dungeonMasterPlayerChatInitPromise)return dungeonMasterPlayerChatInitPromise;
+ const requestId=nextPlayerChatRequestId('player-chat-init'),day=playerChatDay();
+ dungeonMasterPlayerChatInitPromise=(async()=>{
+  try{
+   const context={schemaVersion:1,event:'player_chat_init',requestId,day,globalTurn:playerChatGlobalTurn(),
+    playerChat:{schemaVersion:1,playerId:'player',player:{level:Number(state.dungeonState?.player?.level)||1,
+     rank:String(state.dungeonState?.player?.rank||'E')},worldSeed:Number(state.seed)||null}};
+   const options={method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({event:'player_chat_init',context})};
+   if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')options.signal=AbortSignal.timeout(16000);
+   const response=await fetch('/api/world-director',options);
+   let result=null;try{result=await response.json();}catch(_){throw new Error('The world director returned an unreadable initialization response.');}
+   if(!response.ok||String(result?.requestId||'')!==requestId)
+    throw new Error(result?.error||'The world director could not initialize its identity for this game.');
+   const applied=chat.applyInitialization(state.world,result,day,requestId);
+   if(!applied.ok)throw new Error('The world director returned invalid initialization data.');
+   sendDungeonPlayerChatSync();
+   return {ok:true,godName:applied.godName,favorThresholds:applied.favorThresholds};
+  }catch(error){
+   chat.markUnavailable(state.world,day,String(error?.message||error),requestId);
+   sendDungeonPlayerChatSync();
+   return {ok:false,reason:'world_director_unreachable'};
+  }finally{dungeonMasterPlayerChatInitPromise=null;}
+ })();
+ return dungeonMasterPlayerChatInitPromise;
+}
+function isEvilGodNameQuestion(message){
+ return /\b(?:what(?:'s| is) your name|what are you called|who are you|your name|the god'?s name|god'?s name)\b/i.test(message);
+}
+function isEvilGodExistentialQuestion(message){
+ return /\bwhy\s+(?:did|do|have)\s+you\s+(?:start|begin|cause)\s+(?:this|the)\s+war\b|\bwhy\s+(?:did|does)\s+(?:this|the)\s+war\s+(?:start|begin)\b|\bwas\s+(?:there\s+)?(?:really\s+)?(?:a\s+need|any\s+need|no\s+other\s+way|another\s+way)\b|\bwas\s+it\s+necessary\b|\b(?:another|different|other)\s+way\s+to\s+end\s+(?:the\s+)?war\b|\bcould\s+(?:you\s+)?have\s+ended\s+(?:the\s+)?war\s+another\s+way\b/i.test(message);
+}
+function isUltimateChaosChampionRequest(message){
+ return /\bultimate\s+chaos\s+champion\b|\b(?:make|choose|name|recognize|accept)\s+me\s+as\s+(?:your\s+)?champion\b|\b(?:become|be)\s+your\s+(?:ultimate\s+)?champion\b/i.test(message);
+}
+function isSpecificGodActionRequest(message){
+ return /\b(?:please|can you|could you|would you|i ask you to|i request that you|grant me|give me|bless me|protect me|curse|send me|summon|empower me|use your power|intervene for me)\b/i.test(message);
+}
+function sendDungeonPlayerChatResponse(requestId,reply,status='complete'){
+ const chat=getPlayerChatCoordinator();
+ if(!state?.world||!chat)return;
+ const snapshot=chat.snapshot(state.world),favor=getPlayerChatFavor(),playerSp=Math.max(0,Math.floor(Number(state.dungeonState?.player?.sp)||0));
+ snapshot.favor=favor;snapshot.playerSp=playerSp;
+ $('dungeonFrame')?.contentWindow?.postMessage({type:'dungeon-player-chat-response',requestId,reply,status,snapshot,playerSp,favor},'*');
+}
+function buildPlayerChatActionOptions(day,requestId){
+ const frameEngine=$('dungeonFrame')?.contentWindow?.GameEngine;
+ const agentSystem=window.DungeonMasterAgentSystem;
+ const itemCatalog=frameEngine?{get:id=>frameEngine.getCatalogItem?.(id)||null,create:id=>frameEngine.createCatalogItem?.(id)||null}:null;
+ return {
+  day,itemCatalog,
+  addHiddenEventSignal:signal=>frameEngine?.addHiddenWorldEventSignal?.(state.dungeonState,signal),
+  applyDungeonMutation:(effect,eventId)=>{
+   const homeTile=String(state.dungeonState?.player?.territory?.id||state.startTerritoryId||'');
+   if(String(effect?.ownerDemonLordId||'')!=='player'||String(effect?.tileId||'')!==homeTile||String(effect?.territoryGroupId||'main')!=='main')
+    return {ok:false,reason:'Player dungeon mutations are limited to the primary home lair.'};
+   const applied=frameEngine?.applyDivineDungeonMutation?.(state.dungeonState,{...effect,eventId});
+   if(!applied?.ok)return {ok:false,reason:applied?.reason||'The player dungeon engine rejected the mutation.'};
+   const site=(state.world?.expeditions?.scheduler?.dungeonSites||[]).find(item=>
+    String(item.tileId||'')===homeTile&&String(item.ownerDemonLordId||'')==='player');
+   if(site){
+    const dungeon=state.dungeonState?.dungeon||{};
+    site.floorCount=Math.max(1,(dungeon.floors||[]).length);
+    site.estimatedFloorCount=site.floorCount;
+    site.rooms=Array.isArray(dungeon.rooms)?dungeon.rooms.map(room=>({...room})):site.rooms;
+    site.dungeonLayoutGenerated=true;
+   }
+   return {ok:true,receipt:applied.receipt||{}};
+  },
+  cleanupDungeonMutation:(effect,eventId)=>{
+   const homeTile=String(state.dungeonState?.player?.territory?.id||state.startTerritoryId||'');
+   if(String(effect?.ownerDemonLordId||'')!=='player'||String(effect?.tileId||'')!==homeTile||String(effect?.territoryGroupId||'main')!=='main')
+    return {ok:false,reason:'Player dungeon cleanup is limited to the primary home lair.'};
+   const cleaned=frameEngine?.cleanupDivineDungeonMutation?.(state.dungeonState,eventId);
+   if(!cleaned?.ok)return {ok:false,reason:cleaned?.reason||'The player dungeon cleanup adapter is unavailable.'};
+   return {ok:true,cleaned:cleaned.cleaned||0};
+  },
+  applyAgentAction:(action)=>agentSystem?.applyAction?.(state.world,state.dungeonState,{
+   ...action,idempotencyKey:action.idempotencyKey||requestId+':agent'
+  },day,{
+   getItem:itemId=>frameEngine?.getCatalogItem?.(itemId)||null,
+   getRecipe:recipeId=>frameEngine?.catalogs?.recipes?.[String(recipeId)]||null,
+   getUnit:templateId=>frameEngine?.catalogs?.characterTemplates?.[String(templateId)]||null,
+   getDemonLordById:lordId=>String(lordId)==='player'?state.dungeonState?.player:
+    (state.world?.expeditions?.scheduler?.rivalDemonLords||[]).find(item=>String(item.id)===String(lordId))||null,
+   getKnownDungeon:(siteId,countryId)=>{
+    const site=(state.world?.expeditions?.scheduler?.dungeonSites||[]).find(item=>String(item.id)===String(siteId));
+    return site&&window.WorldRaidScheduler?.siteKnownToCountry?.(site,countryId,state.dungeonState,day)?site:null;
+   },
+   getKnownDemonLord:(lordId,countryId)=>{
+    const site=(state.world?.expeditions?.scheduler?.dungeonSites||[]).find(item=>
+     String(item.ownerDemonLordId||'')===String(lordId)&&window.WorldRaidScheduler?.siteKnownToCountry?.(item,countryId,state.dungeonState,day));
+    return site?{id:String(lordId),siteId:String(site.id)}:null;
+   },
+   dispatchRaid:(agent,roster,sourceAction)=>window.WorldRaidScheduler?.dispatchDivineAgentRaid?.(
+    state.world,state.dungeonState,tiles,day,{agentId:agent.id,sourceEventId:agent.sourceEventId,
+     targetSiteId:sourceAction?.targetSiteId,originTileId:agent.tileId,name:agent.publicTitle,members:roster})||{ok:false,reason:'world_scheduler_unavailable'},
+   cancelRaid:(agent,reason)=>window.WorldRaidScheduler?.cancelDivineAgentRaid?.(state.world,agent.id,day,reason)||{cancelled:false,deferred:true}
+  })||{accepted:false,reason:'agent_adapter_unavailable'}
+ };
+}
+async function handleDungeonPlayerChatRequest(data){
+ const chat=getPlayerChatCoordinator(),system=window.DungeonMasterSystem;
+ const requestId=String(data?.requestId||''),message=String(data?.message||'').trim().slice(0,1200);
+ if(!chat||!system||!state?.started||!state.world||!state.dungeonState||!/^[-A-Za-z0-9_.:]{1,160}$/.test(requestId)||!message){
+  sendDungeonPlayerChatResponse(requestId,'Your God Does Not Hear You','error');return;
+ }
+ const day=playerChatDay();
+ await ensureDungeonMasterPlayerChatInitialized();
+ const playerState=chat.ensure(state.world);
+ if(!playerState.initialized){
+  chat.appendPlayerMessage(state.world,message,day,requestId);
+  chat.appendChatMessage(state.world,{speaker:'god',text:'Your God Does Not Hear You',kind:'error',requestId},day);
+  chat.finishRequest(state.world,requestId,{status:'unavailable',classification:'other',reply:'Your God Does Not Hear You',day});
+  sendDungeonPlayerChatResponse(requestId,'Your God Does Not Hear You','error');return;
+ }
+ const ticket=chat.recordRequest(state.world,requestId,day,message);
+ if(!ticket.ok){
+  if(ticket.duplicate&&ticket.record?.reply){sendDungeonPlayerChatResponse(requestId,ticket.record.reply,ticket.record.status||'complete');return;}
+  sendDungeonPlayerChatResponse(requestId,'Your God Does Not Hear You','error');return;
+ }
+ chat.appendPlayerMessage(state.world,message,day,requestId);
+ chat.recordBehavior(state.world,{kind:'player_chat',source:'talk_to_evil_god',summary:'The Player Asked The Evil God: '+message,significance:1},day);
+ const complete=(reply,classification='other',status='complete')=>{
+  const finalReply=chat.titleCase(reply);
+  chat.appendChatMessage(state.world,{speaker:'god',text:finalReply,kind:status==='error'?'error':'agent',requestId},day);
+  chat.appendEvent(state.world,{kind:'player_chat_response',actor:state.world.dungeonMaster.godName||'Dungeon Master',
+   status:status==='error'?'error':'success',requestId,message:'The God Answered: '+finalReply},day);
+  chat.finishRequest(state.world,requestId,{status,classification,reply:finalReply,day});
+  chat.recordBehavior(state.world,{kind:'god_conversation',source:'talk_to_evil_god',summary:'The God Responded To The Player: '+finalReply,significance:1},day);
+  sendDungeonPlayerChatResponse(requestId,finalReply,status);
+ };
+ const noAnswer='Your God Does Not Answer';
+ const noHear='Your God Does Not Hear You';
+ if(isEvilGodNameQuestion(message)){
+  complete('I Am '+state.world.dungeonMaster.godName+'.','name');return;
+ }
+ if(isEvilGodExistentialQuestion(message)){
+  complete("Hmm Why Don't You Find Out For Yourself",'existential_lore');return;
+ }
+ const favor=getPlayerChatFavor(),thresholds=playerState.favorThresholds||{};
+ chat.updateMilestones(state.world,favor,day);
+ const championRequest=isUltimateChaosChampionRequest(message);
+ const specificRequest=!championRequest&&isSpecificGodActionRequest(message);
+ if(championRequest&&favor<thresholds.ultimateChaosChampion){complete(noAnswer,'ultimate_chaos_champion','denied');return;}
+ if(specificRequest&&favor<thresholds.specificActions){complete(noAnswer,'specific_action','denied');return;}
+ if(playerState.freeQuestion.used&&favor<thresholds.ordinaryQuestions){complete(noAnswer,'ordinary_conversation','denied');return;}
+ try{
+  const player=state.dungeonState.player||{},activeEvents=(state.world.dungeonMaster?.events||[])
+   .filter(item=>['active','scheduled','pending_resolution'].includes(String(item.status||''))&&day>=Number(item.startDay||1)&&day<=Number(item.endDay||day))
+   .slice(-20).map(item=>({id:String(item.id),title:String(item.title||item.id),category:String(item.category||''),startDay:item.startDay,endDay:item.endDay}));
+  const context={schemaVersion:1,event:'player_chat',requestId,day,globalTurn:playerChatGlobalTurn(),
+   playerChat:{schemaVersion:1,playerId:'player',message,godName:state.world.dungeonMaster.godName,
+    favorThresholds:{...thresholds},favor,favoredOneUnlocked:playerState.favoredOne?.unlocked===true,freeQuestionUsed:playerState.freeQuestion.used,
+    player:{name:String(player.name||'Demon Lord'),level:Math.max(1,Number(player.level)||1),
+     rank:String(player.rank||'E'),race:String(player.race||''),sp:Math.max(0,Number(player.sp)||0)},
+    recentConversation:playerState.chatHistory.slice(-12).map(item=>({speaker:item.speaker,text:item.text})),
+    allowedAgentKinds:[...(window.DungeonMasterAgentSystem?.AGENT_KINDS||[])],
+    divinePowerProfiles:Object.keys(window.DungeonMasterAgentSystem?.PROFILES||{}),
+    divineFieldProfiles:Object.keys(system.DIVINE_FIELD_PROFILES||{}),
+    activeSourceEvents:activeEvents,
+    allowedActionTypes:['event_create','divine_effect_create','agent_create'],
+    catalogs:{characterTemplateIds:Object.keys(window.GameEngine?.catalogs?.characterTemplates||{})},
+    playerTileId:String(state.startTerritoryId||state.world?.startTerritoryId||state.world?.playerTerritoryId||''),
+    actionRules:'Player-specific actions must target the player or an existing valid world target. Temporary agents/effects require one of the supplied active source event IDs and must end no later than that event.'}};
+  const options={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:'player_chat',context})};
+  if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')options.signal=AbortSignal.timeout(16000);
+  const response=await fetch('/api/world-director',options);
+  let result=null;try{result=await response.json();}catch(_){throw new Error('The world director returned an unreadable response.');}
+  if(!response.ok||String(result?.requestId||'')!==requestId||
+     !['gameplay_mechanics','existential_lore','ordinary_conversation','specific_action','ultimate_chaos_champion','other'].includes(result?.classification)||
+     typeof result.reply!=='string'||!result.reply.trim()||result.reply.length>2000||
+     !Array.isArray(result.actions)||result.actions.length>3)
+    throw new Error(result?.error||'The world director response did not match the player-chat contract.');
+  let classification=championRequest?'ultimate_chaos_champion':specificRequest?'specific_action':result.classification;
+  let reply=result.reply;
+  if(classification==='existential_lore')reply="Hmm Why Don't You Find Out For Yourself";
+  else if(classification==='gameplay_mechanics'&&!playerState.freeQuestion.used){
+   const reward=chat.commitFirstGameplayGift(state.world,player,day,requestId);
+   if(reward.granted)reply=reply.replace(/\s*$/,'')+'\n\nHere Is A Gift For Your Courage:';
+  }else if(classification==='ordinary_conversation'&&!chat.canAskMore(state.world,favor)){
+   complete(noAnswer,classification,'denied');return;
+  }else if(classification==='specific_action'){
+   if(favor<thresholds.specificActions){complete(noAnswer,classification,'denied');return;}
+   if(!result.actions.length){chat.appendEvent(state.world,{kind:'player_requested_action',status:'rejected',requestId,message:'The World Director Did Not Return A Supported Divine Action.'},day);complete(noAnswer,classification,'denied');return;}
+   const applied=system.applyPlayerAction(state.world,state.dungeonState,requestId+':world-action',result.actions,buildPlayerChatActionOptions(day,requestId));
+   if(!applied.accepted){complete(noAnswer,classification,'denied');return;}
+  }else if(classification==='ultimate_chaos_champion'){
+   if(favor<thresholds.ultimateChaosChampion){complete(noAnswer,classification,'denied');return;}
+   const championAction=result.actions.find(action=>action?.type==='agent_create'&&action.agentKind==='champion');
+   if(!championAction){complete(noAnswer,classification,'denied');return;}
+   const applied=system.applyPlayerAction(state.world,state.dungeonState,requestId+':champion-action',result.actions,buildPlayerChatActionOptions(day,requestId));
+   if(!applied.accepted){complete(noAnswer,classification,'denied');return;}
+   chat.grantUltimateChaosChampion(state.world,day,requestId);
+  }else if(classification!=='gameplay_mechanics'&&classification!=='existential_lore'&&
+    !playerState.freeQuestion.used&&favor<thresholds.ordinaryQuestions){
+   complete(noAnswer,classification,'denied');return;
+  }
+  complete(reply,classification,'complete');
+ }catch(error){
+  chat.appendEvent(state.world,{kind:'provider_error',status:'error',requestId,
+   message:'The World Dungeon Master Could Not Complete This Request: '+String(error?.message||error).slice(0,400)},day);
+  complete(noHear,'other','error');
+ }
+}
 
 function requestDungeonReady(){
  const frame=$('dungeonFrame');
@@ -2900,11 +3143,15 @@ window.addEventListener('message',async event=>{
  if(event.source!==$('dungeonFrame')?.contentWindow||!event.data)return;
  const data=event.data;
  if(data.shared)data.engineState=$('dungeonFrame').contentWindow.getDungeonState();
+ if(data.type==='dungeon-player-chat-request'){await handleDungeonPlayerChatRequest(data);return;}
  if(data.type==='dungeon-ready'){
   dungeonFrameReady=true;
   if(state?.started&&!dungeonInitializedForFrame)sendDungeonInit();
  }else if(data.type==='dungeon-initialized'){
   dungeonInitializedForFrame=true;
+  state.dungeonState=$('dungeonFrame')?.contentWindow?.getDungeonState?.()||state.dungeonState;
+  sendDungeonPlayerChatSync();
+  ensureDungeonMasterPlayerChatInitialized().catch(error=>console.warn('Evil God initialization could not complete:',error));
   if(state?.started&&!state.world?.demonLordCohorts?.ready&&state.world?.demonLordCohorts?.status!=="failed")initializeRivalDemonLordCohorts().catch(()=>{});
   // A save loaded on a 30-day boundary may have no new day transition message;
   // resume its unprocessed logical review once the dungeon engine is hydrated.
@@ -2967,6 +3214,7 @@ window.addEventListener('message',async event=>{
   const previousDay=Number(state.day)||1;
   const previousGlobalTurn=Math.max(0,Math.floor(Number(state.globalTurn)||0));
   state.dungeonState=data.engineState;
+  sendDungeonPlayerChatSync();
   state.globalTurn=Math.max(previousGlobalTurn,Math.floor(Number(data.globalTurn)||previousGlobalTurn));
   state.gameOver=data.engineState.gameOver||null;
   state.day=data.day;state.turn=((state.globalTurn-1)%3)+1;state.ap=data.engineState.player?.ap??state.ap;state.apMax=data.engineState.player?.apMax??state.apMax;state.level=data.engineState.player?.level??state.level;
@@ -3123,6 +3371,13 @@ window.addEventListener('message',async event=>{
             const requestContext={
              schemaVersion:1,event:"battle_review",requestId,day:reportedDay,
              globalTurn:Math.max(1,Math.floor(Number(state.globalTurn)||reportedDay*3)),
+             playerChat:{
+              godName:String(state.world?.dungeonMaster?.godName||"").slice(0,48)||null,
+              favorThresholds:state.world?.dungeonMaster?.playerChat?.favorThresholds||null,
+              favoredOneUnlocked:state.world?.dungeonMaster?.playerChat?.favoredOne?.unlocked===true,
+              freeQuestionUsed:state.world?.dungeonMaster?.playerChat?.freeQuestion?.used===true,
+              ultimateChaosChampion:state.world?.dungeonMaster?.playerChat?.ultimateChaosChampion?.granted===true
+             },
              battle:{
               baselineOutcome:preview.baselineOutcome,
               estimatedAttackerWinChance:Math.max(0,Math.min(1,Number(preview.estimatedAttackerWinChance)||0)),
@@ -3218,6 +3473,7 @@ window.addEventListener('message',async event=>{
     const questTick=window.DungeonMasterQuestSystem?.tick?.(state.world,state.dungeonState,reportedDay,{
      grantReward:(reward,receiptKey)=>grantDungeonMasterQuestReward(reward,receiptKey)
     });
+    sendDungeonPlayerChatSync();
     const storyTick=window.DungeonMasterStorySystem?.tick?.(state.world,state.dungeonState,reportedDay);
     const agentTick=window.DungeonMasterAgentSystem?.tick?.(state.world,state.dungeonState,reportedDay,{
      cancelRaid:(agent,reason)=>window.WorldRaidScheduler?.cancelDivineAgentRaid?.(state.world,agent.id,reportedDay,reason)||
@@ -3967,6 +4223,28 @@ async function initializeRivalDemonLordCohorts(){
   if(!generator?.generateCohorts||typeof engine?.createDemonLordLeadershipProfile!=="function")
    throw new Error("The Demon Lord cohort generator or personality system is unavailable.");
   const territoryIds=tiles.filter(tile=>state.world.owners?.[tile.id]==="chaos").map(tile=>String(tile.id));
+  const rivalTerritorySet=new Set(territoryIds);
+  const tileByTerritory=new Map(tiles.map(tile=>[String(tile.id),tile]));
+  const neighborDemonLordTerritoriesByTerritory={};
+  for(const territoryId of territoryIds){
+   const queue=[territoryId],seen=new Set([territoryId]);
+   let nearest=[];
+   while(queue.length&&!nearest.length){
+    const next=[];
+    for(const currentId of queue){
+     const tile=tileByTerritory.get(String(currentId));
+     for(const adjacentValue of tile?.neighbors||[]){
+      const adjacentId=String(adjacentValue);
+      if(seen.has(adjacentId))continue;
+      seen.add(adjacentId);
+      if(rivalTerritorySet.has(adjacentId))nearest.push(adjacentId);
+      else next.push(adjacentId);
+     }
+    }
+    queue.splice(0,queue.length,...(nearest.length?[]:[...new Set(next)]));
+   }
+   neighborDemonLordTerritoriesByTerritory[territoryId]=[...new Set(nearest)].sort((a,b)=>a.localeCompare(b));
+  }
   const atlas=state.world.countries,countryById=new Map((atlas?.countries||[]).map(country=>[String(country.id),country]));
   const originByTerritory={};
   for(const territoryId of territoryIds){
@@ -3986,6 +4264,7 @@ async function initializeRivalDemonLordCohorts(){
   renderGame();
   const generated=await generator.generateCohorts({
    territoryIds,seed:state.seed,databaseId:setId,batchSize:50,day:state.day||1,globalTurn:Math.max(1,Number(state.globalTurn)||1),
+   neighborDemonLordTerritoriesByTerritory,
    terrainByTerritory,
    creatureDefinitions:engine.catalogs?.characterTemplates||{},
    originByTerritory,characterNameData,
