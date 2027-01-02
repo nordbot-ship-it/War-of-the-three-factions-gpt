@@ -153,7 +153,7 @@ test("Vassal records and deployed proxies use shared HP formula and remain compa
   const source=state.units[0];
   E.adjustRelationship(state,source.id,"player",{bond:70});
   const vassal=E.completeVassalRecruitment(state,source.id);
-  assert.equal(vassal.baseHp,10);
+  assert.equal(E.characterBaseHpFor(vassal),10);
   const stats=E.vassalCombatStats(vassal);
   assert.equal(stats.hp,expectedHp(vassal,10));
   let proxy=state.units.find(unit=>unit.vassalId===vassal.id);
@@ -163,11 +163,9 @@ test("Vassal records and deployed proxies use shared HP formula and remain compa
   vassal.veterancyStars=2;
   E.refreshDerivedCharacterHp(vassal);
   assert.equal(vassal.maxHp,Math.round(expectedHp(vassal,10)*.85));
-  proxy.baseHp=vassal.baseHp;
-  proxy.maxHpMultiplier=vassal.maxHpMultiplier;
   proxy.veterancyRecord={stars:2};
   proxy.veterancyStars=2;
-  E.refreshDerivedCharacterHp(proxy);
+  E.refreshDerivedCharacterHp(proxy,{baseHp:E.characterBaseHpFor(vassal),maxHpMultiplier:vassal.maxHpMultiplier});
   assert.equal(proxy.maxHp,vassal.maxHp);
   assert.equal(proxy.maxHp,E.vassalCombatStats(vassal).hp);
   const legacy=E.save(state);
@@ -175,7 +173,10 @@ test("Vassal records and deployed proxies use shared HP formula and remain compa
   assert.equal(parsed.formatVersion,2);
   const savedState=parsed.state||parsed;
   const savedVassal=(savedState.vassals||[]).find(record=>record.id===vassal.id);
-  delete savedVassal.baseHp;
+  assert.equal(Object.hasOwn(savedVassal,"baseHp"),false);
+  const savedProxy=(savedState.units||[]).find(record=>record.vassalId===vassal.id);
+  assert.equal(Object.hasOwn(savedProxy,"baseHp"),false);
+  assert.equal(Object.hasOwn(savedProxy,"maxHpMultiplier"),false);
   const loaded=E.load(parsed);
   assert.equal(loaded.vassals[0].maxHp,E.vassalCombatStats(loaded.vassals[0]).hp);
   proxy=loaded.units.find(unit=>unit.vassalId===vassal.id);
@@ -197,7 +198,7 @@ test("broken-Will prisoners remain recruitable through the same engine route whi
   state.prisoners[0].will=0;
   const made=E.completeVassalRecruitment(state,prisoner.id);
   assert.equal(made.method,"human_bond");
-  assert.equal(made.baseHp,45);
+  assert.equal(E.characterBaseHpFor(made),45);
   assert.throws(()=>E.completeVassalRecruitment(state,prisoner.id),/no longer available/i);
 });
 
