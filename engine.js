@@ -4103,14 +4103,17 @@
   }
   function characterBaseHpFor(unit={},definition=null){
     const race=String(unit?.race||unit?.species||"").trim().toLowerCase().replace(/[ -]/g,"_");
-    if(isHumanAdventurerCharacter(unit))return Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
+    const sourceRace=String(unit?.hybridBaseRace||race).trim().toLowerCase().replace(/[ -]/g,"_");
+    const creatureId=String(unit?.creatureDefinitionId||"").trim().toLowerCase().replace(/[ -]/g,"_");
+    if(isHumanAdventurerCharacter(unit)||race==="human"||sourceRace==="human"||creatureId==="human")return Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
     const def=definition||UNIT_CATALOG[unit?.unitKey]||UNIT_CATALOG[unit?.creatureDefinitionId]||BASE_CHARACTER_CATALOG[unit?.creatureDefinitionId]||BASE_CHARACTER_CATALOG[unit?.unitKey];
     if(Number(def?.hp)>0)return Math.max(1,Number(def.hp));
-    if(race==="human")return Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
-    const explicit=Number(unit?.baseHp??unit?.baseHP??unit?.baseCombatProfile?.hp);
+    const explicit=Number(unit?.baseCombatProfile?.hp);
     if(explicit>0)return explicit;
-    const vassalBaseline=VASSAL_RACE_BASELINES[race]||null;
-    if(Number(vassalBaseline?.hp)>0)return Number(vassalBaseline.hp);
+    for(const key of [sourceRace,race]){
+      const vassalBaseline=VASSAL_RACE_BASELINES[key]||null;
+      if(Number(vassalBaseline?.hp)>0)return Number(vassalBaseline.hp);
+    }
     return 45;
   }
   function characterMaxHpFor(unit={},baseHp=null){
