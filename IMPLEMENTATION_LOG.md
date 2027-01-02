@@ -1,13 +1,14 @@
-## 2027-01-02 — New user clarification recorded; implementation plan pending approval
+## 2027-01-02 — Unified Vassalize and shared creature HP implementation
 
-- **Base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
-- User clarified that every race-specific and prisoner/Force Vassal route must use the same Recruitment **Vassalize** button, and that every creature must use the already-approved `BaseHP × BodyMultiplier + 2 × (Level − 1) + 10 × VeterancyStars` formula (not only humans and Demon Lords).
-- Audited the current engine and UI entry points: `vassalRecruitmentStatus`, `completeVassalRecruitment`, challenge start/advance/resume, the Dwarf Drinking Bout ceremony, prisoner Force Vassal, and current separate human/Demon Lord/creature stack HP paths.
-- Added detailed acceptance criteria, source boundaries, proposed files and save constraints to the top of `IMPLEMENTATION_SPEC.md`.
-- **Gameplay files changed for this clarification:** none.
-- **Plan approval:** pending user confirmation before gameplay edits, as required by the repository development workflow.
-- **Tests:** NOT RUN — defer until all implementation groups are complete.
-- **Save boundary:** retain format v2 and all existing stack/member HP, wounds, body-part injuries, Veterancy and vassal challenge records; no migration or wipe.
+- **Base:** latest main; implementation committed directly to main after the user approved the exact scope recorded at the top of IMPLEMENTATION_SPEC.md.
+- **Vassalization UI (dev.html):** consolidated every player-facing entry into the single Vassals > Recruitment **Vassalize** button. The Recruitment list now retains friendly summons, captured enemies, broken-Will permanent prisoners and a paused Dragon Domination target; duplicate candidate IDs are removed. Removed the separate Prisoner Force Vassal, unit-card Make Vassal and Resume Vassal Process controls. The shared button opens the existing method flow or resumes the selected paused Domination challenge. Dwarf Drinking Bout remains a method substep; winning it returns to Recruitment and the same button opens the final completion confirmation. Existing engine prerequisites/costs/challenges remain authoritative, and the modal reports unmet requirements and capacity before disabling only the invalid substep.
+- **Shared HP engine (engine.js):** centralized the BaseHP/Body/level/Veterancy calculation for Human, Demon Lord, normal creatures and Vassals; retained the existing Demon Lord resource refresh behavior while routing its HP calculation through the shared calculator. Creature roots and evolved forms use their respective current catalogue BaseHP; Slime remains 10, Human 45 and Demon Lord 100. Wired the resolver into summon (including deferred rival summons), Body investment/rank changes, level-up, Veterancy, evolution/rebase, stack normalization, stack combination, post-combat reunification, Vassal conversion/proxy creation and proxy progression/save hydration. Vassal proxies carry canonical BaseHP and the existing capacity modifier. Existing damage/BP and catalogue health calibration were not changed.
+- **Health preservation:** stack recalculation derives per-member HP and aggregates by count; split/merge and post-combat reunification retain member damage. Recalculation keeps absolute missing HP, body-part ratios, wound/capacity modifiers and defeated/dead states. New additive baseHp on Vassal records is backward-compatible and derived for older format-v2 records when absent.
+- **Tests authored, not executed:** updated tests/vassal-equipment-ui.test.cjs; added tests/shared-creature-hp-progression.test.cjs for every catalogue creature/evolution definition and F–S Body ranks, Human/Demon Lord/Slime baselines, level/Veterancy/Body investment, evolution, member stacks, split/merge, localized injury, Vassal/proxy parity, prisoner Will/duplicate gates, tactical damage, and format-v2 hydration. Existing tests/vassal-recruitment.test.cjs continues to cover the race-specific prerequisite, cost, challenge, capacity and Dwarf ceremony logic.
+- **Tests:** NOT RUN — intentionally deferred until the full implementation and documentation checkpoint are complete, per the user’s instruction. The previous phase’s green Actions run is historical and does not validate this scope.
+- **Documentation/cache:** SYSTEMS.md, IMPLEMENTATION_SPEC.md, and the embedded index.html cache token were updated. CURRENT_HANDOFF.md is the next checkpoint to refresh.
+- **Persistence boundary:** save format v2 retained; no migrations, save wipes, IndexedDB schema/version changes, or cloud-save protocol changes.
+
 
 ---
 
