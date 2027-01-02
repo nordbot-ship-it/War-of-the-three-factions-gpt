@@ -927,9 +927,11 @@
   // Named one-of-a-kind armor sets are templates; craft and equip each slot
   // independently so owning one piece never consumes the other two pieces.
   for (const set of Object.values(items).filter(item => item?.kind === "armor-set" && item.unique === true)) {
-    for (const slot of ARMOR_SLOTS) {
+    for (const [index, slot] of ARMOR_SLOTS.entries()) {
       const id = set.id + "-" + slot.toLowerCase();
       if (items[id]) continue;
+      const distribute = total => Math.floor(Math.max(0,Number(total)||0)/ARMOR_SLOTS.length) +
+        (index < (Math.max(0,Math.floor(Number(total)||0)) % ARMOR_SLOTS.length) ? 1 : 0);
       items[id] = {
         id,
         name: set.name + " " + slot,
@@ -939,10 +941,10 @@
         slot,
         unique: true,
         uniqueSetId: set.id,
-        physicalRating: Math.max(1, Math.round(Number(set.physicalRating || 0) / 3)),
-        magicRating: Math.max(1, Math.round(Number(set.magicRating || 0) / 3)),
-        durability: Math.max(1, Math.round(Number(set.durability || 0) / 3)),
-        apCost: Math.max(1, Math.ceil(Number(set.apCost || 0) / 3)),
+        physicalRating: Math.max(1, distribute(set.physicalRating)),
+        magicRating: Math.max(1, distribute(set.magicRating)),
+        durability: Math.max(1, distribute(set.durability)),
+        apCost: Math.max(1, distribute(set.apCost)),
         description: "One-of-a-kind " + slot + " from the " + set.name + ". Each armor-set piece is crafted separately."
       };
     }

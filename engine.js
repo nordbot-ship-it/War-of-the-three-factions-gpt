@@ -5445,6 +5445,8 @@ function blockRatingFor(unit,category="melee") {
     const rankOrder=["F","E","D","C","B","A","S"],alchemyRank=String(s.player?.stats?.Alchemy||"E").toUpperCase();
     if(item.rank&&rankOrder.indexOf(String(item.rank).toUpperCase())>rankOrder.indexOf(alchemyRank))
       throw new Error(item.name+" requires Alchemy rank "+String(item.rank).toUpperCase()+" or higher; your Alchemy rank is "+alchemyRank+".");
+    if(item.unique&&(s.inventory.items||[]).some(value=>String(value.catalogId||value.key||value.id)===String(item.id)))
+      throw new Error(item.name+" is one-of-a-kind and has already been crafted or acquired.");
     const unitCost=Math.max(0,Number(item.apCost)||0),total=unitCost*count;
     if(total<=0)throw new Error("That item cannot be purchased through the Alchemy inventory.");
     spendAP(s,total);

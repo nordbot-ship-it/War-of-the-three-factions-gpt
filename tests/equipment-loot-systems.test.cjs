@@ -252,6 +252,7 @@ test("each named unique armor set exposes three separately craftable one-of-a-ki
     assert.equal(pieces.reduce((sum,item)=>sum+item.physicalRating,0),set.physicalRating);
     assert.equal(pieces.reduce((sum,item)=>sum+item.magicRating,0),set.magicRating);
     assert.equal(pieces.reduce((sum,item)=>sum+item.durability,0),set.durability);
+    assert.equal(pieces.reduce((sum,item)=>sum+item.apCost,0),set.apCost);
     assert.ok(pieces.every(item=>item.unique===true&&item.id!==set.id));
   }
 });
@@ -269,4 +270,6 @@ test("unique armor pieces are independent: crafting one slot does not consume th
     assert.ok(s.inventory.items.some(entry=>(entry.catalogId||entry.key)===item.id),"crafted "+item.slot);
   }
   assert.equal(s.inventory.items.filter(entry=>pieces.some(piece=>(entry.catalogId||entry.key)===piece.id)).length,3);
+  assert.throws(()=>E.purchaseCatalogItem(s,helmet.id,1),/one-of-a-kind/i,
+    "a unique armor piece cannot be acquired a second time through the shared catalogue purchase API");
 });

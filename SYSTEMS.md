@@ -1017,5 +1017,5 @@ This feature does not add free-roaming wild monsters. The sole temporary monster
 ## Equipment and named unique armor
 
 - The shared Vault equipment editor equips armor using the canonical lowercase engine slots `helmet`, `cuirass`, and `greaves`; older title-case slot keys remain readable for existing saves.
-- Each named one-of-a-kind armor set has three distinct unique catalog pieces (Helmet, Cuirass, Greaves). Each piece is crafted and owned independently; crafting one piece does not consume or block the other two. The set template's total physical rating, magic rating, durability, and AP cost are apportioned evenly across the three pieces.
+- Each named one-of-a-kind armor set has three distinct unique catalog pieces (Helmet, Cuirass, Greaves). Each piece is crafted and owned independently; crafting one piece does not consume or block the other two. The set template's total physical rating, magic rating, durability, and AP cost are apportioned across the three pieces with integer remainders distributed deterministically, preserving each exact set total. The shared catalogue purchase API enforces one-of-a-kind ownership for all unique items, including unique weapons and individual armor pieces.
 - Unique named weapons remain single one-of-a-kind items and continue to appear in the corresponding Vault weapon tab.

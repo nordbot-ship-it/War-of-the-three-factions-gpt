@@ -10851,3 +10851,9 @@ The gameplay scope has been approved by the user for implementation on PR #82. T
 - Original PR [#82](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/82) was closed as superseded and commented with a link to PR #93 and the merge commit.
 - PR #90's already-merged Order F-rank Bronze starter gear and independent party rank progression were preserved; PR #82's obsolete starter/refill hunk was not replayed.
 - Save format version 2 retained. No save migration, wipe, IndexedDB schema change, or cloud-save protocol change.
+
+### Implementation notes — unique equipment
+
+- Named unique armor-set templates now generate three distinct catalog armor pieces with stable IDs ending in `-helmet`, `-cuirass`, and `-greaves`. Their total physical rating, magic rating, durability, and AP cost are distributed across the three pieces with exact integer conservation.
+- Gear crafting retains the Unique selection after one piece is acquired, lets the player select the other slots, and disables only a piece already owned.
+- The shared catalogue purchase API rejects duplicate acquisition of any `unique` item.

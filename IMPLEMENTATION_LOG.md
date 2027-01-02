@@ -1,3 +1,14 @@
+## 2027-01-02 — Unique equipment ownership and allocation hardened
+
+- **Files:** `items.js`, `engine.js`, `tests/equipment-loot-systems.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`.
+- Corrected integer remainder allocation for unique armor-set pieces so all three pieces sum exactly to the original set's physical rating, magic rating, durability, and AP cost.
+- Added a shared `purchaseCatalogItem` uniqueness guard so unique named weapons and armor pieces cannot be acquired twice through the engine inventory API.
+- Extended regression coverage to assert exact AP-cost conservation and rejection of duplicate unique-piece acquisition.
+- **Tests:** NOT RUN — mobile selectors and asset audit remain in progress.
+- **Save compatibility:** existing item instance IDs and durability are preserved; no save schema change.
+
+---
+
 ## 2027-01-02 — Vassal Recruitment and Equipment UI fixes implemented
 
 - **Files:** `dev.html`, `items.js`, `tests/vassal-equipment-ui.test.cjs`, `tests/equipment-loot-systems.test.cjs`, `SYSTEMS.md`.
