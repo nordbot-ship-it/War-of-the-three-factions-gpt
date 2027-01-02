@@ -7,6 +7,19 @@
 
 > This is a live checkpoint, not a replacement for the authoritative feature guide or implementation history. Update the status sections whenever work changes. Do not treat an AI's previous completion claim as proof that code exists.
 
+
+## Active checkpoint — 2027-01-02 (local session January 1)
+
+- **Current main:** `357b718ff0723d8879dd960b7dd3b20423416708` (PR #91 merged).
+- **Active branch:** `feat/equipment-loot-durability-main-20270102`, created directly from that main commit.
+- **Current task:** port the still-missing portions of PR #82 to current main and merge a replacement PR after final validation.
+- **PR #82 status:** still open/unmerged and based on an older main. Do not force-merge it.
+- **Superseded scope:** PR #90 already implements Order Adventurer F-rank Bronze starter gear and independent F-rank party progression. Preserve PR #90; do not replay the #82 starter/refill hunk.
+- **Verified missing areas:** weapon/staff durability/action wear, Alchemy-gated player/rival gear crafting, condition-rolled loot, world casualty salvage, tactical player-dungeon source/carrier recovery, AI dungeon reward/inheritance settlement, Copper repairs, and related tests/persistence. Some generic weapon/armor catalogue durability already exists; the new fixed-rank wear and repair paths are not yet on main.
+- **Save boundary:** keep save format version 2; no migrations, cloud protocol changes, or destructive rewrites.
+- **Tests:** NOT RUN — deferred until all implementation groups are complete, per user's standing instruction.
+- **Documentation gate:** the current-chat scope and acceptance criteria have been added to `IMPLEMENTATION_SPEC.md` before gameplay changes. Update this handoff and `IMPLEMENTATION_LOG.md` after every meaningful implementation group.
+- **Next action:** port the item/engine group, excluding the obsolete Order starter implementation, then checkpoint before touching world-reward settlement.
 ## 1. Immediate continuation instructions
 
 1. Read this file, `DEVELOPMENT_DOCUMENTATION_WORKFLOW.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md`, `README.txt`, and `api/README.md`.
