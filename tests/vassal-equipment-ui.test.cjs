@@ -142,9 +142,11 @@ test("Armor equipment passes canonical lowercase slot keys and reads legacy titl
   assert.match(dev, /E\.equipGear\(target,slot,item\)/);
 });
 
-test("Dwarf Recruitment can open the existing Drinking Bout even though completion eligibility is false until the ceremony", () => {
-  assert.match(vassals, /canBeginDwarvenBout=selectedRecruitStatus\?\.method===["']dwarven_drinking_bout["']&&!!selectedRecruitCandidate\?\.unitKey/);
-  assert.match(vassals, /selectedRecruitStatus\?\.allowed\|\|canBeginDwarvenBout/);
-  assert.match(dev, /!status\.allowed&&status\.method!=='dwarven_drinking_bout'/);
-  assert.match(dev, /canProceed=dwarf\?!!target\.unitKey/);
+test("Dwarf Recruitment can open the existing Drinking Bout and returns through Vassalize for final confirmation", () => {
+  assert.match(vassals, /canVassalize=!!selectedRecruitCandidate&&!state\.combat\?\.active/);
+  assert.match(dev, /const canProceed=dwarf\?!!target\.unitKey&&!capacityReached/);
+  assert.match(dev, /ceremonyComplete\?'<button type="button" data-confirm-vassal-process=/);
+  assert.match(dev, /vassalDwarvenCeremonyCompleteTargetId=String\(ceremony\.unitId\)/);
+  assert.match(dev, /dwarvenCeremonyComplete:vassalDwarvenCeremonyCompleteTargetId===targetId/);
+  assert.doesNotMatch(dev, /E\.makeUnitVassal\(state/);
 });
