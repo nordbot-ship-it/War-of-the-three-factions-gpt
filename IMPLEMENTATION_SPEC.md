@@ -1,6 +1,6 @@
 ## User clarification — unified Vassalize flow and shared HP progression (2027-01-02)
 
-**Status:** User explicitly requested these two corrections after the preceding nine-defect phase was closed. The exact implementation plan below is awaiting the user's confirmation before gameplay-source edits. This amendment supersedes any narrower wording below that limits the shared health formula to humans and Demon Lords or treats the Prisoner `Force Vassal` control as a separate recruitment entry point.
+**Status:** APPROVED by the user on 2027-01-02. Gameplay implementation is authorized within the exact scope and boundaries below. This amendment supersedes any narrower wording below that limits the shared health formula to humans and Demon Lords or treats the Prisoner `Force Vassal` control as a separate recruitment entry point.
 
 ### A. Every vassalization route must enter through the Recruitment Vassalize button
 
