@@ -504,6 +504,14 @@ test("creature active skill executes in combat and applies damage", () => {
   unit.mana = 100;
 
   E.startCombat(state, "Creature Skill Test", { partySize: 2 });
+  // Isolate execution of the unlocked skill from the AI's weighted choice
+  // between that skill and a basic attack: one BP can pay for the skill but
+  // is insufficient for the separate basic-attack action.
+  unit.orders = "chase";
+  unit.battlePoints = skill.bpCost;
+  unit.turnBP = skill.bpCost;
+  assert.ok(window.GameSkillSystem.getUnlockedSkills(unit, {}).some(entry => entry.id === skill.id),
+    "the explicitly unlocked creature skill must be present in the combat action pool");
   const enemies = state.combat.enemies;
   const target = enemies[0];
   target.position = { x: unit.position.x + 1, y: unit.position.y };

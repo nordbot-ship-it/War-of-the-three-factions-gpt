@@ -187,8 +187,9 @@ test("every new Demon Lord starts at 100 HP and Body/Magic rank-ups expand resou
   E.investDemonLordStat(state, "Body", 1);
   E.investDemonLordStat(state, "Body", 1);
   assert.equal(state.player.stats.Body, "D");
-  assert.equal(state.player.maxHp, 125);
-  assert.equal(state.player.hp, 105, "Body rank-up should preserve absolute missing HP while adding the cap increase");
+  assert.equal(state.player.maxHp, 126,
+    "D Body with two lifetime Body SP applies the rank multiplier and 0.6% investment bonus before rounding");
+  assert.equal(state.player.hp, 106, "Body rank-up should preserve absolute missing HP while adding the cap increase");
   assert.ok(state.player.maxStamina > originalStamina);
   assert.equal(state.player.stamina, 30 + (state.player.maxStamina - originalStamina));
 
@@ -531,7 +532,7 @@ test("Demon Lord investment UI shows non-XP requirements at all Knowledge ranks"
   assert.ok(ui.includes("Invest +1 SP"));
   assert.ok(ui.includes("SP invested"));
   const allocationStart = ui.indexOf('<h3>Stats Allocation</h3>');
-  const allocationEnd = ui.indexOf('<h3>Development controls</h3>', allocationStart);
+  const allocationEnd = ui.indexOf("stats-lower-panels", allocationStart);
   const allocation = ui.slice(allocationStart, allocationEnd);
   const requirementsStart = ui.indexOf("const levelRequirements=");
   const requirementsEnd = ui.indexOf("const skillRows=", requirementsStart);

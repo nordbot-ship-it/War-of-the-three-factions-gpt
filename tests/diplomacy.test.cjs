@@ -22,6 +22,8 @@ global.window = {
 require("../data/monster_catalogue.js");
 require("../skill-system.js");
 require("../engine.js");
+require("../dungeon-master-public-text.js");
+const Agents=require("../dungeon-master-agent-system.js");
 const E = window.GameEngine;
 
 function createState() {
@@ -276,4 +278,68 @@ test("diplomacy does not create any war declarations or start combat", () => {
   assert.ok(!("wars" in state.world.diplomacy));
   assert.throws(() => E.applyDiplomacyAction(state, { type: "declare_war", countryId: country.id }), /Unknown diplomatic action/);
   assert.equal(state.combat?.active??false, false);
+});
+
+test("Dungeon Master political pressure biases only its selected existing diplomacy decision through the normal resolver",()=>{
+  const state=createState(),registry=initialize(state),country=registry.countries["neutral-country"];
+  const leader=registry.governmentHeads[country.leaderId];
+  leader.nationalLeadership.traits.diplomacy=80;
+  leader.nationalLeadership.traits.pragmatism=75;
+  leader.nationalLeadership.traits.independence=20;
+  E.adjustRelationship(state,leader.id,"player",{trust:35,bond:15});
+  E.adjustDiplomacyFear(state,leader.id,"player",20);
+  const baselineTrade=E.diplomacyOfferChance(state,country.id,"trade_agreement");
+  const baselineBorders=E.diplomacyOfferChance(state,country.id,"open_borders");
+  const directorWorld={dungeonMaster:{events:[{
+    id:"political-event",status:"active",startDay:1,endDay:30
+  }]}};
+  const directive=Agents.applyAction(directorWorld,state,{
+    type:"strategic_direction",idempotencyKey:"political-pressure-key",directiveId:"political-pressure-1",
+    direction:"political_pressure",targetType:"country",targetId:country.id,
+    diplomaticAction:"trade_agreement",sourceEventId:"political-event",endDay:20,strength:30,
+    reason:"Encourage a diplomatic opening without dictating the ruler's decision."
+  },1,{});
+  assert.equal(directive.accepted,true);
+  const pressure=Agents.getPoliticalPressureModifiers(directorWorld,1);
+  assert.equal(pressure.length,1);
+  E.processDiplomacyTurn(state,{dungeonMasterPoliticalPressureModifiers:pressure});
+  const pressuredTrade=E.diplomacyOfferChance(state,country.id,"trade_agreement");
+  assert.ok(pressuredTrade>baselineTrade);
+  assert.equal(E.diplomacyOfferChance(state,country.id,"open_borders"),baselineBorders,
+    "an action-specific directive must not bias unrelated treaty decisions");
+  assert.equal(state.world.diplomacy.treaties.some(item=>item.countryId===country.id&&item.type==="trade_agreement"),false,
+    "the directive itself cannot create a treaty");
+  const result=E.applyDiplomacyAction(state,{type:"propose_treaty",countryId:country.id,treatyType:"trade_agreement"});
+  assert.equal(result.chance,pressuredTrade);
+  assert.equal(result.accepted,result.roll<pressuredTrade,
+    "the existing deterministic roll, not the directive, decides acceptance");
+  assert.equal(state.world.diplomacy.treaties.some(item=>item.countryId===country.id&&item.type==="trade_agreement"),result.accepted);
+});
+
+test("political pressure cannot bypass normal leader prerequisites for a country-generated protection proposal",()=>{
+  const state=createState(),registry=initialize(state),country=registry.countries["neutral-country"];
+  const leader=registry.governmentHeads[country.leaderId];
+  leader.nationalLeadership.primaryGoal="preserve_nation";
+  leader.nationalLeadership.secondaryGoals=[];
+  leader.nationalLeadership.traits.fearfulness=20;
+  const rival=registry.countries["order-country"];
+  state.relationships[leader.id+"::player"]={trust:0,bond:0};
+  state.world.diplomacy.fearRelations[leader.id+"::player"]=0;
+  state.world.diplomacy.fearRelations[leader.id+"::"+rival.leaderId]=100;
+  const directorWorld={dungeonMaster:{events:[{
+    id:"political-prerequisite-event",status:"active",startDay:1,endDay:30
+  }]}};
+  const directive=Agents.applyAction(directorWorld,state,{
+    type:"strategic_direction",idempotencyKey:"political-prerequisite-key",directiveId:"political-pressure-prerequisite",
+    direction:"political_pressure",targetType:"country",targetId:country.id,
+    diplomaticAction:"request_protection",sourceEventId:"political-prerequisite-event",endDay:20,strength:30,
+    reason:"Create an opportunity only if the ruler's ordinary prerequisites are met."
+  },1,{});
+  assert.equal(directive.accepted,true);
+  E.processDiplomacyTurn(state,{
+    dungeonMasterPoliticalPressureModifiers:Agents.getPoliticalPressureModifiers(directorWorld,1)
+  });
+  assert.equal(state.world.diplomacy.proposals.some(item=>
+    item.countryId===country.id&&item.type==="request_protection"),false,
+    "low Trust and absent leadership goals still block a protection request despite maximum pressure");
 });

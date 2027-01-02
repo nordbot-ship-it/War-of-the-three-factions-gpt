@@ -97,13 +97,38 @@
     const value=TERRAIN_COST[String(tile?.terrain||"plains").toLowerCase()];
     return value===Infinity?Infinity:(Number.isFinite(value)?value:1.25);
   }
+  function activeTerritoryRouteState(world,tileId){
+    const state=world?.dungeonMaster,current=Math.max(1,Math.floor(Number(state?.currentDay||state?.review?.lastTickDay)||1));
+    let multiplier=1,blocked=false;
+    for(const event of state?.events||[]){
+      if(!["active","scheduled"].includes(event?.status)||current<Number(event.startDay||1)||current>Number(event.endDay||current))continue;
+      if(event.effects?.type==="territory_state"){
+        for(const effect of event.effects.states||[]){
+          if(String(effect.tileId)!==String(tileId))continue;
+          if(effect.impassable===true){blocked=true;continue;}
+          const value=Number(effect.costMultiplier);
+          if(!Number.isFinite(value))continue;
+          if(value>=1)multiplier=Math.max(multiplier,value);
+          else if(multiplier<=1)multiplier=Math.min(multiplier,value);
+        }
+      }else if(event.effects?.type==="divine_field"&&
+        Array.isArray(event.effects.tileIds)&&event.effects.tileIds.map(String).includes(String(tileId))){
+        if(event.effects.access==="inaccessible"){blocked=true;continue;}
+        const value=Number(event.effects.routeMultiplier);
+        if(Number.isFinite(value)&&value>=1)multiplier=Math.max(multiplier,Math.min(5,value));
+      }
+    }
+    return {multiplier:Math.max(0.5,Math.min(5,multiplier)),blocked};
+  }
   function edgeCost(world,from,to){
     if(!from||!to)return Infinity;
+    const routeState=activeTerritoryRouteState(world,to.id);
+    if(routeState.blocked)return Infinity;
     const cost=Math.max(0.25,terrainCost(to));
     if(!Number.isFinite(cost))return Infinity;
     const roads=world?.tileSets||{};
     const fromRoad=roads[from.id]==="road",toRoad=roads[to.id]==="road";
-    return cost*(fromRoad&&toRoad?0.68:(fromRoad||toRoad?0.82:1));
+    return cost*(fromRoad&&toRoad?0.68:(fromRoad||toRoad?0.82:1))*routeState.multiplier;
   }
   class MinHeap{
     constructor(){this.items=[];}
@@ -331,6 +356,23 @@
     const members=Array.isArray(options.members)?options.members:[];
     const marchPoints=calculateMarchPoints(members,{fixedMarchPoints:options.marchPoints});
     const prepared=prepareRoute(world,tiles,origin,destination,day,marchPoints);
+    const dispatchFaction=String(options.faction||"").toLowerCase().replace(/[ _-]/g,"");
+    const orderRestricted=(options.forbidDemonLordOwnedTilesBeforeDay31===true||dispatchFaction==="order")&&day<=30;
+    if(orderRestricted){
+      const ownerByTile=world?.territoryDemonLordOwners||{};
+      const siteOwners=new Map(list(world?.expeditions?.scheduler?.dungeonSites)
+        .filter(site=>site?.ownerDemonLordId).map(site=>[String(site.tileId),String(site.ownerDemonLordId)]));
+      const tileById=new Map(list(tiles).map(tile=>[String(tile?.id||""),tile]));
+      const blockedTile=prepared.route.path.find(tileId=>{
+        const key=String(tileId),raw=world?.owners?.[key],tile=tileById.get(key);
+        const owner=String(ownerByTile[key]||raw?.demonLordId||raw?.ownerDemonLordId||
+          raw?.ownerId&&raw?.ownerType==="demon_lord"&&raw.ownerId||
+          tile?.demonLordId||tile?.ownerDemonLordId||siteOwners.get(key)||"");
+        const ownerFaction=String(raw?.ownerFaction||tile?.ownerFaction||"").toLowerCase();
+        return !!owner||ownerFaction==="demon_lord"||ownerFaction==="chaos"&&!!(tile?.demonLordOwned||raw?.demonLordOwned);
+      });
+      if(blockedTile)throw new Error("ORDER travel cannot enter Demon Lord-owned territory before day 31.");
+    }
     const id=idFor(e,"expedition"),expedition={
       id,kind:String(options.kind||"npc"),partyId:partyId||null,demonLordId:demonLordId||null,
       warId,warSide,warParty:!!warId,
@@ -347,7 +389,10 @@
       hostileToCountryIds:(options.hostileToCountryIds||[]).map(String),
       hostileToFactionIds:(options.hostileToFactionIds||[]).map(String),
       orderLockUntilDay:0,memberIds:[...new Set(members.map(member=>String(member?.id||"")).filter(Boolean))],
-      membersSnapshot:members.map(m=>({id:m.id||null,speed:speedForMember(m)})),
+      membersSnapshot:options.eventOwned===true
+        ?members.map(member=>cloneRecord(member))
+        :members.map(m=>({id:m.id||null,speed:speedForMember(m)})),
+      eventOwned:options.eventOwned===true,sourceEventId:options.sourceEventId||null,
       createdDay:day
     };
     if(previousExpedition){previousExpedition.status="archived";previousExpedition.missionStatus="superseded";previousExpedition.archivedDay=day;}
@@ -581,6 +626,18 @@
     purgeExpeditionEvents(e,expedition.id);
     return expedition;
   }
+  function cancelExpedition(world,expeditionId,day=1,reason="cancelled"){
+    const state=ensure(world,day),expedition=state.parties[String(expeditionId||"")];
+    if(!expedition)return null;
+    if(["encounter","arrived"].includes(String(expedition.status||""))&&expedition.dungeonAssaultCommitted!==true)
+      return {cancelled:false,reason:"expedition_already_arrived_or_engaged"};
+    purgeExpeditionEvents(state,expedition.id);
+    expedition.status="archived";expedition.missionStatus="cancelled";
+    expedition.cancelledDay=Math.max(1,Math.floor(Number(day)||1));
+    expedition.cancelReason=String(reason||"cancelled").slice(0,240);
+    expedition.route=[];expedition.itinerary=[];
+    return cloneRecord(expedition);
+  }
   function processDay(world,tiles,day,options={}){
     const e=ensure(world,day),target=Math.max(1,Math.floor(Number(day)||1));
     if(target<=e.lastProcessedDay)return {processed:false,day:target,playerMovement:null,events:[]};
@@ -646,7 +703,12 @@
   return Object.freeze({
     VERSION,MAX_DEMON_LORD_PARTIES,ensure,findRoute,edgeCost,calculateMarchPoints,buildItinerary,dispatchNPC,dispatchPlayer,
     redirectPlayer,recallPlayer,processDay,getPlayerExpedition,getPlayerExpeditions,getDeployedExpeditions,countDeployedExpeditions,isDeployedExpedition,
-    getVisibleMarkers,getDispatchSummary,
-    canReceiveNewDestination,completeEncounter,deterministicCooldown,explicitlyHostile
+    getVisibleMarkers,getDispatchSummary,cancelExpedition,
+    canReceiveNewDestination,completeEncounter,deterministicCooldown,explicitlyHostile,
+    purgeExpeditionEvents:(world,expeditionId,day=1)=>{
+      const state=ensure(world,day),before=state.events.length;
+      purgeExpeditionEvents(state,expeditionId);
+      return before-state.events.length;
+    }
   });
 });

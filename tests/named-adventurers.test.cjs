@@ -4,15 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
-global.window = {
-  GameItemCatalog: {
-    get: () => null,
-    list: () => [],
-    register: () => null,
-    createInstance: () => null,
-    recipes: {}
-  },
-};
+global.window = {};
+require("../items.js");
 
 require("../data/monster_catalogue.js");
 require("../class-skill-profiles.js");
@@ -145,6 +138,7 @@ test("all materialized field adventurers are assigned to parties of 2–20", () 
   const parties = E.getAdventurerParties(state, country.id);
 
   assert.ok(parties.length > 0);
+  assert.ok(parties.every(party => party.rank === "F"), "every newly generated Adventurer party starts at earned rank F");
   assert.ok(parties.every(party => party.memberIds.length >= 2 && party.memberIds.length <= 20));
   const memberIds = parties.flatMap(party => party.memberIds);
   assert.equal(new Set(memberIds).size, memberIds.length);
@@ -326,7 +320,9 @@ test("government S-rank heads join a field party only on day 366", () => {
     assert.equal(Number(localByRank[rank] || 0), activeMembers.filter(member => rankBucket(member.overallRank) === rank).length,
       "local population rank counts use the current F-through-S rank buckets (" + rank + ")");
   }
-  assert.equal(E.partyOverallRank(state, head.partyId), "S");
+  assert.equal(head.overallRank, "S", "the government head keeps its individual S overall rank");
+  assert.equal(registry.parties[head.partyId].rank, "F");
+  assert.equal(E.partyOverallRank(state, head.partyId), "F", "adding a powerful member does not promote the party");
 });
 
 test("raid selection keeps complete parties intact and only selects S parties for S dungeons", () => {
@@ -618,5 +614,113 @@ test("new parties randomly select across the 50-banner pool and existing valid a
     assert.equal(storedParty.bannerId, "banner_50_grandcrest.png", "the replacement is persisted and not rerolled");
   } finally {
     Math.random = originalRandom;
+  }
+});
+
+
+test("new persistent Adventurers start with F-rank Bronze weapons and combat playstyle refresh preserves them", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 200000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["test-country"];
+  const fieldMembers = country.adventurerIds.map(id => registry.adventurers[id]);
+  const governmentHead = registry.governmentHeads[country.governmentHeadId];
+  const characters = [...fieldMembers, governmentHead];
+
+  assert.ok(characters.length >= 2);
+  for (const character of characters) {
+    const main = E.rightHandItem(character);
+    assert.ok(main, character.name + " receives a starting weapon or staff");
+    assert.equal(main.material, "Bronze", character.name + " starts with Bronze as the weapon material");
+    assert.equal(main.rank, "F", character.name + " starts with F-rank gear");
+    const offHand = E.leftHandItem(character);
+    if (offHand) {
+      assert.equal(offHand.material, "Bronze", character.name + " has Bronze in the off-hand slot");
+      assert.equal(offHand.rank, "F", character.name + " has F-rank off-hand gear");
+    }
+  }
+
+  const combatCopy = JSON.parse(JSON.stringify(fieldMembers.find(member => E.rightHandItem(member))));
+  const startingWeapon = E.rightHandItem(combatCopy);
+  E.attachClassPlaystyles([combatCopy], classSource);
+  assert.equal(E.rightHandItem(combatCopy).instanceId, startingWeapon.instanceId,
+    "combat-time class/playstyle attachment must not replace a character's existing Bronze starter weapon");
+  assert.equal(E.rightHandItem(combatCopy).material, "Bronze");
+
+  const explicitlyUpgraded = JSON.parse(JSON.stringify(combatCopy));
+  explicitlyUpgraded.classRank = "A";
+  E.assignPreferredWeaponLoadout(explicitlyUpgraded, true);
+  assert.equal(E.rightHandItem(explicitlyUpgraded).rank, "A",
+    "an explicit later loadout refresh may still select equipment matching the character's higher class rank");
+});
+
+test("party rank is independent progression and only a matching-rank success promotes it", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [{ id: "test-country", name: "Test Country", startingAdventurerPopulation: 20000 }]);
+  const registry = state.world.order.namedAdventurers;
+  const country = registry.countries["test-country"];
+  const party = registry.parties[country.partyIds[0]];
+  assert.equal(party.rank, "F");
+
+  const strongest = registry.adventurers[party.memberIds[0]];
+  strongest.rank = "S";
+  strongest.overallRank = "S";
+  assert.equal(E.partyOverallRank(state, party), "F", "a high-rank member does not raise the earned party rank");
+
+  E.recordAdventurerRaidResult(state, party.id, { success: true, completedRank: "E", participantIds: [] });
+  assert.equal(party.rank, "F", "clearing a rank different from the party's current rank does not promote it");
+  assert.equal(party.records.raidsFailed, 0, "a successful but mismatched clear is not recorded as a failed raid");
+  E.recordAdventurerRaidResult(state, party.id, { success: false, completedRank: "F", participantIds: [] });
+  assert.equal(party.rank, "F", "a failed same-rank raid does not promote the party");
+  assert.equal(party.records.raidsFailed, 1);
+  E.recordAdventurerRaidResult(state, party.id, { success: true, participantIds: [] });
+  assert.equal(party.rank, "F", "success without a recorded target rank is not enough to promote");
+  assert.equal(party.records.raidsFailed, 1, "a successful result without target-rank evidence is not counted as a failure");
+
+  E.recordAdventurerRaidResult(state, party.id, { success: true, completedRank: "F", participantIds: [] });
+  assert.equal(party.rank, "E");
+  assert.equal(E.partyOverallRank(state, party), "E");
+  E.recordAdventurerRaidResult(state, party.id, { success: true, completedRank: "E", participantIds: [] });
+  assert.equal(party.rank, "D");
+  assert.equal(party.records.rankPromotions, 2);
+
+  party.rank = "S";
+  E.recordAdventurerRaidResult(state, party.id, { success: true, completedRank: "S", participantIds: [] });
+  assert.equal(party.rank, "S", "S rank is the party progression cap");
+  assert.equal(party.records.rankPromotions, 2);
+});
+
+
+test("named story Adventurers retain Bronze starter weapons through their story-specific weapon policy", () => {
+  const state = createState();
+  E.initializeAdventurerWorld(state, [
+    { id: "russia", name: "Russia", origin: "Russian", startingAdventurerPopulation: 200000 },
+    { id: "japan", name: "Japan", origin: "Japanese", startingAdventurerPopulation: 200000 },
+    { id: "korea", name: "Korea", origin: "Korean", startingAdventurerPopulation: 200000 },
+    { id: "italy", name: "Italy", origin: "Italian", startingAdventurerPopulation: 200000 },
+    { id: "old-english", name: "Old English Realm", origin: "Old English", startingAdventurerPopulation: 200000 }
+  ]);
+  const registry = state.world.order.namedAdventurers;
+  const storyMembers = Object.values(registry.storyCharacters)
+    .map(id => registry.adventurers[id])
+    .filter(Boolean);
+  assert.ok(storyMembers.length >= 8, "the complete named-story roster is initialized from its required country origins");
+
+  for (const character of storyMembers) {
+    const main = E.rightHandItem(character);
+    assert.ok(main, character.name + " receives the story class's preferred starter weapon or staff");
+    assert.equal(main.material, "Bronze", character.name + " keeps Bronze after the story weapon policy is applied");
+    assert.equal(main.rank, "F", character.name + " story starter gear remains F rank");
+  }
+
+  const dualWielders = storyMembers.filter(character =>
+    Array.isArray(character.storyDualWieldWeaponTypes) && character.storyDualWieldWeaponTypes.length > 1
+  );
+  assert.ok(dualWielders.length > 0, "the named-story roster includes its authored dual-wield starters");
+  for (const character of dualWielders) {
+    const offHand = E.leftHandItem(character);
+    assert.ok(offHand, character.name + " receives both authored starter hands");
+    assert.equal(offHand.material, "Bronze", character.name + " off-hand remains Bronze");
+    assert.equal(offHand.rank, "F", character.name + " off-hand remains F rank");
   }
 });

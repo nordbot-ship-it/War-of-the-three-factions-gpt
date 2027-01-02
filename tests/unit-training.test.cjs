@@ -37,8 +37,8 @@ function setup() {
 test("Units screen loads the current engine build and embedded Dungeon page cache keys", () => {
   const devHtml = fs.readFileSync(path.join(__dirname, "..", "dev.html"), "utf8");
   const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  assert.ok(devHtml.includes("engine.js?v=combat-turn-global-20270101-1"));
-  assert.ok(indexHtml.includes("dev.html?v=demon-lord-stats-vault-20270101-1"));
+  assert.ok(devHtml.includes("engine.js?v=dungeon-master-convergence-20270101-1"));
+  assert.ok(indexHtml.includes("dev.html?v=vassal-subtabs-equipment-20270101-1"));
   assert.equal(typeof E.getPlayerUnitTrainingPairs, "function");
   assert.equal(typeof E.getPlayerUnitTrainingMemberIds, "function");
 });
@@ -52,8 +52,13 @@ test("training pairs persist and award 2 XP plus 5% nonlethal HP strain to each 
   assert.deepEqual(pair.memberIds, [unit.id, vassal.id]);
   assert.deepEqual(E.getPlayerUnitTrainingMemberIds(state).sort(), [unit.id, vassal.id].sort());
   assert.throws(() => E.assignUnitTraining(state, unit.id, vassal.id), /one training pair/i);
+  assert.throws(() => E.assignUnitTraining(state, vassal.id, unit.id), /one training pair/i,
+    "duplicate membership is rejected regardless of selected-pair order");
 
-  const saved = E.load(E.save(state));
+  const serialized = JSON.parse(E.save(state));
+  assert.deepEqual(serialized.state.unitTraining.pairs[0].memberIds, [unit.id, vassal.id],
+    "the existing Unit Training runtime state must be included in the version-2 save payload");
+  const saved = E.load(serialized);
   const loadedUnit = saved.units.find(member => member.id === unit.id);
   const loadedVassal = saved.vassals.find(member => member.id === vassal.id);
   assert.equal(E.getPlayerUnitTrainingPairs(saved).length, 1);

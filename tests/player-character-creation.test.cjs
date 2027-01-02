@@ -295,13 +295,13 @@ test("Stats page uses the reference header, three live totals, and keeps require
   const totals = stats.indexOf('class="stats-summary-row stats-summary-territory"');
   const allocation = stats.indexOf('class="card stats-allocation-card"');
   const panels = stats.indexOf('class="stats-lower-panels"');
-  const requirements = stats.indexOf("woundPanel+levelRequirements");
+  const requirements = stats.lastIndexOf("levelUpSection");
   assert.ok(header >= 0 && totals > header && allocation > totals && panels > allocation && requirements > panels);
   for (const label of ["Gender", "Race", "Level", "Total AP"]) assert.ok(stats.includes(label));
   const totalLabels = ["Total Territories", "Total Vassals", "Total Units"];
   let lastIndex = -1;
   for (const label of totalLabels) {
-    const index = stats.indexOf(label);
+    const index = stats.lastIndexOf(label);
     assert.ok(index > lastIndex, label + " should appear in the reference order");
     lastIndex = index;
   }
@@ -310,9 +310,8 @@ test("Stats page uses the reference header, three live totals, and keeps require
   assert.match(stats, /knowledgeRank>=3\?'<div class="label">Experience points:/);
   assert.doesNotMatch(stats, /Mana Transfer|Stamina, Mana & Rest/);
   assert.match(stats, /raceSelectionCard\(p\)/);
-  assert.match(stats, /id="bandagePlayer"/);
-  assert.match(stats, /id="potionHealWound"/);
-  assert.match(parent, /dev\.html\?v=demon-lord-stats-vault-20270101-1/);
+  assert.doesNotMatch(stats, /Wounds|bandagePlayer|potionHealWound|Development controls|testXP|testKills/);
+  assert.match(parent, /dev\.html\?v=vassal-subtabs-equipment-20270101-1-stats-reference-corrections-20270101-1/);
 });
 test("allied human Adventurers can execute unlocked class skills without creature skill pools", () => {
   const state = createState();

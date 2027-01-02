@@ -35,7 +35,7 @@ test("Demon Lord level-up requirements stay visible while the XP threshold is ga
   assert.match(statsSource, /<h3>Level Up Requirements<\/h3>/);
   assert.match(statsSource, /stats-summary-row stats-summary-territory/);
   assert.match(statsSource, /stats-lower-panels/);
-  assert.ok(statsSource.indexOf("woundPanel+levelRequirements") > statsSource.indexOf("stats-lower-panels"), "Level Up Requirements remains below the skill and equipment panels.");
+  assert.ok(statsSource.lastIndexOf("levelUpSection") > statsSource.indexOf("stats-lower-panels"), "Level Up Requirements and progression counters remain below the skill and equipment panels.");
   assert.doesNotMatch(statsSource, /knowledgeRank>=6/);
   assert.match(statsSource, /knowledgeRank>=3\?'<div class="label">Experience points:/);
   assert.match(statsSource, /<button id="levelUp"/);

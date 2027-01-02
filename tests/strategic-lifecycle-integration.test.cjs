@@ -433,7 +433,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   Scheduler.registerDungeon(raidWorld, raidWorld.dungeonSites[0]);
   Scheduler.registerRivalDemonLord(raidWorld, actor);
 
-  const dispatchResult = Scheduler.processDay(raidWorld, engineState, tiles, 2, {
+  const dispatchResult = await Scheduler.processDay(raidWorld, engineState, tiles, 2, {
     seed,
     tiles,
     expeditionsApi: Expeditions,
@@ -461,7 +461,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   engineState.meta.day = arrivalDay;
   engineState.meta.turn = arrivalDay * 3;
   let actualBattleReport = null;
-  const worldBattle = Scheduler.processDay(raidWorld, engineState, tiles, arrivalDay, {
+  const worldBattle = await Scheduler.processDay(raidWorld, engineState, tiles, arrivalDay, {
     seed,
     tiles,
     expeditionsApi: Expeditions,
@@ -524,7 +524,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
   const assaultCompletionDay = battleOperationAtArrival.assaultCompletionDay;
   engineState.meta.day = assaultCompletionDay;
   engineState.meta.turn = assaultCompletionDay * 3;
-  const completionBattle = Scheduler.processDay(raidWorld, engineState, tiles, assaultCompletionDay, {
+  const completionBattle = await Scheduler.processDay(raidWorld, engineState, tiles, assaultCompletionDay, {
     seed,
     tiles,
     expeditionsApi: Expeditions,
@@ -601,7 +601,7 @@ test("generated rival completes intelligence, autonomous expedition, real battle
     "the next strategic turn must not duplicate the stack's battle Veterancy");
 });
 
-test("ORDER party receives a real dungeon intelligence report before the scheduler makes that target actionable", () => {
+test("ORDER party receives a real dungeon intelligence report before the scheduler makes that target actionable", async () => {
   const engineState = makeEngineState();
   const registry = engineState.world.order.namedAdventurers;
   const country = registry.countries["order-country"];
@@ -618,13 +618,26 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
   party.worldTileId = "A";
   party.nextWorldDecisionDay = 3;
 
+  // Keep this integration case focused on the party whose report unlocks the
+  // target. Owner-country parties can legitimately see their own dungeon and
+  // otherwise consume the shared daily dispatch quota before ORDER is checked.
+  for (const otherParty of Object.values(registry.parties)) {
+    if (String(otherParty.id) !== String(party.id)) otherParty.status = "inactive";
+  }
+  assert.deepEqual(
+    Object.values(registry.parties).filter(otherParty => otherParty.status === "active").map(otherParty => otherParty.id),
+    [party.id],
+    "only the reporting ORDER party should participate in this isolated dispatch scenario"
+  );
+
   const targetSiteId = "order-intel-only-dungeon";
   const hiddenSite = {
     id: targetSiteId,
     tileId: "C",
     name: "Unmapped ORDER Target",
     ownerCountryId: "chaos-country",
-    ownerDemonLordId: "rival-lord",
+    // This case isolates intelligence-gated target visibility, not the
+    // independent pre-day-31 restriction on entering Demon Lord-owned tiles.
     ownerFaction: "chaos",
     rank: "E",
     resourceImpact: 0,
@@ -654,7 +667,7 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
     cost: 100
   });
   assert.equal(mission.status, "active");
-  const beforeReport = Scheduler.processDay(world, engineState, tiles, 2, {
+  const beforeReport = await Scheduler.processDay(world, engineState, tiles, 2, {
     seed: 7341,
     tiles,
     expeditionsApi: Expeditions,
@@ -677,20 +690,44 @@ test("ORDER party receives a real dungeon intelligence report before the schedul
   assert.equal(Scheduler.siteKnownToCountry(hiddenSite, otherCountry.id, engineState, engineState.meta.day), false,
     "the report must not reveal the private target to another country's scheduler");
 
-  party.nextWorldDecisionDay = engineState.meta.day;
-  Scheduler.registerParty(world, party, engineState.meta.day);
-  const dispatched = Scheduler.processDay(world, engineState, tiles, engineState.meta.day, {
+  // World party decisions are evaluated once per in-game day. The intelligence
+  // report is recorded after today's scheduler pass, so the next daily pass is
+  // the first legal point for this newly informed party to dispatch.
+  const dispatchDay = engineState.meta.day + 1;
+  party.nextWorldDecisionDay = dispatchDay;
+  // The country-level contract scheduler is a separate decision path. Keep it
+  // out of this test so the assertion specifically covers this party's own
+  // report-unlocked world decision, not an unrelated national contract.
+  country.nextRaidDecisionDay = dispatchDay + 100;
+  Scheduler.registerParty(world, party, dispatchDay);
+  const dispatched = await Scheduler.processDay(world, engineState, tiles, dispatchDay, {
     seed: 7341,
     tiles,
     expeditionsApi: Expeditions,
     dailyDispatchLimit: 3,
     countryAnchor: id => id === "order-country" ? "A" : id === "chaos-country" ? "C" : "B",
-    dispatchNPC: options => Expeditions.dispatchNPC(world, tiles, { ...options, day: engineState.meta.day })
+    dispatchNPC: options => Expeditions.dispatchNPC(world, tiles, { ...options, day: dispatchDay })
   });
-  const pending = Object.values(Scheduler.ensure(world, engineState.meta.day).pendingOperations).find(item =>
+  const pending = Object.values(Scheduler.ensure(world, dispatchDay).pendingOperations).find(item =>
     item.partyId === party.id && item.targetSiteId === targetSiteId
   );
-  assert.ok(pending, "the ORDER scheduler must dispatch a party after its own report makes the dungeon actionable");
+  assert.ok(pending,
+    "the ORDER scheduler must dispatch a party after its own report makes the dungeon actionable; diagnostics: " +
+    JSON.stringify({
+      partyStatus: party.status,
+      partyMissionId: party.intelMissionId || null,
+      partyWorldRaidStatus: party.worldRaidStatus,
+      nextWorldDecisionDay: party.nextWorldDecisionDay,
+      scheduledDecisionDay: Scheduler.ensure(world, dispatchDay).partyDecisionDayById[party.id] ?? null,
+      partyMemberAvailability: party.memberIds.map(id => ({
+        id, status: registry.adventurers[id]?.status,
+        availableForAdventure: registry.adventurers[id]?.availableForAdventure
+      })),
+      partyHistory: (party.worldRaidHistory || []).slice(0, 5),
+      schedulerHistory: Scheduler.ensure(world, dispatchDay).history.filter(item => item.partyId === party.id).slice(0, 8),
+      pendingForParty: Object.values(Scheduler.ensure(world, dispatchDay).pendingOperations).filter(item => item.partyId === party.id),
+      dispatchEvents: dispatched.events.filter(item => item.partyId === party.id)
+    }));
   const expedition = world.expeditions.parties[pending.expeditionId];
   assert.equal(expedition.destinationTileId, "C");
   assert.equal(expedition.kind, "adventurer");

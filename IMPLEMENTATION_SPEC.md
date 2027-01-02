@@ -1,3 +1,470 @@
+## Final current-head validation — 2027-01-01
+
+**Run:** [GitHub Actions 53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137)  
+**Tested source head:** 8994dac548045c9150121271e7d16d204860de60  
+**PR #91:** open draft, unmerged.
+
+- JavaScript syntax check: PASS.
+- Embedded dungeon UI script syntax check: PASS.
+- Registered Node suite: **981 total; 974 passed; 7 failed**.
+- All Dungeon Master-specific tests and the approved hardening regression cases passed on this head. The historical convergence canonical-record and duplicate-day failures are also resolved.
+- The seven remaining failures are outside the approved Dungeon Master scope and appeared in earlier PR #91 validation attempts: (1) active creature asset-folder contents; (2) named-character portrait filename inventory; (3) combat/World End Turn page wiring and asset cache expectations; (4) Demon Lord HP/resource expectation; (5) rival world-raid Worker/shared-runner cache key; (6) ORDER-party dispatch after intelligence report; (7) unit-training validation message.
+- The full repository suite is NOT GREEN. No merge was performed. Keep unrelated failures out of the current change scope unless separately approved.
+
+### Corrected final-run fixture history
+
+The earlier current-head attempt 1 had 3 newly added hardening-test fixture failures (971/981 passed). Those fixtures were corrected; the current run includes the corrected strategic_direction negative action test and global/window scheduler adapter setup. The current run has no remaining Dungeon Master hardening failures.
+
+---
+
+## Final validation attempt 1 — results and fixture follow-up (2027-01-01)
+
+The first current-head GitHub Actions run (53211332920, head 4c6c9235af78e355a95e8e82de98cbdfa92df046) completed the two syntax jobs successfully, then the Node suite reported **981 tests: 971 passed, 10 failed**.
+
+Three failures were in the new hardening regression fixtures, not product logic:
+- The agent-update test expected an undefined publicDescription; agent creation normalizes the field to an empty string. It now asserts the unchanged initial value.
+- The political-pressure test assumed the fixture already had a countries map. It now initializes that fixture-owned map.
+- The scheduler cleanup test cleared the global expedition adapter but not window.WorldExpeditions; it now preserves/sets/restores both root references.
+
+Seven other failures were outside this approved Dungeon Master scope: two asset/portrait directory expectations, one combat-turn page/cache assertion, Demon Lord starting HP/resource expectation, rival world-raid worker/shared-runner cache key, ORDER scheduling after intelligence report, and unit-training validation wording.
+
+The historical Dungeon Master convergence/duplicate-day failures are fixed in source and no longer appeared in this run. The fixture fixes are committed at 05acf63400e68496487e0d0eb2fd71587832ced1. **Rerun the registered workflow on the corrected head before deciding whether any in-scope failure remains.**
+
+---
+
+## Final-gate source corrections — historical Dungeon Master workflow failures (2027-01-01)
+
+- **Canonical convergence member identity:** DungeonMasterStorySystem.getConvergenceRoster deliberately returns safe snapshots. WorldRaidScheduler.dispatchStoryConvergenceRaid previously mutated those snapshots, so canonical saved members could remain unavailable/rally-locked after settlement. The scheduler now resolves every snapshot ID back to the authoritative registry.adventurers or registry.governmentHeads record, validates the live record and mutates only those canonical records. Existing convergence integration assertions cover convergenceGroupId, support membership and post-assault release/death preservation.
+- **Duplicate world-day API contract:** the per-world process queue serialized concurrent same-day calls correctly, but the later duplicate returned only processed:false. processDayInternal now explicitly returns skipped:true when target <= lastProcessedDay, matching the existing async scheduler regression contract without running any operation twice.
+- **Historical CI evidence:** the older PR #91 head had 11 failures out of 963; 3 were Dungeon Master async battle/convergence tests. The convergence failure was caused by mutating story-roster snapshots; the async test's failing line expected duplicate.skipped, not a missing committed outcome. These source corrections are committed in 58b72ffbc99c4bf5f8e676ceb398644b8696b82b. Current-head validation remains pending.
+- **Tests:** the existing historical regression assertions cover these corrections; not yet run on current head.
+
+---
+
+## Hardening implementation progress — deterministic scripted fallback (2027-01-01)
+
+- **Implemented:** `scriptedFallbackActions(world, day, engineState)` continues to create a provenance-tagged low-importance observation using the configured god personality. It may occasionally add one authored `prosperity` event for an existing Neutral country when the deterministic world-seed/day selection roll and configured personality/category weights choose it.
+- **Event template:** +5% income modifier for 30 days; targets an existing Neutral country with a canonical engine country record; skipped if an active/scheduled/pending income modifier already targets that country. It never targets ORDER or Chaos.
+- **Validation boundary:** fallback only proposes actions. `fallbackReview` sends them through the same `applyReview` / `applyAction` pipeline as provider actions, including event text/effect/target validation, action idempotency, event idempotency and lifecycle. Event and observation records carry `scripted_fallback` provenance, and the review remains marked `fallback`; `lastSuccessfulDay` is not advanced.
+- **No major interventions:** fallback cannot create divine manifestations, dungeon mutations, disasters, migration, battle intervention, or casualty directives.
+- **Regression coverage added, not run:** `tests/dungeon-master-system.test.cjs` now checks deterministic selection, memory-only behavior when no eligible target exists, Neutral-only restriction, overlap suppression, validator rejection of an invalid target, provenance, save/load persistence and duplicate retry prevention.
+- **Implementation commits:** `4a0b0493745e351af2ec1a8f93a36b9dc3c36630`, `eeb04557ab98bc477450cd2bb18be3de4e6d16ad`.
+- **Files changed:** `dungeon-master-system.js`, `tests/dungeon-master-system.test.cjs`, `SYSTEMS.md`.
+- **Save impact:** no new schema or persistent state shape; the authored event uses the existing `world.dungeonMaster.events` record and standard event lifecycle.
+- **Testing:** NOT RUN — all implementation groups are finished; final validation is now authorized by the user’s “testing until the very end” instruction.
+- **Next:** run the final syntax and registered test workflow once, then record actual pass/fail results before any merge decision.
+
+---
+
+## Hardening implementation progress — quest prerequisite reference validation (2027-01-01)
+
+- **Implemented:** `dungeon-master-quest-system.js` now verifies `event_resolved` references against an existing Dungeon Master event record and permits only the actual one-time event effect types that the engine can resolve (`population_disaster`, `population_migration`, `treasure_discovery`). It accepts an unresolved event only while it is `pending_resolution` and inside its end window; an already-resolved event must have `effectResolved === true`. General events, missing records, expired/cancelled events and inconsistent resolved records are rejected.
+- **Implemented:** `objective_completed` requires an existing objective record that is still active and not expired or is already completed. Cancelled/expired/missing objectives are rejected.
+- **Revalidation:** `quest_update` revalidates all stage references before mutating the quest. `quest_branch` validates the active stage and every stage on the selected branch path before changing the transition. Runtime progression still checks the authoritative resolved/completed status.
+- **Reward boundary:** unchanged. Currency/items remain on the supported player-inventory adapter; XP remains limited to an eligible participating character. No country or party inventory/treasury adapter was added; exactly-once reward receipts are unchanged.
+- **Regression coverage added, not run:** four new cases in `tests/dungeon-master-quests.test.cjs` cover existing/missing references, event resolvability and expiry, objective status/expiry, and update/branch revalidation with rejection atomicity.
+- **Implementation commit:** `208c809a98a17f5226313518570644dc18e919a6`.
+- **Files changed:** `dungeon-master-quest-system.js`, `tests/dungeon-master-quests.test.cjs`.
+- **Save impact:** no new state, persistence fields, save version, IndexedDB, cloud protocol or migration changes.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** assess the deterministic fallback requirement against the authoritative guide and existing validated low-risk action adapters.
+
+---
+
+## Hardening implementation progress — temporary divine-agent termination and cleanup (2027-01-01)
+
+- **Implemented:** `agent_update` with `status:"ended"` and `agent_end` now share a termination helper. Non-raid agents end immediately; event-owned raiding parties first request cancellation from `WorldRaidScheduler.cancelDivineAgentRaid`. Explicit requests fail closed if the adapter is missing; deferred/in-flight cancellation keeps the expedition operation intact and records a cleanup target/reason while marking the agent unavailable.
+- **Daily lifecycle:** `DungeonMasterAgentSystem.tick` retries pending cleanup even when the source event remains active. Scheduled expiry/source termination uses the same helper and marks a raid unavailable while cleanup is pending.
+- **Availability and settlement:** pending agents are filtered from director/public projections, interactions, merchant access and temporary battle combatants. The authoritative scheduler settlement preserves the requested `ended` or `expired` target state after the battle, then clears cleanup flags and temporary roster data.
+- **Scheduler recovery:** cancellation accepts a reason and confirms that the event-owned expedition was archived before marking a live operation cancelled. A missing scheduler adapter defers safely; a stale/missing operation record is reconciled against the agent's expedition ID rather than falsely completing cleanup.
+- **Regression coverage added, not run:** `tests/dungeon-master-agents.test.cjs` covers immediate explicit cancellation, deferred `agent_end`, deferred `agent_update`, unavailable adapter and retry completion. `tests/world-raid-scheduler.test.cjs` covers safe archive/cancel, in-flight deferral, missing adapter, stale operation recovery and authoritative settlement honoring an expiry target.
+- **Implementation commits:** `4ff859ea71e04a3d1a8efe95ef29d744e4565b7a`, `6da881d8de5ea53cf513893d5fce69b181be3fd3`, `240417d5dfecbb87a74882b424aca51c181575e3`.
+- **Files changed:** `dungeon-master-agent-system.js`, `world-raid-scheduler.js`, `index.html`, `api/world-director.js`, `tests/dungeon-master-agents.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `SYSTEMS.md`.
+- **Save impact:** no new state schema/version, IndexedDB, cloud-save or migration change; new cleanup markers live on the existing additive world agent/operation records and are cleared on terminal settlement.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** implement actual event/objective reference checks for quest stage prerequisites.
+
+---
+
+## Hardening implementation progress — political-pressure diplomacy integration (2027-01-01)
+
+- **Implemented:** `dungeon-master-agent-system.js` validates optional `diplomaticAction` only for a real country-targeted `political_pressure` directive and exports active, source-event-valid, day-bounded modifiers. The server prompt documents the supported existing action IDs.
+- **Integrated:** `index.html` forwards those compact modifiers through the existing world-turn message; `dev.html` passes them to `GameEngine.endTurn`; `engine.js` carries them through `advanceGlobalTurn` and `processDiplomacyTurn`. The engine stores the current input in a module-private `WeakMap`, not in saved state.
+- **Behavior:** action-specific directives affect only the selected supported existing decision. Unscoped pressure may affect any existing eligible diplomatic decision for that country. The bounded additive adjustment is at most 12 percentage points and is scaled by the target leader's diplomacy/pragmatism/independence and directional Trust/Fear. Country-generated protection/covert-trade proposals are adjusted only after their normal prerequisites pass. Player treaty/vassalage offers still use the existing deterministic roll.
+- **Regression coverage added, not run:** `tests/dungeon-master-agents.test.cjs` checks country/action validation, projection filtering and expiry; `tests/diplomacy.test.cjs` checks action-specific chance weighting, normal roll settlement and no bypass of Trust/leadership prerequisites.
+- **Commits:** `6b5d1f67fbdf5a1a65948211d777cd2b284c1b02`, followed by test-fixture correction `dae3933e262f0d796c116c52bce856f753d036c9`.
+- **Save impact:** no new persistent engine state or schema changes; transient pressure is held in a `WeakMap`.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** fix agent_update/agent_end termination so deployed event-owned raids cancel safely or defer during authoritative battle/assault settlement.
+
+---
+
+## Hardening implementation progress — event-update lore validation (2027-01-01)
+
+- **Implemented:** `dungeon-master-system.js` now applies `publicTextSafe` to any changed `title`, `summary`, `publicDescription` or `rumorDescription` in `event_update`. `hiddenTruth` remains private and bounded. Validation occurs while building the staged `next` record; event mutation and change-history append occur only after the entire update is valid, preserving atomic rejection.
+- **Regression coverage added, not run:** `tests/dungeon-master-events.test.cjs` covers each public field rejection with deep-equality atomicity checks and confirms safe public text plus private hiddenTruth updates.
+- **Commit:** `8ac5b3d241bf2be67dd3d8c03c4fdf3e55005bfc`.
+- **Files:** `dungeon-master-system.js`, `tests/dungeon-master-events.test.cjs`; checkpoint documentation updates `CURRENT_HANDOFF.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`.
+- **Save impact:** No new state or serialization change; no migration.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** Inspect and integrate political-pressure influence into existing national-leader diplomacy decisions without forcing diplomatic outcomes.
+
+---
+
+## Approved Dungeon Master hardening scope — 2027-01-01
+
+**Status:** APPROVED by the user in this conversation ("yes go ahead"). Implementation authorized on `feat/dungeon-master-convergence-battle-20270101`. User instruction remains: add/update tests during implementation, but do not execute tests or CI until all implementation work is complete.
+
+### Exact approved corrections and acceptance criteria
+
+1. **Event-update public lore validation**
+   - Apply the same `DungeonMasterPublicText` safety validator on `event_update` that `event_create` already uses.
+   - Reject updates whose title, summary, public description or rumor description disclose protected lore; preserve hidden truth as private bounded text.
+   - Rejection must be atomic: event fields, targets, lifecycle and change history remain unchanged; action is recorded rejected through the existing review audit path.
+   - Add event regression cases for each public field and a safe-update case.
+
+2. **Political-pressure integration**
+   - Connect active `political_pressure` directives to existing national-leader/diplomacy decision weighting, using current leader profile/relationship/fear inputs and the existing action/prerequisite validation.
+   - Political pressure may change probability/priority only; it must not directly force war, a treaty, alliance, leader-trait change, faction alignment or accepted result.
+   - Expiry/source-event termination must remove the pressure automatically.
+   - Add regression coverage proving a directive biases normal existing decisions without bypassing their resolver or prerequisites.
+
+3. **Temporary divine-agent termination**
+   - Make `agent_update` and `agent_end` use the same event-owned raid cleanup semantics as scheduled agent expiry.
+   - Cancel and purge an event-owned raid when cancellation is safe; defer cleanup during an in-flight battle/committed assault until authoritative settlement, without orphaning or deleting the operation.
+   - Ensure records, expeditions and operation statuses converge to one terminal state; cleanup remains idempotent.
+   - Add tests for immediate cancellation, deferred cleanup during settlement and subsequent cleanup.
+
+4. **Quest prerequisite validation**
+   - On quest creation/update/branch validation, verify `event_resolved` prerequisites refer to a real supported event record and `objective_completed` prerequisites refer to an existing objective record.
+   - Reject missing, malformed or stale references at creation/update time, and continue evaluating completion against authoritative resolved/completed state.
+   - Preserve exactly-once reward behavior and current supported reward boundaries: player inventory for currency/items and an eligible participant for XP. Do not add unsupported country/party treasury or inventory adapters.
+   - Add tests for existing and missing referenced records, plus existing stage progression/reward behavior.
+
+5. **Deterministic fallback breadth**
+   - Extend the provider-free fallback only with bounded, deterministic, authored low-risk actions explicitly supported by the feature guide and existing validator.
+   - Route every fallback action through the same engine-side validator, action idempotency and lifecycle as provider actions.
+   - No bypass of lore/public text, targeting, faction/population rules, event limits, quest eligibility, or supported mechanics; no casualty direction or direct battle intervention.
+   - Add fallback regression coverage for deterministic replay, validator rejection and safe persistence.
+
+### Files and boundaries
+
+- Gameplay modules to change only as required: `dungeon-master-system.js`, `dungeon-master-agent-system.js`, `dungeon-master-quest-system.js`, `engine.js`, `world-raid-scheduler.js`, and `index.html` only if required by an existing integration hook.
+- Regression files: `tests/dungeon-master-events.test.cjs`, `tests/dungeon-master-agents.test.cjs`, `tests/dungeon-master-quests.test.cjs`, plus a focused fallback test or existing world-integration test as required.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md`; update `SYSTEMS.md` only when behavior is implemented.
+- No change to tactical `/api/dungeon-master`, save schema/version, IndexedDB version, cloud-save protocol, migrations, ordinary party limits, resurrection, or unrelated gameplay.
+
+### Save impact and test gate
+
+All new state remains additive under the existing `world.dungeonMaster` namespace and existing event-owned scheduler records. No save-format or migration changes are authorized. Tests remain **NOT RUN — deferred until final validation**.
+
+---
+
+## Current audit follow-up — PR #91 A–F source verification (2027-01-01)
+
+**Status:** Source audit completed; no gameplay files changed by this audit. A narrow hardening scope has been proposed to the user and is pending explicit approval. Do not start the gameplay corrections below until approval is received.
+**Current main:** 933652065b29bcce9670ce125b557393bafa9e22. PR #91 now has current main as a second parent through a documentation-only sync; its base is main.
+**Feature branch:** feat/dungeon-master-convergence-battle-20270101. The current PR head will advance with this documentation checkpoint.
+**Verification boundary:** Source and call-site inspection only. No unit, integration, syntax or browser tests were run. The prior PR #91 head had a failed GitHub Actions run; inspect exact logs at the final validation gate.
+
+### Source findings
+
+- Verified at source level: persistent world-scoped god state; 30-day review schedule; separate world-director endpoint; immutable lore included in stateless requests; bounded event validation and fallback path; population/economy/route effect integration; quests and exactly-once reward receipts; character relationships applied through existing Trust/Bond state; temporary agents and strategic directives; lawful canonical-character convergence group; filtered asynchronous battle review with the existing resolver retaining casualty and progression authority.
+- Partial / requires correction: public-lore sanitizer is not applied to all fields changed by dungeon-master-system.js event_update; dungeon-master-agent-system.js agent_update can mark a deployed raid agent ended without requesting expedition cleanup; political_pressure only biases scheduler expedition mission weights, not national-leader diplomacy decisions; quest event/objective conditions validate identifiers but not record existence; deterministic fallback currently records an observation only rather than optionally selecting bounded authored low-risk actions.
+- Reward boundary: currency/item quest rewards currently target player inventory; XP can target a participant character. The repository's authoritative recipient adapters must be inspected before broadening rewards to countries or parties.
+
+### Proposed hardening requirements — pending user approval
+
+1. Public event updates must reject protected-lore text in title, summary, public description and rumor description exactly as creation does; hidden truth remains private but bounded.
+2. Political pressure may influence existing leader/diplomacy decision weighting using current engine relationships/fear and normal prerequisites. It must not directly declare war, create a treaty, override a leader, or bypass current diplomacy validation.
+3. All explicit agent termination paths must safely end/cancel event-owned raids consistently. In-flight battle/committed-assault operations must defer cleanup until authoritative settlement; do not orphan, duplicate or prematurely delete the expedition.
+4. Quest creation must validate event_resolved and objective_completed references against authoritative records. Reward recipients remain limited to supported existing engine adapters; no parallel inventory/treasury implementation.
+5. Scripted fallback may select only bounded, deterministic, authored low-risk templates and must use the same engine validators/idempotency/lifecycle as AI actions. It must not create a major battle intervention or bypass any gameplay/lore rule.
+6. Add/update regression tests for each approved correction but execute them only after all implementation work is complete.
+
+### Proposed files and boundaries — pending approval
+
+- Gameplay candidates: dungeon-master-system.js, dungeon-master-agent-system.js, dungeon-master-quest-system.js, dungeon-master-story-system.js, engine.js, index.html, world-raid-scheduler.js (only the exact required integration points).
+- Regression coverage: existing tests/dungeon-master-events.test.cjs, tests/dungeon-master-agents.test.cjs, tests/dungeon-master-quests.test.cjs, plus focused additions where required.
+- Documentation: CURRENT_HANDOFF.md, IMPLEMENTATION_SPEC.md, IMPLEMENTATION_LOG.md, and SYSTEMS.md only for behavior actually implemented.
+- Explicit exclusions: save schema/version or IndexedDB changes, migrations, cloud-save changes, changes to tactical /api/dungeon-master, forced treaties/wars, ordinary party-size changes, resurrection, unrelated features and any testing before the final gate.
+
+### Save impact and test gate
+
+No save-format or persistence migration is proposed. Keep all additional state additive under the existing world.dungeonMaster namespace. Tests remain deferred until every implementation group is finished.
+
+---
+
+## Current task — Dungeon Master convergence completion and Phase E integration (2027-01-01)
+
+**Status:** User authorized implementation on 2027-01-01. Testing is explicitly deferred until the end of the implementation work; do not run focused or full test suites during implementation. At the final integration checkpoint, run the complete relevant suite once and record actual results.
+**Baseline:** latest inspected `main` commit `933652065b29bcce9670ce125b557393bafa9e22` (current after PR #92 documentation merge).
+**Implementation branch:** `feat/dungeon-master-convergence-battle-20270101`.
+**Requirements authority:** `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` on the still-unmerged documentation branch for PR #84, plus the user's attached `prev chat.txt`.
+**Scope boundary:** This is the continuation of Dungeon Master Phases A–F. PR #90 (Bronze starter weapons / F-rank party progression) is unrelated and is not part of this task.
+
+### Verified handoff state
+
+- Phase A/B foundations and world-event manipulation exist on older unmerged Dungeon Master feature branches; they are not on current `main`.
+- Phase C/D were implemented in PR #89 (`feat/dungeon-master-phases-cd-20270101`), which remains an open draft PR and is substantially behind/diverged from current `main`.
+- A later orphan branch `feat/dungeon-master-phases-ef-20270101` contains additional convergence-rally and filtered world-battle intervention work, but it is also behind/diverged from current `main` and is not an approved merge target.
+- The attached handoff identifies the remaining work as: (1) make the named-character convergence a complete functional story-group lifecycle, (2) connect asynchronous filtered AI battle intervention to the authoritative existing world-battle resolver, and (3) complete final integration/persistence/documentation. The later branch contains candidate implementations for (1) and (2), which must be reconciled with current-main entry points and hard rules rather than copied wholesale.
+- No Dungeon Master gameplay modules or world-director endpoint are present on current `main` at this baseline. The existing tactical `/api/dungeon-master` endpoint and its contract must remain unchanged.
+
+### User requirements and acceptance criteria
+
+1. Implement the full approved Dungeon Master feature on a fresh branch based on current `main`; selectively port required Phase A–E implementation from the prior branches while preserving newer unrelated main changes.
+2. A convergence storyline is optional per playthrough, but when created it must assemble every living, available canonical named story character into a real, separately represented story group. It must have lawful world travel/rendezvous, actual battle participation against an existing supported serious threat, outcome settlement, member availability restoration, recovery/cleanup, persistence and death handling. Never resurrect a dead character, duplicate a story identity, teleport a member, bypass travel restrictions, or increase ordinary party-size limits.
+3. The special convergence group may exceed ordinary party size only through a narrowly scoped, event-owned story-group representation. It must participate in the existing world expedition and authoritative world-autoresolve pipeline; it must not become a duplicate ordinary party or occupy ordinary party slots.
+4. World-battle AI review is asynchronous and strictly filtered. Only battles involving the player Demon Lord, a live canonical named story character, or a character/party with a currently active explicit Dungeon Master interest may be sent to the world director. All other battles resolve normally without an AI request.
+5. The AI receives a compact baseline battle summary after deterministic engine preview but before casualty/progression settlement. It may decline or propose one of the seven existing outcomes. The existing engine alone determines casualties, injuries, deaths, XP, Veterancy, reports and roster writeback; the AI never dictates casualty counts or writes state.
+6. Preserve deterministic battle resolution: preview and final settlement must use the same random sequence/tape so intervention does not consume or shift unrelated battle randomness. Provider timeout, invalid response, missing configuration or network failure must fall back to the baseline outcome without stalling the world scheduler or losing the battle.
+7. Preserve the existing tactical `/api/dungeon-master` behavior. Use a separate server-side `/api/world-director` endpoint with server-only credentials, immutable lore, bounded structured output and engine-side validation.
+8. All Dungeon Master state remains additive under the existing world save payload. Do not change IndexedDB schema/version, save schema/version, cloud-save protocol, or perform destructive migrations.
+9. Port phases selectively: no unrelated party-banner, portrait, diplomacy UI, asset, Bronze starter gear, party-rank, or other feature changes.
+10. Do not merge to `main` without explicit user authorization. Keep the implementation log accurate and distinguish code-integrated work from untested work.
+
+### Planned source change set
+
+- Add the four Dungeon Master modules from the reviewed feature implementation: `dungeon-master-system.js`, `dungeon-master-quest-system.js`, `dungeon-master-story-system.js`, `dungeon-master-agent-system.js`, plus the public text sanitizer `dungeon-master-public-text.js`.
+- Add `api/world-director.js` and extend `api/README.md` without changing `api/dungeon-master.js`.
+- Reconcile only required integration hunks into current-main `index.html`, `engine.js`, `world-raid-scheduler.js`, `world-expeditions.js`, and, only where required by validated Phase D rival objectives, `rival-runner.js`.
+- Update `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and `SYSTEMS.md` with the reconciled scope and actual implementation status.
+- Add or port relevant integration/regression tests during the final integration pass; do not execute tests until all implementation work is complete.
+
+### Implementation order
+
+A. Reconcile and integrate prior Phase A–D code against current-main files, preserving unrelated current-main behavior and the existing save contract.
+B. Complete convergence group lifecycle: begin/refresh/rally, multi-party travel, readiness checks, special-group dispatch, battle participation, resolution, member writeback/availability, death handling, and clean return/recovery.
+C. Connect filtered asynchronous battle review to the scheduler and resolver with deterministic preview/final random parity and safe baseline fallback.
+D. Reconcile Phase D agent lifecycle and strategic integrations only where required by the active modules and the authoritative guide.
+E. Update current systems/API documentation and prepare comprehensive tests; only after implementation is complete, run the full relevant test suite and report all results.
+
+### Test gate
+
+**No tests are to be run during steps A–D.** At step E, run the complete relevant test suite once, including convergence end-to-end, eligible/ineligible battle filtering, deterministic random parity, provider outage/invalid response fallback, casualties/progression/roster persistence, save/load and existing world-expedition/autoresolve regressions. Record exact pass/fail counts and failures; do not claim success without actual runs.
+
+### Save impact
+
+Additive world-payload namespaces only. No format/version changes, migrations, save deletion or cloud-save protocol changes are authorized.
+
+### Implementation progress — 2027-01-01
+
+**Code integration status:** The original PR #91 gameplay implementation was authored from main SHA e16d1ed5aa36ab754b9d54aaaa50e8042e304897. A documentation-only merge commit now includes current main SHA 933652065b29bcce9670ce125b557393bafa9e22 as a second parent and syncs the three mandatory PR #92 documents. Gameplay source has not been rewritten during this reconciliation. Open draft; not merged.
+
+- **Phases A/B:** persistent world-director state and review lifecycle, immutable lore on every stateless request, deterministic fallback, bounded events, discovery, population/economy/territory effects, supernatural fields, divine dungeon mutations, and world-route modifiers are integrated.
+- **Phase C:** staged quest and exactly-once reward module, public/private quest projections, character destiny records, canonical relationship updates, temporary vendettas/protection pairs, and bounded story arcs are integrated.
+- **Phase D:** temporary divine agents, existing-catalogue merchant offers, temporary champion/avatar combatants, event-owned expeditions, bounded strategic directives, and rival/world decision hooks are integrated.
+- **Named-character convergence:** optional story groups are persisted separately from ordinary parties. Canonical members rendezvous through actual existing party/member routes; ORDER retains the Day 1–30 Demon Lord-territory restriction. The event-owned convergence expedition combines all living/available canonical story members with their original party's living support members, without changing party membership or ordinary party-size/deployment limits. The existing authoritative resolver handles the battle and roster writeback. The scheduler retains availability locks through the committed assault window, then releases surviving members/parties, preserves deaths, and supports recovery/re-dispatch. Partial-rendezvous rollback, no-survivor settlement, and abandoned-group cleanup are included.
+- **Phase E:** world-autobattle review is a separate asynchronous request, filtered to player/canonical story/active interest/active temporary divine-agent battles. It previews a deterministic baseline before final settlement, reuses the same random sequence, validates only the seven existing outcomes, records baseline/final outcome plus eligible IDs/interests/favor for audit, and leaves casualties/progression/reporting to the engine. Provider error, timeout, invalid output, or missing configuration falls back to the baseline.
+- **Phase F preparation:** API documentation, the full implementation guide, `SYSTEMS.md`, browser cache keys, CI syntax/test registration, and regression coverage have been updated.
+
+**Regression coverage authored/registered (not executed):** DMS system/events/public text/quests/story/agents, filtered battle intervention/audit, world-director API, world-review integration, world expedition Day-31 ORDER restriction, async scheduler lifecycle, strategic lifecycle, full convergence rally → coalition battle → committed assault → writeback/release, total coalition loss, partial ORDER-blocked rendezvous rollback, and abandoned-group cleanup.
+
+**Outstanding gate:** The user explicitly requested that testing be skipped until the very end. No test suite, syntax check, browser execution, or GitHub Actions run has been started on this branch. The full relevant suite and syntax checks remain pending and must be run only after the implementation/code review is complete. Do not report this branch as tested or green.
+
+**Scope verification:** PR #90 is unrelated Bronze starter gear / earned party-rank work and is excluded. No unrelated UI/assets/portraits/banners/diplomacy changes were ported. No merge to `main` has been performed.
+
+### Final implementation audit items
+
+Before the final test gate, inspect the branch diff for accidental unrelated changes, check the event-owned convergence lock/release paths against the new regression cases, verify that the world director and tactical dialogue endpoints remain separate, and confirm save compatibility remains additive under the existing world payload.
+
+## Current task — Adventurer Bronze starter weapons and independent F-rank party progression (2027-01-01)
+
+**Status:** Approved for implementation by the user on 2027-01-01.
+**Baseline:** latest inspected `main` commit `466c8d7c3892d5f55ad2da13e4adf8dbead9d98a`.
+**Branch:** `fix/adventurer-bronze-starters-f-rank-20270101`.
+
+### User requirements
+
+1. Newly generated Adventurers must start with **F-rank Bronze weapons/staffs only**, including any automatically assigned off-hand/dual-wield weapon. Do not substitute Obsidian, Monster Bone, Chitin, Petrified Wood, or higher-rank materials.
+2. This restriction applies to newly generated Adventurer field members, country government heads, reserve/replacement/companion Adventurers, and named story Adventurers created through the canonical persistent-Adventurer constructor. Story-character-specific preferred weapon types and dual-wield policies remain in effect, but their initial main-hand/staff and off-hand items must also be F-rank Bronze. It does not change armour, player equipment, Demon Lord equipment, loot, crafting, or equipment that the player later explicitly equips.
+3. Do not let combat initialization, the named-story-character weapon policy, or another spawn-time preferred-weapon refresh immediately replace a newly created Bronze starter weapon with a higher-rank/class-rank weapon. Preserve the starter weapon until normal class specialization explicitly refreshes the automatic loadout, or the character receives/equips other gear through the existing equipment systems.
+4. Every newly created persistent Adventurer party starts with an independent saved party rank of **F**, regardless of any member's individual class rank, stat profile, or overall rank.
+5. Party rank is its own progression and must never be calculated from the strongest member. The engine's party-rank accessor and the world raid scheduler must both read the party's earned rank; a missing/invalid rank on an older or incomplete party record defaults to F.
+6. A party advances exactly one rank (F→E→D→C→B→A→S) only after a successful dungeon/raid completion whose recorded target dungeon rank exactly matches that party's current earned rank. Failure, clearing a different rank, a member's strength, or adding a high-rank government head/member does not promote the party. S is the cap.
+7. Keep individual Adventurer class ranks, individually authored stat ranks, combat strength, character progression, and later class specialization unchanged. Do not flatten member stats to F to solve a party-rank display/scheduling issue.
+
+### Implementation boundaries
+
+- Update `IMPLEMENTATION_SPEC.md` before gameplay/source changes and `IMPLEMENTATION_LOG.md` after implementation and validation.
+- Do not rewrite `data/class_catalogue.json.gz.b64`, `class-skill-profiles.js`, or authored class stat ranks.
+- No save schema/version change, migration, IndexedDB version change, cloud-save protocol change, or reconstruction of old development saves. The new party rank and promotion counter are optional properties on the existing party record; a party without a valid stored rank reads as F.
+- Preserve existing manual equipment, loot, class-preference logic after normal specialization, and non-Adventurer loadouts.
+
+### Planned source changes
+
+- `engine.js`: enforce F-rank Bronze starter weapon selection in the canonical Adventurer constructor, class-playstyle loadout, and named-story-character weapon policy; prevent ordinary combat initialization from overwriting an existing Adventurer starter/earned loadout; initialize every created party with `rank: "F"`; make the public party-rank accessor use only the saved party rank; promote after a successful matching-rank raid/dungeon completion.
+- `world-raid-scheduler.js`: remove the strongest-member rank override and use the party's earned rank exclusively.
+- `dev.html` and `index.html`: bump cache keys for the changed engine and scheduler scripts.
+- `tests/named-adventurers.test.cjs` and `tests/world-raid-scheduler.test.cjs`: cover F Bronze primary/off-hand starter equipment, the no-combat-start replacement regression, F party initialization despite high-rank members, promotion success/failure/rank-match rules, and scheduler rank authority.
+- `IMPLEMENTATION_LOG.md`: record changed files, focused/full test results, CI status, and commit/PR references.
+
+### Acceptance criteria
+
+- All automatically assigned starting Adventurer weapons/staffs are material Bronze and rank F for field, government-head, reserve, companion, and named-story Adventurers, including both hands for dual-wield classes; the chosen weapon type still respects the character's/story's class preferences.
+- Combat initialization does not silently upgrade/replace a valid Bronze starter weapon; normal explicit class-specialization loadout refresh still works.
+- Every newly generated party's stored/accessor/scheduler rank is F at initialization, even when one or more members have A/S individual overall ranks.
+- A successful completion at the party's current rank promotes exactly one step and increments the promotion record once; a failed raid, missing completion-rank evidence, or mismatched dungeon rank does not promote; S cannot exceed S.
+- Existing independent individual ranks, class-authored stats, party membership, raid selection rules beyond earned party rank, and save version/protocol remain unchanged.
+- Focused tests and the configured GitHub Actions test suite pass; JavaScript and embedded browser-script syntax checks pass.
+
+### Save impact
+
+No schema/version migration. The existing party record gains optional `rank` and `records.rankPromotions` values. Missing/invalid rank resolves to F, so older/incomplete records require no migration. Existing character, item, and world-save shapes remain otherwise unchanged.
+
+---
+
+## Current task — Demon Lord Stats and Change Equipment reference corrections (2027-01-01)
+
+**Status:** Approved for direct implementation on `main` by the user. This correction supersedes conflicting presentation requirements in the earlier Stats redesign section below; it does not supersede the existing gameplay, inventory, skill, or save-compatibility rules.
+**Baseline:** Latest inspected `main` commit `1bf6a440553c0b530e3310d774e4beea5a2f110a`.
+
+### User requirements
+
+1. **Interpretation of the supplied red annotations**
+   - Red rectangles/boxes drawn on the reference are placement annotations for the desired UI controls/cards, not literal red outlines, borders, or box colours.
+   - Replace those placeholders with the game's established dark surfaces, rounded-square/button treatment, subtle neutral borders, and restrained gold active/selected accents. Do not render literal red annotation frames.
+
+2. **Stats header and Veterancy**
+   - Replace the ten decorative stars under the player name with the actual Demon Lord Veterancy star count from the existing Veterancy record/API (`E.getVeterancySummary(player)` or its canonical underlying record).
+   - Render ten positions: earned stars filled and remaining positions empty. Never invent, default, or visually imply earned stars that are not present in the saved progression record.
+   - Keep the current portrait/name and Gender, Race, Level, and Total AP data.
+   - Use rounded dark button/card treatments for the metadata controls/tiles and the Total Territories, Total Vassals, and Total Units summary tiles; no red annotation borders.
+
+3. **Race selection visibility**
+   - The Race Selection section is shown only while the player has not selected a race and is eligible to choose one. Once `raceChosen` is true, the entire race-selection section disappears from Stats; do not leave a completed, disabled, or informational card there.
+   - Preserve the existing race-selection mechanics and eligibility rules outside this presentation change.
+
+4. **Remove Stats-only panels**
+   - Remove the Wounds panel and its bandage/healing-potion controls from the Stats page.
+   - Remove the Development controls panel and its XP/kill test buttons from the Stats page.
+   - Do not remove wound mechanics, treatment functionality from any other intended interface, or the separate development/test harness. This is a Stats UI removal only.
+
+5. **Level Up and progression counters**
+   - Place four rounded dark metric tiles beside the Level Up Requirements panel, in the locations represented by the red annotation placeholders:
+     - Demon Lord Kills
+     - Human Kills
+     - Vassal Kills
+     - Total Units Captured
+   - Read Demon Lord Kills and Vassal Kills from the existing player Veterancy career counters (`demonLordKills` and `vassalKills`). Read Human Kills from the existing player kill counter for human/adventurer combat kills (`player.kills.players`). Read Total Units Captured from existing unique capture/prisoner history records, avoiding double-counting a capture that moves from temporary capture to permanent custody or otherwise has multiple status-history entries. Use existing records only; do not add a persistent counter or invent data.
+   - Keep the existing XP/kill requirements, Knowledge-gated XP display, and Level Up action intact.
+   - On desktop, place the requirements panel and four counter tiles together in the reference-style lower section. At narrow widths, stack/reflow them cleanly without clipping or horizontal overflow.
+
+6. **Change Equipment visual style**
+   - The Change Equipment editor must use the same established button/card visual language as the rest of the game: dark backgrounds, rounded corners, normal neutral borders, and gold active/selected outlines.
+   - Remove white or near-white thick borders, square-corner white item tiles, and white-bordered details/Equip controls.
+   - Keep the existing five slot tabs in order (Weapon 1, Weapon 2, Helmet, Cuirass, Greaves), two-column six-visible-tile scroll viewport, all eligible Vault inventory entries, selected-item highlighting/details, Current Equipped Rating, Selected Item Rating, Equip, and Close.
+   - Preserve the existing `E.equipGear()` validation and one-item Vault/equipment transfer semantics, including returning replaced gear and retaining item identity, counts, durability, enchantments, and metadata.
+
+### Approved implementation scope
+
+- `dev.html`: correct Stats renderer and styles, use real Veterancy stars and career stats, conditionally omit race selection after choice, remove the Wounds and Development panels from Stats markup, add the four real-record metric tiles alongside Level Up, and restyle equipment tabs/tiles/details/Equip controls to the shared dark rounded button treatment.
+- `index.html`: refresh only the `dev.html` iframe cache key.
+- `tests/demon-lord-stats-ui.test.cjs`: replace outdated expectations that require Wounds or race-selection UI after choice; add regression assertions for annotation interpretation, earned/empty Veterancy stars, race-selection disappearance, absent Wounds/Development controls, all four real metrics, responsive lower layout, and dark rounded equipment styles. Keep existing Vault filtering/equip-transfer and skill-selection tests.
+- `SYSTEMS.md`: update the Stats/equipment screen description to match this approved presentation and the four counters.
+- `DESIGN_DECISIONS.md`: record that red hand-drawn boxes in UI references are placement annotations, not literal red component styling.
+- `IMPLEMENTATION_LOG.md`: append the exact final changed-file list, test/CI/deployment results, commit IDs, and compatibility statement after implementation.
+
+### Acceptance criteria
+
+- No literal red annotation boxes appear in the Stats header or summary tiles; the intended rounded dark buttons/cards occupy those positions.
+- The stars under the Demon Lord name exactly reflect actual Veterancy earned stars, from zero to ten, using filled/empty states.
+- Race Selection disappears entirely after race selection.
+- Stats contains no Wounds or Development controls panels.
+- Level Up Requirements is accompanied by exactly the four requested counters, each sourced from existing canonical records and accurate without duplicate capture counts.
+- The Level Up action and all existing requirements remain functional.
+- Change Equipment has no white boxes/borders and visually matches the rest of the game's buttons/cards while preserving its current five slots, Vault scrolling, selection, ratings, and equip-transfer behavior.
+- Layout remains usable on mobile widths.
+
+### Compatibility boundaries
+
+- Presentation-only change; no save schema/version change, migrations, new persistent fields, parallel capture counts, or inventory stores.
+- Existing Veterancy, player kills, prisoner/capture history, race-selection, level-up, equipment and inventory APIs remain authoritative.
+- No combat/progression formulas, kill-credit rules, capture mechanics, skill selection behavior, gear definitions, eligibility rules, or save/load semantics change.
+
+---
+
+## Current task — Vassals subtabs and per-vassal Change Equipment (2027-01-01)
+
+**Status:** Implemented directly on `main`. Final revision `e6abe6ca3dc9e51047dd927f39a1dd9413c84ddf` passed both JavaScript syntax checks and all eight Vassals-specific regression tests. The full configured suite completed with 849 tests: 844 passed and 5 unrelated tests failed. GitHub Pages build and deployment succeeded.
+**Requirements-first specification:** [`9ae5c97`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/9ae5c97fc611387d4701674088fdccd5fcd78c93); clarification that Recruitment means Vassal Process only: [`7b2abeb`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/7b2abeb71514bf58a23a478120ddd0126e1946bb).
+**Implementation:** [`c98dbef`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/c98dbef77195a558b19ff6d9d6fdd912197c432a).
+**Test/cache expectation updates:** [`2a9661b`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/2a9661b6f6a5e80cc7f309e1c412614dd9ab909b), [`e6abe6c`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/commit/e6abe6ca3dc9e51047dd927f39a1dd9413c84ddf).
+**Final CI run:** [`53123227389`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53123227389).
+**Build and Pages deployment:** [`53123225449`](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53123225449) — build, report-build-status, and deploy succeeded.
+
+**Baseline:** Latest inspected `main` commit `dadb8b881cfa9944ae111f54bdb66f112fbe0a7c`.
+**Uploaded visual references:**
+- `character_refs/UI LAYOUT CHANGES/vassal tab - current vassals.png`
+- `character_refs/UI LAYOUT CHANGES/vassal tab - recruit.png`
+
+### User requirements
+
+1. **Two Vassals subtabs**
+   - Split the current combined Vassals screen into two subtabs matching the supplied references: **Current Vassals** and **Recruitment**. Recruitment means only the existing race-specific Vassal Process: selecting eligible characters/units as potential vassals and completing the applicable Vassalize / Resume Vassal Process flow. It is not ordinary unit recruitment, summoning, or adding regular units to the army.
+   - Default to Current Vassals when opening the Vassals tab.
+   - Current Vassals shows the existing vassal roster and preserves its current stats, Release, stack assignment, Lead stack, standing-order, and Deploy controls.
+   - Recruitment shows only the existing race-specific vassalization candidates (allied units or captured targets as allowed by the current race rules) and preserves the existing Vassalize / Resume Vassal Process actions, eligibility explanations, challenges, ceremonies, and process/result screens. Do not add a regular-unit recruitment or summoning interface.
+   - Include the unit-name search field depicted in the Recruitment reference; filter only the currently eligible vassalization-candidate list by name without changing eligibility or vassalization rules. The search does not search or recruit ordinary Vault/summonable units.
+   - Keep the Vassals capacity display and the Close action shown in the references. Close returns to the Dungeon tab.
+   - Switching subtabs must not cancel or reset an in-progress recruitment challenge/ceremony. Existing challenge/process/result screens retain their close/return behavior.
+
+2. **Per-vassal Change Equipment**
+   - Add a **Change Equipment** button on each Current Vassals roster entry.
+   - The button opens the same Change Equipment editor used by the Demon Lord Stats page: same appearance, five tabs (**Weapon 1**, **Weapon 2**, **Helmet**, **Cuirass**, **Greaves**), two-column six-tile viewport, vertical scrolling, selected-item highlighting/details, Current Equipped Rating, Selected Item Rating, Equip, and Close.
+   - The editor reads eligible items from the existing shared Vault (`state.inventory.items`), transfers exactly one item from the Vault, and returns replaced vassal equipment to that Vault. Preserve item IDs/catalogue keys, durability, enchantments, all other metadata, and stack counts. Do not duplicate or lose any item.
+   - Equip the item onto the selected vassal's existing `equipment` object, not `state.player.equipment`.
+   - If that vassal has a deployed dungeon proxy in `state.units`, update the proxy equipment to match the persistent `state.vassals` equipment so subsequent combat uses the newly equipped items. Do not create another proxy or alter deployment/stack assignments.
+
+3. **Equipment capability and disabled button**
+   - Use existing capability data only. Weapon/staff entries are eligible only when the existing `E.unitCanUseWeapons(vassal)` returns true. Armor entries are eligible for a humanoid vassal (`isHumanoid === true`), consistent with the current humanoid armor presentation; do not add new capability fields or change engine combat rules.
+   - A vassal that is neither weapon-capable nor humanoid has no supported equipment category. Its row shows a greyed-out, disabled button labelled **Unable to Equip** instead of Change Equipment.
+   - A vassal that can use one gear category remains eligible to open the editor; other incompatible categories show no eligible Vault gear rather than bypassing validation.
+   - Keep the current engine's `E.equipGear()` checks for weapon/staff/off-hand/armor slot assignment. Do not weaken weapon restrictions.
+
+### Proposed implementation scope
+
+- `dev.html`:
+  - Add transient Vassals subtab state (Current Vassals / Recruitment) and Recruitment search text state.
+  - Split the current combined `vassals()` output into the two reference subtabs while keeping all current recruitment and vassal management behavior.
+  - Add the per-vassal Change Equipment / disabled Unable to Equip row action.
+  - Generalize the existing Stats equipment-editor helpers to accept a target character (player or selected vassal) while retaining the exact same editor markup and CSS.
+  - Track which target is being equipped; on confirmation call `E.equipGear(target, slot, item)`, transfer one unit in/out of the existing Vault, and synchronize the selected vassal's deployed proxy equipment if present.
+  - Preserve vassal roster selection, current challenge/ceremony flow, and page/subtab return behavior.
+- `index.html`: refresh the embedded `dev.html` cache key so the updated Vassals interface loads in the deployed game.
+- `SYSTEMS.md`: document the Current Vassals and Recruitment subtabs and the shared-Vault equipment flow, including the capability-limited gear behavior.
+- Add `tests/vassal-equipment-ui.test.cjs` for:
+  - both subtabs and their default/return behavior;
+  - recruitment search filtering only existing vassalization candidates without bypassing race-specific eligibility or exposing ordinary unit recruitment;
+  - Change Equipment action on each vassal row;
+  - disabled **Unable to Equip** state for a vassal with neither capability;
+  - weapon/staff versus humanoid armor category eligibility;
+  - shared editor reuse, five equipment slots, six-tile scrolling, and rating panels;
+  - one-item Vault transfer, replacement return with metadata/durability intact, and deployed proxy synchronization.
+- Register the new test in `.github/workflows/tactical-skill-ai.yml`.
+- Update `IMPLEMENTATION_LOG.md` after implementation with exact changed files, CI/deployment results, commit IDs, and save compatibility.
+
+### Acceptance tests
+
+- Vassals opens to Current Vassals and exposes Recruitment as the second subtab; the supplied screenshots' two-section structure is represented.
+- Recruitment search filters only candidates eligible for the existing race-specific Vassal Process. It does not provide normal unit recruitment/summoning and does not change race eligibility, costs, challenge requirements, or Vassalize / Resume Vassal Process actions.
+- Every capable Current Vassal has a Change Equipment button that opens the same visual editor as the player's Stats page.
+- A vassal with neither weapon capability nor humanoid armor capability has a disabled grey **Unable to Equip** button.
+- A vassal can equip only compatible categories; existing engine validation still rejects an invalid weapon/staff/armor operation.
+- Equipping from the shared Vault decrements/removes exactly one Vault instance, returns replaced gear with all metadata/durability, and writes to the selected vassal's equipment record and any existing deployed proxy.
+- Existing vassal release, deployment, stack leadership/order, recruitment, challenge, save/load, and battle behavior remain intact.
+
+### Compatibility boundaries
+
+- No save schema/version changes, migrations, new persistent fields, or new inventory stores.
+- Persist only through the existing vassal `equipment`, existing deployed proxy `equipment`, and existing Vault inventory records.
+- Keep capability checks based on existing `isHumanoid`, `canUseWeapons`, and `E.unitCanUseWeapons()`.
+- No changes to recruitment eligibility, race-specific costs/rewards, equipment item definitions, AP costs, combat formulas, weapon rules, or vassal deployment/stack assignments.
+- Scope is limited to the Vassals subtabs, vassal equipment UI/state transfer, directly affected tests, cache token, and documentation.
+
+---
+
 ## Current task — Demon Lord Stats page redesign, Vault equipment selection, and skill selection controls (2027-01-01)
 
 **Status:** Implemented directly on `main`. Final validation completed on implementation/test revision `d55cd8b23886e8da8a1f11e6f0881b550e0e2633`; the focused Stats UI regressions passed. The configured suite completed with 841 tests: 837 passed and 4 unrelated existing failures. GitHub Pages build and deployment succeeded.
@@ -9919,3 +10386,132 @@ These are intentionally small, explicit first-pass NPC balance values and can be
 ### Save impact
 
 No save schema/version migration or database change. Leon uses the existing named Adventurer registry, `storyCharacters` mapping, `storyCharacterKey`, `classProgression`, `storyProgression`, equipment, behavior and morality fields. The post-50 10/10 cursor is stored under his existing `storyProgression` object, which is already copied through save/load and world-battle progression.
+
+
+## Current task — Vassals reference-layout corrections and compact Stats summary tiles (2027-01-01)
+
+**Status:** Approved by the user for implementation and push to `main`.
+**Baseline:** Latest inspected `main` commit `daadddc12acdd1d0d3076da1962c094d57026aa9`.
+**Visual references:** 
+- `character_refs/UI LAYOUT CHANGES/vassal tab - current vassals.png`
+- `character_refs/UI LAYOUT CHANGES/vassal tab - recruit.png`
+
+### User requirements
+
+1. **Current Vassals reference layout**
+   - Match the supplied Current Vassals screenshot. Keep the existing topbar subtabs, capacity, and Close action; remove the duplicate Current Vassals/capacity heading inside the list card.
+   - Each vassal card is a two-column composition: the left column contains exactly five information lines (name; race · level/100 · rank · status; HP · DMG · SPD; the five stat ranks; evolution milestones). Do not show SP, XP, deployment location, Trust, Bond, AP/HP penalties, or other extra character details.
+   - The upper-right action row contains Change Equipment and Release. Directly below it, grouped in the lower-right area, show the selected tile dropdown, Lead stack checkbox, standing-order dropdown, and Deploy button. Do not stretch deployment controls across the full card below the left-side character details.
+   - Preserve all existing vassal equipment, release, stack assignment, leadership, standing-order, and deployment behavior.
+
+2. **Recruitment reference layout**
+   - Match the supplied Recruitment screenshot: a full-width name search field at the top; a two-column candidate grid with three visible rows and vertical scrolling beyond six candidates; and a separate vertical action column on the right.
+   - Candidate tiles show only the unit/character name (including stack quantity when greater than one) and one metadata line: Rank · Level · Veterancy 0/10 (or the existing earned Veterancy star count).
+   - Do not show race, Captured/Allied classification, eligibility reasons, explanatory subtitles, or any other candidate details.
+   - Candidate tiles are selectable and selection is transient UI state only. Do not automatically choose a candidate on tab entry. Vassalize is disabled until a currently visible, selected candidate is eligible. Resume Vassal Process remains in the action column and is enabled only when an eligible paused Domination challenge can be resumed.
+   - Vassalize must preserve the existing race-specific process: Dragon Domination uses the existing challenge start API; all other methods open the existing Vassal Process. Resume uses the existing challenge-resume API. Search filters only the existing eligible candidate list by name and does not change eligibility.
+   - Interpret the white outlines/black rectangular placeholder tiles in the reference as placement only. Use the established dark rounded card/button style, neutral borders, and restrained gold selected state.
+
+3. **Compact Stats summary tiles**
+   - Reduce the height and excess vertical padding of the Total Territories, Total Vassals, and Total Units tiles. Remove the fixed 68px desktop / 60px mobile minimum height and tighten vertical padding/gap so the values and labels sit compactly without excess blank space. Preserve the existing three-column/responsive layout and established dark rounded appearance.
+
+### Approved implementation scope
+
+- `dev.html`: correct Current Vassals detail content and two-column action/control placement; remove duplicate inner roster heading; implement the two-column, six-visible-candidate Recruitment layout, transient candidate selection, compact right-side action panel, and full-width search; compact the three Stats summary tiles.
+- `index.html`: refresh only the embedded `dev.html` cache token.
+- `tests/vassal-equipment-ui.test.cjs`: add regression coverage for exact Current Vassals content/layout, Recruitment grid/selection/action panel/limited information, and dark rounded styling while retaining existing equipment/process coverage.
+- `tests/demon-lord-stats-ui.test.cjs`: update/add assertions for compact territory/vassal/unit summary tiles.
+- `SYSTEMS.md`: document the visual structure and transient candidate-selection behavior without changing the underlying Vassal Process rules.
+- `DESIGN_DECISIONS.md`: record that white/black placeholder outlines in the two Vassals references indicate placement rather than desired literal styling.
+- `IMPLEMENTATION_LOG.md`: append exact changed files, tests, CI/deployment outcome, commit IDs, and compatibility statement after implementation.
+- No workflow change is expected; the Vassals UI test is already registered in `.github/workflows/tactical-skill-ai.yml`.
+
+### Acceptance criteria
+
+- Current Vassals displays exactly the five referenced information lines and no extra SP/XP/relationship/deployment/penalty data.
+- Change Equipment/Release appear upper-right; deployment controls are compactly grouped lower-right on desktop; narrow screens reflow without clipping.
+- Recruitment has a full-width search, two-column grid with three rows visible before scrolling, selected gold-accented candidate tile, and a distinct vertical action column.
+- Candidate metadata is limited to name/stack quantity and Rank · Level · Veterancy; no race/status/eligibility-reason text appears in candidate tiles.
+- Vassalize acts on the selected eligible candidate only; Resume acts only on a resumable paused Domination challenge. Existing racial recruitment, challenge, ceremony, process/result screens, and eligibility rules remain authoritative.
+- Stats summary tiles are visibly shorter and have reduced blank vertical padding on desktop and mobile.
+- Focused Vassal and Stats UI tests pass; JavaScript syntax checks pass.
+
+### Compatibility boundaries
+
+- No engine changes, save schema/version changes, migrations, new persistent fields, new stored candidate-selection state, or inventory changes.
+- Candidate selection and search are transient local UI state only.
+- Do not call Veterancy APIs that initialize/mutate records merely to render candidate tiles; display only already-existing saved Veterancy fields and clamp to the supported 0–10 range.
+- Existing race-specific eligibility, Vassal Process, Domination challenge, ceremony, equipment, Release, deployment, stack leadership/order, save/load, and combat behavior remain unchanged.
+
+## Current task — Clear the seven remaining PR #91 validation failures (2027-01-01)
+
+**Status:** APPROVED by the user in this conversation (“go ahead and fix the remaining bugs so we can merge to main”). All five approved repair groups are implemented; the deferred final validation pass is now due. Scope is limited to the seven failures recorded in GitHub Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137), with test-fixture corrections allowed where the recorded failure is caused by stale or nondeterministic test assumptions rather than a gameplay defect.
+
+**Baseline:** PR #91 head `f4ffba615ede29ba4d69cc4041f6a3ba59afdc73`; base/latest main `933652065b29bcce9670ce125b557393bafa9e22`. Work remains on `feat/dungeon-master-convergence-battle-20270101`; do not edit main or merge until final validation is complete.
+
+### Approved repairs and acceptance criteria
+
+1. **Creature asset / portrait assertions**
+   - Keep committed creature sprites that remain referenced by the live game. Do not delete assets to satisfy an assertion that the top-level creature folder must be empty.
+   - Correct `tests/body-part-inspection-removal.test.cjs` so it validates removal of the obsolete inspection support (including the deleted `creature_zones.js`) while retaining live game art, and preserve checks that known live assets exist.
+   - Correct the Leon portrait filename expectation to the documented canonical `assets/creatures/named_characters/leon_kennedy.png`.
+   - Acceptance: test assertions match actual runtime asset references and canonical portrait mapping; no gameplay asset is removed.
+
+2. **World End Turn error propagation and page/Worker cache coherence**
+   - Keep the existing single authoritative `E.endTurn(state)` path in `dev.html` and the parent `advanceTurn()` path in `index.html`.
+   - When the iframe catches an End Turn exception, send a structured failure message to the parent. The parent must report it with the `World End Turn failed:` prefix without treating the turn as successful or advancing parent-side day/turn state.
+   - Align the `rival-worker.js` query version in `index.html` with the page's `rival-runner.js` and the Worker import's runner version.
+   - Acceptance: the existing controls still call the single engine path; parent receives/report errors; all three cache keys match.
+
+3. **Demon Lord Body investment HP expectation**
+   - Preserve the implemented HP calculation: rank multiplier × race-base HP × (1 + 0.003 × lifetime Body investment), followed by the existing flat level/Veterancy HP terms and rounding.
+   - Correct the stale regression expectation in `tests/demon-lord-races.test.cjs` to reflect the actual rounded result (126 max HP and 106 current HP after preserving the prior absolute missing HP).
+   - Acceptance: tests encode the source formula; do not alter base HP or investment scaling to satisfy the old 125/105 expectation.
+
+4. **ORDER intelligence-report dispatch integration fixture**
+   - Keep the real lifecycle: the ORDER party cannot target the hidden dungeon before its own report; after the report/dossier makes it known, the same party can dispatch on a subsequent scheduler day.
+   - Make `tests/strategic-lifecycle-integration.test.cjs` isolate the scenario from unrelated Chaos/Neutral parties that can legitimately act on their own visible sites and consume the daily dispatch quota. Do not mark the test target Demon Lord-owned, because that is an independent pre-day-31 ORDER travel prohibition and would confound the intel-only test.
+   - Acceptance: the regression continues to exercise real `startAdventurerIntelOperation`, `tickIntelOperations`, country-owned report/dossier visibility and `WorldRaidScheduler.processDay`; it proves pre-report denial, post-report actionability and actual ORDER dispatch without relying on other countries being idle by chance or violating other travel restrictions.
+   - Do not weaken country visibility, ownership rules, mission selection or the daily dispatch limit.
+
+5. **Unit Training duplicate-pair validation**
+   - In `engine.js` `assignUnitTraining`, check whether either valid selected unit already belongs to a training pair before the broader availability/deployment check.
+   - Preserve all other validation for different IDs, existing summoned-unit/Vassal records, life/status, deployment, home availability and battle restrictions.
+   - Acceptance: attempting to assign a member already paired reports the specific one-pair rule; unavailable unrelated members still receive the availability error.
+
+### In-scope files
+
+- `index.html`, `dev.html`: parent/iframe End Turn error handoff and Worker cache key.
+- `engine.js`: Unit Training validation order and inclusion of the existing optional `unitTraining` state field in version-2 saves.
+- `tests/body-part-inspection-removal.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/strategic-lifecycle-integration.test.cjs`, `tests/unit-training.test.cjs`: corrected/expanded regression coverage, including persistence.
+- `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md`: approval, checkpoints, final status.
+- `tests/creature-evolution.test.cjs`: stabilize the active creature-skill execution regression by making only the unlocked skill affordable while preserving the real combat AI execution path.
+- `tests/rival-world-raid-integration.test.cjs` remains unchanged unless a further assertion is needed; its expected cache contract is already correct.
+
+### Explicit non-goals and compatibility
+
+- Do not remove existing creature sprites or named-character portrait assets.
+- Do not change Demon Lord HP formulas, base resources, stat-investment policy or race modifiers.
+- Do not change ORDER intelligence ownership/visibility or dispatch quotas.
+- Do not redesign the End Turn flow or add a second engine turn path.
+- Do not alter save schema/version numbers, IndexedDB, cloud-save protocols, database records or migrations. The user-approved Unit Training persistence repair may add the already-existing optional `unitTraining` runtime state to the `formatVersion: 2` save payload; do not change the version or migrate old saves, and preserve backward loading when the optional field is absent.
+- Do not change unrelated PR #91 Dungeon Master work or unrelated branch content.
+- No changes to `SYSTEMS.md` or `DESIGN_DECISIONS.md` unless implementation reveals a confirmed durable gameplay rule change.
+
+### Deferred final validation
+
+Per the user's instruction, do not execute tests or manually trigger CI until every implementation group and documentation checkpoint is complete. At the final gate, run both configured syntax stages, all affected focused tests and the configured full repository suite. PR #91 is not ready to merge until the final current-head workflow is green and the result is recorded in the handoff/log.
+
+### Final validation result — 2027-01-01
+
+GitHub Actions run [#53214777996](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53214777996) on final tested PR head `cfdb218a641770958bc20f47930c148d85157494` completed successfully:
+
+- JavaScript syntax stage: PASS.
+- Embedded dungeon UI script syntax stage: PASS.
+- Full configured Node suite: **981 passed / 981 total; 0 failed**.
+- The earlier seven failures and two additional issues exposed during the first final-gate run are cleared.
+- PR #91 remains open, draft and unmerged. No merge or main-branch write was performed.
+
+## Final validation after deterministic creature-skill fixture repair (2027-01-01)
+
+GitHub Actions run [#53215674461](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53215674461) passed on the completed source/test head: both JavaScript syntax stages passed and the full suite passed **981/981 tests with 0 failures**. The creature active-skill regression now isolates real skill execution by using Chase, checking the unlocked skill pool, and making only the 1-BP skill affordable. This is test-only stabilization; no production combat logic changed. The remaining-bug implementation is complete. PR #91 stays unmerged pending the user's explicit merge authorization.
