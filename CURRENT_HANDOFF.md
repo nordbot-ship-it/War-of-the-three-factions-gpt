@@ -1,3 +1,19 @@
+## Active checkpoint — approved nine-defect correction (2027-01-02)
+
+- **Current main baseline at task start:** `b3e20f3b35279b4f26d46bb5e1af6f5a1c4ac367`; documentation-only scope commit now at `1c04c60b6fe962273b0c89e94d0760fffdd01aa7`.
+- **User approval:** explicit approval received for the nine-item scope on 2027-01-02.
+- **Save compatibility:** preserve save format v2; no schema, migration, IndexedDB, cloud-save, or destructive rewrite.
+- **Preserve merged work:** PR #93 equipment durability / enemy raiding-loot integration remains intact; do not replay it.
+- **Approved human HP formula:** `HP = (45 × BodyMultiplier) + 2 × (Level − 1) + 10 × VeterancyStars`; BodyMultiplier uses the existing stat-rank multiplier and Body investment points. This was previously approved by the user.
+- **Confirmed code findings:** armor UI passes title-case slot names to an engine API that requires lowercase `helmet`, `cuirass`, `greaves`; unique named armor is currently catalogued only as non-equippable `armor-set` items; Dwarf Recruitment's status is intentionally false until the Drinking Bout but the Recruitment button uses that false status as its disabled state, preventing the process from opening; named story-character test raid snapshots read HP from the original record after applying test level to a copy.
+- **Mobile selectors:** Breeding/Monster Den panel has separate native select elements but does not persist selection state or explicitly handle mobile change events; add controlled selection preservation and test both second-option and second-selector behavior.
+- **Character tokens:** current tree contains portrait PNGs used by `named-character-portraits.js` and two Sukuna token reference PNGs under `character_refs`; no in-game token-generation script or token-renderer module has been found. Do not modify source art until the asset bytes/pipeline are confirmed.
+- **Implementation status:** source audit in progress; no gameplay source edits yet.
+- **Tests:** NOT RUN. Per project workflow, run tests/CI only after all implementation groups are complete.
+- **Next:** implement Vassal/gear UI fixes, then health and selector fixes, then token/portrait asset-path audit; add regressions and update this handoff after each group.
+
+---
+
 # CURRENT HANDOFF — War of the Three Factions
 
 **Snapshot date:** 2027-01-02  

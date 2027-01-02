@@ -1,3 +1,17 @@
+## 2027-01-02 — Source audit checkpoint before gameplay edits
+
+- Confirmed main head after the scope-documentation commit: `1c04c60b6fe962273b0c89e94d0760fffdd01aa7`.
+- User approved implementation on main and preservation of save format v2.
+- Confirmed the approved human formula from prior project decisions: `(45 × BodyMultiplier) + 2 × (Level − 1) + 10 × VeterancyStars`; Body investment points use the existing 0.3% per-point factor.
+- Confirmed equipment failure: UI supplies `Helmet`/`Cuirass`/`Greaves`, while `engine.equipGear` accepts lowercase slot keys.
+- Confirmed named unique armor definitions are `armor-set` items with no per-slot armor pieces; equipment UI only lists `kind === "armor"`.
+- Confirmed Dwarf Vassal Process cannot be opened because the recruitment button is disabled by `vassalRecruitmentStatus.allowed === false` before the existing Drinking Bout entry path.
+- Confirmed named-character test raid snapshot reads HP from the source record rather than the level-adjusted copy.
+- Confirmed current repository contains portrait PNGs and two token reference PNGs, but no token-generation script/renderer was located in the current tree.
+- No gameplay code changed in this checkpoint. Tests NOT RUN, per workflow.
+
+---
+
 ## 2027-01-02 — Approved multi-system defect correction started
 
 - **Base:** latest `main` at `b3e20f3b35279b4f26d46bb5e1af6f5a1c4ac367` (the main head is one documentation commit newer than PR #93's merge SHA).
