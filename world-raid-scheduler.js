@@ -3436,7 +3436,7 @@
       if(!["dead","defeated"].includes(String(member?.status||"").toLowerCase())||number(member?.hp,0)>0)continue;
       member.equipment=object(member.equipment);
       for(const [slot,item] of Object.entries(member.equipment)){
-        if(equipmentLootItem(item)&&transfer(item,"casualty|"+String(member.id)+"|"+String(item.instanceId||item.id||item.name)))
+        if(equipmentLootItem(item)&&transfer(item,"casualty|"+String(member.id)+"|"+String(item.instanceId||item.id||item.name),true))
           member.equipment[slot]=null;
       }
     }
