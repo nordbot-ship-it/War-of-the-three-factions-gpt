@@ -1,3 +1,17 @@
+## 2027-01-02 — Talk To The Evil God implementation authorized; per-game favor gates specified
+
+- User approved the feature scope and directed implementation to begin.
+- Four AI-selected favor thresholds are chosen once during each new game's initialization: ordinary additional questions 20–35; Favored One status 45–65; specific divine/world actions 60–85; Ultimate Chaos Champion request 85–100.
+- The same initialization selects the god's unique name. Persist name and thresholds under the existing world Dungeon Master save state; pass the exact persisted values into every later world-DM prompt. Invalid/incomplete choices fail initialization and must not be replaced with fixed defaults.
+- Ultimate Chaos Champion is a player request for recognition/empowerment using only existing supported champion/agent/action mechanics and validators.
+- **Latest main/source audit base:** `a0ea270f988ce12db21cb1bf019e0844800a9dd1`. The branch was refreshed from current main after Vassal/HP fixes continued landing; all current-main changes are preserved.
+- **Initial source code:** `api/world-director.js` now supports player chat initialization and chat response contracts; new `dungeon-master-player-chat-system.js` provides persistent identity/threshold validation, save state, history, event log, gate helpers and the one-time first-answer SP receipt.
+- **Tests:** NOT RUN, by user instruction; defer until all implementation groups are complete.
+- **Save impact:** additive `world.dungeonMaster.godName` and `world.dungeonMaster.playerChat` fields; save format v2 and existing persistence protocols unchanged.
+- **PR:** implementation branch is being prepared for the successor to documentation-only PR #94. No merge without explicit user permission.
+
+---
+
 ## 2027-01-02 — New user clarification recorded; implementation plan pending approval
 
 - **Base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
