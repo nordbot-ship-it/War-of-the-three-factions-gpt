@@ -1,3 +1,274 @@
+## Final current-head validation — 2027-01-01
+
+**Run:** [GitHub Actions 53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137)  
+**Tested source head:** 8994dac548045c9150121271e7d16d204860de60  
+**PR #91:** open draft, unmerged.
+
+- JavaScript syntax check: PASS.
+- Embedded dungeon UI script syntax check: PASS.
+- Registered Node suite: **981 total; 974 passed; 7 failed**.
+- All Dungeon Master-specific tests and the approved hardening regression cases passed on this head. The historical convergence canonical-record and duplicate-day failures are also resolved.
+- The seven remaining failures are outside the approved Dungeon Master scope and appeared in earlier PR #91 validation attempts: (1) active creature asset-folder contents; (2) named-character portrait filename inventory; (3) combat/World End Turn page wiring and asset cache expectations; (4) Demon Lord HP/resource expectation; (5) rival world-raid Worker/shared-runner cache key; (6) ORDER-party dispatch after intelligence report; (7) unit-training validation message.
+- The full repository suite is NOT GREEN. No merge was performed. Keep unrelated failures out of the current change scope unless separately approved.
+
+### Corrected final-run fixture history
+
+The earlier current-head attempt 1 had 3 newly added hardening-test fixture failures (971/981 passed). Those fixtures were corrected; the current run includes the corrected strategic_direction negative action test and global/window scheduler adapter setup. The current run has no remaining Dungeon Master hardening failures.
+
+---
+
+## Final validation attempt 1 — results and fixture follow-up (2027-01-01)
+
+The first current-head GitHub Actions run (53211332920, head 4c6c9235af78e355a95e8e82de98cbdfa92df046) completed the two syntax jobs successfully, then the Node suite reported **981 tests: 971 passed, 10 failed**.
+
+Three failures were in the new hardening regression fixtures, not product logic:
+- The agent-update test expected an undefined publicDescription; agent creation normalizes the field to an empty string. It now asserts the unchanged initial value.
+- The political-pressure test assumed the fixture already had a countries map. It now initializes that fixture-owned map.
+- The scheduler cleanup test cleared the global expedition adapter but not window.WorldExpeditions; it now preserves/sets/restores both root references.
+
+Seven other failures were outside this approved Dungeon Master scope: two asset/portrait directory expectations, one combat-turn page/cache assertion, Demon Lord starting HP/resource expectation, rival world-raid worker/shared-runner cache key, ORDER scheduling after intelligence report, and unit-training validation wording.
+
+The historical Dungeon Master convergence/duplicate-day failures are fixed in source and no longer appeared in this run. The fixture fixes are committed at 05acf63400e68496487e0d0eb2fd71587832ced1. **Rerun the registered workflow on the corrected head before deciding whether any in-scope failure remains.**
+
+---
+
+## Final-gate source corrections — historical Dungeon Master workflow failures (2027-01-01)
+
+- **Canonical convergence member identity:** DungeonMasterStorySystem.getConvergenceRoster deliberately returns safe snapshots. WorldRaidScheduler.dispatchStoryConvergenceRaid previously mutated those snapshots, so canonical saved members could remain unavailable/rally-locked after settlement. The scheduler now resolves every snapshot ID back to the authoritative registry.adventurers or registry.governmentHeads record, validates the live record and mutates only those canonical records. Existing convergence integration assertions cover convergenceGroupId, support membership and post-assault release/death preservation.
+- **Duplicate world-day API contract:** the per-world process queue serialized concurrent same-day calls correctly, but the later duplicate returned only processed:false. processDayInternal now explicitly returns skipped:true when target <= lastProcessedDay, matching the existing async scheduler regression contract without running any operation twice.
+- **Historical CI evidence:** the older PR #91 head had 11 failures out of 963; 3 were Dungeon Master async battle/convergence tests. The convergence failure was caused by mutating story-roster snapshots; the async test's failing line expected duplicate.skipped, not a missing committed outcome. These source corrections are committed in 58b72ffbc99c4bf5f8e676ceb398644b8696b82b. Current-head validation remains pending.
+- **Tests:** the existing historical regression assertions cover these corrections; not yet run on current head.
+
+---
+
+## Hardening implementation progress — deterministic scripted fallback (2027-01-01)
+
+- **Implemented:** `scriptedFallbackActions(world, day, engineState)` continues to create a provenance-tagged low-importance observation using the configured god personality. It may occasionally add one authored `prosperity` event for an existing Neutral country when the deterministic world-seed/day selection roll and configured personality/category weights choose it.
+- **Event template:** +5% income modifier for 30 days; targets an existing Neutral country with a canonical engine country record; skipped if an active/scheduled/pending income modifier already targets that country. It never targets ORDER or Chaos.
+- **Validation boundary:** fallback only proposes actions. `fallbackReview` sends them through the same `applyReview` / `applyAction` pipeline as provider actions, including event text/effect/target validation, action idempotency, event idempotency and lifecycle. Event and observation records carry `scripted_fallback` provenance, and the review remains marked `fallback`; `lastSuccessfulDay` is not advanced.
+- **No major interventions:** fallback cannot create divine manifestations, dungeon mutations, disasters, migration, battle intervention, or casualty directives.
+- **Regression coverage added, not run:** `tests/dungeon-master-system.test.cjs` now checks deterministic selection, memory-only behavior when no eligible target exists, Neutral-only restriction, overlap suppression, validator rejection of an invalid target, provenance, save/load persistence and duplicate retry prevention.
+- **Implementation commits:** `4a0b0493745e351af2ec1a8f93a36b9dc3c36630`, `eeb04557ab98bc477450cd2bb18be3de4e6d16ad`.
+- **Files changed:** `dungeon-master-system.js`, `tests/dungeon-master-system.test.cjs`, `SYSTEMS.md`.
+- **Save impact:** no new schema or persistent state shape; the authored event uses the existing `world.dungeonMaster.events` record and standard event lifecycle.
+- **Testing:** NOT RUN — all implementation groups are finished; final validation is now authorized by the user’s “testing until the very end” instruction.
+- **Next:** run the final syntax and registered test workflow once, then record actual pass/fail results before any merge decision.
+
+---
+
+## Hardening implementation progress — quest prerequisite reference validation (2027-01-01)
+
+- **Implemented:** `dungeon-master-quest-system.js` now verifies `event_resolved` references against an existing Dungeon Master event record and permits only the actual one-time event effect types that the engine can resolve (`population_disaster`, `population_migration`, `treasure_discovery`). It accepts an unresolved event only while it is `pending_resolution` and inside its end window; an already-resolved event must have `effectResolved === true`. General events, missing records, expired/cancelled events and inconsistent resolved records are rejected.
+- **Implemented:** `objective_completed` requires an existing objective record that is still active and not expired or is already completed. Cancelled/expired/missing objectives are rejected.
+- **Revalidation:** `quest_update` revalidates all stage references before mutating the quest. `quest_branch` validates the active stage and every stage on the selected branch path before changing the transition. Runtime progression still checks the authoritative resolved/completed status.
+- **Reward boundary:** unchanged. Currency/items remain on the supported player-inventory adapter; XP remains limited to an eligible participating character. No country or party inventory/treasury adapter was added; exactly-once reward receipts are unchanged.
+- **Regression coverage added, not run:** four new cases in `tests/dungeon-master-quests.test.cjs` cover existing/missing references, event resolvability and expiry, objective status/expiry, and update/branch revalidation with rejection atomicity.
+- **Implementation commit:** `208c809a98a17f5226313518570644dc18e919a6`.
+- **Files changed:** `dungeon-master-quest-system.js`, `tests/dungeon-master-quests.test.cjs`.
+- **Save impact:** no new state, persistence fields, save version, IndexedDB, cloud protocol or migration changes.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** assess the deterministic fallback requirement against the authoritative guide and existing validated low-risk action adapters.
+
+---
+
+## Hardening implementation progress — temporary divine-agent termination and cleanup (2027-01-01)
+
+- **Implemented:** `agent_update` with `status:"ended"` and `agent_end` now share a termination helper. Non-raid agents end immediately; event-owned raiding parties first request cancellation from `WorldRaidScheduler.cancelDivineAgentRaid`. Explicit requests fail closed if the adapter is missing; deferred/in-flight cancellation keeps the expedition operation intact and records a cleanup target/reason while marking the agent unavailable.
+- **Daily lifecycle:** `DungeonMasterAgentSystem.tick` retries pending cleanup even when the source event remains active. Scheduled expiry/source termination uses the same helper and marks a raid unavailable while cleanup is pending.
+- **Availability and settlement:** pending agents are filtered from director/public projections, interactions, merchant access and temporary battle combatants. The authoritative scheduler settlement preserves the requested `ended` or `expired` target state after the battle, then clears cleanup flags and temporary roster data.
+- **Scheduler recovery:** cancellation accepts a reason and confirms that the event-owned expedition was archived before marking a live operation cancelled. A missing scheduler adapter defers safely; a stale/missing operation record is reconciled against the agent's expedition ID rather than falsely completing cleanup.
+- **Regression coverage added, not run:** `tests/dungeon-master-agents.test.cjs` covers immediate explicit cancellation, deferred `agent_end`, deferred `agent_update`, unavailable adapter and retry completion. `tests/world-raid-scheduler.test.cjs` covers safe archive/cancel, in-flight deferral, missing adapter, stale operation recovery and authoritative settlement honoring an expiry target.
+- **Implementation commits:** `4ff859ea71e04a3d1a8efe95ef29d744e4565b7a`, `6da881d8de5ea53cf513893d5fce69b181be3fd3`, `240417d5dfecbb87a74882b424aca51c181575e3`.
+- **Files changed:** `dungeon-master-agent-system.js`, `world-raid-scheduler.js`, `index.html`, `api/world-director.js`, `tests/dungeon-master-agents.test.cjs`, `tests/world-raid-scheduler.test.cjs`, `SYSTEMS.md`.
+- **Save impact:** no new state schema/version, IndexedDB, cloud-save or migration change; new cleanup markers live on the existing additive world agent/operation records and are cleared on terminal settlement.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** implement actual event/objective reference checks for quest stage prerequisites.
+
+---
+
+## Hardening implementation progress — political-pressure diplomacy integration (2027-01-01)
+
+- **Implemented:** `dungeon-master-agent-system.js` validates optional `diplomaticAction` only for a real country-targeted `political_pressure` directive and exports active, source-event-valid, day-bounded modifiers. The server prompt documents the supported existing action IDs.
+- **Integrated:** `index.html` forwards those compact modifiers through the existing world-turn message; `dev.html` passes them to `GameEngine.endTurn`; `engine.js` carries them through `advanceGlobalTurn` and `processDiplomacyTurn`. The engine stores the current input in a module-private `WeakMap`, not in saved state.
+- **Behavior:** action-specific directives affect only the selected supported existing decision. Unscoped pressure may affect any existing eligible diplomatic decision for that country. The bounded additive adjustment is at most 12 percentage points and is scaled by the target leader's diplomacy/pragmatism/independence and directional Trust/Fear. Country-generated protection/covert-trade proposals are adjusted only after their normal prerequisites pass. Player treaty/vassalage offers still use the existing deterministic roll.
+- **Regression coverage added, not run:** `tests/dungeon-master-agents.test.cjs` checks country/action validation, projection filtering and expiry; `tests/diplomacy.test.cjs` checks action-specific chance weighting, normal roll settlement and no bypass of Trust/leadership prerequisites.
+- **Commits:** `6b5d1f67fbdf5a1a65948211d777cd2b284c1b02`, followed by test-fixture correction `dae3933e262f0d796c116c52bce856f753d036c9`.
+- **Save impact:** no new persistent engine state or schema changes; transient pressure is held in a `WeakMap`.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** fix agent_update/agent_end termination so deployed event-owned raids cancel safely or defer during authoritative battle/assault settlement.
+
+---
+
+## Hardening implementation progress — event-update lore validation (2027-01-01)
+
+- **Implemented:** `dungeon-master-system.js` now applies `publicTextSafe` to any changed `title`, `summary`, `publicDescription` or `rumorDescription` in `event_update`. `hiddenTruth` remains private and bounded. Validation occurs while building the staged `next` record; event mutation and change-history append occur only after the entire update is valid, preserving atomic rejection.
+- **Regression coverage added, not run:** `tests/dungeon-master-events.test.cjs` covers each public field rejection with deep-equality atomicity checks and confirms safe public text plus private hiddenTruth updates.
+- **Commit:** `8ac5b3d241bf2be67dd3d8c03c4fdf3e55005bfc`.
+- **Files:** `dungeon-master-system.js`, `tests/dungeon-master-events.test.cjs`; checkpoint documentation updates `CURRENT_HANDOFF.md`, `IMPLEMENTATION_LOG.md`, `SYSTEMS.md`.
+- **Save impact:** No new state or serialization change; no migration.
+- **Testing:** NOT RUN — deferred until final validation per user instruction.
+- **Next:** Inspect and integrate political-pressure influence into existing national-leader diplomacy decisions without forcing diplomatic outcomes.
+
+---
+
+## Approved Dungeon Master hardening scope — 2027-01-01
+
+**Status:** APPROVED by the user in this conversation ("yes go ahead"). Implementation authorized on `feat/dungeon-master-convergence-battle-20270101`. User instruction remains: add/update tests during implementation, but do not execute tests or CI until all implementation work is complete.
+
+### Exact approved corrections and acceptance criteria
+
+1. **Event-update public lore validation**
+   - Apply the same `DungeonMasterPublicText` safety validator on `event_update` that `event_create` already uses.
+   - Reject updates whose title, summary, public description or rumor description disclose protected lore; preserve hidden truth as private bounded text.
+   - Rejection must be atomic: event fields, targets, lifecycle and change history remain unchanged; action is recorded rejected through the existing review audit path.
+   - Add event regression cases for each public field and a safe-update case.
+
+2. **Political-pressure integration**
+   - Connect active `political_pressure` directives to existing national-leader/diplomacy decision weighting, using current leader profile/relationship/fear inputs and the existing action/prerequisite validation.
+   - Political pressure may change probability/priority only; it must not directly force war, a treaty, alliance, leader-trait change, faction alignment or accepted result.
+   - Expiry/source-event termination must remove the pressure automatically.
+   - Add regression coverage proving a directive biases normal existing decisions without bypassing their resolver or prerequisites.
+
+3. **Temporary divine-agent termination**
+   - Make `agent_update` and `agent_end` use the same event-owned raid cleanup semantics as scheduled agent expiry.
+   - Cancel and purge an event-owned raid when cancellation is safe; defer cleanup during an in-flight battle/committed assault until authoritative settlement, without orphaning or deleting the operation.
+   - Ensure records, expeditions and operation statuses converge to one terminal state; cleanup remains idempotent.
+   - Add tests for immediate cancellation, deferred cleanup during settlement and subsequent cleanup.
+
+4. **Quest prerequisite validation**
+   - On quest creation/update/branch validation, verify `event_resolved` prerequisites refer to a real supported event record and `objective_completed` prerequisites refer to an existing objective record.
+   - Reject missing, malformed or stale references at creation/update time, and continue evaluating completion against authoritative resolved/completed state.
+   - Preserve exactly-once reward behavior and current supported reward boundaries: player inventory for currency/items and an eligible participant for XP. Do not add unsupported country/party treasury or inventory adapters.
+   - Add tests for existing and missing referenced records, plus existing stage progression/reward behavior.
+
+5. **Deterministic fallback breadth**
+   - Extend the provider-free fallback only with bounded, deterministic, authored low-risk actions explicitly supported by the feature guide and existing validator.
+   - Route every fallback action through the same engine-side validator, action idempotency and lifecycle as provider actions.
+   - No bypass of lore/public text, targeting, faction/population rules, event limits, quest eligibility, or supported mechanics; no casualty direction or direct battle intervention.
+   - Add fallback regression coverage for deterministic replay, validator rejection and safe persistence.
+
+### Files and boundaries
+
+- Gameplay modules to change only as required: `dungeon-master-system.js`, `dungeon-master-agent-system.js`, `dungeon-master-quest-system.js`, `engine.js`, `world-raid-scheduler.js`, and `index.html` only if required by an existing integration hook.
+- Regression files: `tests/dungeon-master-events.test.cjs`, `tests/dungeon-master-agents.test.cjs`, `tests/dungeon-master-quests.test.cjs`, plus a focused fallback test or existing world-integration test as required.
+- Documentation: `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md`; update `SYSTEMS.md` only when behavior is implemented.
+- No change to tactical `/api/dungeon-master`, save schema/version, IndexedDB version, cloud-save protocol, migrations, ordinary party limits, resurrection, or unrelated gameplay.
+
+### Save impact and test gate
+
+All new state remains additive under the existing `world.dungeonMaster` namespace and existing event-owned scheduler records. No save-format or migration changes are authorized. Tests remain **NOT RUN — deferred until final validation**.
+
+---
+
+## Current audit follow-up — PR #91 A–F source verification (2027-01-01)
+
+**Status:** Source audit completed; no gameplay files changed by this audit. A narrow hardening scope has been proposed to the user and is pending explicit approval. Do not start the gameplay corrections below until approval is received.
+**Current main:** 933652065b29bcce9670ce125b557393bafa9e22. PR #91 now has current main as a second parent through a documentation-only sync; its base is main.
+**Feature branch:** feat/dungeon-master-convergence-battle-20270101. The current PR head will advance with this documentation checkpoint.
+**Verification boundary:** Source and call-site inspection only. No unit, integration, syntax or browser tests were run. The prior PR #91 head had a failed GitHub Actions run; inspect exact logs at the final validation gate.
+
+### Source findings
+
+- Verified at source level: persistent world-scoped god state; 30-day review schedule; separate world-director endpoint; immutable lore included in stateless requests; bounded event validation and fallback path; population/economy/route effect integration; quests and exactly-once reward receipts; character relationships applied through existing Trust/Bond state; temporary agents and strategic directives; lawful canonical-character convergence group; filtered asynchronous battle review with the existing resolver retaining casualty and progression authority.
+- Partial / requires correction: public-lore sanitizer is not applied to all fields changed by dungeon-master-system.js event_update; dungeon-master-agent-system.js agent_update can mark a deployed raid agent ended without requesting expedition cleanup; political_pressure only biases scheduler expedition mission weights, not national-leader diplomacy decisions; quest event/objective conditions validate identifiers but not record existence; deterministic fallback currently records an observation only rather than optionally selecting bounded authored low-risk actions.
+- Reward boundary: currency/item quest rewards currently target player inventory; XP can target a participant character. The repository's authoritative recipient adapters must be inspected before broadening rewards to countries or parties.
+
+### Proposed hardening requirements — pending user approval
+
+1. Public event updates must reject protected-lore text in title, summary, public description and rumor description exactly as creation does; hidden truth remains private but bounded.
+2. Political pressure may influence existing leader/diplomacy decision weighting using current engine relationships/fear and normal prerequisites. It must not directly declare war, create a treaty, override a leader, or bypass current diplomacy validation.
+3. All explicit agent termination paths must safely end/cancel event-owned raids consistently. In-flight battle/committed-assault operations must defer cleanup until authoritative settlement; do not orphan, duplicate or prematurely delete the expedition.
+4. Quest creation must validate event_resolved and objective_completed references against authoritative records. Reward recipients remain limited to supported existing engine adapters; no parallel inventory/treasury implementation.
+5. Scripted fallback may select only bounded, deterministic, authored low-risk templates and must use the same engine validators/idempotency/lifecycle as AI actions. It must not create a major battle intervention or bypass any gameplay/lore rule.
+6. Add/update regression tests for each approved correction but execute them only after all implementation work is complete.
+
+### Proposed files and boundaries — pending approval
+
+- Gameplay candidates: dungeon-master-system.js, dungeon-master-agent-system.js, dungeon-master-quest-system.js, dungeon-master-story-system.js, engine.js, index.html, world-raid-scheduler.js (only the exact required integration points).
+- Regression coverage: existing tests/dungeon-master-events.test.cjs, tests/dungeon-master-agents.test.cjs, tests/dungeon-master-quests.test.cjs, plus focused additions where required.
+- Documentation: CURRENT_HANDOFF.md, IMPLEMENTATION_SPEC.md, IMPLEMENTATION_LOG.md, and SYSTEMS.md only for behavior actually implemented.
+- Explicit exclusions: save schema/version or IndexedDB changes, migrations, cloud-save changes, changes to tactical /api/dungeon-master, forced treaties/wars, ordinary party-size changes, resurrection, unrelated features and any testing before the final gate.
+
+### Save impact and test gate
+
+No save-format or persistence migration is proposed. Keep all additional state additive under the existing world.dungeonMaster namespace. Tests remain deferred until every implementation group is finished.
+
+---
+
+## Current task — Dungeon Master convergence completion and Phase E integration (2027-01-01)
+
+**Status:** User authorized implementation on 2027-01-01. Testing is explicitly deferred until the end of the implementation work; do not run focused or full test suites during implementation. At the final integration checkpoint, run the complete relevant suite once and record actual results.
+**Baseline:** latest inspected `main` commit `933652065b29bcce9670ce125b557393bafa9e22` (current after PR #92 documentation merge).
+**Implementation branch:** `feat/dungeon-master-convergence-battle-20270101`.
+**Requirements authority:** `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` on the still-unmerged documentation branch for PR #84, plus the user's attached `prev chat.txt`.
+**Scope boundary:** This is the continuation of Dungeon Master Phases A–F. PR #90 (Bronze starter weapons / F-rank party progression) is unrelated and is not part of this task.
+
+### Verified handoff state
+
+- Phase A/B foundations and world-event manipulation exist on older unmerged Dungeon Master feature branches; they are not on current `main`.
+- Phase C/D were implemented in PR #89 (`feat/dungeon-master-phases-cd-20270101`), which remains an open draft PR and is substantially behind/diverged from current `main`.
+- A later orphan branch `feat/dungeon-master-phases-ef-20270101` contains additional convergence-rally and filtered world-battle intervention work, but it is also behind/diverged from current `main` and is not an approved merge target.
+- The attached handoff identifies the remaining work as: (1) make the named-character convergence a complete functional story-group lifecycle, (2) connect asynchronous filtered AI battle intervention to the authoritative existing world-battle resolver, and (3) complete final integration/persistence/documentation. The later branch contains candidate implementations for (1) and (2), which must be reconciled with current-main entry points and hard rules rather than copied wholesale.
+- No Dungeon Master gameplay modules or world-director endpoint are present on current `main` at this baseline. The existing tactical `/api/dungeon-master` endpoint and its contract must remain unchanged.
+
+### User requirements and acceptance criteria
+
+1. Implement the full approved Dungeon Master feature on a fresh branch based on current `main`; selectively port required Phase A–E implementation from the prior branches while preserving newer unrelated main changes.
+2. A convergence storyline is optional per playthrough, but when created it must assemble every living, available canonical named story character into a real, separately represented story group. It must have lawful world travel/rendezvous, actual battle participation against an existing supported serious threat, outcome settlement, member availability restoration, recovery/cleanup, persistence and death handling. Never resurrect a dead character, duplicate a story identity, teleport a member, bypass travel restrictions, or increase ordinary party-size limits.
+3. The special convergence group may exceed ordinary party size only through a narrowly scoped, event-owned story-group representation. It must participate in the existing world expedition and authoritative world-autoresolve pipeline; it must not become a duplicate ordinary party or occupy ordinary party slots.
+4. World-battle AI review is asynchronous and strictly filtered. Only battles involving the player Demon Lord, a live canonical named story character, or a character/party with a currently active explicit Dungeon Master interest may be sent to the world director. All other battles resolve normally without an AI request.
+5. The AI receives a compact baseline battle summary after deterministic engine preview but before casualty/progression settlement. It may decline or propose one of the seven existing outcomes. The existing engine alone determines casualties, injuries, deaths, XP, Veterancy, reports and roster writeback; the AI never dictates casualty counts or writes state.
+6. Preserve deterministic battle resolution: preview and final settlement must use the same random sequence/tape so intervention does not consume or shift unrelated battle randomness. Provider timeout, invalid response, missing configuration or network failure must fall back to the baseline outcome without stalling the world scheduler or losing the battle.
+7. Preserve the existing tactical `/api/dungeon-master` behavior. Use a separate server-side `/api/world-director` endpoint with server-only credentials, immutable lore, bounded structured output and engine-side validation.
+8. All Dungeon Master state remains additive under the existing world save payload. Do not change IndexedDB schema/version, save schema/version, cloud-save protocol, or perform destructive migrations.
+9. Port phases selectively: no unrelated party-banner, portrait, diplomacy UI, asset, Bronze starter gear, party-rank, or other feature changes.
+10. Do not merge to `main` without explicit user authorization. Keep the implementation log accurate and distinguish code-integrated work from untested work.
+
+### Planned source change set
+
+- Add the four Dungeon Master modules from the reviewed feature implementation: `dungeon-master-system.js`, `dungeon-master-quest-system.js`, `dungeon-master-story-system.js`, `dungeon-master-agent-system.js`, plus the public text sanitizer `dungeon-master-public-text.js`.
+- Add `api/world-director.js` and extend `api/README.md` without changing `api/dungeon-master.js`.
+- Reconcile only required integration hunks into current-main `index.html`, `engine.js`, `world-raid-scheduler.js`, `world-expeditions.js`, and, only where required by validated Phase D rival objectives, `rival-runner.js`.
+- Update `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and `SYSTEMS.md` with the reconciled scope and actual implementation status.
+- Add or port relevant integration/regression tests during the final integration pass; do not execute tests until all implementation work is complete.
+
+### Implementation order
+
+A. Reconcile and integrate prior Phase A–D code against current-main files, preserving unrelated current-main behavior and the existing save contract.
+B. Complete convergence group lifecycle: begin/refresh/rally, multi-party travel, readiness checks, special-group dispatch, battle participation, resolution, member writeback/availability, death handling, and clean return/recovery.
+C. Connect filtered asynchronous battle review to the scheduler and resolver with deterministic preview/final random parity and safe baseline fallback.
+D. Reconcile Phase D agent lifecycle and strategic integrations only where required by the active modules and the authoritative guide.
+E. Update current systems/API documentation and prepare comprehensive tests; only after implementation is complete, run the full relevant test suite and report all results.
+
+### Test gate
+
+**No tests are to be run during steps A–D.** At step E, run the complete relevant test suite once, including convergence end-to-end, eligible/ineligible battle filtering, deterministic random parity, provider outage/invalid response fallback, casualties/progression/roster persistence, save/load and existing world-expedition/autoresolve regressions. Record exact pass/fail counts and failures; do not claim success without actual runs.
+
+### Save impact
+
+Additive world-payload namespaces only. No format/version changes, migrations, save deletion or cloud-save protocol changes are authorized.
+
+### Implementation progress — 2027-01-01
+
+**Code integration status:** The original PR #91 gameplay implementation was authored from main SHA e16d1ed5aa36ab754b9d54aaaa50e8042e304897. A documentation-only merge commit now includes current main SHA 933652065b29bcce9670ce125b557393bafa9e22 as a second parent and syncs the three mandatory PR #92 documents. Gameplay source has not been rewritten during this reconciliation. Open draft; not merged.
+
+- **Phases A/B:** persistent world-director state and review lifecycle, immutable lore on every stateless request, deterministic fallback, bounded events, discovery, population/economy/territory effects, supernatural fields, divine dungeon mutations, and world-route modifiers are integrated.
+- **Phase C:** staged quest and exactly-once reward module, public/private quest projections, character destiny records, canonical relationship updates, temporary vendettas/protection pairs, and bounded story arcs are integrated.
+- **Phase D:** temporary divine agents, existing-catalogue merchant offers, temporary champion/avatar combatants, event-owned expeditions, bounded strategic directives, and rival/world decision hooks are integrated.
+- **Named-character convergence:** optional story groups are persisted separately from ordinary parties. Canonical members rendezvous through actual existing party/member routes; ORDER retains the Day 1–30 Demon Lord-territory restriction. The event-owned convergence expedition combines all living/available canonical story members with their original party's living support members, without changing party membership or ordinary party-size/deployment limits. The existing authoritative resolver handles the battle and roster writeback. The scheduler retains availability locks through the committed assault window, then releases surviving members/parties, preserves deaths, and supports recovery/re-dispatch. Partial-rendezvous rollback, no-survivor settlement, and abandoned-group cleanup are included.
+- **Phase E:** world-autobattle review is a separate asynchronous request, filtered to player/canonical story/active interest/active temporary divine-agent battles. It previews a deterministic baseline before final settlement, reuses the same random sequence, validates only the seven existing outcomes, records baseline/final outcome plus eligible IDs/interests/favor for audit, and leaves casualties/progression/reporting to the engine. Provider error, timeout, invalid output, or missing configuration falls back to the baseline.
+- **Phase F preparation:** API documentation, the full implementation guide, `SYSTEMS.md`, browser cache keys, CI syntax/test registration, and regression coverage have been updated.
+
+**Regression coverage authored/registered (not executed):** DMS system/events/public text/quests/story/agents, filtered battle intervention/audit, world-director API, world-review integration, world expedition Day-31 ORDER restriction, async scheduler lifecycle, strategic lifecycle, full convergence rally → coalition battle → committed assault → writeback/release, total coalition loss, partial ORDER-blocked rendezvous rollback, and abandoned-group cleanup.
+
+**Outstanding gate:** The user explicitly requested that testing be skipped until the very end. No test suite, syntax check, browser execution, or GitHub Actions run has been started on this branch. The full relevant suite and syntax checks remain pending and must be run only after the implementation/code review is complete. Do not report this branch as tested or green.
+
+**Scope verification:** PR #90 is unrelated Bronze starter gear / earned party-rank work and is excluded. No unrelated UI/assets/portraits/banners/diplomacy changes were ported. No merge to `main` has been performed.
+
+### Final implementation audit items
+
+Before the final test gate, inspect the branch diff for accidental unrelated changes, check the event-owned convergence lock/release paths against the new regression cases, verify that the world director and tactical dialogue endpoints remain separate, and confirm save compatibility remains additive under the existing world payload.
+
 ## Current task — Adventurer Bronze starter weapons and independent F-rank party progression (2027-01-01)
 
 **Status:** Approved for implementation by the user on 2027-01-01.
@@ -10171,3 +10442,76 @@ No save schema/version migration or database change. Leon uses the existing name
 - Candidate selection and search are transient local UI state only.
 - Do not call Veterancy APIs that initialize/mutate records merely to render candidate tiles; display only already-existing saved Veterancy fields and clamp to the supported 0–10 range.
 - Existing race-specific eligibility, Vassal Process, Domination challenge, ceremony, equipment, Release, deployment, stack leadership/order, save/load, and combat behavior remain unchanged.
+
+## Current task — Clear the seven remaining PR #91 validation failures (2027-01-01)
+
+**Status:** APPROVED by the user in this conversation (“go ahead and fix the remaining bugs so we can merge to main”). All five approved repair groups are implemented; the deferred final validation pass is now due. Scope is limited to the seven failures recorded in GitHub Actions run [#53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137), with test-fixture corrections allowed where the recorded failure is caused by stale or nondeterministic test assumptions rather than a gameplay defect.
+
+**Baseline:** PR #91 head `f4ffba615ede29ba4d69cc4041f6a3ba59afdc73`; base/latest main `933652065b29bcce9670ce125b557393bafa9e22`. Work remains on `feat/dungeon-master-convergence-battle-20270101`; do not edit main or merge until final validation is complete.
+
+### Approved repairs and acceptance criteria
+
+1. **Creature asset / portrait assertions**
+   - Keep committed creature sprites that remain referenced by the live game. Do not delete assets to satisfy an assertion that the top-level creature folder must be empty.
+   - Correct `tests/body-part-inspection-removal.test.cjs` so it validates removal of the obsolete inspection support (including the deleted `creature_zones.js`) while retaining live game art, and preserve checks that known live assets exist.
+   - Correct the Leon portrait filename expectation to the documented canonical `assets/creatures/named_characters/leon_kennedy.png`.
+   - Acceptance: test assertions match actual runtime asset references and canonical portrait mapping; no gameplay asset is removed.
+
+2. **World End Turn error propagation and page/Worker cache coherence**
+   - Keep the existing single authoritative `E.endTurn(state)` path in `dev.html` and the parent `advanceTurn()` path in `index.html`.
+   - When the iframe catches an End Turn exception, send a structured failure message to the parent. The parent must report it with the `World End Turn failed:` prefix without treating the turn as successful or advancing parent-side day/turn state.
+   - Align the `rival-worker.js` query version in `index.html` with the page's `rival-runner.js` and the Worker import's runner version.
+   - Acceptance: the existing controls still call the single engine path; parent receives/report errors; all three cache keys match.
+
+3. **Demon Lord Body investment HP expectation**
+   - Preserve the implemented HP calculation: rank multiplier × race-base HP × (1 + 0.003 × lifetime Body investment), followed by the existing flat level/Veterancy HP terms and rounding.
+   - Correct the stale regression expectation in `tests/demon-lord-races.test.cjs` to reflect the actual rounded result (126 max HP and 106 current HP after preserving the prior absolute missing HP).
+   - Acceptance: tests encode the source formula; do not alter base HP or investment scaling to satisfy the old 125/105 expectation.
+
+4. **ORDER intelligence-report dispatch integration fixture**
+   - Keep the real lifecycle: the ORDER party cannot target the hidden dungeon before its own report; after the report/dossier makes it known, the same party can dispatch on a subsequent scheduler day.
+   - Make `tests/strategic-lifecycle-integration.test.cjs` isolate the scenario from unrelated Chaos/Neutral parties that can legitimately act on their own visible sites and consume the daily dispatch quota. Do not mark the test target Demon Lord-owned, because that is an independent pre-day-31 ORDER travel prohibition and would confound the intel-only test.
+   - Acceptance: the regression continues to exercise real `startAdventurerIntelOperation`, `tickIntelOperations`, country-owned report/dossier visibility and `WorldRaidScheduler.processDay`; it proves pre-report denial, post-report actionability and actual ORDER dispatch without relying on other countries being idle by chance or violating other travel restrictions.
+   - Do not weaken country visibility, ownership rules, mission selection or the daily dispatch limit.
+
+5. **Unit Training duplicate-pair validation**
+   - In `engine.js` `assignUnitTraining`, check whether either valid selected unit already belongs to a training pair before the broader availability/deployment check.
+   - Preserve all other validation for different IDs, existing summoned-unit/Vassal records, life/status, deployment, home availability and battle restrictions.
+   - Acceptance: attempting to assign a member already paired reports the specific one-pair rule; unavailable unrelated members still receive the availability error.
+
+### In-scope files
+
+- `index.html`, `dev.html`: parent/iframe End Turn error handoff and Worker cache key.
+- `engine.js`: Unit Training validation order and inclusion of the existing optional `unitTraining` state field in version-2 saves.
+- `tests/body-part-inspection-removal.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/combat-turn-regression.test.cjs`, `tests/strategic-lifecycle-integration.test.cjs`, `tests/unit-training.test.cjs`: corrected/expanded regression coverage, including persistence.
+- `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md`: approval, checkpoints, final status.
+- `tests/creature-evolution.test.cjs`: stabilize the active creature-skill execution regression by making only the unlocked skill affordable while preserving the real combat AI execution path.
+- `tests/rival-world-raid-integration.test.cjs` remains unchanged unless a further assertion is needed; its expected cache contract is already correct.
+
+### Explicit non-goals and compatibility
+
+- Do not remove existing creature sprites or named-character portrait assets.
+- Do not change Demon Lord HP formulas, base resources, stat-investment policy or race modifiers.
+- Do not change ORDER intelligence ownership/visibility or dispatch quotas.
+- Do not redesign the End Turn flow or add a second engine turn path.
+- Do not alter save schema/version numbers, IndexedDB, cloud-save protocols, database records or migrations. The user-approved Unit Training persistence repair may add the already-existing optional `unitTraining` runtime state to the `formatVersion: 2` save payload; do not change the version or migrate old saves, and preserve backward loading when the optional field is absent.
+- Do not change unrelated PR #91 Dungeon Master work or unrelated branch content.
+- No changes to `SYSTEMS.md` or `DESIGN_DECISIONS.md` unless implementation reveals a confirmed durable gameplay rule change.
+
+### Deferred final validation
+
+Per the user's instruction, do not execute tests or manually trigger CI until every implementation group and documentation checkpoint is complete. At the final gate, run both configured syntax stages, all affected focused tests and the configured full repository suite. PR #91 is not ready to merge until the final current-head workflow is green and the result is recorded in the handoff/log.
+
+### Final validation result — 2027-01-01
+
+GitHub Actions run [#53214777996](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53214777996) on final tested PR head `cfdb218a641770958bc20f47930c148d85157494` completed successfully:
+
+- JavaScript syntax stage: PASS.
+- Embedded dungeon UI script syntax stage: PASS.
+- Full configured Node suite: **981 passed / 981 total; 0 failed**.
+- The earlier seven failures and two additional issues exposed during the first final-gate run are cleared.
+- PR #91 remains open, draft and unmerged. No merge or main-branch write was performed.
+
+## Final validation after deterministic creature-skill fixture repair (2027-01-01)
+
+GitHub Actions run [#53215674461](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53215674461) passed on the completed source/test head: both JavaScript syntax stages passed and the full suite passed **981/981 tests with 0 failures**. The creature active-skill regression now isolates real skill execution by using Chase, checking the unlocked skill pool, and making only the 1-BP skill affordable. This is test-only stabilization; no production combat logic changed. The remaining-bug implementation is complete. PR #91 stays unmerged pending the user's explicit merge authorization.

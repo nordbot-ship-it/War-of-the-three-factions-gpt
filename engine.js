@@ -687,11 +687,11 @@
     if(!firstId||!secondId||firstId===secondId)throw new Error("Choose two different units to train together.");
     const first=playerTrainingMember(s,firstId),second=playerTrainingMember(s,secondId);
     if(!first||!second)throw new Error("Both training partners must be your summoned units or Vassals.");
-    if(!playerTrainingMemberAvailable(s,first)||!playerTrainingMemberAvailable(s,second))
-      throw new Error("Both units must be alive, available at home, and free of other deployments or training.");
     const training=ensureUnitTrainingState(s);
     const occupied=new Set(training.pairs.flatMap(pair=>pair.memberIds.map(String)));
     if(occupied.has(firstId)||occupied.has(secondId))throw new Error("A unit can belong to only one training pair at a time.");
+    if(!playerTrainingMemberAvailable(s,first)||!playerTrainingMemberAvailable(s,second))
+      throw new Error("Both units must be alive, available at home, and free of other deployments or training.");
     const pair={id:uid("training"),memberIds:[firstId,secondId],createdDay:Math.max(1,Number(s.meta?.day)||1),lastProcessedDay:0};
     training.pairs.push(pair);
     addEvent(s,"training",(first.member.name||firstId)+" and "+(second.member.name||secondId)+" began training together.");
@@ -1396,6 +1396,212 @@
     {x:2,y:2},{x:4,y:2},{x:6,y:2},{x:2,y:6},{x:6,y:6},
     {x:7,y:4},{x:4,y:7},{x:2,y:4},{x:7,y:7},{x:5,y:5}
   ]);
+  function ensureDivineDungeonLedger(s){
+    if(!s?.dungeon||typeof s.dungeon!=="object")throw new Error("A live Demon Lord dungeon is required.");
+    s.dungeon.divineMutations=Array.isArray(s.dungeon.divineMutations)?s.dungeon.divineMutations:[];
+    s.dungeon.hiddenFloors=Array.isArray(s.dungeon.hiddenFloors)?s.dungeon.hiddenFloors:[];
+    s.dungeon.hiddenEntrances=Array.isArray(s.dungeon.hiddenEntrances)?s.dungeon.hiddenEntrances:[];
+    return s.dungeon.divineMutations;
+  }
+  function createDivineHiddenFloor(eventId,index,name){
+    const id="divine-floor-"+String(eventId).replace(/[^A-Za-z0-9_-]/g,"-")+"-"+index,cells=[];
+    for(let y=0;y<10;y++)for(let x=0;x<10;x++)
+      cells.push({x,y,type:x===0&&y===0?"entrance":x===9&&y===9?"core":"empty",room:null,unitIds:[],artVariant:randomDungeonArtVariant()});
+    return {id,level:99,name:String(name||"Hidden Floor"),width:10,height:10,cells,entrance:{x:0,y:0},core:{x:9,y:9},
+      lightLevel:5,lightingConfigured:false,hidden:true,hiddenByEventId:String(eventId),hiddenDiscovered:false,divineEventId:String(eventId)};
+  }
+  function applyDivineDungeonMutation(s,mutation={}){
+    if(!s?.dungeon||!s?.player)throw new Error("A live Demon Lord dungeon owner is required.");
+    const eventId=String(mutation.eventId||"");
+    if(!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,139}$/.test(eventId))throw new Error("A valid divine event ID is required.");
+    const ledger=ensureDivineDungeonLedger(s);
+    if(ledger.some(item=>item.eventId===eventId))return {ok:true,duplicate:true,receipt:{eventId,applied:0}};
+    const operations=Array.isArray(mutation.mutations)?mutation.mutations:[];
+    if(!operations.length||operations.length>6)throw new Error("A divine dungeon mutation needs one to six operations.");
+    const receipt={eventId,ownerId:String(s.player.id||"player"),applied:[],temporaryIds:[]},pending=[];
+    const floorById=id=>(s.dungeon.floors||[]).find(item=>String(item.id)===String(id))||
+      (s.dungeon.hiddenFloors||[]).find(item=>String(item.id)===String(id));
+    const cellAtAny=(f,x,y)=>(f?.cells||[]).find(cell=>cell.x===x&&cell.y===y)||null;
+    const rollback={dungeon:clone(s.dungeon),dpUsed:s.player.dpUsed,events:clone(s.events||[])};
+    try{
+    for(let index=0;index<operations.length;index++){
+      const op=operations[index]||{},type=String(op.type||"");
+      if(!["add_room","remove_room","move_room","set_lighting","add_hidden_floor","hide_floor","reveal_floor",
+        "add_hidden_entrance","hide_entrance","reveal_entrance"].includes(type))throw new Error("Unsupported divine dungeon mutation: "+type);
+      const record={eventId,type,temporary:op.temporary!==false,operationIndex:index};
+      if(type==="add_room"){
+        const template=String(op.templateId||""),definition=ROOM_CATALOG[template],floorId=String(op.floorId||"floor-1"),f=floorById(floorId);
+        const x=Number(op.x),y=Number(op.y);
+        if(!definition||template==="throne_room"||!f||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height)
+          throw new Error("The requested divine room template, floor, or position is invalid.");
+        if((f.entrance?.x===x&&f.entrance?.y===y)||(f.core?.x===x&&f.core?.y===y)||
+          (s.dungeon.rooms||[]).some(room=>room.floorId===floorId&&room.x===x&&room.y===y))
+          throw new Error("The divine room position is already occupied or reserved.");
+        const id="divine-room-"+eventId+"-"+index;
+        const room={id,floorId,template,name:definition.name,x,y,dp:0,apCost:0,blocking:!!definition.blocking,
+          hostile:!!definition.hostile,kind:definition.kind||"room",orientation:definition.orientation||null,
+          artVariant:randomDungeonArtVariant(),divineEventId:eventId,divineTemporary:record.temporary};
+        s.dungeon.rooms.push(room);
+        const cell=cellAtAny(f,x,y);if(cell){cell.room=id;cell.type=template;}
+        if(room.blocking&&!pathExists(f,s.dungeon.rooms.filter(item=>item.floorId===floorId))){
+          s.dungeon.rooms=s.dungeon.rooms.filter(item=>item.id!==id);
+          if(cell){cell.room=null;cell.type="empty";}
+          throw new Error("That divine room would disconnect the entrance from the core.");
+        }
+        record.targetId=id;record.floorId=floorId;receipt.applied.push({type,id,floorId,template,x,y});
+        if(record.temporary)receipt.temporaryIds.push(id);
+      }else if(type==="remove_room"){
+        const roomId=String(op.roomId||""),position=(s.dungeon.rooms||[]).findIndex(room=>String(room.id)===roomId);
+        if(position<0||s.dungeon.rooms[position].template==="throne_room")throw new Error("The requested room cannot be removed.");
+        const room=s.dungeon.rooms[position],f=floorById(room.floorId),prior=clone(room);
+        s.dungeon.rooms.splice(position,1);
+        const cell=cellAtAny(f,room.x,room.y);if(cell){cell.room=null;cell.type="empty";}
+        if(f&&!pathExists(f,s.dungeon.rooms.filter(item=>item.floorId===f.id))){
+          s.dungeon.rooms.splice(position,0,room);if(cell){cell.room=room.id;cell.type=room.template;}
+          throw new Error("Removing that room would disconnect the dungeon.");
+        }
+        if(Number.isFinite(Number(s.player.dpUsed)))s.player.dpUsed=Math.max(0,Number(s.player.dpUsed)-(Number(room.dp)||0));
+        record.targetId=roomId;record.restoreSnapshot=prior;record.temporary=false;receipt.applied.push({type,roomId});
+      }else if(type==="move_room"){
+        const roomId=String(op.roomId||""),room=(s.dungeon.rooms||[]).find(item=>String(item.id)===roomId);
+        if(!room||room.template==="throne_room")throw new Error("The requested room cannot be moved.");
+        const previous={floorId:room.floorId,x:room.x,y:room.y};
+        const f=floorById(String(op.floorId||room.floorId)),x=Number(op.x),y=Number(op.y);
+        if(!f||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height||
+          (f.entrance?.x===x&&f.entrance?.y===y)||(f.core?.x===x&&f.core?.y===y)||
+          (s.dungeon.rooms||[]).some(item=>item.id!==roomId&&item.floorId===f.id&&item.x===x&&item.y===y))
+          throw new Error("The requested divine room destination is invalid or occupied.");
+        const oldFloor=floorById(room.floorId),oldCell=cellAtAny(oldFloor,room.x,room.y),nextCell=cellAtAny(f,x,y);
+        if(oldCell){oldCell.room=null;oldCell.type="empty";}
+        room.floorId=f.id;room.x=x;room.y=y;
+        if(nextCell){nextCell.room=room.id;nextCell.type=room.template;}
+        if(!pathExists(oldFloor,s.dungeon.rooms.filter(item=>item.floorId===oldFloor.id))||
+          !pathExists(f,s.dungeon.rooms.filter(item=>item.floorId===f.id))){
+          room.floorId=previous.floorId;room.x=previous.x;room.y=previous.y;
+          if(nextCell){nextCell.room=null;nextCell.type="empty";}
+          if(oldCell){oldCell.room=room.id;oldCell.type=room.template;}
+          throw new Error("That divine room move would disconnect a dungeon floor.");
+        }
+        record.targetId=roomId;record.restoreSnapshot=previous;record.temporary=false;receipt.applied.push({type,roomId,floorId:f.id,x,y});
+      }else if(type==="set_lighting"){
+        const f=floorById(String(op.floorId||"floor-1")),level=Number(op.level);
+        if(!f||!Number.isInteger(level)||level<0||level>7)throw new Error("The requested divine lighting setting is invalid.");
+        record.floorId=f.id;record.previousLevel=Number(f.lightLevel)||0;record.previousConfigured=f.lightingConfigured===true;
+        f.lightLevel=level;f.lightingConfigured=true;f.divineLightingEventId=eventId;
+        receipt.applied.push({type,floorId:f.id,level});
+        if(record.temporary)receipt.temporaryIds.push("lighting:"+f.id);
+      }else if(type==="add_hidden_floor"){
+        const hidden=createDivineHiddenFloor(eventId,index,op.name);
+        if(floorById(hidden.id))throw new Error("That divine hidden floor already exists.");
+        s.dungeon.hiddenFloors.push(hidden);record.targetId=hidden.id;record.floorSnapshot=clone(hidden);
+        receipt.applied.push({type,id:hidden.id,name:hidden.name});receipt.temporaryIds.push(hidden.id);
+      }else if(type==="hide_floor"){
+        const floorId=String(op.floorId||""),visible=(s.dungeon.floors||[]).find(item=>item.id===floorId);
+        if(!visible||floorId==="floor-1"||(s.combat?.active&&s.combat.floorId===floorId)||
+          (s.units||[]).some(unit=>unit.status==="active"&&unit.floorId===floorId))
+          throw new Error("That floor cannot be hidden while it is the active or only starting floor.");
+        s.dungeon.floors=s.dungeon.floors.filter(item=>item.id!==floorId);
+        visible.hidden=true;visible.hiddenByEventId=eventId;s.dungeon.hiddenFloors.push(visible);
+        record.targetId=floorId;record.floorSnapshot={hidden:false,hiddenByEventId:null};
+        receipt.applied.push({type,floorId});if(record.temporary)receipt.temporaryIds.push(floorId);
+      }else if(type==="reveal_floor"){
+        const floorId=String(op.floorId||""),hidden=(s.dungeon.hiddenFloors||[]).find(item=>item.id===floorId);
+        if(!hidden)throw new Error("The requested hidden floor does not exist.");
+        s.dungeon.hiddenFloors=s.dungeon.hiddenFloors.filter(item=>item.id!==floorId);
+        hidden.hidden=false;hidden.hiddenDiscovered=true;delete hidden.hiddenByEventId;s.dungeon.floors.push(hidden);
+        record.targetId=floorId;record.temporary=false;receipt.applied.push({type,floorId});
+      }else if(type==="add_hidden_entrance"){
+        const f=floorById(String(op.floorId||"floor-1")),x=Number(op.x),y=Number(op.y);
+        if(!f||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=f.width||y>=f.height||
+          (f.entrance?.x===x&&f.entrance?.y===y)||(f.core?.x===x&&f.core?.y===y)||
+          (s.dungeon.rooms||[]).some(room=>room.floorId===f.id&&room.x===x&&room.y===y))
+          throw new Error("The hidden entrance position is invalid or occupied.");
+        const id="divine-entrance-"+eventId+"-"+index;
+        const hidden={id,eventId,floorId:f.id,x,y,hidden:true,discovered:false,temporary:true};
+        s.dungeon.hiddenEntrances.push(hidden);record.targetId=id;record.floorId=f.id;
+        receipt.applied.push({type,id,floorId:f.id,x,y});receipt.temporaryIds.push(id);
+      }else if(type==="hide_entrance"){
+        const f=floorById(String(op.floorId||"floor-1"));
+        if(!f||!f.entrance)throw new Error("The requested floor entrance is unavailable.");
+        record.floorId=f.id;record.previousHidden=f.entranceHidden===true;f.entranceHidden=true;f.divineEntranceEventId=eventId;
+        receipt.applied.push({type,floorId:f.id});if(record.temporary)receipt.temporaryIds.push("entrance:"+f.id);
+      }else if(type==="reveal_entrance"){
+        const f=floorById(String(op.floorId||"floor-1"));
+        if(!f)throw new Error("The requested floor does not exist.");
+        f.entranceHidden=false;delete f.divineEntranceEventId;
+        for(const entrance of s.dungeon.hiddenEntrances.filter(item=>item.floorId===f.id)){
+          entrance.hidden=false;entrance.discovered=true;
+          f.additionalEntrances=Array.isArray(f.additionalEntrances)?f.additionalEntrances:[];
+          if(!f.additionalEntrances.some(item=>item.id===entrance.id))
+            f.additionalEntrances.push({id:entrance.id,x:entrance.x,y:entrance.y,discovered:true,eventId:entrance.eventId});
+        }
+        record.floorId=f.id;record.temporary=false;receipt.applied.push({type,floorId:f.id});
+      }
+      pending.push(record);
+    }
+    ledger.push(...pending);
+    addEvent(s,"dungeon","The Dungeon Master altered the lair under a divine event.",{divineEventId:eventId,mutationCount:pending.length});
+    return {ok:true,receipt};
+    }catch(error){
+      s.dungeon=rollback.dungeon;s.player.dpUsed=rollback.dpUsed;s.events=rollback.events;
+      throw error;
+    }
+  }
+  function cleanupDivineDungeonMutation(s,eventId){
+    const ledger=ensureDivineDungeonLedger(s),id=String(eventId||"");
+    const records=ledger.filter(item=>item.eventId===id&&item.temporary===true);
+    if(!records.length)return {ok:true,cleaned:0};
+    let cleaned=0;
+    for(const record of records){
+      if(record.type==="add_room"){
+        const room=s.dungeon.rooms.find(item=>item.id===record.targetId);
+        if(room){
+          s.dungeon.rooms=s.dungeon.rooms.filter(item=>item.id!==record.targetId);
+          const f=(s.dungeon.floors||[]).find(item=>item.id===room.floorId),cell=f?.cells?.find(item=>item.x===room.x&&item.y===room.y);
+          if(cell){cell.room=null;cell.type="empty";}
+        }
+      }else if(record.type==="add_hidden_floor"){
+        s.dungeon.hiddenFloors=s.dungeon.hiddenFloors.filter(item=>item.id!==record.targetId);
+      }else if(record.type==="hide_floor"){
+        const index=s.dungeon.hiddenFloors.findIndex(item=>item.id===record.targetId);
+        if(index>=0){const f=s.dungeon.hiddenFloors.splice(index,1)[0];f.hidden=record.floorSnapshot?.hidden===true;delete f.hiddenByEventId;s.dungeon.floors.push(f);}
+      }else if(record.type==="set_lighting"){
+        const f=[...(s.dungeon.floors||[]),...(s.dungeon.hiddenFloors||[])].find(item=>item.id===record.floorId);
+        if(f&&f.divineLightingEventId===id){f.lightLevel=record.previousLevel;f.lightingConfigured=record.previousConfigured;delete f.divineLightingEventId;}
+      }else if(record.type==="hide_entrance"){
+        const f=[...(s.dungeon.floors||[]),...(s.dungeon.hiddenFloors||[])].find(item=>item.id===record.floorId);
+        if(f&&f.divineEntranceEventId===id){f.entranceHidden=record.previousHidden===true;delete f.divineEntranceEventId;}
+      }else if(record.type==="add_hidden_entrance"){
+        const entrance=(s.dungeon.hiddenEntrances||[]).find(item=>item.id===record.targetId);
+        const floor=(s.dungeon.floors||[]).find(item=>item.id===record.floorId);
+        if(floor?.additionalEntrances)floor.additionalEntrances=floor.additionalEntrances.filter(item=>item.id!==record.targetId);
+        s.dungeon.hiddenEntrances=(s.dungeon.hiddenEntrances||[]).filter(item=>item.id!==record.targetId);
+      }
+      cleaned++;
+    }
+    s.dungeon.divineMutations=ledger.filter(item=>!(item.eventId===id&&item.temporary===true));
+    return {ok:true,cleaned};
+  }
+  function discoverDivineHiddenFloor(s,floorId){
+    if(!s?.dungeon)throw new Error("A live dungeon is required.");
+    const id=String(floorId||""),index=(s.dungeon.hiddenFloors||[]).findIndex(item=>item.id===id);
+    if(index<0)return null;
+    const floor=s.dungeon.hiddenFloors.splice(index,1)[0];floor.hidden=false;floor.hiddenDiscovered=true;delete floor.hiddenByEventId;
+    s.dungeon.floors.push(floor);addEvent(s,"dungeon","A hidden dungeon floor was discovered.",{floorId:id});return clone(floor);
+  }
+  function discoverDivineHiddenEntrance(s,entranceId){
+    if(!s?.dungeon)throw new Error("A live dungeon is required.");
+    const id=String(entranceId||""),entry=(s.dungeon.hiddenEntrances||[]).find(item=>item.id===id);
+    if(!entry)return null;
+    const floor=(s.dungeon.floors||[]).find(item=>item.id===entry.floorId);
+    if(!floor)throw new Error("The hidden entrance's floor is not visible.");
+    entry.hidden=false;entry.discovered=true;
+    floor.additionalEntrances=Array.isArray(floor.additionalEntrances)?floor.additionalEntrances:[];
+    if(!floor.additionalEntrances.some(item=>item.id===id))
+      floor.additionalEntrances.push({id,x:entry.x,y:entry.y,discovered:true,eventId:entry.eventId});
+    addEvent(s,"dungeon","A hidden dungeon entrance was discovered.",{entranceId:id,floorId:floor.id});
+    return clone(entry);
+  }
   function rivalDungeonRouteSets(){
     return [
       [{x:0,y:0},...Array.from({length:9},(_,i)=>({x:i+1,y:0})),...Array.from({length:9},(_,i)=>({x:9,y:i+1}))],
@@ -3714,13 +3920,16 @@
   }
   function regenerateMana(unit,percent=.05) {
     initializeMana(unit);
-    const cap=effectiveMaxMana(unit),powered=hasStatus(unit,"powered_up")?.05:0,manaSickness=statusScale(unit,"mana_sickness",.75),magicFatigue=statusScale(unit,"magic_fatigue",.5),gain=Math.max(0,Math.round((unit.baseMaxMana||maxManaFor(unit))*Math.max(0,percent+powered)*(1-manaSickness)*(1-magicFatigue)));
+    const powered=hasStatus(unit,"powered_up")?.05:0,manaSickness=statusScale(unit,"mana_sickness",.75),magicFatigue=statusScale(unit,"magic_fatigue",.5);
+    const divine=divineEffectMultiplier(unit,"manaRegenMultiplier");
+    const gain=Math.max(0,Math.round((unit.baseMaxMana||maxManaFor(unit))*Math.max(0,percent+powered)*divine*(1-manaSickness)*(1-magicFatigue)));
     restoreMana(unit,gain);
     return gain;
   }
   function manaCostForSpell(unit,{strength=0,duration=0,basePercent=5}={}) {
     initializeMana(unit);
-    const fatigue=statusScale(unit,"magic_fatigue",1),pct=clamp((basePercent+Math.max(0,Number(strength)||0)*.25+Math.max(0,Number(duration)||0))*(1+fatigue),1,90);
+    const fatigue=statusScale(unit,"magic_fatigue",1),divine=divineEffectMultiplier(unit,"manaCostMultiplier");
+    const pct=clamp((basePercent+Math.max(0,Number(strength)||0)*.25+Math.max(0,Number(duration)||0))*(1+fatigue)*divine,1,90);
     return Math.max(1,Math.ceil(effectiveMaxMana(unit)*pct/100));
   }
   function useManaPotion(s,unit=s.player) {
@@ -4278,11 +4487,21 @@
     // Only unspent progress toward the next rank may adjust the rank multiplier further.
     return Math.max(0,Math.min(99,Number(unit?.statProgress?.[key])||0));
   }
+  function divineEffectMultiplier(unit,key){
+    const effects=Array.isArray(unit?.divineEffects)?unit.divineEffects:[];
+    let value=1;
+    for(const effect of effects){
+      if(effect?.source!=="dungeon_master")continue;
+      const multiplier=Number(effect?.[key]);
+      if(Number.isFinite(multiplier)&&multiplier>0)value*=multiplier;
+    }
+    return clamp(value,.5,2.5);
+  }
   function magicStatMultiplier(unit){
     const rank=String(combatStatRank(unit,"magic")||"F").toUpperCase();
     const base=MAGIC_STAT_OUTPUT_SCALE[rank]||MAGIC_STAT_OUTPUT_SCALE.F;
     const progress=currentStatPartialProgress(unit,"Magic");
-    return base*(1+Math.min(.297,progress*.003));
+    return base*(1+Math.min(.297,progress*.003))*divineEffectMultiplier(unit,"magicMultiplier");
   }
   function manaEffectDurationMultiplier(unit){
     const rank=String(combatStatRank(unit,"mana")||"F").toUpperCase();
@@ -6147,6 +6366,11 @@ function blockRatingFor(unit,category="melee") {
     intelligence_supplier:{name:"Intelligence Supplier Agreement",description:"One ruler supplies newly acquired intelligence to the other for weekly payment over three months.",dailyTrust:0,dailyBond:0},
     vassalage:{name:"Political Vassalage",description:"Places the country under Chaos sovereignty and changes its political faction alignment to Chaos.",dailyTrust:.08,dailyBond:.03}
   });
+  const DIPLOMACY_POLITICAL_ACTIONS=new Set([
+    "request_protection","covert_trade","trade_agreement","open_borders","cultural_exchange",
+    "mutual_assistance","protection_pact","intelligence_supplier","vassalage"
+  ]);
+  const diplomacyPoliticalPressureByState=new WeakMap();
   function normalizeDiplomacyFaction(value){
     const faction=String(value||"neutral").toLowerCase().replace(/[ _-]/g,"");
     if(["chaos","demonlord","you"].includes(faction))return "chaos";
@@ -6392,6 +6616,37 @@ function blockRatingFor(unit,category="melee") {
     if(entry.text)addEvent(s,"diplomacy",entry.text,{countryId,countryName:dc?.name||null,action:entry.action||null});
     return record;
   }
+  function normalizeDiplomacyPoliticalPressure(s,modifiers,day){
+    const countries=diplomacyState(s).countries||{},now=Math.max(1,Math.floor(Number(day)||1)),seen=new Set(),clean=[];
+    for(const item of (Array.isArray(modifiers)?modifiers:[]).slice(0,80)){
+      const countryId=String(item?.countryId||"");
+      const diplomaticAction=item?.diplomaticAction==null||item.diplomaticAction===""?null:String(item.diplomaticAction);
+      const strength=Math.max(0,Math.min(30,Math.floor(Number(item?.strength)||0)));
+      const startDay=Math.max(1,Math.floor(Number(item?.startDay)||1));
+      const endDay=Math.max(0,Math.floor(Number(item?.endDay)||0));
+      const directiveId=String(item?.directiveId||"");
+      if(!/^[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/.test(countryId)||!countries[countryId]||
+        !directiveId||seen.has(directiveId)||strength<1||now<startDay||now>endDay||
+        diplomaticAction&&!DIPLOMACY_POLITICAL_ACTIONS.has(diplomaticAction))continue;
+      seen.add(directiveId);
+      clean.push({directiveId,countryId,diplomaticAction,strength,startDay,endDay});
+    }
+    return clean;
+  }
+  function diplomacyPoliticalPressureAdjustment(s,countryId,decisionType,leader,trust,fear){
+    const modifiers=diplomacyPoliticalPressureByState.get(s)||[];
+    const strength=Math.min(30,modifiers.filter(item=>item.countryId===String(countryId)&&
+      (!item.diplomaticAction||item.diplomaticAction===String(decisionType||"")))
+      .reduce((total,item)=>total+item.strength,0));
+    if(strength<1)return 0;
+    const traits=leader?.nationalLeadership?.traits||{};
+    const trait=value=>clamp(Number.isFinite(Number(value))?Number(value):50,0,100);
+    const trustValue=clamp(Number.isFinite(Number(trust))?Number(trust):50,0,100);
+    const fearValue=clamp(Number.isFinite(Number(fear))?Number(fear):0,0,100);
+    const receptivity=clamp(.35+trait(traits.diplomacy)*.0025+trait(traits.pragmatism)*.002+
+      trustValue*.001+fearValue*.00075-trait(traits.independence)*.0015,.25,1.15);
+    return Math.min(12,Math.max(0,Math.round(strength*.4*receptivity)));
+  }
   function diplomacyOfferChance(s,countryId,type){
     ensureDiplomacy(s);const registry=adventurerWorld(s),country=registry.countries[String(countryId)],dc=diplomacyState(s).countries[String(countryId)];
     if(!country||!dc)return 0;
@@ -6411,7 +6666,8 @@ function blockRatingFor(unit,category="melee") {
       if(type==="protection_pact"&&alignment==="neutral"&&goals.includes("seek_chaos_protection"))chance+=12;
       if(type==="covert_trade")chance+=(Number(traits.deceitfulness)||50)*.10;
     }
-    return clamp(Math.round(chance),0,100);
+    const politicalPressure=diplomacyPoliticalPressureAdjustment(s,countryId,type,leader,relation.trust,fear);
+    return clamp(Math.round(chance+politicalPressure),0,100);
   }
   function diplomacyResolutionRoll(s,countryId,type){
     const d=diplomacyState(s);d.resolutionSequence++;
@@ -6486,10 +6742,13 @@ function blockRatingFor(unit,category="melee") {
     recordDiplomacyHistory(s,{countryId,action:"vassalage_rejected",text:country.name+" rejected the offer of political vassalage."});
     return {accepted:false,chance,roll,proposalId:proposal.id,message:country.name+" rejected the offer of vassalage."};
   }
-  function processDiplomacyTurn(s){
+  function processDiplomacyTurn(s,options={}){
     const initialized=ensureDiplomacy(s);if(!initialized.initialized)return {processed:false};
-    const d=diplomacyState(s),day=Math.max(1,Math.floor(Number(s.meta?.day)||1));if(d.lastProcessedDay===day)return {processed:false,day};
-    d.lastProcessedDay=day;processCountryEconomy(s,day);const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
+    const d=diplomacyState(s),day=Math.max(1,Math.floor(Number(s.meta?.day)||1));
+    diplomacyPoliticalPressureByState.set(s,normalizeDiplomacyPoliticalPressure(
+      s,options.dungeonMasterPoliticalPressureModifiers,day));
+    if(d.lastProcessedDay===day)return {processed:false,day};
+    d.lastProcessedDay=day;processCountryEconomy(s,day,options.dungeonMasterIncomeModifiers);const registry=adventurerWorld(s),actorId=diplomacyActorId(s);
     if(!s.player?.isRivalDemonLord)processDiplomaticDeceptions(s,registry,d,day);
     for(const treaty of d.treaties){
       const treatyActorId=String(treaty.actorId||treaty.fromCountryId||"player");
@@ -6532,6 +6791,10 @@ function blockRatingFor(unit,category="melee") {
         proposalType="covert_trade";proposalChance=6+(rivalFear-playerRelation.fear)*.55+(Number(traits.pragmatism)||50)*.14;
       }
       if(!proposalType)continue;
+      // Pressure may only adjust a decision that passed all existing leader, faction,
+      // relationship and neighboring-threat prerequisites above.
+      proposalChance+=diplomacyPoliticalPressureAdjustment(
+        s,country.id,proposalType,leader,playerRelation.trust,playerRelation.fear);
       dc.lastAiProposalDayByActor[actorId]=day;
       if(actorId==="player")dc.lastAiProposalDay=day;
       const roll=diplomacySeed(s,country.id+"|ai-proposal|"+day)%100;if(roll>=clamp(proposalChance,0,80))continue;
@@ -8095,16 +8358,23 @@ function blockRatingFor(unit,category="melee") {
     if(!guild)throw new Error("The guild currency account no longer exists.");
     return convertWalletCurrency(guild,fromCurrency,toCurrency,amount,"guild");
   }
-  function processCountryEconomy(s,day=Number(s.meta?.day)||1){
+  function processCountryEconomy(s,day=Number(s.meta?.day)||1,dungeonMasterIncomeModifiers=[]){
     const currentDay=Math.max(1,Math.floor(Number(day)||1));
     if(currentDay%COUNTRY_GUILD_INCOME_INTERVAL_DAYS!==0)return {processed:false,day:currentDay};
-    const registry=ensureOrderSystems(s).namedAdventurers,results=[];
+    const registry=ensureOrderSystems(s).namedAdventurers,results=[],modifierByCountry=new Map();
+    for(const modifier of (Array.isArray(dungeonMasterIncomeModifiers)?dungeonMasterIncomeModifiers:[]).slice(0,1200)){
+      const countryId=String(modifier?.countryId||"").trim(),percent=Number(modifier?.modifierPercent);
+      if(!countryId||!Number.isFinite(percent))continue;
+      modifierByCountry.set(countryId,(modifierByCountry.get(countryId)||0)+Math.trunc(percent));
+    }
     for(const country of Object.values(registry.countries||{})){
       initializeCountryIntelTreasury(country);
       const guilds=ensureCountryGuilds(s,country);
       if(Number(country.lastGuildIncomeDay)>=currentDay)continue;
       const population=Math.max(0,Math.floor(Number(country.currentPopulation)||0));
-      const incomeCopperValue=Math.floor(population*COUNTRY_GUILD_INCOME_PER_POPULATION);
+      const modifierPercent=Math.max(-75,Math.min(100,Math.trunc(modifierByCountry.get(String(country.id))||0)));
+      const baseIncomeCopperValue=Math.floor(population*COUNTRY_GUILD_INCOME_PER_POPULATION);
+      const incomeCopperValue=Math.floor(baseIncomeCopperValue*(100+modifierPercent)/100);
       const incomeGold=Math.floor(incomeCopperValue*.20/100000);
       const incomeSilver=Math.floor(incomeCopperValue*.30/1000);
       const incomeCopper=incomeCopperValue-incomeGold*100000-incomeSilver*1000;
@@ -8114,7 +8384,7 @@ function blockRatingFor(unit,category="melee") {
       const each=Math.floor(guildShareCopper/Math.max(1,guilds.length)),remainder=guildShareCopper-each*guilds.length;
       guilds.forEach((guild,index)=>{guild.copper+=each+(index===0?remainder:0);});
       country.lastGuildIncomeDay=currentDay;
-      results.push({countryId:country.id,population,incomeCopperValue,guildShareCopper,guildCount:guilds.length});
+      results.push({countryId:country.id,population,baseIncomeCopperValue,modifierPercent,incomeCopperValue,guildShareCopper,guildCount:guilds.length});
     }
     return {processed:true,day:currentDay,countries:results};
   }
@@ -8947,8 +9217,39 @@ function blockRatingFor(unit,category="melee") {
   function addHiddenWorldEventSignal(s,event={}){
     const root=ensureIntelligenceSystems(s),id=String(event.id||uid("world-signal"));
     if(root.hiddenSignals.some(signal=>signal.id===id))throw new Error("That hidden world-event signal already exists.");
-    const signal={id,targetType:event.targetType||"world",targetId:event.targetId||null,regionId:event.regionId||null,startsOnDay:Math.max(0,Math.floor(Number(event.startsOnDay)||0)),durationDays:Math.max(1,Math.floor(Number(event.durationDays)||1)),clue:String(event.clue||"A change in the world's conditions may be approaching."),publicTitle:event.publicTitle||"Unusual world conditions reported",createdTurn:s.meta?.turn||1,discoveredTurn:null};
+    const signal={id,eventId:event.eventId?String(event.eventId):null,targetType:event.targetType||"world",targetId:event.targetId||null,regionId:event.regionId||null,startsOnDay:Math.max(0,Math.floor(Number(event.startsOnDay)||0)),durationDays:Math.max(1,Math.floor(Number(event.durationDays)||1)),clue:String(event.clue||"A change in the world's conditions may be approaching."),publicTitle:event.publicTitle||"Unusual world conditions reported",createdTurn:s.meta?.turn||1,discoveredTurn:null,discoveredByOwners:{}};
     root.hiddenSignals.push(signal);return {id,stored:true,hidden:true};
+  }
+  function recordDungeonMasterEventDiscovery(s,discovery={}){
+    if(!s||typeof s!=="object")throw new Error("A game state is required for world-event intelligence.");
+    const event=discovery.event&&typeof discovery.event==="object"?discovery.event:{};
+    const eventId=String(event.id||"").trim(),ownerType=discovery.ownerType==="country"?"country":"demonLord";
+    const ownerId=ownerType==="country"?String(discovery.ownerId||"").trim():"player";
+    if(!eventId)throw new Error("The discovered world event needs an event ID.");
+    if(ownerType==="country"&&!ensureOrderSystems(s).namedAdventurers.countries?.[ownerId])
+      throw new Error("The discovering country no longer exists.");
+    const visibility=String(event.discoveryRules?.visibility||"hidden"),method=String(discovery.method||"arrival");
+    const summary=visibility==="public"
+      ?String(event.publicDescription||event.summary||"Public world conditions have changed.")
+      :visibility==="rumor"
+        ?String(event.rumorDescription||"Rumors describe unusual world conditions in the affected area.")
+        :String(event.publicDescription||event.rumorDescription||("A field party observed unusual conditions near "+(event.targetTileIds?.[0]||"an affected territory")+"." ));
+    const report={
+      type:visibility==="public"?"world_event_public_notice":visibility==="rumor"?"world_event_rumor":"world_event_observation",
+      title:visibility==="hidden"&&method!=="public"?"Field report: unusual world conditions":String(event.title||"Unusual world conditions reported"),
+      summary:summary.slice(0,360),source:ownerType==="country"?"Adventurer field report":"Demon Lord observation",
+      sourceType:ownerType==="country"?"adventurer report":"Demon Lord observation",
+      confidence:visibility==="public"?90:visibility==="rumor"?40:65,
+      verified:visibility==="public",eventId,category:String(event.category||"world_event"),
+      targetType:"world_event",targetId:eventId,turn:s.meta?.turn||1,
+      day:Math.max(1,Math.floor(Number(discovery.day)||Number(s.meta?.day)||1)),
+      staleAfterTurns:Math.max(3,Math.ceil((Math.max(1,Number(event.endDay)-Number(event.startDay)+1))*3))
+    };
+    const stored=ownerType==="country"?addOrderIntelReport(s,ownerId,report):addDemonLordIntelReport(s,report);
+    addEvent(s,"intelligence",(ownerType==="country"?"A country field operation":"The Demon Lord")+" discovered a world event.",{
+      knowledgeOwner:ownerType==="country"?"order":"demonLord",countryId:ownerType==="country"?ownerId:null,eventId
+    });
+    return clone(stored);
   }
   function shareDemonLordKnowledge(s,loreId,options={}){
     const codex=demonLordKnowledgeCodex(s),fact=codex.lore.find(item=>item.id===String(loreId)),countryId=String(options.countryId||"").trim();
@@ -10732,7 +11033,7 @@ function blockRatingFor(unit,category="melee") {
       return countries.some(id=>witnesses.includes(id)&&!p.statusIntelByCountries?.[id]);
     }).map(p=>({id:p.id,capturedFromId:p.capturedFromId,name:p.name,countryId:p.countryId,countryName:p.countryName,status:p.actualStatus||p.status,day:p.capturedDay||p.capturedAtDay||null})).sort((a,b)=>(Number(a.day)||0)-(Number(b.day)||0));
   }
-  function advanceGlobalTurn(s) {s.meta.turn++;processPrisonCellRescue(s);if(s.meta.turn%3===1){s.meta.day++;processPrisonerDaily(s,s.meta.day);tickPrisonerFateUncertainty(s,s.meta.day);processPrisonerTruces(s,s.meta.day);}updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);tickIntelOperations(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s);}
+  function advanceGlobalTurn(s,options={}) {s.meta.turn++;processPrisonCellRescue(s);if(s.meta.turn%3===1){s.meta.day++;processPrisonerDaily(s,s.meta.day);tickPrisonerFateUncertainty(s,s.meta.day);processPrisonerTruces(s,s.meta.day);}updateVampiricDarknessProgress(s);activateGovernmentHeadsAtYearTwo(s);tickOrderIntelligence(s);tickIntelOperations(s);if(ensureOrderSystems(s).vengeance?.active)evaluateVengeanceSustainability(s);processDiplomacyTurn(s,options);}
   function syncPersistentRaidOutcome(s,b){
     const registry=s.world?.order?.namedAdventurers;
     if(!registry?.initialized)return {tracked:0,deaths:0,wipedParties:[]};
@@ -14165,10 +14466,10 @@ function blockRatingFor(unit,category="melee") {
         // Never let an interrupted world-turn simulation disable normal combat turns.
         b.worldTurnSimulation=false;
       }
-      advanceGlobalTurn(s);
+      advanceGlobalTurn(s,options);
       if(s.player.hp<=0){s.player.status="dead";s.gameOver={reason:"The Demon Lord was killed during the invasion.",turn:s.meta.turn,day:s.meta.day};addEvent(s,"gameover","The Demon Lord was killed while the world turn was passing. The dungeon has fallen.");}
       addEvent(s,"turn",`World turn passed during an invasion. ${simulated} automatic combat turn${simulated===1?"":"s"} resolved; ${b.active?"the invading party remains inside":"the invasion has ended"}.`);
-    }else advanceGlobalTurn(s);
+    }else advanceGlobalTurn(s,options);
     if(!isDemonLordWarAPRegenerationDisabled(s.world,s.player.id,s.meta.turn))s.player.ap=s.player.apMax;
     if(window.GameBreedingSystem?.processTurn)window.GameBreedingSystem.processTurn(s,window.GameEngine);
     processPlayerTerritoryGroups(s);
@@ -14475,6 +14776,10 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     const relationship=recordWorldBattleLeaderReaction(s,report,ownerType,ownerId,side,own,opponent);
     return {report:added,duplicate:false,relationship};
   }
+  function previewWorldRaidBattle(s,options={}){
+    if(!s||!s.world)throw new Error("A saved world game state is required to preview a world battle.");
+    return resolveWorldRaidBattle(clone(s),{...options,previewOnly:true,dungeonMasterIntervention:null});
+  }
   function resolveWorldRaidBattle(s,options={}){
     if(!s||!s.world)throw new Error("A saved world game state is required to resolve a world battle.");
     const random=typeof options.random==="function"?options.random:Math.random;
@@ -14760,7 +15065,13 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     function sidePower(members,party,leaderId,side){
       const eligible=members.filter(member=>member&&!["dead","defeated","captured","retired","combined"].includes(String(member.status||"").toLowerCase())&&Number(member.hp??1)>0);
       const unitBreakdown=eligible.map(unitPower);
-      const basePower=unitBreakdown.reduce((sum,item)=>sum+item.power,0);
+      const rawBasePower=unitBreakdown.reduce((sum,item)=>sum+item.power,0);
+      const divineModifiers=options.dungeonMasterModifiers||{};
+      const sidePowerModifier=side==="attacker"?divineModifiers.attackerPower:divineModifiers.defenderPower;
+      const sideDefenseModifier=side==="attacker"?divineModifiers.attackerDefense:divineModifiers.defenderDefense;
+      const divinePowerMultiplier=clampBattle(Number(sidePowerModifier)||1,.6,1.5);
+      const divineDefenseMultiplier=clampBattle(Number(sideDefenseModifier)||1,.6,1.5);
+      const basePower=rawBasePower*divinePowerMultiplier*divineDefenseMultiplier;
       const roles=new Set(unitBreakdown.map(item=>item.role));
       const hasFront=roles.has("tank")||roles.has("melee");
       const hasBack=roles.has("ranged")||roles.has("mage")||roles.has("rogue");
@@ -14776,7 +15087,8 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       const demonLordLeaderBonus=isDemonLord(leader)?1.65:1;
       return {
         members:eligible,unitBreakdown,unitCount:unitBreakdown.reduce((sum,item)=>sum+item.count,0),
-        basePower:round(basePower),synergyMultiplier:round(synergyMultiplier),
+        basePower:round(basePower),rawBasePower:round(rawBasePower),divinePowerMultiplier:round(divinePowerMultiplier),
+        divineDefenseMultiplier:round(divineDefenseMultiplier),synergyMultiplier:round(synergyMultiplier),
         leadershipValue:round(leadershipValue),leadershipMultiplier:round(leadershipMultiplier),
         moraleValue:round(moraleValue),moraleMultiplier:round(moraleMultiplier),
         leaderId:leader?.id||null,leaderName:leader?.name||null,
@@ -14832,7 +15144,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     const powerLogRatio=Math.log(attackerPower/defenderPower);
     const randomA=rand(),randomB=rand();
     const variance=(randomA+randomB-1)*.75;
-    const adjustedEdge=powerLogRatio+variance;
+    let adjustedEdge=powerLogRatio+variance;
     const estimatedAttackerWinChance=1/(1+Math.exp(-2.2*powerLogRatio));
     let outcome="Draw",winner=null;
     if(adjustedEdge>=1) {outcome="Domination";winner="attacker";}
@@ -14842,6 +15154,30 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     else if(adjustedEdge<=-.45) {outcome="Crushing Defeat";winner="defender";}
     else if(adjustedEdge<=-.12) {outcome="Defeat";winner="defender";}
 
+    const baselineOutcome=outcome,baselineWinner=winner,baselineAdjustedEdge=adjustedEdge;
+    const allowedInterventionOutcomes=Object.freeze({
+      "Domination":1.2,"Decisive":.7,"Pyrrhic Victory":.25,"Draw":0,
+      "Defeat":-.25,"Crushing Defeat":-.7,"Wipe":-1.2
+    });
+    if(options.previewOnly===true)return {
+      previewOnly:true,baselineOutcome,baselineWinner,baselineAdjustedEdge,
+      estimatedAttackerWinChance,attackerPower,defenderPower,
+      attackerUnits:attacker.unitCount,defenderUnits:defender.unitCount,
+      battleTileId:String(options.battleTileId||targetSite?.tileId||""),
+      targetSiteId:String(targetSite?.id||"")
+    };
+    let appliedIntervention=null;
+    const requestedOutcome=String(options.dungeonMasterIntervention?.targetOutcome||"");
+    if(options.dungeonMasterEligibility?.eligible===true&&options.dungeonMasterIntervention?.validated===true&&
+      Object.prototype.hasOwnProperty.call(allowedInterventionOutcomes,requestedOutcome)){
+      adjustedEdge=allowedInterventionOutcomes[requestedOutcome];
+      outcome=requestedOutcome;
+      winner=adjustedEdge>0?"attacker":adjustedEdge<0?"defender":null;
+      appliedIntervention={targetOutcome:requestedOutcome,
+        reason:String(options.dungeonMasterIntervention.reason||"").slice(0,240),
+        requestId:String(options.dungeonMasterIntervention.requestId||"").slice(0,160),
+        baselineOutcome};
+    }
     const margin=Math.abs(adjustedEdge);
     let attackerLoss,defenderLoss;
     if(!winner){
@@ -15063,7 +15399,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
       return ownUnit?{ownerId:playerOwnerId,type:"unit"}:null;
     }
     function awardWorldBattleKillPool(recipientRoster,casualtyResult,recipientPower,battleContext={},participatingOwners=new Set()){
-      const survivors=(recipientRoster||[]).filter(member=>worldBattleSurvivor(member)&&member.isShadow!==true);
+      const survivors=(recipientRoster||[]).filter(member=>worldBattleSurvivor(member)&&member.isShadow!==true&&member.temporaryDivineAgent!==true);
       const casualtyGroups=Array.isArray(casualtyResult?.casualties)?casualtyResult.casualties:[];
       const totalKills=casualtyGroups.reduce((sum,item)=>sum+Math.max(0,Math.floor(Number(item.count)||0)),0);
       const totalXP=casualtyGroups.reduce((sum,item)=>{
@@ -15380,7 +15716,10 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
         if(character){
           copyCombatCondition(character,member,member.status!=="dead"&&member.status!=="defeated");
           if(member.status==="dead"||member.status==="defeated")persistentDeaths.push(id);
-          else {character.status="active";character.availableForAdventure=true;}
+          else {
+            character.status="active";
+            character.availableForAdventure=!(member.convergenceGroupId||member.convergenceSupportGroupId||member.convergenceRallyGroupId);
+          }
         }
       }
     }
@@ -15441,6 +15780,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     const report={
       type:"world_autoresolve",method:"power_roll",mission,success:winner==="attacker",winner,
       outcome,attackerOutcome,defenderOutcome,battleRoles,
+      baselineOutcome,baselineAdjustedEdge,divineIntervention:appliedIntervention?clone(appliedIntervention):null,
       worldBattleId,
       attackerCountryId,defenderCountryId,
       attackerCountryName:options.attackerCountryName||null,defenderCountryName:options.defenderCountryName||null,
@@ -15502,7 +15842,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
   }
   function save(s) {
     assertState(s);
-    const allowed=["schemaVersion","meta","player","dungeon","units","vassals","inventory","prisoners","dmRequests","events","world","relationships","combat","gameOver","vassalChallenge","pendingUrbanAssaultSettlement"];
+    const allowed=["schemaVersion","meta","player","dungeon","units","vassals","inventory","prisoners","dmRequests","events","world","relationships","unitTraining","combat","gameOver","vassalChallenge","pendingUrbanAssaultSettlement"];
     const out={format:"three-factions-dungeon-state",formatVersion:2,state:{}};
     for(const key of allowed)if(s[key]!==undefined)out.state[key]=clone(s[key]);
     // Unit identity and progression persist; their balance and presentation values
@@ -15538,9 +15878,9 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
 XP_PROGRESSION_CURVES,xpThresholdForLevel,calculateKillXP,availableFoodItems,consumeFoodItems,purchaseCatalogItem,purchaseFoodItems,DEMON_LORD_KILL_BASE_XP,ensureXPProgression,grantCharacterXP,PLAYER_UNIT_TRAINING_RULES,ensureUnitTrainingState,getPlayerUnitTrainingPairs,getPlayerUnitTrainingMemberIds,isPlayerUnitTraining,assignUnitTraining,stopUnitTraining,processPlayerUnitTrainingDay,processPlayerDailyHPRecovery,awardCombatKillXP,copyWorldBattleProgression,VETERANCY_SP_PER_STAR,VETERANCY_XP_THRESHOLDS,VETERANCY_CONTRIBUTION_XP,ensureVeterancyRecord,applyCreatureVeterancySkillReplacements,clearVeterancyOnDeath,investVeterancyStat,autoInvestVeterancySP,recordVeterancyEvent,recordVeterancyContribution,commitVeterancyBehavior,veterancyTierStatus,getVeterancySummary,debugSetAllNamedCharactersMaxVeterancy,refreshRivalDemonLordUnitVeterancy,veterancyNextRankRequirements,diplomacyDeceptionChance,normalizePlaystyle,resourceConservationScore,attachClassPlaystyles,defensiveWeaponProfile,blockResolutionForScore,resolveDefensiveReaction,combatThreatScore,recordCombatThreat,combatActionThreat,combatInitialThreat,seedCombatThreatLedgers,combatDangerAssessment,recordCombatDangerObservation,applyCombatTaunt,combatTauntTargetId,recordCombatActionWitnessThreat,combatHealerPriorityScore,chooseCombatHealerTarget,refreshRaidPartyDuties,assignRaidSquadOrders,createRaidPartyAmbushPlan,updateRaidPartyAmbushReadiness,activateRaidPartyAmbush,raidRoutDisposition,raidRoutShoveChance,assignRaidRoutBehaviors,resolveRaidRoutBetrayal,beginRaidPartyRetreat,ensureRaidPartyRegroupState,raidPartyDoctrine,raidObjectiveProfile,raidOrderFollowChance,applyRaidLeaderOrders,raidPartyEngagementCheck,    initializeInvaderTestProgression,
     combatSkillCostsFor,
     maxStackForSize,battlePointsForSize,createInitialState,assertState,addEvent,debugSetPlayerLevel,debugSetInfiniteAP,debugRevealAllWorldIntel,debugWipePlayerIntel,initializeAdventurerWorld,initializeDiplomacy,createDemonLordLeadershipProfile,ensureDiplomacy,pruneDefaultDiplomacyFear,getDiplomacyRelation,adjustDiplomacyFear,recordWorldBattleIntelForPerspective,diplomacyOfferChance,applyDiplomacyAction,processDiplomacyTurn,DIPLOMACY_FEAR_TIERS,DIPLOMACY_TREATIES,INTELLIGENCE_MARKET_PRICING,CURRENCY_VALUE_COPPER,convertCountryCurrency,convertGuildCurrency,convertWalletCurrency,processCountryEconomy,ensureCountryGuilds,assignPartyToCountryGuild,desiredCountryGuildCount,getAdventurerCountry,getAdventurerParties,getAdventurer,partyOverallRank,adventurerRenownTitle,recordAdventurerDeath,recordAdventurerDeaths,resolveForcedPartyDeparture,recordAdventurerRaidResult,activateGovernmentHeadsAtYearTwo,spendAP,ensureCharacterStats,characterStatRank,combatStatRank,calculateCharacterOverallRank,syncCharacterOverallRank,investCharacterStat,autoInvestCharacterSP,ensureDemonLordStatInvestment,demonLordStatInvestment,investDemonLordStat,levelUpCharacter,recordEvolutionMilestones,CHARACTER_STAT_NAMES,CHARACTER_STAT_RANKS,CHARACTER_STAT_ADVANCE_COST,rollDungeonChestLoot,settleGuildDungeonEarnings,resolveDialogueProposal,rankUpStat,addXP,checkLevelRequirements,levelUp,combatAttributes,speedCategory,movementProfile,combatHitChance,resolveCombatAttackCheck,createWeapon,createStaff,createArmor,equipGear,rightHandItem,leftHandItem,isDualWielding,effectiveHandRating,skillWeaponForHand,skillWeaponAvailable,arbiterAttackAllowed,applyArbiterSkillTerms,getCatalogItem:(id)=>window.GameItemCatalog.get(id),listCatalogItems:(filters)=>window.GameItemCatalog.list(filters),registerCatalogItem:(item,options)=>window.GameItemCatalog.register(item,options),createCatalogItem:(id)=>window.GameItemCatalog.createInstance(id),weaponEffectiveRating,weaponDamageMultiplier,weaponFlatDamage,staffRatingFor,staffEffectMultiplierFor,physicalAttackPower,spellAttackPower,skillEffectDuration,unitCanUseWeapons,preferredWeaponTypesForUnit,assignPreferredWeaponLoadout,blockRatingFor,blockScoreBase,expectedBlockDamageMultiplier,armorSlotForPart,armorRatingForPart,resolveArmorDamage,resolveHumanDamage,attackRatingFor,maxStaminaFor,effectiveMaxStamina,useStaminaPotion,maxManaFor,effectiveMaxMana,initializeMana,restoreMana,drainMana,regenerateMana,manaCostForSpell,useManaPotion,transferMana,castStaminaHeal,rest,fleeRestAmbush,
-    placeRoom,moveDungeonRoom,rotateDungeonRoom,moveDungeonMarker,processPrisonCellRescue,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
+    placeRoom,moveDungeonRoom,rotateDungeonRoom,moveDungeonMarker,applyDivineDungeonMutation,cleanupDivineDungeonMutation,discoverDivineHiddenFloor,discoverDivineHiddenEntrance,processPrisonCellRescue,breakPrisonerWill,interrogatePrisoner,voluntaryReleasePrisoner,executePrisoner,requestPrisonerRansom,acceptPrisonerRansom,rejectPrisonerRansom,counterPrisonerRansom,canNegotiatePrisonerRansom,getMissingAdventurerIntelTargets,ensurePrisonerSystems,prisonCellOccupancy,placeUnitOnTile,moveUnitOnMap,moveUnitPartyOnMap,disarmTrap,trapDetectionChance,trapDetectionBonus,ensurePlayerTrapKnowledge,detectAdjacentDungeonTraps,triggerDungeonTrap,convertDungeonTrapToCorridor,processCombatTrapAwareness,configureFloorLighting,placeLightSource,placeCandle,placeTorch,removeCandle,lightLevelAt,ambientLightAt,visibilityRangeAt,healPlayerFull,applyWound,healWounds,restHealWounds,bandageWounds,healWoundWithHealer,useHealingPotionOnWound,woundTotals,initializeBodyParts,localizedInjuryEffects,updatePainState,splitUnitStack,splitUnitStackToTile,combineUnitStacks,suggestConditionToDM,demonLordIsInCombat,combatMovePlayer,combatSupport,combatExecute,combatCapture,removeRoom,addFloor,addCondition,removeCondition,summonUnit,setUnitOrder,setCombatStealth,stealthTierName,stealthEffectiveTier,stealthCanDetect,stealthDetectionChance,stealthTargetHidden,craftItem,
     createPlayerTerritoryGroup,stationPlayerTerritoryOverseer,processPlayerTerritoryGroups,startUrbanAssault,
-    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,COUNTER_INTEL_MISSION_TYPES,COUNTER_INTEL_OUTCOMES,vassalCanPassAsHuman,intelligenceFactSensitivity,applyIntelligenceProtectionToFacts,getCountryCounterIntelligenceProfile,getDemonLordCounterIntelligenceProfile,getCounterIntelligenceDashboard,startOrderCounterIntelligenceMission,startDemonLordCounterIntelligenceMission,startDemonLordMisinformationOperation,startOrderMisinformationOperation,resolveCounterIntelligenceDetection,resolveCounterIntelAgentAction,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE,RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS,RIVAL_VASSAL_RECRUITMENT_RACE_RULES,rivalVassalRecruitmentChance,rivalVassalRecruitmentCandidateScore,rivalVassalRecruitmentRandom,recruitRivalDemonLordVassals,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,generateRivalDemonLordRaidDungeon,applyRivalDemonLordDungeonConstruction,rivalDungeonAbstractTrapCount,RIVAL_DUNGEON_DEFENSE_BALANCE,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,basicAttackSkillFor,demonLordRaceSkillsFor,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
+    evaluateOrderRaidTravel,worldSquareDistance,evaluateOrderRaidQuota,evaluateOrderRaidSelection,orderRaidRoster,ORDER_RAID_QUOTA,ORDER_RAID_RANK_POINTS,ensureOrderSystems,configureOrderSystems,orderCountriesFriendly,recordOrderThreat,reduceOrderThreat,tickOrderIntelligence,setOrderCountryRelationship,setForeignAdventurerPermission,canAdventurersEnterCountry,setCountryAdventurerPool,setDungeonOrderIntelligence,ensureIntelligenceSystems,getIntelligenceDashboard,getOrderIntelligenceDashboard,demonLordKnowledgeCodex,getAdventurerKnowledge,buyTravelRations,startDemonLordIntelOperation,intelligenceKnowledgeOutcome,demonLordIntelTargetKnowledgeIndex,startAdventurerIntelOperation,startGuildGuestExplore,startOrderExplorationRaid,startGuildGuestExplorationRaid,registerIntelligenceGuild,addHiddenWorldEventSignal,recordDungeonMasterEventDiscovery,shareDemonLordKnowledge,recordDungeonExplorationIntel,recordCombatKnowledgeDiscoveries,isOrderRaidingAllowed,tickIntelOperations,COUNTER_INTEL_MISSION_TYPES,COUNTER_INTEL_OUTCOMES,vassalCanPassAsHuman,intelligenceFactSensitivity,applyIntelligenceProtectionToFacts,getCountryCounterIntelligenceProfile,getDemonLordCounterIntelligenceProfile,getCounterIntelligenceDashboard,startOrderCounterIntelligenceMission,startDemonLordCounterIntelligenceMission,startDemonLordMisinformationOperation,startOrderMisinformationOperation,resolveCounterIntelligenceDetection,resolveCounterIntelAgentAction,recordVengeanceLoss,withdrawVengeanceCountry,evaluateVengeanceSustainability,setVengeanceReinforcementDelay,endOrderVengeance,orderSnipeRoster,createVassal,makeSlimeVassal,makeUnitVassal,completeVassalRecruitment,vassalRecruitmentStatus,vassalCapacityForLevel,RIVAL_VASSAL_RECRUITMENT_BASE_CHANCE,RIVAL_VASSAL_RECRUITMENT_PERIOD_GLOBAL_TURNS,RIVAL_VASSAL_RECRUITMENT_RACE_RULES,rivalVassalRecruitmentChance,rivalVassalRecruitmentCandidateScore,rivalVassalRecruitmentRandom,recruitRivalDemonLordVassals,startVassalChallenge,getVassalChallengePrompt,advanceVassalChallenge,cancelVassalChallenge,resumeVassalChallenge,bloodChaliceCount,syncVassalApCapacity,recordVassalDeath,releaseVassal,deployVassal,vassalCombatStats,createRivalDemonLordState,generateRivalDemonLordRaidDungeon,applyRivalDemonLordDungeonConstruction,rivalDungeonAbstractTrapCount,RIVAL_DUNGEON_DEFENSE_BALANCE,activateRivalAssignedDemonLordRace,prepareRivalDemonLordSimulationState,advanceRivalDemonLordUnitEvolutions,hydrateRivalDemonLordRaidProfiles,getRivalDemonLordAvailableActions,executeRivalDemonLordAction,getDemonLordRaceEligibility,demonLordStatRank,effectiveDemonLordStatRank,demonLordStatRankMultiplier,ensureDemonLordRaceProgress,updateVampiricDarknessProgress,recordDemonLordPersonalAdventurerKill,executeAlly,changeDemonLordRace,startCombat,setInvaderObjective,getInvaderPartyStatus,combatAttack,combatSummon,combatUseItem,basicAttackSkillFor,demonLordRaceSkillsFor,combatRetreat,nextBattleTurn,endBattle,endTurn,resolveWorldRaidBattle,previewWorldRaidBattle,save,load,setUnitFormation,setUnitDefensiveRole,
     applyStatusEffect,applySkillStatusEffect,applySkillSecondaryEffects,applySSRCombatStart,restoreSSRCombatForms,tickSSRClassCombatEffects,executeClassUltimate,captureShadowFromTarget,summonShadowFromPool,magicStatMultiplier,manaEffectDurationMultiplier,currentStatPartialProgress,statusIncomingDamageMultiplier,recordAdventurerEffectTurns,removeStatusEffect,tickStatusEffects,statusEffectTier,processStatusTurn,ensureRelationships,ensureDisloyaltyProfile,disloyaltyChance,recordBetrayal,recordAbandonment,recordBrokenPromise,recordLootTheft,demonLordOfferAcceptanceChance,getRelationship,adjustRelationship,relationshipTier,recordCharacterRallied,recordCharacterRevived,recordCharacterSavedFromCapture,recordSuccessfulRaid,bondExperienceMultiplier,bondAdjustedExperience,RELATIONSHIP_TIERS,STATUS_SCALING_TIERS,ATTACK_EFFECT_CATALOG,breedingRules:window.GameBreedingSystem||null,catalogs:{items:window.GameItemCatalog,stats:STAT_NAMES,ranks:DL_RANKS,lightLevels:LIGHT_NAMES.map((name,level)=>({level,name})),units:UNIT_CATALOG,characterTemplates:BASE_CHARACTER_CATALOG,rooms:ROOM_CATALOG,dungeonTilesetCatalog:DUNGEON_TILESET_CATALOG,dungeonTilesetIds:DUNGEON_TILESET_IDS,dungeonTilesetOptions:DUNGEON_TILESET_OPTIONS,getDungeonTileset,recipes:RECIPES,conditions:CONDITION_CATALOG,statusEffects:STATUS_EFFECT_CATALOG,attackEffects:ATTACK_EFFECT_CATALOG,invaderObjectives:INVADER_OBJECTIVES,humanBehaviors:{frontline:"Frontline",midline:"Midline",backline:"Backline",flanker:"Flanker",head_on:"Head on",backstab:"Backstab",offensive:"Offensive",defensive:"Defensive",support:"Support",balanced:"Balanced fighter",power:"Power fighter",dexterity:"Dexterity fighter",magic:"Magic fighter",buffer:"Buffer",debuffer:"Debuffer",control:"Control",healer:"Healer",guardian:"Guardian"},personalities:["brave","cowardly","greedy","simple","smart","dumb","graceful","clumsy","loyal","bloodthirsty","cautious","protective","proud","curious"],elements:ELEMENTS,elementalData:ELEMENTAL_DATA,raceElementalAffinities:RACE_ELEMENTAL_AFFINITIES,sizeRules:SIZE_RULES,maxStackForSize}
   });
 })();
