@@ -19,6 +19,23 @@ function context(event="world_review",overrides={}){
     ...overrides
   };
 }
+function playerChatContext(event,message=""){
+  const playerChat={
+    schemaVersion:1,playerId:"player",
+    ...(message?{message}:{}),
+    ...(event==="player_chat"?{
+      godName:"N'Zoryth",
+      favorThresholds:{ordinaryQuestions:27,favoredOne:58,specificActions:72,ultimateChaosChampion:94},
+      favor:63,freeQuestionUsed:true,
+      activeSourceEvents:[{id:"event-active",startDay:1,endDay:8}],
+      allowedAgentKinds:["champion","messenger","avatar"],
+      divinePowerProfiles:["power_blessing_minor","protection_ward_minor"],
+      catalogs:{characterTemplateIds:["champion-template"]},
+      playerTileId:"tile-player"
+    }:{})
+  };
+  return context(event,{requestId:"evil-god-player-chat-test",playerChat});
+}
 function withEnvironment(values,fn){
   const previous={};
   for(const key of ["WORLD_DIRECTOR_API_KEY","WORLD_DIRECTOR_MODEL","GROQ_API_KEY","GROQ_MODEL","AI_API_KEY","AI_MODEL","AI_BASE_URL"]){
@@ -164,5 +181,70 @@ test("provider transport failures return a generic error and do not disclose cre
     assert.equal(response.statusCode,502);
     assert.equal(response.body.code,"world_director_unreachable");
     assert.doesNotMatch(JSON.stringify(response.body),/private-key|network dump/);
+  });
+});
+
+
+test("player-chat initialization asks the AI to choose a new name and four in-range thresholds",async()=>{
+  await withEnvironment({WORLD_DIRECTOR_API_KEY:"test",WORLD_DIRECTOR_MODEL:"test-model"},async()=>{
+    let sent=null;
+    const gates={ordinaryQuestions:24,favoredOne:61,specificActions:76,ultimateChaosChampion:97};
+    const response=await call("player_chat_init",playerChatContext("player_chat_init"),async(url,options)=>{
+      sent={url,body:JSON.parse(options.body)};
+      return {ok:true,status:200,json:async()=>({choices:[{message:{content:JSON.stringify({godName:"N'Zoryth",favorThresholds:gates})}}]})};
+    });
+    assert.equal(response.statusCode,200);
+    assert.equal(response.body.requestId,"evil-god-player-chat-test");
+    assert.equal(response.body.godName,"N'Zoryth");
+    assert.deepEqual(response.body.favorThresholds,gates);
+    assert.match(sent.body.messages[0].content,/choose an original, memorable evil-god name/i);
+    assert.match(sent.body.messages[0].content,/ordinaryQuestions 20–35/);
+    assert.match(sent.body.messages[0].content,/favoredOne 45–65/);
+    assert.match(sent.body.messages[0].content,/specificActions 60–85/);
+    assert.match(sent.body.messages[0].content,/ultimateChaosChampion 85–100/);
+  });
+});
+
+test("player-chat initialization rejects gates outside the exact saved ranges",async()=>{
+  await withEnvironment({WORLD_DIRECTOR_API_KEY:"test"},async()=>{
+    const response=await call("player_chat_init",playerChatContext("player_chat_init"),async()=>({
+      ok:true,status:200,json:async()=>({choices:[{message:{content:JSON.stringify({
+        godName:"N'Zoryth",
+        favorThresholds:{ordinaryQuestions:36,favoredOne:61,specificActions:76,ultimateChaosChampion:97}
+      })}}]})
+    }));
+    assert.equal(response.statusCode,502);
+    assert.equal(response.body.code,"world_director_invalid_contract");
+  });
+});
+
+test("player chat receives saved identity and threshold rules and returns bounded existing actions",async()=>{
+  await withEnvironment({WORLD_DIRECTOR_API_KEY:"test"},async()=>{
+    let sent=null;
+    const action={type:"divine_effect_create",effectId:"blessing-player",profileId:"power_blessing_minor",
+      targetType:"character",targetId:"player",sourceEventId:"event-active",endDay:8,reason:"A small blessing."};
+    const response=await call("player_chat",playerChatContext("player_chat","Bless Me."),async(url,options)=>{
+      sent={url,body:JSON.parse(options.body)};
+      return {ok:true,status:200,json:async()=>({choices:[{message:{content:JSON.stringify({
+        classification:"specific_action",reply:"I Grant You A Minor Blessing.",actions:[action]
+      })}}]})};
+    });
+    assert.equal(response.statusCode,200);
+    assert.equal(response.body.classification,"specific_action");
+    assert.deepEqual(response.body.actions,[action]);
+    const primer=sent.body.messages[0].content;
+    assert.match(primer,/N'Zoryth/);
+    assert.match(primer,/ordinaryQuestions=27/);
+    assert.match(primer,/favoredOne=58/);
+    assert.match(primer,/specificActions=72/);
+    assert.match(primer,/ultimateChaosChampion=94/);
+    assert.match(primer,/Never change or reselect them/);
+  });
+});
+
+test("player-chat rejects malformed or whitespace-only messages before provider calls",async()=>{
+  await withEnvironment({WORLD_DIRECTOR_API_KEY:"test"},async()=>{
+    const response=await call("player_chat",playerChatContext("player_chat","   "),async()=>{throw new Error("provider must not be called");});
+    assert.equal(response.statusCode,400);
   });
 });
