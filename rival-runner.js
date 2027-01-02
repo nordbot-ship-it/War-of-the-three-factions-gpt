@@ -462,6 +462,69 @@ function applyRivalDemonLordRaidRosterToSimulation(sim, members, engine) {
  }
  return {updatedVassals: (sim?.vassals || []).filter(v => byVassalId.has(String(v.id))).length};
 }
+function ensureRivalStartingBonuses(lord,sim,engine){
+ if(!lord||!sim?.player||!engine)throw new Error("Rival starting bonus context is incomplete.");
+ sim.world=sim.world||{};
+ const receipts=sim.world.rivalInitialBonusReceipts&&typeof sim.world.rivalInitialBonusReceipts==="object"
+  ?sim.world.rivalInitialBonusReceipts:(sim.world.rivalInitialBonusReceipts={});
+ if(lord.initialSpGiftApplied===true||receipts.startingSpGift){
+  lord.initialSpGiftApplied=true;
+ }else{
+  sim.player.sp=Math.max(0,Math.floor(Number(sim.player.sp)||0))+10;
+  receipts.startingSpGift={version:1,amount:10,appliedDay:1};
+  lord.initialSpGiftApplied=true;
+ }
+ const intelSeed=lord.initialNeighborIntel&&typeof lord.initialNeighborIntel==="object"?lord.initialNeighborIntel:null;
+ if(!intelSeed||lord.initialNeighborIntelApplied===true||receipts.neighborDungeonIntel)return {spGiftApplied:true,neighborIntelApplied:!!(lord.initialNeighborIntelApplied||receipts.neighborDungeonIntel)};
+ const neighborLordId=String(intelSeed.neighborDemonLordId||"");
+ const siteId=String(intelSeed.dungeonSiteId||"");
+ const tileId=String(intelSeed.neighborTileId||"");
+ if(!neighborLordId||!siteId||!tileId)return {spGiftApplied:true,neighborIntelApplied:false,reason:"neighbor_intel_target_missing"};
+ const root=engine.ensureIntelligenceSystems?.(sim);
+ if(!root?.demonLord)throw new Error("Rival Demon Lord intelligence owner is unavailable.");
+ const reports=Array.isArray(root.demonLord.reports)?root.demonLord.reports:[];
+ const existing=reports.find(report=>report&&report.sourceType==="initial neighboring dungeon intelligence"&&String(report.targetId||"")===siteId);
+ if(existing){
+  lord.initialNeighborIntelApplied=true;
+  receipts.neighborDungeonIntel={version:1,reportId:String(existing.id||""),siteId,day:1};
+  return {spGiftApplied:true,neighborIntelApplied:true,duplicate:true};
+ }
+ const turn=Math.max(1,Math.floor(Number(sim.meta?.turn)||1));
+ const day=Math.max(1,Math.floor(Number(sim.meta?.day)||Math.ceil(turn/3)));
+ const neighborName=String(intelSeed.neighborName||"Neighboring Demon Lord");
+ const fact={
+  key:"neighboring_demon_lord_dungeon_location",
+  value:neighborName+"'s Demon Lord Dungeon Is Located On Adjacent Territory "+tileId+".",
+  source:"World Initialization",turn,day,confidence:100,verified:true
+ };
+ const report=engine.addDemonLordIntelReport?.(sim,{
+  type:"starting_neighbor_dungeon_intel",
+  title:"Neighboring Demon Lord Dungeon Located",
+  summary:"Initial local intelligence accurately identifies the adjacent dungeon of "+neighborName+" at territory "+tileId+".",
+  source:"World Initialization",sourceType:"initial neighboring dungeon intelligence",
+  confidence:100,verified:true,intelligenceLevel:1,turn,day,
+  targetType:"dungeon",targetId:siteId,targetName:neighborName+" Dungeon",
+  facts:[fact],staleAfterTurns:9000
+ });
+ if(!report?.id)throw new Error("Canonical rival intelligence report writer is unavailable.");
+ root.demonLord.dossiers=root.demonLord.dossiers&&typeof root.demonLord.dossiers==="object"?root.demonLord.dossiers:{};
+ root.demonLord.dossiers.dungeons=root.demonLord.dossiers.dungeons&&typeof root.demonLord.dossiers.dungeons==="object"?root.demonLord.dossiers.dungeons:{};
+ const dossier=root.demonLord.dossiers.dungeons[siteId]||
+  (root.demonLord.dossiers.dungeons[siteId]={id:siteId,name:neighborName+" Dungeon",level:1,confidence:100,facts:[]});
+ dossier.name=neighborName+" Dungeon";
+ dossier.level=Math.max(1,Number(dossier.level)||0);
+ dossier.confidence=100;
+ dossier.lastUpdatedTurn=turn;
+ dossier.lastUpdatedDay=day;
+ dossier.facts=Array.isArray(dossier.facts)?dossier.facts:[];
+ if(!dossier.facts.some(item=>item.key===fact.key&&String(item.value)===fact.value))dossier.facts.push(fact);
+ if(dossier.facts.length>30)dossier.facts.splice(0,dossier.facts.length-30);
+ dossier.reports=Array.isArray(dossier.reports)?dossier.reports:[];
+ if(!dossier.reports.includes(report.id))dossier.reports.push(report.id);
+ lord.initialNeighborIntelApplied=true;
+ receipts.neighborDungeonIntel={version:1,reportId:report.id,siteId,day};
+ return {spGiftApplied:true,neighborIntelApplied:true,reportId:report.id};
+}
 function buildRivalDemonLordWorldRaidActor(lord, day = 1) {
  if (!lord?.id) throw new Error("A persistent rival Demon Lord record with an ID is required.");
  const id = String(lord.id);
@@ -1125,6 +1188,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
      runtimeStates.set(lord.id,sim);
     }
+    ensureRivalStartingBonuses(lord,sim,engine);
     attachRivalDemonLordDiplomacyContext(sim,lord,diplomacyContext);
     sim.meta=sim.meta||{};
     const knowledgeTurn=Math.max(1,Number(sim.meta.turn)||1,Number(context.globalTurn)||1);
@@ -1266,6 +1330,7 @@ async function runRivalTurns({engine,simulation,index,targetGlobalTurn,seed,io,o
      hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine);
      runtimeStates.set(lord.id,sim);
     }
+    ensureRivalStartingBonuses(lord,sim,engine);
     attachRivalDemonLordDiplomacyContext(sim,lord,diplomacyContext);
     const cycleEndTurn=Math.max(1,Math.floor(Number(turn.globalTurn)||1)+8);
     sim.meta=sim.meta||{};
