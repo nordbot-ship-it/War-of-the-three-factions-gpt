@@ -318,6 +318,26 @@
         if(quest.reward){quest.rewardStatus="pending";}
       }
       quest.updatedDay=now;results.push({questId:quest.id,status:quest.status,completedStageId:stage.id});
+      if(quest.status==="completed"){
+        const playerParticipated=arr(quest.participants).some(participant=>
+          participant?.type==="character"&&String(participant.id||"")==="player"
+        );
+        const favorReceiptKey=quest.id+":player-favor";
+        const chat=globalThis.DungeonMasterPlayerChatSystem;
+        chat?.appendEvent?.(world,{kind:"quest_completion",actor:"Dungeon Master",status:"success",
+          message:"The Dungeon Master Quest \""+text(quest.title,100)+"\" Was Completed And Verified."},now);
+        if(playerParticipated&&!root.rewardReceipts[favorReceiptKey]){
+          const favorResult=globalThis.DungeonMasterSystem?.adjustFavor?.(
+            world,"character","player",10,now,
+            "The Player Completed A Verified Dungeon Master Quest.",
+            favorReceiptKey
+          );
+          if(favorResult?.ok){
+            root.rewardReceipts[favorReceiptKey]={day:now,type:"player_favor",delta:favorResult.receipt?.delta||10,receipt:clone(favorResult.receipt||{})};
+            results.push({questId:quest.id,status:"player_favor_rewarded",favorDelta:favorResult.receipt?.delta||10});
+          }
+        }
+      }
     }
     for(const quest of root.records.filter(q=>q.status==="completed"&&q.rewardStatus==="pending")){
       if(typeof options.grantReward!=="function")continue;
