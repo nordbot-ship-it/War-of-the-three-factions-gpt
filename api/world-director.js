@@ -134,7 +134,7 @@
       const name=typeof result.godName==="string"?result.godName.trim():"";
       const gates=result.favorThresholds&&typeof result.favorThresholds==="object"&&!Array.isArray(result.favorThresholds)?result.favorThresholds:{};
       const ranges={ordinaryQuestions:[20,35],favoredOne:[45,65],specificActions:[60,85],ultimateChaosChampion:[85,100]};
-      const validName=name.length>=2&&name.length<=48&&/^[\\p{L}][\\p{L} '’-]*[\\p{L}]$/u.test(name);
+      const validName=name.length>=2&&name.length<=48&&/^[\p{L}][\p{L} '’-]*[\p{L}]$/u.test(name);
       const validGates=Object.entries(ranges).every(([key,[min,max]])=>Number.isInteger(gates[key])&&gates[key]>=min&&gates[key]<=max);
       if(!validName||!validGates)
         return res.status(502).json({code:"world_director_invalid_contract",error:"The world director returned an invalid name or favor-threshold selection."});
