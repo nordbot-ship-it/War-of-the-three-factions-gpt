@@ -1,3 +1,14 @@
+## 2027-01-02 — Evil God player chat ported to current main
+
+- User approved implementation and selected AI-randomized thresholds per new game: ordinary additional questions 20–35, Favored One 45–65, specific world actions 60–85, Ultimate Chaos Champion 85–100.
+- The world-DM AI chooses a unique name and the four integer gates at initialization. They are saved in the current world's existing `world.dungeonMaster` state and passed unchanged into later player/world/battle requests.
+- Ported to branch based on latest main `0c121ccddaf67ab84ea64cb397e4eb00f633a1f8`; latest-main shared HP/Vassal code and cache token retained. No save-version, IndexedDB or cloud protocol change.
+- Implementation source: `api/world-director.js`, `index.html`, `dev.html`, `dungeon-master-player-chat-system.js`, `dungeon-master-system.js`, `dungeon-master-agent-system.js`, `dungeon-master-quest-system.js`, `demon-lord-simulation.js`, `rival-runner.js`, `engine.js`.
+- Tests authored/updated: player chat coordinator, UI bridge, API contract, quest/favor receipts, rival starting SP/intel. **Tests not run** per user request; test once at the very end.
+- This remains an unmerged feature branch; no merge without explicit permission.
+
+---
+
 ## 2027-01-02 — Unified Vassalize and shared creature HP implementation
 
 - **Base:** latest main; implementation committed directly to main after the user approved the exact scope recorded at the top of IMPLEMENTATION_SPEC.md.
