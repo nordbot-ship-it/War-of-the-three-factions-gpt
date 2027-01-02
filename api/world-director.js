@@ -97,14 +97,15 @@
     "favorThresholds must contain exactly four integer gates: ordinaryQuestions 20–35 inclusive; favoredOne 45–65 inclusive; specificActions 60–85 inclusive; ultimateChaosChampion 85–100 inclusive. Choose each threshold independently and intentionally within its range. Do not return ranges, explanations, decimals or values outside the ranges."
   ].join("\n\n");
   const playerChatContract=[
-    "PLAYER-CHAT CONTRACT: Return only JSON with {classification, reply, action}. classification must be one of gameplay_mechanics, existential_lore, ordinary_conversation, specific_action, ultimate_chaos_champion, or other. reply is the complete direct response to the player (maximum 2,000 characters). action must be null unless a specific allowed engine action is genuinely requested and supported.",
-    "The game engine, not you, controls the player's saved favor gates and whether a request is allowed. Never invent, revise or round the saved thresholds. On the first eligible gameplay_mechanics question, answer the question directly. Broad existential questions about why the war began, whether it was necessary, or alternate endings are existential_lore and should be deflected. ordinary_conversation is a later conversation/question. specific_action requests must use only the existing divine-power and world-action catalogue already supplied in context. ultimate_chaos_champion is a request for the player's recognition as your champion; do not promise an unsupported stat, skill, unit or combat mechanic.",
-    "For any optional action, return only an existing action definition and its existing field schema. Never return code, patches, arbitrary stat changes, custom status effects, items, units or unsupported power profiles. Do not expose protected human secrets."
+    "PLAYER-CHAT CONTRACT: Return only JSON with {classification, reply, actions}. classification is gameplay_mechanics, existential_lore, ordinary_conversation, specific_action, ultimate_chaos_champion or other. reply is the complete direct response (maximum 2,000 characters). actions is an array of zero to three existing validated world/agent actions; use [] when no action is needed.",
+    "The engine alone enforces saved favor thresholds. Never invent, revise or round them. First eligible gameplay_mechanics question: answer directly. Broad existential questions about why the war began, necessity or alternate endings are existential_lore and must receive exactly Hmm Why Don't You Find Out For Yourself. ordinary_conversation is later chat. specific_action uses only the existing world/agent catalogues. ultimate_chaos_champion requests that you grant the player your Ultimate Chaos Champion status by creating one temporary existing-system champion agent for the player's side; do not invent permanent units, stats, skills, resources, effects or combat rules.",
+    "Available action shapes: event_create {type,eventId,idempotencyKey,category,title,summary,hiddenTruth,publicDescription?,targetCountryIds,targetTileIds,startDay,endDay,effects,discoveryRules,provenance?}; divine_effect_create {type,effectId,profileId,targetType:'character'|'party'|'territory'|'dungeon',targetId,sourceEventId,endDay,reason}; agent_create {type,agentId,agentKind,templateId,tileId,sourceEventId,endDay,reason,publicTitle,publicDescription?,hiddenPurpose?,side?,targetSiteId?}. For champion use agentKind:'champion', one existing templateId from context.playerChat.catalogs.characterTemplateIds, tileId equal to context.playerChat.playerTileId, and a live sourceEventId; if needed create a short-lived event_create first in the same actions array, then use its returned event ID as sourceEventId in the next action.",
+    "For divine_effect_create, profileId must be copied exactly from context.playerChat.divinePowerProfiles, target the player with targetType:'character' and targetId:'player', and sourceEventId must be a live event created earlier in this array or supplied in context.playerChat.activeSourceEvents. For agent_create use only context.playerChat.allowedAgentKinds and existing character templates; a champion may be sent to the player's tile only. All events/effects/agents have bounded durations within their source event. No arbitrary item grants, currency, SP, stat edits, skills, new status effects or arbitrary code. The engine validates each action and may reject it. Never expose protected human secrets."
   ].join("\n\n");
   const system=event==="player_chat_init"
     ?[immutablePrimer,playerChatInitContract].join("\n\n")
     :event==="player_chat"
-      ?[immutablePrimer,identityPrimer,thresholdPrimer,playerChatContract,worldContract].join("\n\n")
+      ?[immutablePrimer,identityPrimer,thresholdPrimer,playerChatContract].join("\n\n")
       :[immutablePrimer,identityPrimer,thresholdPrimer,event==="world_review"?worldContract:battleContract].join("\n\n");
   try{
     const upstream=await fetch(baseUrl+"/chat/completions",{
@@ -147,10 +148,11 @@
       const classifications=new Set(["gameplay_mechanics","existential_lore","ordinary_conversation","specific_action","ultimate_chaos_champion","other"]);
       const classification=String(result.classification||"");
       const reply=typeof result.reply==="string"?result.reply.trim():"";
-      if(!classifications.has(classification)||!reply||reply.length>2000||
-        (result.action!=null&&(typeof result.action!=="object"||Array.isArray(result.action))))
+      const actions=Array.isArray(result.actions)?result.actions:[];
+      if(!classifications.has(classification)||!reply||reply.length>2000||actions.length>3||
+        actions.some(action=>!action||typeof action!=="object"||Array.isArray(action)))
         return res.status(502).json({code:"world_director_invalid_contract",error:"The player-chat response did not match its structured contract."});
-      return res.status(200).json({requestId,classification,reply,action:result.action||null});
+      return res.status(200).json({requestId,classification,reply,actions});
     }
     if(event==="world_review"){
       if(!Array.isArray(result.actions))return res.status(502).json({code:"world_director_invalid_contract",error:"The world review response was missing its actions array."});
