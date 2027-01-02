@@ -1,3 +1,24 @@
+## 2027-01-02 — Implementation groups 2–3: world loot, rival persistence and party equipment management
+
+### Implemented
+
+- `world-raid-scheduler.js`: added idempotent final-operation settlement for dead losing-side casualty salvage, one distinct consumed-stock Dungeon Clear bonus, owner equipped/stock transfer on Demon Lord kill or dungeon wipe, bounded owner-funded currency rewards, and Trickster/Mastermind perception-only appeasement.
+- `world-raid-scheduler.js`: removed transferred/destroyed casualty and owner equipment from the relevant snapshot/canonical slots; draws and wiped/no-recipient results grant no salvage/rewards. Casualty loot uses the same one-time condition roll as other first acquisitions.
+- `rival-runner.js`: rival simulation now hydrates and synchronizes actual `resources.inventoryItems` and separate `resources.offerPool`, without legacy empty `weapons` / `armor` placeholders. World actor refresh retains newer battle loot and deception intel across stale cohort refreshes.
+- `index.html`: actor cache eviction now writes rival equipment, resource stock, curated offer pool, dungeon perception/deception intel, and strategic-turn watermark into the canonical Demon Lord IndexedDB record. Subsequent actor construction rehydrates those fields.
+- `dev.html`: Adventurer Registry now displays Party Equipment Stock, recovered item condition/durability and Copper balance. Party Repair All only repairs party-held/member gear and charges the party Copper wallet.
+- Refreshed game shell and Worker cache keys for world raid, rival simulation, runner, Worker and engine/catalogue updates.
+- Added world casualty salvage/draw and owner stock/bonus regression coverage; added party-wallet isolation and rival stale-refresh/actor-cache persistence coverage.
+- Updated `SYSTEMS.md` and `ITEM_CATALOG.md` with actual durability, salvage, currency recipe, repair and persistence behavior.
+
+### Final implementation status
+
+- PR #90's Order F-rank Bronze starter behavior remains unchanged; its obsolete PR #82 hunk was not ported.
+- The fresh branch is based on current `main` commit `357b718ff0723d8879dd960b7dd3b20423416708` and retains save format v2.
+- All planned gameplay/UI/data integration groups are complete at source level. Tests and syntax checks remain deferred until the final validation gate.
+- Final validation checklist: configured full GitHub Actions workflow; Node suite including new equipment/rival/world salvage regressions; JS syntax; embedded `index.html` and `dev.html` scripts; check merge result and re-read current main.
+
+---
 ## 2027-01-02 — Implementation group 1: item durability, tactical equipment settlement and Alchemy
 
 **Branch:** `feat/equipment-loot-durability-main-20270102`.  
