@@ -4089,12 +4089,7 @@
   }
   function demonLordMaxHpFor(unit={}) {
     const definition=demonLordCreatureDefinition(unit),base=Number(definition?.baseResources?.hp??definition?.hp)||100;
-    const bodyRank=combatStatRank(unit,"body");
-    const bodyPoints=combatStatPoints(unit,"body");
-    const bodyScaledBase=base*demonLordStatRankMultiplier(unit,"Body",bodyRank)*(1+bodyPoints*.003);
-    const level=Math.max(1,Math.floor(Number(unit?.level)||1));
-    const veterancyStars=Math.max(0,Math.min(10,Math.floor(Number(unit?.veterancyRecord?.stars??unit?.veterancyStars??unit?.veterancyLevel)||0)));
-    return Math.max(1,Math.round(bodyScaledBase+2*(level-1)+10*veterancyStars));
+    return characterMaxHpFor(unit,base);
   }
   function isHumanAdventurerCharacter(unit={}) {
     if(unit?.id==="player"||unit?.vassal===true||unit?.isVassal===true||unit?.vassalId)return false;
@@ -4104,13 +4099,7 @@
     return humanIdentity&&(race==="human"||String(unit?.creatureDefinitionId||"")===String(HUMAN_BASE_DEFINITION.id||"human"));
   }
   function humanMaxHpFor(unit={}) {
-    ensureCharacterStats(unit);
-    const base=Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
-    const bodyRank=combatStatRank(unit,"body"),bodyPoints=combatStatPoints(unit,"body");
-    const bodyMultiplier=demonLordStatRankMultiplier(unit,"Body",bodyRank)*(1+bodyPoints*.003);
-    const level=Math.max(1,Math.min(100,Math.floor(Number(unit?.level??unit?.characterLevel)||1)));
-    const stars=Math.max(0,Math.min(10,Math.floor(Number(unit?.veterancyRecord?.stars??unit?.veterancyStars??unit?.veterancyLevel)||0)));
-    return Math.max(1,Math.round(base*bodyMultiplier+2*(level-1)+10*stars));
+    return characterMaxHpFor(unit,Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45));
   }
   function characterBaseHpFor(unit={},definition=null){
     const race=String(unit?.race||unit?.species||"").trim().toLowerCase().replace(/[ -]/g,"_");
@@ -4135,7 +4124,7 @@
   }
   function refreshDerivedCharacterHp(unit={},options={}){
     if(!unit||typeof unit!=="object")return unit;
-    if(unit.id==="player")return unit;
+    if(unit.id==="player")return refreshDemonLordDerivedResources(unit,options);
     const definition=options.definition||UNIT_CATALOG[unit.unitKey]||null;
     const baseHp=characterBaseHpFor(unit,definition);
     const formulaBase=characterMaxHpFor(unit,baseHp);
