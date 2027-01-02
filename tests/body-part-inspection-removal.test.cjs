@@ -46,10 +46,11 @@ test("live creature artwork remains available while obsolete inspection support 
     "obsolete body-part inspection metadata must remain removed");
 });
 
-test("all ten named-character portraits remain present", () => {
+test("all supplied named-character portrait assets remain present", () => {
   const directory = path.join(root, "assets", "creatures", "named_characters");
   const expected = [
-    "cellinia_texas.png",
+    "cellinia_texas_post50.png",
+    "cellinia_texas_pre50.png",
     "holo_william.png",
     "lappland_saluzzo.png",
     "leon_kennedy.png",
@@ -58,6 +59,10 @@ test("all ten named-character portraits remain present", () => {
     "tang_san_post50.png",
     "tang_san_pre50.png",
     "sung_jinwoo_post50.png",
+    "sung_jinwoo_pre50.png",
+    "ryomen_sukuna_pre50.png",
+    "sung_jinwoo_pre50.png",
+    "ryomen_sukuna_pre50.png",
     "vlad_soara.png"
   ].sort();
   const actual = fs.readdirSync(directory).filter(name => /\.png$/i.test(name)).sort();
