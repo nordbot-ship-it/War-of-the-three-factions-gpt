@@ -1,4 +1,23 @@
-## Active checkpoint — unified Vassalize + shared creature HP request (2027-01-02)
+## Active checkpoint — Talk To The Evil God player-chat feature (2027-01-02)
+
+- **Current base:** latest `main` at `b027728b163f6daf052f44bc275d7112d82a095d`.
+- **Feature branch:** `feat/evil-god-player-chat-main-20270102`.
+- **PR:** documentation-only draft PR is being opened for scope review; gameplay implementation has not started.
+- **User-confirmed critical routing:** all player conversation must use the world Dungeon Master at `/api/world-director`, never the tactical combat AI at `/api/dungeon-master`.
+- **Verified systems:** Dungeon Master favor (0–100, neutral 50), current SP wallet (`player.sp`), quest reward receipts, temporary champion/agent kinds, existing battle blessing/curse profiles, four divine-field profiles, dungeon mutation/manifestation actions, `GameEngine.addDemonLordIntelReport`, and the canonical `world.intelligence.demonLord.dossiers.dungeons` store.
+- **Proposal:** the new leading section of `IMPLEMENTATION_SPEC.md` defines the tab after TEST, one eligible free mechanics question, deflection and name exceptions, proposed god name/favor thresholds, +10 player SP, rival +10 SP/local intelligence, champion/power requests, Title Case output, connection/error feedback, unified event log, test plan and save constraints.
+- **Proposed defaults, not approved balance rules:** Vaelzhar; favor 70 for conversation, 85 for powers, 90 for champion. Champion interpretation is a temporary existing-system champion sent to aid the player in world battle.
+- **Current branch changes:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md` only. No gameplay source files modified.
+- **Approval gate:** wait for the user's approval/corrections to the exact gameplay change set before editing gameplay files.
+- **Testing:** NOT RUN — defer until the entire implementation is complete, per user instruction.
+- **Save boundary:** preserve v2; additions only under `world.dungeonMaster` and existing rival records; no migration, save wipe, IndexedDB change or cloud protocol change.
+- **Next action:** finish opening the draft PR and provide the exact proposed gameplay change set for user approval. Do not merge.
+
+> The separate Vassalize/shared creature-HP request remains paused and unapproved below; do not mix it into this feature or silently resume it.
+
+---
+
+## Paused independent request — unified Vassalize + shared creature HP (2027-01-02)
 
 - **Current base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
 - **Previous phase:** the preceding nine-defect phase is closed and its exact-head validation is recorded in the spec/log; do not replay its equipment, portrait, mobile selector or size-derived BP fixes.
