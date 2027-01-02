@@ -1,4 +1,51 @@
-## Active checkpoint — unified Vassalize + shared creature HP request (2027-01-02)
+## Active checkpoint — Talk To The Evil God implementation authorized (2027-01-02)
+
+- **Current main at approval:** `06d3b3c416d682d6f20d17e4f7445ce7c6d23893`.
+- **Feature branch:** `feat/evil-god-player-chat-main-20270102`; PR [#94](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) remains OPEN / DRAFT.
+- **Approval:** user has approved implementation of the Talk To The Evil God scope. Preserve no-merge-without-explicit-permission and skip tests until the very end.
+- **World DM only:** all player chat goes through `/api/world-director`; never route through or change tactical `/api/dungeon-master`.
+- **New-game identity:** AI chooses a unique name per new game; persist as `world.dungeonMaster.godName`; reuse after save reload and pass to every later world-DM prompt.
+- **AI-selected favor gates:** during the same initialization, AI chooses four integers: ordinary additional questions 20–35; Favored One status 45–65; specific action requests 60–85; Ultimate Chaos Champion request 85–100. Persist as `world.dungeonMaster.playerChat.favorThresholds`, pass back on every later prompt, and do not change within that save. Validate ranges and completeness; no hard-coded defaults.
+- **Ultimate Chaos Champion:** the player asks to become the god's champion at the fourth threshold. Reuse only existing supported champion/agent/action systems; no invented combat mechanic.
+- **Other approved feature requirements:** one eligible free mechanics question and +10 player SP gift; existential-lore deflection and exact provider failure text; +10 initial SP and one max-confidence local neighboring dungeon intelligence report per rival; +10 favor for verified player-participating DM quest completion; bounded player-behavior observations in the existing 30-day review; Title Case god speech; visible persistent AI event log; allowlisted divine actions; save v2.
+- **Branch alignment:** comparison at approval showed feature branch diverged from main (9 ahead / 18 behind). The source branch must be reconciled onto the latest main, with all current main changes preserved, before gameplay edits.
+- **Checkpoint changed so far:** spec first, then implementation log and handoff. No gameplay source files changed yet.
+- **Tests:** NOT RUN; defer all test/syntax runs until all implementation groups are complete.
+- **Next:** reconcile branch and re-inspect current source/docs, then implement one checkpoint group at a time. No merging.
+
+---
+
+## Clarification — AI chooses and remembers its name per game (2027-01-02)
+
+- User rejected the hard-coded `Vaelzhar` name. The world-DM AI must choose its own name during each new game's initialization.
+- Persist the choice as `world.dungeonMaster.godName` in the existing game save. Pass that saved identity into every subsequent world-DM prompt so the model consistently refers to itself by the name chosen for that world.
+- Reloading the same save keeps the name; starting a separate new game triggers a fresh name choice. No shared mutable source-code file and no save-format migration.
+- If the AI provider is unavailable before the name is generated, do not substitute a hard-coded name; use the established unavailable response and retry initialization when possible.
+- Only documentation has been updated. This clarification does not authorize gameplay source changes; the rest of PR #94's proposed scope still needs explicit approval.
+
+---
+
+## Active checkpoint — Talk To The Evil God player-chat feature (2027-01-02)
+
+- **Latest main:** `9dca470dbcfaf8b0113574278ec3a1fc6881930f` (new Vassalize test commit arrived after the initial source audit).
+- **Initial audit/base:** `b027728b163f6daf052f44bc275d7112d82a095d`.
+- **Feature branch:** `feat/evil-god-player-chat-main-20270102`; initial branch head `f2500bf8950bda4a9075795c116735aa87aeb473`.
+- **PR:** [#94 — Talk To The Evil God — player chat, favor and divine requests](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94), OPEN / DRAFT, documentation-only. No gameplay implementation started. Before approved source edits, reconcile the branch with latest main and re-audit the changed files.
+- **User-confirmed critical routing:** all player conversation must use the world Dungeon Master at `/api/world-director`, never the tactical combat AI at `/api/dungeon-master`.
+- **Verified systems:** Dungeon Master favor (0–100, neutral 50), current SP wallet (`player.sp`), quest reward receipts, temporary champion/agent kinds, existing battle blessing/curse profiles, four divine-field profiles, dungeon mutation/manifestation actions, `GameEngine.addDemonLordIntelReport`, and the canonical `world.intelligence.demonLord.dossiers.dungeons` store.
+- **Proposal:** the new leading section of `IMPLEMENTATION_SPEC.md` defines the tab after TEST, one eligible free mechanics question, deflection and name exceptions, AI-selected per-game god name persisted in the save/favor thresholds, +10 player SP, rival +10 SP/local intelligence, champion/power requests, Title Case output, connection/error feedback, unified event log, test plan and save constraints.
+- **Proposed defaults, not approved balance rules:** no fixed name (the world-DM AI chooses one for each new game and the saved world reuses it); favor 70 for conversation, 85 for powers, 90 for champion. Champion interpretation is a temporary existing-system champion sent to aid the player in world battle.
+- **Current branch changes:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md` only. No gameplay source files modified.
+- **Approval gate:** wait for the user's approval/corrections to the exact gameplay change set before editing gameplay files.
+- **Testing:** NOT RUN — defer until the entire implementation is complete, per user instruction.
+- **Save boundary:** preserve v2; additions only under `world.dungeonMaster` and existing rival records; no migration, save wipe, IndexedDB change or cloud protocol change.
+- **Next action:** obtain user approval/corrections to the detailed proposed source list and defaults in the leading IMPLEMENTATION_SPEC section. Then reconcile against current main before gameplay edits. Do not merge.
+
+> The separate Vassalize/shared creature-HP request remains paused and unapproved below; do not mix it into this feature or silently resume it.
+
+---
+
+## Paused independent request — unified Vassalize + shared creature HP (2027-01-02)
 
 - **Current base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
 - **Previous phase:** the preceding nine-defect phase is closed and its exact-head validation is recorded in the spec/log; do not replay its equipment, portrait, mobile selector or size-derived BP fixes.

@@ -1,3 +1,47 @@
+## 2027-01-02 — Talk To The Evil God implementation authorized; per-game gates specified
+
+- User approved the previously proposed feature scope and directed implementation to begin.
+- User replaced the fixed thresholds with four per-game AI-selected thresholds: ordinary further questions 20–35 favor; Favored One status 45–65; specific divine/world actions 60–85; Ultimate Chaos Champion 85–100.
+- At new-game initialization, the world-DM AI must select one integer from each inclusive range together with its own name. Persist the values under `world.dungeonMaster.playerChat.favorThresholds`, pass the exact saved values in every later provider prompt, and never reselect them during a loaded game. Invalid or incomplete values fail initialization; do not substitute hard-coded defaults.
+- The Ultimate Chaos Champion gate means the player requests recognition/empowerment as the god's champion, subject to existing allowlisted mechanics and agent lifecycle validation; no new combat system or unsupported mechanic.
+- **Spec updated first:** `IMPLEMENTATION_SPEC.md` now records approved scope, selected ranges, save keys, acceptance criteria and the current-main base.
+- **Latest main at approval:** `06d3b3c416d682d6f20d17e4f7445ce7c6d23893`. Comparison showed PR branch was diverged (9 ahead / 18 behind); reconcile onto latest main before gameplay edits.
+- **Files changed in this checkpoint:** `IMPLEMENTATION_SPEC.md` only. Next update this log and `CURRENT_HANDOFF.md` at each implementation group.
+- **Tests:** NOT RUN, per user instruction; testing remains deferred until the complete implementation is finished.
+- **Save impact:** additive god name and favor threshold fields under existing `world.dungeonMaster`; preserve save format v2, IndexedDB and cloud protocol. No migration or wipe.
+- **PR:** [#94](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) remains open/draft; do not merge without explicit user authorization.
+
+---
+
+## 2027-01-02 — Per-game Evil God identity clarified
+
+- User rejected the fixed name `Vaelzhar` and clarified that the world-DM AI must choose a new name for itself in each new game.
+- Updated the feature proposal: `player_chat_init` obtains the name from the world-DM AI; the game stores it as `world.dungeonMaster.godName` in that game's existing save data and injects it into all later world-DM prompts.
+- Loading an existing save reuses its name; starting another new game performs a fresh selection. No shared source-code name constant or cross-game name file is used. If provider initialization is unavailable, do not invent a fallback; retry when available and use the established exact provider-unavailable response.
+- **Files changed:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md` only. No gameplay code changed.
+- **Tests:** NOT RUN — testing remains deferred until all approved implementation groups are complete.
+- **Approval status:** this corrects the proposed god-name default; the remaining gameplay scope, favor gates and champion interpretation still await explicit approval.
+- **Save impact:** additive `world.dungeonMaster.godName` under existing save format v2; no migration, IndexedDB/schema or cloud-save protocol changes.
+
+---
+
+## 2027-01-02 — Evil God player-chat feature scoped; awaiting approval
+
+- **Base:** latest `main` at `b027728b163f6daf052f44bc275d7112d82a095d`.
+- **Branch:** `feat/evil-god-player-chat-main-20270102`.
+- **Request:** new Talk To The Evil God tab after TEST, talking to the world Dungeon Master (not combat AI), with one free eligible gameplay question, a name exception, favor-gated conversation/champion/divine powers, player/rival starting gifts, and a persistent AI event log.
+- **Source audit:** confirmed the existing world DM provider endpoint is `/api/world-director`; `/api/dungeon-master` remains tactical combat dialogue. Confirmed the player SP wallet is `player.sp`; favor is 0–100 with neutral 50 and existing `favor_adjust`; the current world-DM agent catalogue already contains champion, avatar, battle blessing/curse profiles, divine fields, dungeon mutation and manifestation paths; rival records originate from `demon-lord-simulation.js:createRivalRecord`; the canonical Demon Lord intel report writer is `GameEngine.addDemonLordIntelReport` and its store is `world.intelligence.demonLord` with `dossiers.dungeons`.
+- **Proposal recorded:** `IMPLEMENTATION_SPEC.md` now contains a detailed pending-approval scope, acceptance criteria, implementation defaults (no fixed god name; the AI chooses and the save persists a per-game name; favor 70/85/90 gates), exact proposed source/test files, and the v2 persistence boundary.
+- **Documentation changes on branch:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md` only. No gameplay/source changes.
+- **Approval gate:** awaiting user approval/correction of the exact gameplay file list, favor thresholds, champion interpretation and save boundary; the user has now confirmed dynamic per-game god naming before source edits.
+- **Tests:** NOT RUN — feature is still at proposal/documentation stage and the user requested testing only at the end.
+- **Save impact:** proposed additive state under existing `world.dungeonMaster` and existing rival records only; preserve save format v2, IndexedDB/cloud protocol and existing report ownership. No migration/wipe.
+- **PR:** [#94 — Talk To The Evil God — player chat, favor and divine requests](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) is OPEN / DRAFT and documentation-only (3 files; no gameplay code). PR head: `f2500bf8950bda4a9075795c116735aa87aeb473`.
+- **Concurrent main update:** main advanced after branch creation to `9dca470dbcfaf8b0113574278ec3a1fc6881930f` (commit: `Test unified Recruitment Vassalize entry flow`). Reconcile/rebase the feature branch onto current main and re-audit affected files before any approved gameplay edits.
+- **Next:** obtain approval/corrections to the proposed gameplay change set; do not merge PR #94.
+  
+---
+
 ## 2027-01-02 — New user clarification recorded; implementation plan pending approval
 
 - **Base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
