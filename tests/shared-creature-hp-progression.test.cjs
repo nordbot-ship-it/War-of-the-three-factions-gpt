@@ -106,6 +106,15 @@ test("evolution uses the evolved form BaseHP and preserves absolute per-member m
   assert.equal(unit.hp,Math.max(0,nextMax-9));
 });
 
+test("creature size changes never scale the per-individual HP formula",()=>{
+  const small={id:"small-creature",unitKey:"slime",race:"slime",size:.1,level:15,
+    statRanks:{Body:"C"},statInvestment:{Body:8},veterancyRecord:{stars:2}};
+  const large={...small,id:"large-creature",size:10};
+  assert.equal(E.characterBaseHpFor(small),10);
+  assert.equal(E.characterBaseHpFor(large),10);
+  assert.equal(E.characterMaxHpFor(small),E.characterMaxHpFor(large));
+});
+
 test("localized body-part damage ratios survive creature HP progression",()=>{
   const unit={id:"slime-anatomy-test",unitKey:"slime",race:"slime",level:1,status:"active",
     hp:10,maxHp:10,baseMaxHp:10,statRanks:{Body:"E"},statInvestment:{Body:0},
