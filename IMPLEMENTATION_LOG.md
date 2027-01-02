@@ -1,3 +1,15 @@
+## 2027-01-02 — Current-main equipment/raiding loot integration authorized
+
+- User clarified that they expected enemy raiding parties to acquire gear and instructed: merge PR #82 to main and make the changes necessary.
+- Inspected PR #82's actual changed files and compared them with current `main` at `357b718ff0723d8879dd960b7dd3b20423416708`. PR #82 is not mergeable as-is because its branch is based on an older main and later work has modified overlapping files.
+- Confirmed PR #90 is already merged and supersedes the Order Adventurer F-rank Bronze starter gear / independent party rank progression. These #82 starter changes are intentionally excluded from the port.
+- Created fresh branch `feat/equipment-loot-durability-main-20270102` from current main. Added the original #82 requirements plus a current-main reconciliation/acceptance overlay to `IMPLEMENTATION_SPEC.md` before source edits.
+- Planned scope: fixed-point weapon/staff wear, loot-condition rolls, Alchemy-gated equipment crafting, world winner-only casualty salvage, tactical player-dungeon source/carrier recovery, AI dungeon assault reward and Demon Lord gear inheritance, rival equipment stock/worker persistence, currency recipes, Copper repair, focused tests and CI registration.
+- Save boundary: retain save format version 2; no migration, cloud-save schema change, or wipe.
+- Tests and syntax checks: **NOT RUN — deferred until implementation is complete**, per user's standing instruction.
+- No gameplay source files changed in this checkpoint.
+
+---
 ## 2027-01-01 — Final current-head validation result
 
 **Run:** [GitHub Actions 53212033137](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53212033137)  
