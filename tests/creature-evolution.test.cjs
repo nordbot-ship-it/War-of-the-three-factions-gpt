@@ -521,7 +521,7 @@ test("creature active skill executes in combat and applies damage", () => {
   unit.unlockedActiveSkillIds = [skill.id];
   unit.playstyle.action_preferences.use_skill = 100;
   unit.playstyle.skill_preferences.physical = 100;
-  unit.stamina = 100;
+  unit.stamina = 0; // The skill costs no stamina; exclude Basic Attack from the choice.
   unit.mana = 100;
   // This regression isolates skill execution; keep the actor alive despite
   // the corrected low starting HP pool used by ordinary summoned creatures.
@@ -531,8 +531,9 @@ test("creature active skill executes in combat and applies damage", () => {
 
   E.startCombat(state, "Creature Skill Test", { partySize: 2 });
   // Isolate execution of the unlocked skill from the AI's weighted choice
-  // between that skill and a basic attack: one BP can pay for the skill but
-  // is insufficient for the separate basic-attack action.
+  // by excluding Basic Attack with zero stamina; the active skill itself has
+  // explicit zero stamina cost and remains affordable.
+  unit.stackOrders = "chase";
   unit.orders = "chase";
   unit.battlePoints = skill.bpCost;
   unit.turnBP = skill.bpCost;
