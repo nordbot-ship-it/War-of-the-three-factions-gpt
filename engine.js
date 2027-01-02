@@ -1316,11 +1316,12 @@
     if(a.floorId!==b.floorId||a.position?.x!==b.position?.x||a.position?.y!==b.position?.y)throw new Error("Move both stacks to the same tile before combining.");
     const def=UNIT_CATALOG[a.unitKey],perUnit=a.unitMaxHp||b.unitMaxHp||def.hp,available=Number(a.worldBP??movementProfile(a).bp);if(available<1)throw new Error(a.name+" needs at least 1 BP to merge stacks.");a.unitMaxHp=perUnit;const combinedLimit=maxStackForSize(unitSize(a));if(a.count+b.count>combinedLimit)throw new Error(`Combined stack exceeds the size-based limit of ${combinedLimit}.`);
     a.worldBP=Math.max(0,Math.round((available-1)*100)/100);
-    if(Array.isArray(a.individualHp)||Array.isArray(b.individualHp)){
+    {
       const aHp=individualStackHp(a),bHp=individualStackHp(b);
       const aMax=Number(a.maxHp)||perUnit*a.count,bMax=Number(b.maxHp)||perUnit*b.count;
       a.individualHp=[...aHp,...bHp];a.count=a.individualHp.length;a.hp=a.individualHp.reduce((sum,value)=>sum+value,0);a.maxHp=aMax+bMax;
-    }else{a.count+=b.count;a.hp+=b.hp;a.maxHp=perUnit*a.count;}
+      a.baseMaxHp=perUnit*a.count;
+    }
     a.totalSize=stackSizeFor(a);a.maxStack=combinedLimit;a.poise=a.totalSize*10;b.status="combined";b.count=0;
     addEvent(s,"unit",`${a.name} stacks combined into one stack of ${a.count}.`);return clone(a);
   }
