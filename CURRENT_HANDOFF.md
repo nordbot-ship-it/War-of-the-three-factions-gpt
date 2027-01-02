@@ -9,18 +9,19 @@
 
 
 
-## Checkpoint — implementation group 1 complete (equipment foundations)
 
-- **Branch head:** `19c21dc2823894ad556e19eec8a62c02423b9555` (source commit; later docs commits may follow).
-- **Implemented:** `items.js` now defines the denomination-aware Gold/Silver/Copper base and bulk recipes and initializes weapon/staff durability from rank. `engine.js` now has fixed-point rank durability, action-based weapon/staff use wear, defensive block/parry wear, zero effectiveness for broken weapon/staff, one-time loot-condition rolls, tactical player-dungeon equipment provenance/settlement, repair eligibility/repair API, Alchemy rank enforcement, and rival equipment-crafting action selection/execution.
-- **Save/load:** item definition refresh now preserves condition, condition band/roll, source owner, carrier, provenance and relevant instance metadata. Save format remains version 2.
-- **Tactical settlement ordering:** localized player-dungeon loot return/salvage now runs before `syncPersistentRaidOutcome`, so the canonical roster/party synchronization cannot erase source/recipient records before the transfer.
-- **UI:** Alchemy/Vault controls and Copper-only Repair All action are ported; item and engine script cache versions plus the parent iframe cache key were refreshed. Currency creation feedback now reports the selected denomination rather than always saying Gold.
-- **Regression coverage added/updated:** `tests/equipment-loot-systems.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/dungeon-tiles.test.cjs`, and `tests/unit-training.test.cjs`.
-- **Excluded as superseded:** PR #82's Order-only Bronze starter / starter-refill code. PR #90's merged starter-gear/party-rank behavior remains untouched.
-- **Source-level caveat:** current group is the engine/catalogue foundation only. World-autoresolve winner salvage and AI dungeon reward/inheritance settlement are the next group; full feature behavior is not yet complete.
-- **Tests:** NOT RUN — deferred until all implementation groups are complete.
-- **Next exact action:** port and integrate the two `world-raid-scheduler.js` settlement hunks, rival `offerPool`/inventory persistence and Demon Lord initial stock shape; then inspect actual world battle and dungeon reward call paths before adding additional safeguards/tests.
+## Checkpoint — equipment and enemy raiding loot integration complete
+
+- **Base main:** `357b718ff0723d8879dd960b7dd3b20423416708`.
+- **Active implementation branch:** `feat/equipment-loot-durability-main-20270102`.
+- **Implemented group 1:** denomination-aware currency recipes, Alchemy gates, weapon/staff durability and use wear, broken ratings, one-time loot conditions, tactical player-dungeon provenance/recovery, Copper repairs, save instance field retention.
+- **Implemented group 2:** world-autoresolve winner-only death salvage, distinct/consumed Dungeon Clear bonus, owner stock/equipped-gear transfer on Demon Lord kill/dungeon wipe, owner-funded bounded currency payouts, Trickster/Mastermind perception-only appeasement, and no duplicate gear ownership on canonical defeated records.
+- **Implemented group 3:** rival `resources.inventoryItems` / separate `offerPool` simulation sync and worker persistence; cache refresh/eviction writes resources, equipment and dungeon perception back to the canonical IndexedDB record; recovered Adventurer party equipment is displayed/repairable from the party's Copper wallet.
+- **Superseded scope excluded:** #90 already implements Order F-rank Bronze starter weapons and independent party rank progression. No old PR #82 starter/refill code was ported.
+- **Save compatibility:** version 2 retained; no migrations/cloud-save changes.
+- **Documentation:** `SYSTEMS.md`, `ITEM_CATALOG.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and this handoff cover the integrated result.
+- **Tests:** NOT RUN yet. Implementation is complete; proceed to the one final full CI/test validation pass now.
+- **Next action:** create a replacement PR to `main`, inspect and run CI, fix any regressions found, then merge and close the old PR #82 as superseded.
 
 ## 1. Immediate continuation instructions
 
