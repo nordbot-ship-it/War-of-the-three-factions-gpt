@@ -4621,3 +4621,8 @@ The latest-main tree used as the baseline contains `assets/creatures/named_chara
 ### Next action
 
 Supply the Ryomen Sukuna post-50 portrait at `assets/creatures/named_characters/ryomen_sukuna_post50.png` (or identify the committed asset's exact path), reconcile the resolver/test if its name differs, then perform final validation on the completed branch head. Keep the branch unmerged until the artwork dependency is closed and validation results are recorded.
+
+
+### Sukuna asset lookup follow-up (2027-01-01)
+
+After the source checkpoint, searched the conversation and Library file collections for a Ryomen Sukuna post-50 portrait and the exact `ryomen_sukuna_post50.png` filename. No matching Sukuna artwork file was returned; the image assets surfaced by the search were unrelated fox-eared portrait work. No image was imported, renamed, or fabricated. The post-50 Sukuna asset remains a blocker and the regression test continues to require its committed file.
