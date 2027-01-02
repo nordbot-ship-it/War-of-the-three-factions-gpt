@@ -121,8 +121,17 @@ test("Vassal records and deployed proxies use shared HP formula and remain compa
   let proxy=state.units.find(unit=>unit.vassalId===vassal.id);
   assert.equal(proxy.maxHp,stats.hp);
   vassal.maxHpMultiplier=.85;
+  vassal.veterancyRecord={stars:2};
+  vassal.veterancyStars=2;
   E.refreshDerivedCharacterHp(vassal);
   assert.equal(vassal.maxHp,Math.round(expectedHp(vassal,10)*.85));
+  proxy.baseHp=vassal.baseHp;
+  proxy.maxHpMultiplier=vassal.maxHpMultiplier;
+  proxy.veterancyRecord={stars:2};
+  proxy.veterancyStars=2;
+  E.refreshDerivedCharacterHp(proxy);
+  assert.equal(proxy.maxHp,vassal.maxHp);
+  assert.equal(proxy.maxHp,E.vassalCombatStats(vassal).hp);
   const legacy=E.save(state);
   const parsed=JSON.parse(legacy);
   assert.equal(parsed.formatVersion,2);
