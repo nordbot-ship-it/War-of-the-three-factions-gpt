@@ -1,3 +1,18 @@
+## 2027-01-02 — Talk To The Evil God implementation authorized; per-game gates specified
+
+- User approved the previously proposed feature scope and directed implementation to begin.
+- User replaced the fixed thresholds with four per-game AI-selected thresholds: ordinary further questions 20–35 favor; Favored One status 45–65; specific divine/world actions 60–85; Ultimate Chaos Champion 85–100.
+- At new-game initialization, the world-DM AI must select one integer from each inclusive range together with its own name. Persist the values under `world.dungeonMaster.playerChat.favorThresholds`, pass the exact saved values in every later provider prompt, and never reselect them during a loaded game. Invalid or incomplete values fail initialization; do not substitute hard-coded defaults.
+- The Ultimate Chaos Champion gate means the player requests recognition/empowerment as the god's champion, subject to existing allowlisted mechanics and agent lifecycle validation; no new combat system or unsupported mechanic.
+- **Spec updated first:** `IMPLEMENTATION_SPEC.md` now records approved scope, selected ranges, save keys, acceptance criteria and the current-main base.
+- **Latest main at approval:** `06d3b3c416d682d6f20d17e4f7445ce7c6d23893`. Comparison showed PR branch was diverged (9 ahead / 18 behind); reconcile onto latest main before gameplay edits.
+- **Files changed in this checkpoint:** `IMPLEMENTATION_SPEC.md` only. Next update this log and `CURRENT_HANDOFF.md` at each implementation group.
+- **Tests:** NOT RUN, per user instruction; testing remains deferred until the complete implementation is finished.
+- **Save impact:** additive god name and favor threshold fields under existing `world.dungeonMaster`; preserve save format v2, IndexedDB and cloud protocol. No migration or wipe.
+- **PR:** [#94](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) remains open/draft; do not merge without explicit user authorization.
+
+---
+
 ## 2027-01-02 — Per-game Evil God identity clarified
 
 - User rejected the fixed name `Vaelzhar` and clarified that the world-DM AI must choose a new name for itself in each new game.
