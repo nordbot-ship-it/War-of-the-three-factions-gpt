@@ -10277,7 +10277,7 @@ function blockRatingFor(unit,category="melee") {
       const xpAward=isAdventurer?{awarded:0,starsGained:adventurerAward?.starsGained||0}:addVeterancyXP(target,xpGain,event.replace(/_/g," "),{turn:record.lastUpdatedTurn});
       applyVeterancyState(target);
       if(owner!==character&&target===owner){
-        for(const key of ["veterancyRecord","veterancyStars","veterancyLevel","veterancyXP","veterancySP","veterancyRank","veterancyTitle","veterancyBadge","veterancyPersonality","veterancySkillState"]){if(owner[key]!==undefined)character[key]=clone(owner[key]);}
+        for(const key of ["level","rank","overallRank","statRanks","statInvestment","statProgress","baseHp","maxHpMultiplier","veterancyRecord","veterancyStars","veterancyLevel","veterancyXP","veterancySP","veterancyRank","veterancyTitle","veterancyBadge","veterancyPersonality","veterancySkillState"]){if(owner[key]!==undefined)character[key]=clone(owner[key]);}
         refreshDerivedCharacterHp(character);
       }
       results.push({id:target.id,rank:target.veterancyRank,stars:target.veterancyStars,xp:xpAward.awarded,starsGained:xpAward.starsGained||0});
