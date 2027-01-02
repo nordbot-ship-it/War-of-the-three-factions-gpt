@@ -978,3 +978,38 @@ Named-character convergence is an optional major storyline. The canonical living
 World-autobattle intervention is strictly filtered. Only battles involving the player Demon Lord, a live canonical named story character, a currently active explicitly marked character/party, or a temporary divine agent whose source event/assignment is still active are eligible. All other battles use the ordinary resolver without contacting the model. The engine previews the baseline outcome deterministically, then the AI may decline or propose one of the seven established outcomes. The preview and final resolver share the same random sequence; accepted interventions change only the result category/edge. The engine alone recalculates and persists casualties, HP, injuries, deaths, progression, Veterancy and reports. Provider failure, timeout, invalid response or absent credentials safely falls back to the baseline result.
 
 This feature does not add free-roaming wild monsters. The sole temporary monster exception is a bounded, event-owned divine manifestation from an approved existing S-rank template, consumed by the existing world-battle resolver and removed on expiry/cancellation. Ordinary monsters remain owned by their Demon Lord and dungeon. Temporary divine agents and manifestations are not inserted into permanent registries or ordinary party slots. Explicitly ending a deployed temporary raiding party uses the existing world scheduler cancellation adapter; if its battle or committed assault is already settling, the agent is immediately hidden and its cleanup is deferred until the authoritative resolver archives the expedition.
+
+
+## Equipment durability, raiding salvage, and repair (2027-01-02)
+
+**Catalogue and crafting**
+
+- `items.js` is the source of truth for equipment definitions and currency recipes. Item/equipment purchases and rival Demon Lord equipment crafting are gated by the owner's Alchemy rank. Creation continues to gate creature summoning; it does not unlock equipment.
+- Currency recipes credit the denomination declared by the recipe: 1 Gold, 100 Silver, or 100,000 Copper for 350 AP. Bulk recipes create 200 Gold, 20,000 Silver, or 20,000,000 Copper for 70,000 AP.
+- The already-merged PR #90 Bronze starter policy remains authoritative: newly generated Order Adventurers receive only class-preferred F-rank Bronze weapon/staff starter gear, including required dual wield. The equipment-loot integration does not restore the obsolete PR #82 starter/refill behavior.
+
+**Weapon and staff durability**
+
+- New weapon and staff instances receive rank-based maximum durability: F 1,000; E 1,150; D 1,350; C 1,650; B 2,000; A 2,500; S 3,250.
+- Each weapon-use action spends one durability from each weapon/staff actually used. Multi-target actions charge once per item/action, not once per target. A block/parry spends 15 durability from each defensive item actually used.
+- A broken weapon or staff contributes zero weapon/staff rating or staff effect. Existing armor wear behavior is unchanged.
+- The first acquisition of world loot rolls one condition: Broken 40% (destroyed), Heavily damaged 30% (10–30% durability), Damaged 25% (31–60%), or Worn 5% (61–85%). Pristine is not rolled in this profile. Condition and durability are applied once; later transfer, save/load, and worker synchronization preserve the same item instance and do not reroll it.
+
+**World raiding and dungeon rewards**
+
+- In world-autoresolved party and rival raids, actual equipment from dead/defeated losing-side combatants transfers to the winning party or Demon Lord. Survivors, escaped/captured members, and draws do not yield salvage. The source equipment slot is cleared from the canonical defeated record when transferred or destroyed.
+- A successful Dungeon Clear can award one distinct equipment item from the dungeon owner's actual equipment stock. On a successful Demon Lord kill or dungeon wipe, the owner's equipped gear and remaining stored equipment stock transfer to the winning party/Lord. The bonus item is consumed from owner stock and is not duplicated with the full-wipe stock transfer. Broken items are destroyed.
+- AI dungeon currency grants debit the owner's actual Gold/Silver/Copper balances and credit the surviving attacking party/Lord, without overdrawing or creating currency: Domination 30–40%, Decisive 20–30%, and Pyrrhic Victory 10–20% of available balances. Trickster/Mastermind appeasement may grant 0–5% on a Draw, or 0–5% on Defeat/Crushing Defeat only after a peaceful withdrawal. A wiped party or one without a living recipient receives no reward.
+- Trickster/Mastermind appeasement reduces only the attacker's perceived dungeon rank by one band and perceived threat by 20%; actual dungeon rank, defenses, and battle strength are unchanged.
+
+**Rival Demon Lord equipment and Adventurer party stock**
+
+- Rival Demon Lords may spend their strategic AP to craft catalogue weapons, staffs, and armor up to their Alchemy rank. An item is equipped on an eligible Demon Lord, troop, or Vassal only when it improves that slot; otherwise a real item instance is retained in `resources.inventoryItems`.
+- Rival equipment stock is separate from the curated dungeon `offerPool`. Both persist independently through simulation hydration, cohort save, worker processing, and world-actor cache eviction.
+- Winning Adventurer parties retain recovered equipment in their party `equipmentInventory`. The Adventurer Registry's Party Equipment Stock panel displays the recovered items and party Copper balance. Party repairs act only on that party's stored/member equipment and debit that party's Copper wallet.
+
+**Tactical player-dungeon loot and repair**
+
+- Source/carrier provenance applies only to tactical raids against the player's own dungeon. Source-tagged loot carried by a dead character or a wiped party returns to the player's inventory. A fleeing individual drops 2–5 carried player-dungeon items; an ordered withdrawal drops 0–2 per living carrier. Carrier-owned and pre-existing equipment is not dropped.
+- Repair is available outside combat after returning to an eligible own-territory city/town or registered dungeon. The cost per damaged item is `ceil(item AP cost × 10 × missing durability fraction)` Copper, and repair restores it to full durability. Player-owned equipment uses the player's Copper; a party's recovered/member equipment uses the party's Copper.
+- Save format remains version 2. These fields are additive state within existing save payloads; no migration, destructive save rewrite, IndexedDB version bump, or cloud-save protocol change is introduced.
