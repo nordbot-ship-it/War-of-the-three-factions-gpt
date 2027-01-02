@@ -502,6 +502,11 @@ test("creature active skill executes in combat and applies damage", () => {
   unit.playstyle.skill_preferences.physical = 100;
   unit.stamina = 100;
   unit.mana = 100;
+  // This regression isolates skill execution; keep the actor alive despite
+  // the corrected low starting HP pool used by ordinary summoned creatures.
+  unit.baseMaxHp = 1000;
+  unit.maxHp = 1000;
+  unit.hp = 1000;
 
   E.startCombat(state, "Creature Skill Test", { partySize: 2 });
   // Isolate execution of the unlocked skill from the AI's weighted choice
