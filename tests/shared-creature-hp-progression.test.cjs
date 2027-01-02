@@ -52,6 +52,22 @@ test("canonical Human and Slime BaseHP remain 45 and 10, and new Demon Lords ret
   assert.equal(state.player.maxHp,100);
 });
 
+test("the shared resolver also recalculates Demon Lord and Human HP with their canonical BaseHP",()=>{
+  const state=stateFor("human"),player=state.player;
+  player.stats.Body="C";
+  player.level=12;
+  player.veterancyRecord={stars:2};
+  const playerExpected=expectedHp({statRanks:{Body:"C"},statInvestment:player.statInvestment,level:12,veterancyRecord:{stars:2}},100);
+  E.refreshDerivedCharacterHp(player);
+  assert.equal(player.baseMaxHp,playerExpected);
+  const human={id:"named-human-test",name:"Named Human",race:"human",isNamedAdventurer:true,level:8,
+    statRanks:{Body:"B",Power:"E",Magic:"E",Mana:"E",Knowledge:"E"},statInvestment:{Body:5},
+    veterancyRecord:{stars:1},hp:45,maxHp:45,baseMaxHp:45,status:"active"};
+  assert.equal(E.humanMaxHpFor(human),expectedHp(human,45));
+  E.refreshHumanDerivedHp(human);
+  assert.equal(human.baseMaxHp,expectedHp(human,45));
+});
+
 test("summon, Body investment, level and Veterancy progression recalculate each stack member",()=>{
   const state=stateFor("slime");
   const summoned=E.summonUnit(state,"slime",3,{x:1,y:1},true);
