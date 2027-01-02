@@ -1,0 +1,136 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+
+global.window={
+  GameItemCatalog:{get:()=>null,list:()=>[],register:()=>null,createInstance:()=>null,recipes:{}}
+};
+require("../data/monster_catalogue.js");
+require("../data/race_monster_catalogue.js");
+require("../skill-system.js");
+require("../engine.js");
+
+const E=window.GameEngine;
+const RANKS=["F","E","D","C","B","A","S"];
+
+function stateFor(race="slime"){
+  const state=E.createInitialState({id:"shared-creature-hp-test",country:"Test",lat:0,lng:0});
+  state.player.stats.Creation="S";
+  state.player.race=race;
+  return state;
+}
+function expectedHp(unit,baseHp){
+  const bodyRank=E.demonLordStatRank(unit,"Body");
+  const bodyMultiplier=E.demonLordStatRankMultiplier(unit,"Body",bodyRank)*(1+(Number(unit.statInvestment?.Body)||0)*.003);
+  const level=Math.max(1,Math.min(100,Math.floor(Number(unit.level)||1)));
+  const stars=Math.max(0,Math.min(10,Math.floor(Number(unit.veterancyRecord?.stars??unit.veterancyStars??unit.veterancyLevel)||0)));
+  return Math.max(1,Math.round(baseHp*bodyMultiplier+2*(level-1)+10*stars));
+}
+
+test("shared formula covers every F-S creature root and evolved form without changing catalogue BaseHP",()=>{
+  const definitions=Object.values(E.catalogs.units).filter(def=>Number(def.hp)>0&&RANKS.includes(String(def.rank||"").toUpperCase()));
+  assert.ok(definitions.length>=500,"all 140 root chains and their evolved forms are present");
+  for(const definition of definitions){
+    for(const bodyRank of RANKS){
+      const unit={id:"hp-formula",unitKey:definition.id,race:definition.race||definition.raceFamily||"creature",level:37,
+        statRanks:{Body:bodyRank,Power:"E",Magic:"E",Mana:"E",Knowledge:"E"},statInvestment:{Body:17},
+        veterancyRecord:{stars:4}};
+      const before=definition.hp;
+      assert.equal(E.characterBaseHpFor(unit),before,definition.id+" keeps catalogue BaseHP");
+      assert.equal(E.characterMaxHpFor(unit,before),expectedHp(unit,before),definition.id+" Body "+bodyRank);
+      assert.equal(definition.hp,before,"formula must not rewrite catalogue hit calibration");
+    }
+  }
+});
+
+test("canonical Human and Slime BaseHP remain 45 and 10, and new Demon Lords retain their 100 HP baseline",()=>{
+  assert.equal(E.characterBaseHpFor({race:"Human",isNamedAdventurer:true}),45);
+  assert.equal(E.characterBaseHpFor({unitKey:"slime",race:"slime"}),10);
+  const state=stateFor("human");
+  assert.equal(state.player.baseMaxHp,100);
+  assert.equal(state.player.maxHp,100);
+});
+
+test("summon, Body investment, level and Veterancy progression recalculate each stack member",()=>{
+  const state=stateFor("slime");
+  const summoned=E.summonUnit(state,"slime",3,{x:1,y:1},true);
+  const unit=state.units.find(item=>item.id===summoned.id);
+  const base=E.characterBaseHpFor(unit);
+  assert.equal(base,10);
+  unit.level=7;
+  unit.statRanks.Body="C";
+  unit.statInvestment.Body=12;
+  unit.veterancyRecord={stars:3,xp:0,veterancySP:0};
+  E.refreshDerivedCharacterHp(unit);
+  const perMember=expectedHp(unit,base);
+  assert.equal(unit.unitMaxHp,perMember);
+  assert.equal(unit.baseMaxHp,perMember*3);
+  assert.equal(unit.maxHp,perMember*3);
+  assert.equal(unit.hp,perMember*3);
+  assert.equal(unit.individualHp.length,3);
+});
+
+test("evolution uses the evolved form BaseHP and preserves absolute per-member missing HP",()=>{
+  const state=stateFor("dragon");
+  E.summonUnit(state,"dragon_ancient",1,{x:1,y:1},true);
+  const unit=state.units[0];
+  unit.level=29;
+  const oldMax=unit.maxHp;
+  unit.individualHp=[oldMax-9];
+  unit.hp=oldMax-9;
+  unit.count=1;
+  E.levelUpCharacter(unit,{stack:true,type:"alliedStack"});
+  assert.equal(unit.level,30);
+  assert.equal(unit.unitKey,"dragon_ancient_evo1");
+  const evolvedBase=E.catalogs.units.dragon_ancient_evo1.hp;
+  const nextMax=expectedHp(unit,evolvedBase);
+  assert.equal(unit.unitMaxHp,nextMax);
+  assert.equal(unit.maxHp,nextMax);
+  assert.equal(unit.hp,Math.max(0,nextMax-9));
+});
+
+test("stack split and merge preserve individual injury instead of healing members",()=>{
+  const state=stateFor("slime");
+  const summoned=E.summonUnit(state,"slime",3,{x:1,y:1},true);
+  const unit=state.units.find(item=>item.id===summoned.id);
+  const perMember=unit.unitMaxHp;
+  unit.individualHp=[perMember,perMember-5,perMember-11];
+  unit.hp=unit.individualHp.reduce((sum,value)=>sum+value,0);
+  unit.maxHp=perMember*3;
+  unit.worldBP=100;
+  const originalMissing=unit.maxHp-unit.hp;
+  const split=E.splitUnitStack(state,unit.id,1);
+  assert.equal(split.count,1);
+  const combined=E.combineUnitStacks(state,unit.id,split.id);
+  assert.equal(combined.count,3);
+  assert.equal(combined.maxHp-combined.hp,originalMissing);
+  assert.equal(combined.individualHp.length,3);
+});
+
+test("Vassal records and deployed proxies use shared HP formula and remain compatible with save format v2",()=>{
+  const state=stateFor("human");
+  state.player.level=3;
+  E.summonUnit(state,"slime",1,{x:1,y:1},true);
+  const source=state.units[0];
+  E.adjustRelationship(state,source.id,"player",{bond:70});
+  const vassal=E.completeVassalRecruitment(state,source.id);
+  assert.equal(vassal.baseHp,10);
+  const stats=E.vassalCombatStats(vassal);
+  assert.equal(stats.hp,expectedHp(vassal,10));
+  let proxy=state.units.find(unit=>unit.vassalId===vassal.id);
+  assert.equal(proxy.maxHp,stats.hp);
+  vassal.maxHpMultiplier=.85;
+  E.refreshDerivedCharacterHp(vassal);
+  assert.equal(vassal.maxHp,Math.round(expectedHp(vassal,10)*.85));
+  const legacy=E.save(state);
+  const parsed=JSON.parse(legacy);
+  assert.equal(parsed.formatVersion,2);
+  const savedState=parsed.state||parsed;
+  const savedVassal=(savedState.vassals||[]).find(record=>record.id===vassal.id);
+  delete savedVassal.baseHp;
+  const loaded=E.load(parsed);
+  assert.equal(loaded.vassals[0].maxHp,E.vassalCombatStats(loaded.vassals[0]).hp);
+  proxy=loaded.units.find(unit=>unit.vassalId===vassal.id);
+  assert.equal(proxy.maxHp,loaded.vassals[0].maxHp);
+  assert.equal(JSON.parse(E.save(loaded)).formatVersion,2);
+});
