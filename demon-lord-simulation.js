@@ -225,6 +225,7 @@
       worldSeed:Math.max(1,Math.floor(Number(seed)||1)),homeTerritoryId:String(tileId),territoryIds,territoryCount:1,
       territoryGroups:[{id:"main",territoryIds:[String(tileId)],vassalIds:[],unsupervisedSinceDay:null}],
       territoryGroupsUnlocked:false,
+      initialSpGiftApplied:false,initialNeighborIntelApplied:false,initialNeighborIntel:null,
       dungeon:{templateId:"demon-lord-starter-dungeon-v1",generated:false,layoutGenerated:false,revision:0,terrain:String(options.terrainByTerritory?.[String(tileId)]||"plains"),floorCount:1,estimatedFloorCount:1,trapCount:1,constructionSkipsPending:1,constructionSkipsConsumed:0,constructionAPCredit:0,pendingFloorCount:0,levelsGainedSinceGeneration:0,generatedThroughLevel:1},
       armies:{stacks:[]},vassals:[],prisoners:[],prisonerHistory:[],prisonerSystem:{lastProcessedDay:1,lastWillActionDay:0},
       resources:{gold:0,silver:0,copper:0,food:0,inventoryItems:[],offerPool:[]},
@@ -275,6 +276,21 @@
       if(typeof options.onProgress==="function"&&(processed===territoryIds.length||processed%batchSize===0))
         options.onProgress({processed,total:territoryIds.length,cohortId,subCohortId});
       if(processed%batchSize===0)await yieldToEventLoop();
+    }
+    const recordByTerritory=new Map(records.map(record=>[String(record.homeTerritoryId),record]));
+    for(const record of records){
+      const candidates=[...new Set((options.neighborDemonLordTerritoriesByTerritory?.[String(record.homeTerritoryId)]||[]).map(String))]
+        .filter(tileId=>tileId!==String(record.homeTerritoryId)&&recordByTerritory.has(tileId))
+        .sort((a,b)=>a.localeCompare(b));
+      if(!candidates.length)continue;
+      const hash=stableHash(seed+"|starting-neighbor-intel|"+record.id);
+      const neighborTileId=candidates[hash%candidates.length];
+      const neighbor=recordByTerritory.get(neighborTileId);
+      record.initialNeighborIntel={
+        receiptKey:"starting-neighbor-intel-v1",neighborDemonLordId:String(neighbor.id),
+        neighborName:String(neighbor.name||neighbor.id),neighborTileId,
+        dungeonSiteId:"dungeon-"+neighborTileId,terrain:String(options.terrainByTerritory?.[neighborTileId]||"plains")
+      };
     }
     const counts=Object.fromEntries(RACE_DISTRIBUTION.map(race=>[race.id,0]));
     for(const record of records)counts[record.race]++;
