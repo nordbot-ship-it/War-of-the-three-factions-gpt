@@ -1,3 +1,17 @@
+## Active checkpoint — Talk To The Evil God implementation (2027-01-02)
+
+- **Implementation base:** latest main `a0ea270f988ce12db21cb1bf019e0844800a9dd1`.
+- **Feature branch:** `feat/evil-god-player-chat-current-main-20270102`; supersedes the stale docs-only branch; no gameplay UI/parent integration completed yet.
+- **Approval:** user approved the complete Talk To The Evil God feature and four per-game AI-selected favor thresholds.
+- **World-DM routing:** all player chat uses `/api/world-director`, never the tactical `/api/dungeon-master`.
+- **New-game identity and gates:** AI chooses its name and integer thresholds during new-game initialization. Save `world.dungeonMaster.godName` and `world.dungeonMaster.playerChat.favorThresholds`; ranges ordinary questions 20–35, Favored One 45–65, specific actions 60–85, Ultimate Chaos Champion 85–100. Pass unchanged values into all later prompts. Reject invalid/missing values; no hard-coded fallbacks.
+- **Implemented so far:** new API events `player_chat_init` and `player_chat` added in `api/world-director.js`; new `dungeon-master-player-chat-system.js` coordinator with range/name validation, persistent chat/event log, title casing, free-question and +10 SP receipt helpers. Parent/iframe UI integration, quest favor, review signals, rival SP and intelligence remain.
+- **Other requirements remaining:** existential-lore deflection; exact outage/no-answer strings; +10 favor on verified player-involved DM quest completion; behavior signals in existing 30-day review; title case across all render paths; visible log; champion and power request handling; rivals +10 first-turn SP and one local max-confidence report; tests.
+- **Tests:** NOT RUN; don't run syntax/tests until all feature code groups are complete.
+- **Save boundary:** additive fields only; preserve save format v2, IndexedDB/cloud protocol. No merge without user permission.
+
+---
+
 ## Active checkpoint — unified Vassalize + shared creature HP request (2027-01-02)
 
 - **Current base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
