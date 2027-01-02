@@ -1,3 +1,39 @@
+## Player-facing Talk To The Evil God addition (implementation in progress — 2027-01-02)
+
+The Dungeon screen includes a separate **Talk To The Evil God** tab after TEST. It is a front end for the world Dungeon Master, not the tactical combat AI. Requests go through `/api/world-director` events `player_chat_init` and `player_chat`. The tactical `/api/dungeon-master` path is unchanged.
+
+### Per-world identity and favor gates
+
+At new-game initialization, the world-DM model chooses its own name and one integer from each user-defined range:
+
+| Saved field | Meaning | Permitted range |
+|---|---|---:|
+| `ordinaryQuestions` | Further ordinary questions | 20–35 favor |
+| `favoredOne` | Player becomes the god's Favored One | 45–65 favor |
+| `specificActions` | Specific divine/world-action requests | 60–85 favor |
+| `ultimateChaosChampion` | Request for Ultimate Chaos Champion recognition | 85–100 favor |
+
+The engine validates all four integers and the name before setting initialization complete. It stores the name in `world.dungeonMaster.godName` and the selected gates in `world.dungeonMaster.playerChat.favorThresholds`. Subsequent player, scheduled world-review, and battle-review prompts include the exact saved identity and gate values. Loading a save reuses them; they are not rerolled and no hard-coded default is substituted.
+
+### Player conversation and rewards
+
+- The first qualifying gameplay/mechanics question is free. A successful first answer grants +10 existing player SP and appends `Here Is A Gift For Your Courage:`; a saved receipt prevents duplicate grants.
+- Asking the god's name uses the saved identity and consumes no question or favor.
+- Broad existential lore questions are deflected with `Hmm Why Don't You Find Out For Yourself`.
+- Ordinary questions, specific action requests, and Ultimate Chaos Champion requests are gated by the corresponding saved AI-selected threshold. Below an applicable gate, the game replies `Your God Does Not Answer`.
+- A failed, unavailable, rate-limited, token-exhausted, or invalid provider response replies `Your God Does Not Hear You` and does not consume the free question or grant the SP reward.
+- Verified completion of a Dungeon Master quest with the player as a participant grants +10 favor once. Player behavior observations are added to the existing 30-day review context; they do not create a new continuous AI loop.
+
+### Divine actions and event log
+
+Player-directed events, divine effects, and agents use the existing validated action systems. Specific requests are limited to supported event/effect profiles, and player dungeon mutations may target only the player's real primary home lair. Ultimate Chaos Champion is granted only after an existing temporary champion agent is successfully created for the player. The chat displays a bounded persistent AI event log including initialization, messages, decisions/actions, quest/favor rewards, and temporary divine lifecycle outcomes.
+
+All chat, identity, threshold, and event-log data is additive under the existing saved `world.dungeonMaster` record. Rival Demon Lords receive a one-time +10 SP first-turn bonus and one verified confidence-100 report/dossier fact about a real nearest neighboring rival dungeon. Save format v2, IndexedDB, and cloud-save protocol are unchanged.
+
+**Validation status:** implementation is in progress on `feat/evil-god-player-chat-rebased-latest-main-20270102`. Regression tests have been added but not run, per the user's instruction to defer all testing until the final implementation phase. This section must be updated with actual final results before merge.
+
+---
+
 # Dungeon Master System — Full Implementation Guide
 
 **Purpose:** Authoritative feature specification for implementing the Dungeon Master as the persistent AI director and evil god of War of the Three Factions.
