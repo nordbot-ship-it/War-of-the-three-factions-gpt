@@ -1,6 +1,6 @@
 ## Active checkpoint — approved nine-defect phase completed (2027-01-02)
 
-- **Current `main`:** documentation closeout in progress; validated gameplay/test head `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. The latest code/test changes are included in that validated head; subsequent commits in this closeout are documentation only.
+- **Validated source/test head:** `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. Main immediately before this handoff-only commit: `2d27c01df3e92838721d36db71d873a879d57a98`; this closeout changes documentation only, not source or tests.
 - **Final validation:** GitHub Actions [run 53275826554](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53275826554) passed on `a28b9dd`. JavaScript syntax checks: PASS. Embedded `index.html` / `dev.html` script syntax: PASS. Full registered Node suite: **1,023 passed, 0 failed, 0 skipped**.
 - **Phase status:** all nine approved corrections are implemented on main: Vassalize/recruitment and armor-slot UI; unique equipment visibility/one-time per-piece crafting; creature and starting-unit HP; mobile Monster Den/Breeding selector-state preservation; Human HP progression/hydration/damage; and portrait/token black-square rendering.
 - **Creature BP regression fixed:** creature stacks now receive size-derived BP on summon, merge, evolution and save hydration. A 0.2-size Slime retains 8 BP, allowing its existing Devour AI action to execute; no BP band or skill cost was changed.
