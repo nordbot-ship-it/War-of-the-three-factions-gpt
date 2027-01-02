@@ -8,7 +8,7 @@
 
 - Latest `main` baseline: `7e1730cc04b0d5515278ccad9fb152da0664ab3b`.
 - Feature branch: `feat/named-story-portrait-level-variants-20270101`, created directly from that baseline.
-- Latest branch commit at this checkpoint: `981f209ff77cb6beb454848e304dbe95a08c6b7b` (implementation log checkpoint).
+- Latest branch commit at this checkpoint: `0399fbb0f65314f418ab90c002ac1a7e1e46e25c` (asset-search log checkpoint).
 - All changes in this session are committed to the feature branch through the GitHub connection. The local filesystem working-tree state is not exposed; do not claim local cleanliness.
 - `main` has not been modified and no PR has been opened or merged.
 
@@ -34,7 +34,7 @@ The user approved the portrait integration scope in this conversation.
 
 **Outstanding blocker — actual Sukuna post-50 image**
 - The starting latest-main tree has `assets/creatures/named_characters/ryomen_sukuna_pre50.png`, but no post-50 Sukuna image was found anywhere in the repository.
-- The resolver and regression test currently expect `ryomen_sukuna_post50.png`. The test asserts that this file exists, so the asset-existence check is expected to fail until the actual image is committed at that path or its real filename is identified and the mapping updated.
+- The resolver and regression test currently expect `ryomen_sukuna_post50.png`. The test asserts that this file exists, so the asset-existence check is expected to fail until the actual image is committed at that path or its real filename is identified and the mapping updated. No substitute image was found or used.
 - Do not substitute the pre-50 art or claim this post-50 visual is complete. The other mapped image files were present in the starting tree.
 
 ## 4. Changed files
