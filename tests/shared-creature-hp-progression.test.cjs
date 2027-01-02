@@ -153,3 +153,28 @@ test("broken-Will prisoners remain recruitable through the same engine route whi
   assert.equal(made.baseHp,45);
   assert.throws(()=>E.completeVassalRecruitment(state,prisoner.id),/no longer available/i);
 });
+
+test("creature damage still resolves through the existing tactical damage path after HP recalculation",()=>{
+  const state=stateFor("slime");
+  E.summonUnit(state,"slime",1,{x:1,y:1},true);
+  const unit=state.units[0],before=unit.hp,battle={turn:1,round:1,log:[]};
+  E.resolveHumanDamage(battle,unit,3,"blunt","melee",null,null,null,state);
+  assert.ok(unit.hp<before);
+  assert.equal(unit.maxHp,before);
+});
+
+test("format-v2 hydration recalculates creature max HP without erasing saved per-member damage",()=>{
+  const state=stateFor("slime");
+  E.summonUnit(state,"slime",2,{x:1,y:1},true);
+  const unit=state.units[0],perMember=unit.unitMaxHp;
+  unit.individualHp=[perMember-4,perMember];
+  unit.hp=unit.individualHp.reduce((sum,value)=>sum+value,0);
+  unit.maxHp=perMember*2;
+  const parsed=JSON.parse(E.save(state));
+  assert.equal(parsed.formatVersion,2);
+  const loaded=E.load(parsed),restored=loaded.units.find(item=>item.unitKey==="slime");
+  assert.equal(restored.unitMaxHp,perMember);
+  assert.equal(restored.maxHp-restored.hp,4);
+  assert.deepEqual(restored.individualHp,[perMember,perMember-4]);
+  assert.equal(JSON.parse(E.save(loaded)).formatVersion,2);
+});
