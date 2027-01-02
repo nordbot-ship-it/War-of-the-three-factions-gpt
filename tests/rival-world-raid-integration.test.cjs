@@ -146,13 +146,19 @@ test("rival raid knowledge is reconstructed only from fresh, positive-confidence
   assert.equal(refreshed.nextDecisionDay, 20, "scheduler decision cadence remains scheduler-owned");
 });
 
-test("returned rival Vassal intelligence updates the persistent raid-target list", async () => {
+test("returned rival Vassal intelligence and equipment stock persist across simulation turns", async () => {
   const lord = makeLord({
+    resources: {
+      gold: 100, silver: 25, copper: 900,
+      inventoryItems: [{ instanceId: "stock-sword", catalogId: "f-bronze-long-sword", kind: "weapon", durability: 500, maxDurability: 1000, condition: "Damaged" }],
+      offerPool: [{ id: "curated-offer", count: 3, weight: 5 }],
+      weapons: [], armor: []
+    },
     simulationState: {
       meta: { turn: 9, day: 3 },
       player: { id: "rival-demon-lord:T-17", level: 12, hp: 480, maxHp: 500, stamina: 90, maxStamina: 100, mana: 80, maxMana: 100, sp: 0, stats: {}, equipment: {}, injuries: [], skills: [], rank: "B", territoryCount: 1 },
       world: { intelligence: { demonLord: { reports: [], dossiers: { dungeons: {} } } } },
-      inventory: { gold: 100, silver: 0, copper: 0, rations: 0, materials: {}, items: [] },
+      inventory: { gold: 100, silver: 25, copper: 900, rations: 0, materials: {}, items: [], offerPool: [] },
       units: [],
       vassals: [],
       prisoners: [],
@@ -176,6 +182,15 @@ test("returned rival Vassal intelligence updates the persistent raid-target list
     },
     processDiplomacyTurn: () => {},
     tickIntelOperations: sim => {
+      assert.deepEqual(sim.inventory.items.map(item => item.instanceId), ["stock-sword"],
+        "the rival's canonical equipment stock must hydrate before each strategic turn");
+      assert.deepEqual(sim.inventory.offerPool.map(item => item.id), ["curated-offer"],
+        "the separate curated chest offer pool must hydrate independently from equipment stock");
+      sim.inventory.items.push({
+        instanceId: "newly-crafted-spear", catalogId: "f-bronze-spear", kind: "weapon",
+        durability: 1000, maxDurability: 1000
+      });
+      sim.inventory.offerPool[0].count = 1;
       const intel = sim.world.intelligence.demonLord;
       intel.reports.push({
         id: "returned-vassal-report",
@@ -226,6 +241,15 @@ test("returned rival Vassal intelligence updates the persistent raid-target list
   assert.deepEqual(progressionOrder, ["creature-evolution", "veterancy"],
     "creature form progression is processed before the existing Veterancy refresh");
   assert.deepEqual(lord.knownDungeonIds, ["scouted-world-dungeon"]);
+  assert.deepEqual(lord.resources.inventoryItems.map(item => item.instanceId), ["stock-sword", "newly-crafted-spear"],
+    "canonical rival gear stock must persist and retain item instance identity after the strategic turn");
+  assert.equal(lord.resources.inventoryItems[0].condition, "Damaged");
+  assert.deepEqual(lord.resources.offerPool, [{ id: "curated-offer", count: 1, weight: 5 }],
+    "offer-pool consumption must persist without being merged into equipment stock");
+  assert.equal(lord.resources.weapons, undefined);
+  assert.equal(lord.resources.armor, undefined);
+  assert.deepEqual(lord.simulationState.inventory.items.map(item => item.instanceId), ["stock-sword", "newly-crafted-spear"]);
+  assert.deepEqual(lord.simulationState.inventory.offerPool, [{ id: "curated-offer", count: 1, weight: 5 }]);
   assert.ok(lord.simulationState.world.intelligence.demonLord.reports.some(
     report => report.id === "returned-vassal-report"
   ));
