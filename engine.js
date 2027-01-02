@@ -5345,7 +5345,7 @@ function blockRatingFor(unit,category="melee") {
       :null;
     const owner=String(s.world?.owners?.[tileId]||s.world?.territories?.[tileId]?.ownerFaction||"");
     const alignment=String(options.party?.factionAlignment||partyCountry?.factionAlignment||partyCountry?.alignment||s.player?.factionAlignment||"player").toLowerCase();
-    const ownTerritories=[...list(options.party?.territoryIds),...list(partyCountry?.territoryIds),...list(s.player?.territoryIds)].map(String);
+    const ownTerritories=[...(Array.isArray(options.party?.territoryIds)?options.party.territoryIds:[]),...(Array.isArray(partyCountry?.territoryIds)?partyCountry.territoryIds:[]),...(Array.isArray(s.player?.territoryIds)?s.player.territoryIds:[])].map(String);
     const own=owner.toLowerCase()===alignment||owner==="player"||String(s.player?.territory?.id||"")===tileId||ownTerritories.includes(tileId);
     const sites=[...(s.world?.dungeonSites||[]),...(s.world?.expeditions?.scheduler?.dungeonSites||[])];
     const site=sites.find(item=>String(item.tileId||item.id)===tileId);
@@ -5376,9 +5376,9 @@ function blockRatingFor(unit,category="melee") {
       candidates.push({item,holder,slot,max,current});
     };
     if(!partyWallet)for(const item of inventory.items)add(item,inventory,null);
-    if(partyWallet)for(const item of list(party.equipmentInventory))add(item,party,null);
+    if(partyWallet)for(const item of (Array.isArray(party.equipmentInventory)?party.equipmentInventory:[]))add(item,party,null);
     const registry=s.world?.order?.namedAdventurers;
-    const partyMembers=partyWallet?list(party.memberIds).map(id=>registry?.adventurers?.[String(id)]||registry?.governmentHeads?.[String(id)]).filter(Boolean):[];
+    const partyMembers=partyWallet?(Array.isArray(party.memberIds)?party.memberIds:[]).map(id=>registry?.adventurers?.[String(id)]||registry?.governmentHeads?.[String(id)]).filter(Boolean):[];
     const holders=partyWallet?partyMembers:[s.player,...(s.units||[]),...(s.vassals||[])];
     for(const holder of holders){
       const equipment=holder?.equipment||{};
