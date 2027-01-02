@@ -13,81 +13,118 @@ const character = (storyCharacterKey, level = 1, extras = {}) => ({
   level,
   ...extras
 });
+const assetDirectory = path.join(__dirname, "..", portraits.PORTRAIT_DIRECTORY);
+const storyCharacterKeys = [
+  "vlad_soara",
+  "holo_william",
+  "sung_jin_woo",
+  "cellinia_texas",
+  "long_haochen",
+  "tang_san",
+  "ryomen_sukuna",
+  "lappland_saluzzo",
+  "leon_kennedy"
+];
+
+function assertPortraitAsset(filename, characterKey) {
+  assert.ok(
+    fs.existsSync(path.join(assetDirectory, filename)),
+    characterKey + " portrait asset must exist: " + filename
+  );
+}
 
 test("only registered stable storyCharacterKey identities receive portraits", () => {
-  assert.equal(portraits.getPortraitFilename(character("vlad_soara")), "vlad_soara.png");
+  assert.deepEqual(Object.keys(portraits.PORTRAITS).sort(), [...storyCharacterKeys].sort());
+  for (const key of storyCharacterKeys) {
+    assert.ok(portraits.getPortraitFilename(character(key)), key + " must resolve a portrait");
+  }
   assert.equal(portraits.getPortraitFilename({ name: "Vlad Soara", displayName: "Vlad Soara", level: 90 }), null);
   assert.equal(portraits.getPortraitFilename({ name: "Sung Jin-Woo", level: 90 }), null);
   assert.equal(portraits.getPortraitFilename(character("unregistered_character", 90, { name: "Tang San" })), null);
+  assert.equal(portraits.getPortraitFilename(character("toString", 90)), null);
   assert.equal(portraits.getPortraitPath(null), null);
   assert.equal(portraits.getPortraitPath({}), null);
 });
 
-test("all currently supplied static named-character portraits map to their exact assets", () => {
+test("single-art story characters use their exact supplied portrait at every level", () => {
   const expected = {
     vlad_soara: "vlad_soara.png",
     holo_william: "holo_william.png",
-    cellinia_texas: "cellinia_texas.png",
     lappland_saluzzo: "lappland_saluzzo.png",
-    leon_kennedy: "leon_kennedy.png",
-    sung_jin_woo: "sung_jinwoo_post50.png"
+    leon_kennedy: "leon_kennedy.png"
   };
-  const assetDirectory = path.join(__dirname, "..", portraits.PORTRAIT_DIRECTORY);
+
   for (const [key, filename] of Object.entries(expected)) {
-    assert.ok(fs.existsSync(path.join(assetDirectory, filename)), key + " portrait asset must exist");
-    assert.equal(portraits.getPortraitFilename(character(key, 12)), filename, key);
+    assertPortraitAsset(filename, key);
+    for (const level of [1, 49, 50, 100]) {
+      assert.equal(portraits.getPortraitFilename(character(key, level)), filename, key + " level " + level);
+      assert.equal(
+        portraits.getPortraitPath(character(key, level)),
+        portraits.PORTRAIT_DIRECTORY + encodeURIComponent(filename) + "?v=" + portraits.CACHE_VERSION,
+        key + " level " + level + " uses the central asset path"
+      );
+    }
+  }
+});
+
+test("all five pre/post story portraits switch exactly at level 50", () => {
+  const expected = {
+    cellinia_texas: {
+      pre50: "cellinia_texas_pre50.png",
+      post50: "cellinia_texas_post50.png"
+    },
+    long_haochen: {
+      pre50: "long_haochan_pre50.png",
+      post50: "long_haochan_post50.png"
+    },
+    ryomen_sukuna: {
+      pre50: "ryomen_sukuna_pre50.png",
+      post50: "ryomen_sukuna_post50.png"
+    },
+    sung_jin_woo: {
+      pre50: "sung_jinwoo_pre50.png",
+      post50: "sung_jinwoo_post50.png"
+    },
+    tang_san: {
+      pre50: "tang_san_pre50.png",
+      post50: "tang_san_post50.png"
+    }
+  };
+
+  for (const [key, variants] of Object.entries(expected)) {
+    assertPortraitAsset(variants.pre50, key);
+    assertPortraitAsset(variants.post50, key);
+    assert.deepEqual(portraits.PORTRAITS[key], {
+      switchLevel: portraits.LEVEL_50,
+      pre50: variants.pre50,
+      post50: variants.post50
+    });
+
+    assert.equal(portraits.getPortraitFilename(character(key, 1)), variants.pre50, key + " level 1");
+    assert.equal(portraits.getPortraitFilename(character(key, 49)), variants.pre50, key + " level 49");
+    assert.equal(portraits.getPortraitFilename(character(key, 50)), variants.post50, key + " level 50");
+    assert.equal(portraits.getPortraitFilename(character(key, 51)), variants.post50, key + " level 51");
+    assert.equal(portraits.getPortraitFilename(character(key, 100)), variants.post50, key + " level 100");
     assert.equal(
-      portraits.getPortraitPath(character(key, 12)),
-      portraits.PORTRAIT_DIRECTORY + filename + "?v=" + portraits.CACHE_VERSION,
-      key + " uses the central asset directory and cache key"
+      portraits.getPortraitFilename({ storyCharacterKey: key, characterLevel: 50 }),
+      variants.post50,
+      key + " supports the existing characterLevel fallback"
     );
   }
 });
 
-test("Tang San switches portraits exactly at level 50", () => {
-  assert.equal(portraits.getPortraitFilename(character("tang_san", 1)), "tang_san_pre50.png");
-  assert.equal(portraits.getPortraitFilename(character("tang_san", 49)), "tang_san_pre50.png");
-  assert.equal(portraits.getPortraitFilename(character("tang_san", 50)), "tang_san_post50.png");
-  assert.equal(portraits.getPortraitFilename(character("tang_san", 51)), "tang_san_post50.png");
-});
-
-test("Long Haochen switches to the supplied post-50 portrait exactly at level 50", () => {
-  const assetDirectory = path.join(__dirname, "..", portraits.PORTRAIT_DIRECTORY);
-  assert.equal(portraits.getPortraitFilename(character("long_haochen", 1)), "long_haochan_pre50.png");
-  assert.equal(portraits.getPortraitFilename(character("long_haochen", 49)), "long_haochan_pre50.png");
-  assert.equal(portraits.getPortraitFilename(character("long_haochen", 50)), "long_haochan_post50.png");
-  assert.equal(portraits.getPortraitFilename(character("long_haochen", 51)), "long_haochan_post50.png");
-  assert.equal(portraits.getPortraitFilename(character("long_haochen", 100)), "long_haochan_post50.png");
-  assert.ok(fs.existsSync(path.join(assetDirectory, "long_haochan_pre50.png")));
-  assert.ok(fs.existsSync(path.join(assetDirectory, "long_haochan_post50.png")));
-  assert.equal(portraits.PORTRAITS.long_haochen.post50, "long_haochan_post50.png");
-});
-
-
-test("Sung Jin-Woo uses the supplied post-50 image as the temporary portrait at every level", () => {
-  const assetDirectory = path.join(__dirname, "..", portraits.PORTRAIT_DIRECTORY);
-  const filename = "sung_jinwoo_post50.png";
-  assert.ok(fs.existsSync(path.join(assetDirectory, filename)));
-  assert.deepEqual(portraits.PORTRAITS.sung_jin_woo, { file: filename });
-  for (const level of [1, 49, 50, 100]) {
-    assert.equal(portraits.getPortraitFilename(character("sung_jin_woo", level)), filename, "level " + level);
-    assert.equal(
-      portraits.getPortraitPath(character("sung_jin_woo", level)),
-      portraits.PORTRAIT_DIRECTORY + encodeURIComponent(filename) + "?v=" + portraits.CACHE_VERSION,
-      "level " + level + " uses the same central asset"
-    );
-  }
-});
-
-test("combat and Adventuring Parties UIs both consume the central portrait resolver", () => {
-  assert.match(devSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-2/);
+test("combat, Adventurers and Diplomacy UIs consume the central portrait resolver", () => {
+  const cacheToken = "named-character-portraits-20270101-1";
+  assert.equal(portraits.CACHE_VERSION, cacheToken);
+  assert.match(devSource, new RegExp("named-character-portraits\\.js\\?v=" + cacheToken));
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(e\)/);
   assert.match(devSource, /GameNamedCharacterPortraits\?\.getPortraitPath\(portraitIdentity\)/);
   assert.match(devSource, /mappedStoryKey=Object\.entries\(world\.storyCharacters/);
   assert.match(devSource, /named-character-combat-portrait/);
   assert.match(devSource, /adventurer-portrait-image/);
+
   assert.match(worldSource, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
-  assert.match(worldSource, /named-character-portraits\.js\?v=named-character-portraits-20261231-2/);
+  assert.match(worldSource, new RegExp("named-character-portraits\\.js\\?v=" + cacheToken));
   assert.match(diplomacySource, /dip-party-portrait-image/);
   assert.match(diplomacySource, /getPortraitPath\(\{storyCharacterKey:member\.storyCharacterKey,level:member\.level\}\)/);
 });
