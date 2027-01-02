@@ -1,3 +1,54 @@
+## User clarification — unified Vassalize flow and shared HP progression (2027-01-02)
+
+**Status:** User explicitly requested these two corrections after the preceding nine-defect phase was closed. The exact implementation plan below is awaiting the user's confirmation before gameplay-source edits. This amendment supersedes any narrower wording below that limits the shared health formula to humans and Demon Lords or treats the Prisoner `Force Vassal` control as a separate recruitment entry point.
+
+### A. Every vassalization route must enter through the Recruitment Vassalize button
+
+**User requirement:** All race-specific vassalization methods and prisoner/Force Vassal recruitment routes must be discoverable and initiated through the single **Vassalize** button in Vassals > Recruitment.
+
+Acceptance criteria:
+1. One shared Vassalize button dispatches the selected target to the correct method using the existing `vassalRecruitmentStatus` method result; do not introduce a parallel vassalization implementation.
+2. This entry point covers Human Bond, Oni Submission, Demonic Hell's Pact, Elven Covenant, Dwarf Drinking Bout, Slime Absorption, Beast Sympathy, Fairy Trust, Vampiric Bloodoath, Dragon Domination, Fallen Angel Convert, generic supported recruitment, and captured/prisoner Force Vassal where the existing engine permits it.
+3. Existing method-specific prerequisites, costs, rewards, minigames, capture rules, Will requirements, capacity limits, relationship requirements, and AP/item consumption remain authoritative. A common button must not bypass them. When prerequisites are not met, the candidate's flow must explain the unmet requirements and prevent only the invalid completion action; it must not strand an otherwise valid route behind an incorrectly disabled entry button.
+4. Remove/redirect separate entry controls (including Prisoners > Force Vassal and the separate Resume Vassal Process control) so they select the intended candidate and enter/resume through the same Vassalize button. The Dwarf ceremony and race-specific challenge interactions remain method-specific substeps within that shared flow.
+5. Candidate source handling must support friendly summoned stacks, captured enemies, and broken-Will permanent prisoners where the current engine allows them. Do not expose an invalid candidate or allow combat-time recruitment where current rules forbid it.
+6. Add regression coverage for every method dispatch and its prerequisite gate, including Dwarf start/finish, paused challenge resume, prisoner Force Vassal routing, capacity, and duplicate/rejected targets.
+
+### B. Apply the approved HP formula to every creature, not only humans and Demon Lords
+
+**User requirement:** Every creature uses the same Body/level/Veterancy HP formula already approved for Humans and Demon Lords.
+
+Canonical formula:
+`HP = round((BaseHP × BodyMultiplier) + 2 × (Level − 1) + 10 × VeterancyStars)`
+
+Where:
+- `BaseHP` is the creature's canonical per-individual base HP from its current creature definition/profile. For normal creatures, preserve the existing catalogue-derived base HP (including the existing 2.0 starting-health calibration and explicit Slime 10 HP override); do not repeatedly feed derived `maxHp` back as the base. Human BaseHP remains 45; Demon Lord BaseHP remains 100.
+- `BodyMultiplier` uses the existing Body-rank multiplier and Body stat investment factor `1 + BodyInvestment × 0.003`. Creatures without an explicit Body rank use the existing rank-derived stat defaults; do not invent a separate rank ladder.
+- `Level` and `VeterancyStars` use the creature's existing level and Veterancy record, clamped to the established progression limits.
+
+Acceptance criteria:
+1. One shared resolver implements this formula for the player Demon Lord, humans/named Adventurers, all ordinary summoned creatures, all race-summon roots, all evolved forms, creature stacks, creature Vassals and their deployed proxies, and world/tactical combat copies.
+2. Apply it on initial creation/summoning, rank/Body stat advancement where supported, level gain, Veterancy star gain, evolution/rebase, stack split/merge and member-count changes, vassal conversion/proxy creation, combat progression, and save hydration. Existing current definitions remain the source for the correct per-individual BaseHP, including evolved-form base profiles.
+3. Keep stack semantics per individual: derive per-member max HP from the formula, then derive aggregate stack HP/max HP from member count and existing individual HP records. Do not treat a multi-creature stack as one larger creature or multiply the level/Veterancy additions only once across a stack.
+4. Preserve absolute missing HP / individual HP loss, localized body-part injury ratios where present, wound and capacity modifiers, dead/defeated/escaped states, and existing healing/damage rules when recalculating. HP growth must not heal existing missing HP or manufacture localized injuries.
+5. The Slime's explicitly approved base of 10 HP remains its BaseHP input; the existing health-calibration profile remains the base-profile source for other creature definitions unless source inspection reveals an already-authoritative authored BaseHP. Do not re-open the previously resolved creature BP behavior or change damage/combat formulas.
+6. Add regression coverage for base/evolved F–S creatures, small and large individual sizes, multiple stack counts, Veterancy, level changes, split/merge, vassals/proxies, actual damage resolution, hydration of legacy format-v2 saves, and preserving the approved Human/Demon Lord HP outputs.
+
+### Proposed implementation files and systems
+
+- `engine.js`: shared per-individual derived HP resolver and lifecycle wiring; unified Vassalize method dispatch / status validation only where engine support is required.
+- `dev.html`: one Vassalize entry point for race methods, paused challenges and prisoners; route former Force Vassal/Resume entry actions through candidate selection and this button; refresh embedded asset cache.
+- `index.html`: update embedded UI cache token if required by the changed runtime.
+- `tests/human-health-progression.test.cjs`, `tests/creature-base-data.test.cjs`, `tests/creature-evolution.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/vassal-equipment-ui.test.cjs`, and focused new Vassalize-dispatch/creature-health lifecycle tests where the current suites lack a clear home.
+- `SYSTEMS.md`: update only after the unified flow and shared HP behavior are implemented.
+- `IMPLEMENTATION_LOG.md` and `CURRENT_HANDOFF.md`: update at each meaningful implementation checkpoint.
+
+**Save boundary:** preserve save format version 2 and all existing identity, inventory, Veterancy, wound, body-part, individual-stack HP and challenge records. No migration, save wipe, schema/IndexedDB version change, or cloud-save protocol change. Add only backward-compatible derived/default handling within existing records if required.
+
+**Out of scope:** changing the race-specific recruitment rules/rewards, balance/damage formulas, creature BP size rules, catalogue BaseHP calibration/Slime exception, equipment durability/loot, or unrelated AI/combat systems.
+
+---
+
 ## Approved gameplay/UI defect correction scope — 2027-01-02
 
 **Status:** COMPLETED on `main`. Validated source/test head: `a28b9dde52f14abaa8cf524a2fc1341d59d568da`; current main after documentation-only closeout: `f89b89c6d62d9fcac38db11d42bde9b0c3da67b1`. The nine approved corrections are implemented; save format v2 is preserved.

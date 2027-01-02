@@ -1,3 +1,16 @@
+## Active checkpoint — unified Vassalize + shared creature HP request (2027-01-02)
+
+- **Current base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
+- **Previous phase:** the preceding nine-defect phase is closed and its exact-head validation is recorded in the spec/log; do not replay its equipment, portrait, mobile selector or size-derived BP fixes.
+- **New user clarification:** (1) all vassalization paths, including prisoner Force Vassal and paused challenge resume, must enter through the single Vassals > Recruitment **Vassalize** button; (2) the approved Body/level/Veterancy HP formula applies to every creature, not only humans and Demon Lords.
+- **Documentation:** new explicit acceptance criteria and a proposed file/system list have been added at the top of `IMPLEMENTATION_SPEC.md`.
+- **Source audit findings:** `engine.js` already centralizes race eligibility in `vassalRecruitmentStatus`, method-specific completion in `completeVassalRecruitment`, and challenge handling in `start/advance/resumeVassalChallenge`. `dev.html` currently exposes separate Prisoner Force Vassal and Resume Vassal Process entry controls, filters some race candidates before they can reach the Recruitment button, and has method-specific branches for Dragon and Dwarf. The HP code currently has separate `demonLordMaxHpFor` and `humanMaxHpFor/refreshHumanDerivedHp`; normal creature stacks are rebased by `rebaseCreatureStackHealth` and `normalizeUnitStack`, with per-individual `unitMaxHp` / `individualHp` semantics and catalogue-derived BaseHP.
+- **Approval gate:** no gameplay source files have been changed for this clarification. Await user confirmation of the exact implementation plan in the spec before gameplay edits.
+- **Proposed implementation files:** `engine.js`, `dev.html`, `index.html` (cache only if needed), targeted existing regression suites and focused new Vassalize/creature-health tests. Update `SYSTEMS.md` after behavior is implemented.
+- **Save compatibility:** preserve format v2, all existing per-member stack HP records, wounds/body parts/Veterancy/challenges and current save/cloud protocols. No migration or wipe.
+- **Tests:** NOT RUN for this new clarification; run only at the very end per the project testing workflow. The preceding phase's historical green run does not validate these new requirements.
+- **Next action:** obtain approval of the exact change set, then implement the unified Vassalize routing before the shared HP resolver; checkpoint/log after each group.
+
 ## Active checkpoint — approved nine-defect phase completed (2027-01-02)
 
 - **Validated source/test head:** `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. Main immediately before this handoff-only commit: `2d27c01df3e92838721d36db71d873a879d57a98`; this closeout changes documentation only, not source or tests.
