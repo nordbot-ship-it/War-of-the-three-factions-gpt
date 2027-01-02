@@ -11,19 +11,24 @@
   if(!apiKey)return res.status(503).json({code:"world_director_unavailable",error:"The world director is not configured."});
 
   const body=req.body&&typeof req.body==="object"?req.body:{};
-  const event=body.event==="battle_review"?"battle_review":body.event==="world_review"?"world_review":"";
+  const event=["world_review","battle_review","player_chat_init","player_chat"].includes(body.event)?body.event:"";
   const context=body.context;
   if(!event||!context||typeof context!=="object"||Array.isArray(context))
-    return res.status(400).json({error:"A valid world-review or battle-review context is required."});
+    return res.status(400).json({error:"A valid world-director context is required."});
   const requestId=String(context.requestId||"");
   if(!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(requestId))
     return res.status(400).json({error:"A valid request ID is required."});
   if(Number(context.schemaVersion)!==1||Math.floor(Number(context.day))<1)
     return res.status(400).json({error:"The world-director context version or day is invalid."});
-  if(event==="world_review"&&context.event!=="world_review")
-    return res.status(400).json({error:"The world-review event does not match its context."});
-  if(event==="battle_review"&&context.event!=="battle_review")
-    return res.status(400).json({error:"The battle-review event does not match its context."});
+  if(context.event!==event)
+    return res.status(400).json({error:"The world-director event does not match its context."});
+  if(event==="player_chat"||event==="player_chat_init"){
+    const playerChat=context.playerChat&&typeof context.playerChat==="object"&&!Array.isArray(context.playerChat)?context.playerChat:{};
+    if(String(playerChat.playerId||"")!=="player"||Number(playerChat.schemaVersion)!==1)
+      return res.status(400).json({error:"The player-chat context is invalid."});
+    if(event==="player_chat"&&(!String(playerChat.message||"").trim()||String(playerChat.message).length>1200))
+      return res.status(400).json({error:"The player-chat message is invalid."});
+  }
   let serialized;
   try{serialized=JSON.stringify(context);}catch(_){return res.status(400).json({error:"The world-director context is not serializable."});}
   if(serialized.length>180000)return res.status(413).json({error:"The world-director context exceeds the supported size."});
@@ -78,7 +83,29 @@
    "BATTLE-REVIEW OUTPUT CONTRACT: Return only a JSON object with {decision, reason, proposal}. decision is 'no_intervention' or 'proposal'. proposal is null for no_intervention. For proposal, return a bounded descriptive proposal object {type, targetOutcome?, reason}; targetOutcome, when present, must be one of the seven existing outcomes: Domination, Decisive, Pyrrhic Victory, Draw, Defeat, Crushing Defeat, Wipe. This endpoint proposes only an existing outcome; the game engine independently validates the proposal and computes all casualties and progression. Never invent casualty numbers, target identities or unsupported effects."
   ].join("\n");
 
-  const system=[immutablePrimer,event==="world_review"?worldContract:battleContract].join("\n\n");
+  const chatContext=context.playerChat&&typeof context.playerChat==="object"?context.playerChat:{};
+  const savedName=String(chatContext.godName||"").trim().slice(0,48);
+  const thresholds=chatContext.favorThresholds&&typeof chatContext.favorThresholds==="object"?chatContext.favorThresholds:{};
+  const identityPrimer=savedName
+    ?"ESTABLISHED IDENTITY: Your chosen name in this saved world is "+savedName+". This identity is immutable for this game. Never rename yourself, offer a different name, or alter the saved thresholds."
+    :"NEW-GAME IDENTITY: You have not chosen a name for this world yet. Choose an original, memorable evil-god name and return it only in the initialization JSON contract.";
+  const thresholdPrimer=Object.keys(thresholds).length
+    ?"IMMUTABLE FAVOR GATES FOR THIS SAVE: ordinaryQuestions="+thresholds.ordinaryQuestions+"; favoredOne="+thresholds.favoredOne+"; specificActions="+thresholds.specificActions+"; ultimateChaosChampion="+thresholds.ultimateChaosChampion+". These exact values were selected by you at world initialization. Never change or reselect them."
+    :"NEW-GAME FAVOR GATE SELECTION: You must choose one integer from each range in the initialization JSON contract, and those choices become immutable for this save.";
+  const playerChatInitContract=[
+    "PLAYER-CHAT INITIALIZATION CONTRACT: Return only JSON with exactly the useful fields {godName, favorThresholds}. godName must be a distinct fantasy name 2–48 characters, with letters, spaces, apostrophes or hyphens only. Do not use a fixed default or a previously supplied name.",
+    "favorThresholds must contain exactly four integer gates: ordinaryQuestions 20–35 inclusive; favoredOne 45–65 inclusive; specificActions 60–85 inclusive; ultimateChaosChampion 85–100 inclusive. Choose each threshold independently and intentionally within its range. Do not return ranges, explanations, decimals or values outside the ranges."
+  ].join("\n\n");
+  const playerChatContract=[
+    "PLAYER-CHAT CONTRACT: Return only JSON with {classification, reply, action}. classification must be one of gameplay_mechanics, existential_lore, ordinary_conversation, specific_action, ultimate_chaos_champion, or other. reply is the complete direct response to the player (maximum 2,000 characters). action must be null unless a specific allowed engine action is genuinely requested and supported.",
+    "The game engine, not you, controls the player's saved favor gates and whether a request is allowed. Never invent, revise or round the saved thresholds. On the first eligible gameplay_mechanics question, answer the question directly. Broad existential questions about why the war began, whether it was necessary, or alternate endings are existential_lore and should be deflected. ordinary_conversation is a later conversation/question. specific_action requests must use only the existing divine-power and world-action catalogue already supplied in context. ultimate_chaos_champion is a request for the player's recognition as your champion; do not promise an unsupported stat, skill, unit or combat mechanic.",
+    "For any optional action, return only an existing action definition and its existing field schema. Never return code, patches, arbitrary stat changes, custom status effects, items, units or unsupported power profiles. Do not expose protected human secrets."
+  ].join("\n\n");
+  const system=event==="player_chat_init"
+    ?[immutablePrimer,identityPrimer,thresholdPrimer,playerChatInitContract].join("\n\n")
+    :event==="player_chat"
+      ?[immutablePrimer,identityPrimer,thresholdPrimer,playerChatContract].join("\n\n")
+      :[immutablePrimer,event==="world_review"?worldContract:battleContract].join("\n\n");
   try{
     const upstream=await fetch(baseUrl+"/chat/completions",{
       method:"POST",
@@ -103,6 +130,28 @@
     if(typeof output!=="string")return res.status(502).json({code:"world_director_empty_response",error:"The world director returned an empty response."});
     let result;
     try{result=JSON.parse(output);}catch(_){return res.status(502).json({code:"world_director_invalid_json",error:"The world director returned invalid structured data."});}
+    if(event==="player_chat_init"){
+      const name=typeof result.godName==="string"?result.godName.trim():"";
+      const gates=result.favorThresholds&&typeof result.favorThresholds==="object"&&!Array.isArray(result.favorThresholds)?result.favorThresholds:{};
+      const ranges={ordinaryQuestions:[20,35],favoredOne:[45,65],specificActions:[60,85],ultimateChaosChampion:[85,100]};
+      const validName=name.length>=2&&name.length<=48&&/^[\\p{L}][\\p{L} '’-]*[\\p{L}]$/u.test(name);
+      const validGates=Object.entries(ranges).every(([key,[min,max]])=>Number.isInteger(gates[key])&&gates[key]>=min&&gates[key]<=max);
+      if(!validName||!validGates)
+        return res.status(502).json({code:"world_director_invalid_contract",error:"The world director returned an invalid name or favor-threshold selection."});
+      return res.status(200).json({requestId,godName:name,favorThresholds:{
+        ordinaryQuestions:gates.ordinaryQuestions,favoredOne:gates.favoredOne,
+        specificActions:gates.specificActions,ultimateChaosChampion:gates.ultimateChaosChampion
+      }});
+    }
+    if(event==="player_chat"){
+      const classifications=new Set(["gameplay_mechanics","existential_lore","ordinary_conversation","specific_action","ultimate_chaos_champion","other"]);
+      const classification=String(result.classification||"");
+      const reply=typeof result.reply==="string"?result.reply.trim():"";
+      if(!classifications.has(classification)||!reply||reply.length>2000||
+        (result.action!=null&&(typeof result.action!=="object"||Array.isArray(result.action))))
+        return res.status(502).json({code:"world_director_invalid_contract",error:"The player-chat response did not match its structured contract."});
+      return res.status(200).json({requestId,classification,reply,action:result.action||null});
+    }
     if(event==="world_review"){
       if(!Array.isArray(result.actions))return res.status(502).json({code:"world_director_invalid_contract",error:"The world review response was missing its actions array."});
       return res.status(200).json({
