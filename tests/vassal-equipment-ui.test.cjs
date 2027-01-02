@@ -29,20 +29,23 @@ test("Vassals screen has Current Vassals and Recruitment subtabs, defaults to Cu
   assert.match(dev, /tab='dungeon';message='';render\(\)/);
 });
 
-test("Recruitment is the existing Vassal Process with a selectable candidate grid and separate actions", () => {
-  assert.match(vassals, /E\.vassalRecruitmentStatus\(state,selectedRecruitCandidate\)/);
+test("Recruitment uses one Vassalize entry action for every method and paused Dragon resume", () => {
   assert.match(vassals, /data-vassal-candidate=/);
   assert.match(vassals, /data-vassalize-selected/);
-  assert.match(vassals, /data-resume-vassal-challenge/);
+  assert.doesNotMatch(vassals, /data-resume-vassal-challenge|data-start-vassal-challenge|data-start-dwarven-bout/);
   assert.match(vassals, /id="vassalRecruitSearch"/);
   assert.match(vassals, /visibleRecruitable=searchTerm\?recruitable\.filter/);
+  assert.match(vassals, /candidateSources=\[\.\.\.friendly,\.\.\.captured/);
   assert.match(dev, /vassalRecruitSearch=vassalSearch\.value/);
   assert.match(dev, /vassalRecruitSelectedId=button\.dataset\.vassalCandidate/);
-  assert.match(dev, /status\.method==='dragon_domination'/);
-  assert.match(dev, /vassalProcessTargetId=target\.id/);
-  assert.match(dev, /E\.startVassalChallenge\(state,target\.id\)/);
+  assert.match(dev, /data-vassalize-selected/);
   assert.match(dev, /E\.resumeVassalChallenge\(state\)/);
-  assert.match(dev, /vassalRecruitSelectedId=''/);
+  assert.match(dev, /vassalProcessTargetId=String\(target\.id\)/);
+  assert.match(dev, /data-start-vassal-challenge/);
+  assert.match(dev, /data-start-dwarven-bout/);
+  assert.match(dev, /dwarvenCeremonyComplete:vassalDwarvenCeremonyCompleteTargetId===targetId/);
+  assert.doesNotMatch(dev, /data-prisoner-vassal|data-make-unit-vassal|data-resume-vassal-challenge|E\.makeUnitVassal\(state/);
+  assert.match(dev, /Broken-Will prisoner available in Vassals/);
   assert.doesNotMatch(vassals, /summonUnit|data-summon|purchaseCatalogItem|catalogItems/);
 });
 
