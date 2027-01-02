@@ -5340,9 +5340,13 @@ function blockRatingFor(unit,category="melee") {
     if(!s||s.combat?.active)return false;
     const tileId=String(options.tileId||options.party?.tileId||options.party?.territoryId||s.player?.territoryId||s.player?.currentTerritoryId||s.player?.territory?.id||s.player?.position?.tileId||"");
     if(!tileId)return false;
+    const partyCountry=options.party?.countryId
+      ?s.world?.order?.namedAdventurers?.countries?.[String(options.party.countryId)]
+      :null;
     const owner=String(s.world?.owners?.[tileId]||s.world?.territories?.[tileId]?.ownerFaction||"");
-    const alignment=String(options.party?.factionAlignment||s.player?.factionAlignment||"player");
-    const own=owner===alignment||owner==="player"||String(s.player?.territory?.id||"")===tileId||list(options.party?.territoryIds||s.player?.territoryIds).map(String).includes(tileId);
+    const alignment=String(options.party?.factionAlignment||partyCountry?.factionAlignment||partyCountry?.alignment||s.player?.factionAlignment||"player").toLowerCase();
+    const ownTerritories=[...list(options.party?.territoryIds),...list(partyCountry?.territoryIds),...list(s.player?.territoryIds)].map(String);
+    const own=owner.toLowerCase()===alignment||owner==="player"||String(s.player?.territory?.id||"")===tileId||ownTerritories.includes(tileId);
     const sites=[...(s.world?.dungeonSites||[]),...(s.world?.expeditions?.scheduler?.dungeonSites||[])];
     const site=sites.find(item=>String(item.tileId||item.id)===tileId);
     const siteType=String(s.world?.tiles?.[tileId]?.type||s.world?.territories?.[tileId]?.type||s.world?.tileSets?.[tileId]||"").toLowerCase();
