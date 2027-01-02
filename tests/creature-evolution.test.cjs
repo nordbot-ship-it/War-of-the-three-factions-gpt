@@ -30,6 +30,17 @@ function rankCount(unit) {
   return Object.values(unit.statRanks || {}).filter(rank => rank === "S").length;
 }
 
+function expectedBattlePointsForSize(size) {
+  const value = Math.min(10, Math.max(0.1, Number(size) || 1));
+  if (value <= 0.2) return 8;
+  if (value <= 0.4) return 7;
+  if (value <= 0.6) return 6;
+  if (value <= 0.8) return 5;
+  if (value <= 2) return 4;
+  if (value <= 5) return 3;
+  return 2;
+}
+
 function skillIdsExist(unit) {
   const rootId = unit.evolutionRootId || unit.unitKey.replace(/_evo[123]$/, "");
   const units = E.catalogs.units;
@@ -99,6 +110,7 @@ test("S-rank creature evolves into S+, SS, and SSR at levels 30, 60, and 100", (
     assert.equal(unit.name, form.name);
     assert.equal(unit.rank, form.rank);
     assert.equal(unit.evolution, form.stage);
+    assert.equal(unit.battlePoints, expectedBattlePointsForSize(unit.size), "evolution refreshes size-based BP");
     assert.equal(rankCount(unit), form.sRanks);
     assert.equal(result.evolvedForms.length, 1);
     assert.equal(result.evolvedForms[0].level, form.level);
@@ -384,6 +396,15 @@ test("the Slime evolution family is consistently uncaring and food-seeking", () 
   assert.equal(slime.playstyle.survival.fight_to_death, 100);
   assert.equal(slime.playstyle.teamwork.protect_allies, 0);
   assert.equal(slime.playstyle.skill_preferences.support, 0);
+});
+
+test("summoned and hydrated creature stacks use the size-based BP rule", () => {
+  const { state, unit } = summon("slime", "slime");
+  assert.equal(unit.battlePoints, 8);
+  delete unit.battlePoints; // Simulate a legacy v2 save created before this derived field was restored.
+  const loaded = E.load(state);
+  const restored = loaded.units.find(member => member.id === unit.id);
+  assert.equal(restored.battlePoints, 8);
 });
 
 test("Uncaring Slimes ignore fear, low-health retreat, distrust, and resource withdrawal", () => {
