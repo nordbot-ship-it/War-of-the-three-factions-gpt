@@ -1,4 +1,19 @@
-## Active checkpoint — unified Vassalize + shared creature HP request (2027-01-02)
+## Active checkpoint — Talk To The Evil God implementation (2027-01-02)
+
+- **Implementation base:** latest main `4d2fe6d27a2190f064b0c8b9bdd2ca26171413f7`.
+- **Feature branch:** `feat/evil-god-player-chat-main-refresh-20270102`, created directly from that main head. Original stale docs-only PR #94 is being superseded; no gameplay code has yet been committed.
+- **Approval:** the user approved the complete proposed Talk To The Evil God feature scope and changed favor gates to four AI-selected per-game thresholds.
+- **World-DM routing:** UI chat must use `/api/world-director`; never call or alter tactical `/api/dungeon-master`.
+- **New-game identity:** the AI chooses its own name during initialization; save in `world.dungeonMaster.godName`; reuse after reload and pass into every later AI prompt.
+- **Per-game AI-selected gates:** `ordinaryQuestions` 20–35; `favoredOne` 45–65; `specificActions` 60–85; `ultimateChaosChampion` 85–100. Persist in `world.dungeonMaster.playerChat.favorThresholds`; pass all exact saved values into subsequent prompts. Validate integer/range/completeness and do not hard-code defaults.
+- **Other requirements:** one free mechanics question and +10 player SP gift; existential-lore deflection; exact provider failure string; rival +10 initial SP and one max-confidence local dungeon report; +10 favor for verified player-participating DM quest completion; bounded behavior signal in existing 30-day review; Title Case god speech; AI connection/event log; allowlisted world divine powers; save v2.
+- **Latest main source audit:** `api/world-director.js`, `dungeon-master-system.js`, `dungeon-master-agent-system.js`, `dungeon-master-quest-system.js`, `engine.js`, `dev.html`, `index.html`, `demon-lord-simulation.js`, `rival-runner.js` and related tests inspected at the current main head. The current implementation has distinct tactical and world-DM endpoints, an extensible world-DM review system/favor action, existing divine champion/agent validators, player SP wallet, quest reward receipts, and a canonical Demon Lord intelligence writer.
+- **Tests:** NOT RUN. Per user's instruction, do not run tests or syntax checks until all implementation groups are complete; add/update tests and run once at final validation.
+- **Save boundary:** only additive state under existing world/rival records; no format/schema/IndexedDB/cloud protocol change. No merge without explicit permission.
+
+---
+
+## Concurrent main-branch checkpoint — unified Vassalize + shared creature HP request (2027-01-02)
 
 - **Current base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
 - **Previous phase:** the preceding nine-defect phase is closed and its exact-head validation is recorded in the spec/log; do not replay its equipment, portrait, mobile selector or size-derived BP fixes.
