@@ -1,10 +1,11 @@
 ## Approved gameplay/UI defect correction scope — 2027-01-02
 
-**Status:** COMPLETED on `main` and validated on current head `a28b9dde52f14abaa8cf524a2fc1341d59d568da`. The nine approved corrections are implemented; save format v2 is preserved.
+**Status:** COMPLETED on `main`. Validated source/test head: `a28b9dde52f14abaa8cf524a2fc1341d59d568da`; current main after documentation-only closeout: `f89b89c6d62d9fcac38db11d42bde9b0c3da67b1`. The nine approved corrections are implemented; save format v2 is preserved.
 
 ## Completion and final validation — 2027-01-02
 
-- **Current main:** `a28b9dde52f14abaa8cf524a2fc1341d59d568da`.
+- **Current main:** `f89b89c6d62d9fcac38db11d42bde9b0c3da67b1` (documentation-only commits after validation).
+- **Validated source/test head:** `a28b9dde52f14abaa8cf524a2fc1341d59d568da`.
 - **GitHub Actions:** [run 53275826554](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53275826554) — success on this exact head.
 - JavaScript syntax checks: PASS.
 - Embedded `index.html` / `dev.html` script syntax checks: PASS.
