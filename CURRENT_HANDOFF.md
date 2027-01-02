@@ -4,56 +4,55 @@
 **Active task:** Named story portrait integration  
 **Repository:** `nordbot-ship-it/War-of-the-three-factions-gpt`
 
-## 1. Verified Git starting point
+## 1. Verified Git state
 
-- Latest `main`: `7e1730cc04b0d5515278ccad9fb152da0664ab3b` (verified from the repository's recent commit list).
-- Work branch: `feat/named-story-portrait-level-variants-20270101`, created directly from that `main` SHA.
-- Latest branch commit: `05b9f713f1f1a890394017bdaa896115fca1e59a` (implementation specification update).
-- Repository state is being changed through the GitHub connection. A local filesystem working-tree status is not available from this session; do not claim local cleanliness.
-- No source files have been edited yet.
+- Latest `main` baseline: `7e1730cc04b0d5515278ccad9fb152da0664ab3b`.
+- Feature branch: `feat/named-story-portrait-level-variants-20270101`, created directly from that baseline.
+- Latest branch commit at this checkpoint: `981f209ff77cb6beb454848e304dbe95a08c6b7b` (implementation log checkpoint).
+- All changes in this session are committed to the feature branch through the GitHub connection. The local filesystem working-tree state is not exposed; do not claim local cleanliness.
+- `main` has not been modified and no PR has been opened or merged.
 
-## 2. Approved current task
+## 2. Approved behavior
 
-The user approved the exact portrait integration scope in this conversation.
+The user approved the portrait integration scope in this conversation.
 
-- Resolve the complete nine-character roster only by stable `storyCharacterKey`.
-- Static portraits: Vlad Soara, Holo William, Lappland Saluzzo, and Leon Kennedy.
-- Level-based portraits: Cellinia Texas, Long Haochen, Ryomen Sukuna, Sung Jin-Woo, and Tang San. Use pre-50 artwork below level 50 and post-50 artwork at level 50 and above.
-- Keep combat, the Adventurers panel, and Diplomacy dossier portraits on the existing central resolver.
-- Refresh the helper script cache token where loaded, update the regression tests, and reconcile the systems/design documentation.
-- No engine, roster, progression, save-format, IndexedDB, cloud-save, or migration changes. Portrait choice remains derived UI state only.
+- Use only the existing stable `storyCharacterKey` for the nine canonical story identities.
+- Static portraits at all levels: Vlad Soara, Holo William, Lappland Saluzzo, and Leon Kennedy.
+- Pre-50 portrait below level 50; post-50 portrait at level 50+: Cellinia Texas, Long Haochen, Ryomen Sukuna, Sung Jin-Woo, and Tang San.
+- Combat, the Adventurers panel, and Diplomacy dossiers continue to use the one central resolver.
+- No character progression, roster, engine, combat, save/persistence, migration or UI layout changes.
 
-The exact requirements and acceptance criteria were added to `IMPLEMENTATION_SPEC.md` before source edits (commit `05b9f713f1f1a890394017bdaa896115fca1e59a`).
+## 3. Current implementation — source-level review only
 
-## 3. Source audit
+**Implemented**
+- `named-character-portraits.js` now has all nine story keys. Static mappings are assigned for Vlad/Holo/Lappland/Leon; the five variant pairs use the exact level-50 boundary.
+- Resolver identity lookup explicitly checks own registry keys; display-name-only and inherited object keys do not resolve.
+- `dev.html` and `index.html` both use cache token `named-character-portraits-20270101-1`.
+- `tests/named-character-portraits.test.cjs` covers all nine identities, exact filenames, levels 1/49/50/51/100, asset presence, resolver identity behavior, UI call sites and cache coherence.
+- `SYSTEMS.md` and `DESIGN_DECISIONS.md` no longer describe the obsolete one-image/placeholder mappings.
+- `IMPLEMENTATION_SPEC.md` was updated before source edits; `IMPLEMENTATION_LOG.md` records this implementation group and commit IDs.
 
-- `named-character-portraits.js` is already the central registry. Combat in `dev.html`, the Adventurers member tiles in `dev.html`, and Diplomacy dossiers in `diplomacy-ui.js` already call it.
-- Existing correct transitions: Tang San and Long Haochen switch at level 50.
-- Stale resolver entries: Cellinia Texas still points to a nonexistent single-image filename; Sung Jin-Woo always uses the post-50 image even though both pre/post assets exist; Ryomen Sukuna has no resolver entry.
-- Other static mappings need to be confirmed against the actual canonical filenames.
-- The latest `main` tree contains `assets/creatures/named_characters/ryomen_sukuna_pre50.png`, but the post-50 Sukuna portrait has not been located anywhere in that tree. The expected mapping filename is `ryomen_sukuna_post50.png`; do not claim this image exists or substitute another file. This remains an explicit asset dependency until the file is committed.
+**Outstanding blocker — actual Sukuna post-50 image**
+- The starting latest-main tree has `assets/creatures/named_characters/ryomen_sukuna_pre50.png`, but no post-50 Sukuna image was found anywhere in the repository.
+- The resolver and regression test currently expect `ryomen_sukuna_post50.png`. The test asserts that this file exists, so the asset-existence check is expected to fail until the actual image is committed at that path or its real filename is identified and the mapping updated.
+- Do not substitute the pre-50 art or claim this post-50 visual is complete. The other mapped image files were present in the starting tree.
 
-## 4. Implementation state and next action
+## 4. Changed files
 
-**Completed**
-- Verified latest `main` and read the startup/workflow instructions, handoff, active spec/log, systems/design docs, README and API README.
-- Confirmed the existing resolver integration points and the exact outdated mappings.
-- Added the approved portrait scope, acceptance criteria, file list, and compatibility boundary to `IMPLEMENTATION_SPEC.md`.
+- `named-character-portraits.js`
+- `dev.html`
+- `index.html`
+- `tests/named-character-portraits.test.cjs`
+- `IMPLEMENTATION_SPEC.md`
+- `IMPLEMENTATION_LOG.md`
+- `SYSTEMS.md`
+- `DESIGN_DECISIONS.md`
+- `CURRENT_HANDOFF.md`
 
-**Next**
-1. Correct `named-character-portraits.js` for all nine identities and level-50 transitions.
-2. Update the portrait cache query in `dev.html` and `index.html`.
-3. Expand `tests/named-character-portraits.test.cjs` for exact filenames, level 49/50 behavior, asset existence, and shared UI resolver usage.
-4. Update `SYSTEMS.md` and the existing named-story portrait decision in `DESIGN_DECISIONS.md`.
-5. Checkpoint the implementation in this handoff and `IMPLEMENTATION_LOG.md`, recording any remaining asset dependency and the exact branch head.
+## 5. Validation and next action
 
-## 5. Validation and safety
+- Tests, syntax checks, and browser validation are **NOT RUN — deferred until final validation** per the user's standing instruction.
+- No save format/version, IndexedDB, cloud-save protocol, persistence fields, or migrations were changed.
+- **Next exact action:** add/locate the Ryomen Sukuna post-50 portrait and ensure its exact path matches the resolver; update the test/docs if the real filename differs. Then run the deferred final validation on the completed branch head and record the actual result. Do not merge to `main` before the missing artwork dependency and validation are closed.
 
-- Tests, syntax checks, and manual browser validation are **NOT RUN — deferred until final validation** per the standing user instruction.
-- Do not claim test success until validation is performed on the exact final head.
-- No save format/version, persistence, registry, progression or combat changes are authorized or expected.
-- Do not merge to `main`; this task is on its own feature branch.
-
-## 6. Historical context
-
-The preceding Dungeon Master / PR #91 investigation and final-validation record are preserved in `IMPLEMENTATION_LOG.md` and the earlier commits. The prior live handoff's PR #91 main SHA and branch snapshot have been superseded by the current main SHA above; do not use those old values as current state.
+Historical Dungeon Master / PR #91 context and final-validation details remain in `IMPLEMENTATION_LOG.md`; old PR #91 SHA snapshots in prior historical records are not current Git state.
