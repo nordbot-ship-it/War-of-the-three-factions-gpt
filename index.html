@@ -2946,7 +2946,7 @@ function isEvilGodNameQuestion(message){
  return /\b(?:what(?:'s| is) your name|what are you called|who are you|your name|the god'?s name|god'?s name)\b/i.test(message);
 }
 function isEvilGodExistentialQuestion(message){
- return /\bwhy\s+(?:did|do|have)\s+you\s+(?:start|begin|cause)\s+(?:this|the)\s+war\b|\bwhy\s+(?:did|does)\s+(?:this|the)\s+war\s+(?:start|begin)\b|\bwas\s+(?:there\s+)?(?:really\s+)?(?:a\s+need|any\s+need|no\s+other\s+way|another\s+way)\b|\bwas\s+it\s+necessary\b|\b(?:another|different|other)\s+way\s+to\s+end\s+(?:the\s+)?war\b|\bcould\s+(?:you\s+)?have\s+ended\s+(?:the\s+)?war\s+another\s+way\b/i.test(message);
+ return /\bwhy\s+(?:did|do|have)\s+you\s+(?:start|begin|cause)\s+(?:this|the)\s+war\b|\bwhy\s+did\s+(?:the\s+)?(?:evil\s+god|god)\s+(?:start|begin|cause)\s+(?:this|the)\s+war\b|\bwhy\s+(?:did|does)\s+(?:this|the)\s+war\s+(?:start|begin)\b|\bwas\s+(?:there\s+)?(?:really\s+)?(?:a\s+need|any\s+need|no\s+other\s+way|another\s+way)\b|\bwas\s+it\s+necessary\b|\b(?:another|different|other)\s+way\s+to\s+end\s+(?:the\s+)?war\b|\bcould\s+(?:you\s+)?have\s+ended\s+(?:the\s+)?war\s+another\s+way\b/i.test(message);
 }
 function isUltimateChaosChampionRequest(message){
  return /\bultimate\s+chaos\s+champion\b|\b(?:make|choose|name|recognize|accept)\s+me\s+as\s+(?:your\s+)?champion\b|\b(?:become|be)\s+your\s+(?:ultimate\s+)?champion\b/i.test(message);
