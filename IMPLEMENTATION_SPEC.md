@@ -10515,3 +10515,35 @@ GitHub Actions run [#53214777996](https://github.com/nordbot-ship-it/War-of-the-
 ## Final validation after deterministic creature-skill fixture repair (2027-01-01)
 
 GitHub Actions run [#53215674461](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53215674461) passed on the completed source/test head: both JavaScript syntax stages passed and the full suite passed **981/981 tests with 0 failures**. The creature active-skill regression now isolates real skill execution by using Chase, checking the unlocked skill pool, and making only the 1-BP skill affordable. This is test-only stabilization; no production combat logic changed. The remaining-bug implementation is complete. PR #91 stays unmerged pending the user's explicit merge authorization.
+
+
+## Current task — named story portrait integration (2027-01-01)
+
+**Status:** APPROVED by the user in this conversation (“yes thats correct, begin implementation”) after the exact integration scope and the level-50 treatment for Ryomen Sukuna were clarified.
+
+**Baseline:** latest `main` commit `7e1730cc04b0d5515278ccad9fb152da0664ab3b`. Implementation branch: `feat/named-story-portrait-level-variants-20270101`.
+
+### Requirements and acceptance criteria
+
+1. Use the existing stable `storyCharacterKey` mapping as the only identity source. Do not infer a story identity from display name, class, race, or other generated fields.
+2. Characters with pre/post-50 artwork use the pre-50 portrait below level 50 and the post-50 portrait at level 50 and above. This includes Cellinia Texas, Long Haochen, Ryomen Sukuna, Sung Jin-Woo, and Tang San.
+3. Characters with one supplied portrait continue to use that portrait at every level: Vlad Soara, Holo William, Lappland Saluzzo, and Leon Kennedy.
+4. Combat formations/rows, the Adventurers panel, and diplomacy party/member dossiers continue to use the one central portrait resolver. No separate per-screen filename rules are introduced.
+5. Refresh the resolver cache token at each script-loading page that references it, and update regressions to cover the complete nine-character story roster, exact asset names, level 49/50 boundary, and central resolver call sites.
+6. Every selected filename must match an actual committed asset before the feature is considered fully complete. The current latest-main tree has `ryomen_sukuna_pre50.png` but no post-50 Sukuna portrait located under that name or elsewhere in the repository. The agreed resolver entry may reserve the conventional `ryomen_sukuna_post50.png` filename, but this asset dependency must remain explicitly recorded and must not be represented as supplied or runtime-verified until that file is present.
+
+### In-scope files
+
+- `named-character-portraits.js`: canonical mapping for all nine story keys and level-50 selection.
+- `dev.html` and `index.html`: update the existing helper cache query token only; retain current combat/Adventurers/diplomacy integration points.
+- `tests/named-character-portraits.test.cjs`: cover all nine identities, static mappings, pre/post transitions at levels 49 and 50, file existence, and shared resolver call sites. The missing Sukuna post-50 asset must remain a visible outstanding asset condition, not be masked by a false assertion that it exists.
+- `SYSTEMS.md`, `DESIGN_DECISIONS.md`: reconcile stale portrait descriptions against implemented mappings and the explicit asset dependency.
+- `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md`: record approved scope, source changes, compatibility, exact branch/head, remaining artwork dependency, and deferred validation.
+
+### Out of scope and compatibility boundaries
+
+- No changes to story-character spawning, registry identity, character progression, class promotion, combat logic, image design/generation, roster membership, or UI layout.
+- No new persisted portrait fields, save-format/version changes, migrations, IndexedDB changes, or cloud-save protocol changes. Portrait choice remains a derived client-side presentation decision from existing identity and level fields.
+- Do not fabricate, rename, or substitute a portrait image. If the actual Sukuna post-50 file is not present in the current branch, record it as a blocker to complete visual coverage.
+- Tests and syntax checks are **NOT RUN — deferred until final validation** under the user's standing project workflow.
+
