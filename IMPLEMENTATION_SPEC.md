@@ -10857,3 +10857,8 @@ The gameplay scope has been approved by the user for implementation on PR #82. T
 - Named unique armor-set templates now generate three distinct catalog armor pieces with stable IDs ending in `-helmet`, `-cuirass`, and `-greaves`. Their total physical rating, magic rating, durability, and AP cost are distributed across the three pieces with exact integer conservation.
 - Gear crafting retains the Unique selection after one piece is acquired, lets the player select the other slots, and disables only a piece already owned.
 - The shared catalogue purchase API rejects duplicate acquisition of any `unique` item.
+
+### Implementation notes — mobile selectors
+
+- Breeding Chamber, Monster Den, hybrid Mother/Father, and Unit Training First/Second selects now maintain independent selected-value state and restore it after rerender. Their action handlers read the matching selector value.
+- Selects have touch-friendly minimum height and explicit touch interaction styling.

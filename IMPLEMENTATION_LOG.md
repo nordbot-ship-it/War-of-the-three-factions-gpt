@@ -1,3 +1,14 @@
+## 2027-01-02 — Mobile selector state preservation implemented
+
+- **Files:** `dev.html`, `tests/mobile-selectors.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`.
+- Added independent selection state and change handlers for Breeding Chamber stack/room, Monster Den stack/den, Hybrid Gestation mother/father, and Unit Training first/second members.
+- Each selector restores its own selection after rerender; action handlers read the matching control/state instead of allowing the second selector to fall back to the first.
+- Added touch-friendly 44px select controls and mobile interaction styling.
+- **Tests:** NOT RUN — token/portrait audit and final validation remain.
+- **Save compatibility:** selector state is transient UI state only; no save fields or schema changed.
+
+---
+
 ## 2027-01-02 — Unique equipment ownership and allocation hardened
 
 - **Files:** `items.js`, `engine.js`, `tests/equipment-loot-systems.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`.
