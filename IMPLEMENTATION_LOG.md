@@ -1,3 +1,18 @@
+## 2027-01-02 — Evil God player-chat feature scoped; awaiting approval
+
+- **Base:** latest `main` at `b027728b163f6daf052f44bc275d7112d82a095d`.
+- **Branch:** `feat/evil-god-player-chat-main-20270102`.
+- **Request:** new Talk To The Evil God tab after TEST, talking to the world Dungeon Master (not combat AI), with one free eligible gameplay question, a name exception, favor-gated conversation/champion/divine powers, player/rival starting gifts, and a persistent AI event log.
+- **Source audit:** confirmed the existing world DM provider endpoint is `/api/world-director`; `/api/dungeon-master` remains tactical combat dialogue. Confirmed the player SP wallet is `player.sp`; favor is 0–100 with neutral 50 and existing `favor_adjust`; the current world-DM agent catalogue already contains champion, avatar, battle blessing/curse profiles, divine fields, dungeon mutation and manifestation paths; rival records originate from `demon-lord-simulation.js:createRivalRecord`; the canonical Demon Lord intel report writer is `GameEngine.addDemonLordIntelReport` and its store is `world.intelligence.demonLord` with `dossiers.dungeons`.
+- **Proposal recorded:** `IMPLEMENTATION_SPEC.md` now contains a detailed pending-approval scope, acceptance criteria, implementation defaults (god name Vaelzhar; favor 70/85/90 gates), exact proposed source/test files, and the v2 persistence boundary.
+- **Documentation changes on branch:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md` only. No gameplay/source changes.
+- **Approval gate:** awaiting user approval/correction of the exact gameplay file list, thresholds/name defaults, champion interpretation and save boundary before source edits.
+- **Tests:** NOT RUN — feature is still at proposal/documentation stage and the user requested testing only at the end.
+- **Save impact:** proposed additive state under existing `world.dungeonMaster` and existing rival records only; preserve save format v2, IndexedDB/cloud protocol and existing report ownership. No migration/wipe.
+- **Next:** open a draft PR containing the scope/checkpoint documents, then implement only after the user approves the proposed source changes.
+  
+---
+
 ## 2027-01-02 — New user clarification recorded; implementation plan pending approval
 
 - **Base:** latest `main` at `18aeee046ddd6131b77fce093b48e2d654b40b45`.
