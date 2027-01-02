@@ -96,6 +96,13 @@
     "PLAYER-CHAT INITIALIZATION CONTRACT: Return only JSON with exactly the useful fields {godName, favorThresholds}. godName must be a distinct fantasy name 2–48 characters, with letters, spaces, apostrophes or hyphens only. Do not use a fixed default or a previously supplied name.",
     "favorThresholds must contain exactly four integer gates: ordinaryQuestions 20–35 inclusive; favoredOne 45–65 inclusive; specificActions 60–85 inclusive; ultimateChaosChampion 85–100 inclusive. Choose each threshold independently and intentionally within its range. Do not return ranges, explanations, decimals or values outside the ranges."
   ].join("\n\n");
+  const playerActionPrimer=worldContract.filter(line=>
+    line.startsWith("event_create fields:")||
+    line.startsWith("Supernatural field:")||
+    line.startsWith("Dungeon mutation:")||
+    line.startsWith("Divine manifestation:")||
+    line.startsWith("PHASE D DIVINE EFFECTS AND AGENTS:")
+  ).join("\n\n");
   const playerChatContract=[
     "PLAYER-CHAT CONTRACT: Return only JSON with {classification, reply, actions}. classification is gameplay_mechanics, existential_lore, ordinary_conversation, specific_action, ultimate_chaos_champion or other. reply is the complete direct response (maximum 2,000 characters). actions is an array of zero to three existing validated world/agent actions; use [] when no action is needed.",
     "The engine alone enforces saved favor thresholds. Never invent, revise or round them. First eligible gameplay_mechanics question: answer directly. Broad existential questions about why the war began, necessity or alternate endings are existential_lore and must receive exactly Hmm Why Don't You Find Out For Yourself. ordinary_conversation is later chat. specific_action uses only the existing world/agent catalogues. ultimate_chaos_champion requests that you grant the player your Ultimate Chaos Champion status by creating one temporary existing-system champion agent for the player's side; do not invent permanent units, stats, skills, resources, effects or combat rules.",
@@ -105,7 +112,7 @@
   const system=event==="player_chat_init"
     ?[immutablePrimer,playerChatInitContract].join("\n\n")
     :event==="player_chat"
-      ?[immutablePrimer,identityPrimer,thresholdPrimer,playerChatContract].join("\n\n")
+      ?[immutablePrimer,identityPrimer,thresholdPrimer,playerChatContract,playerActionPrimer].join("\n\n")
       :[immutablePrimer,identityPrimer,thresholdPrimer,event==="world_review"?worldContract:battleContract].join("\n\n");
   try{
     const upstream=await fetch(baseUrl+"/chat/completions",{
