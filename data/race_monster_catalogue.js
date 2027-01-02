@@ -21722,7 +21722,7 @@
   const HEALTH_FALLBACK_EQUIPMENT_RATINGS = Object.freeze({F:1000,E:2000,D:3500,C:6000,B:10000,A:16000,S:24000});
   const HEALTH_STANDARD_PHYSICAL_SKILL_COEFFICIENT = 1.5;
   const HEALTH_STANDARD_SPELL_BASE_DAMAGE = 40;
-  const HEALTH_STANDARD_HIT_BUDGET = 3.5;
+  const HEALTH_STANDARD_HIT_BUDGET = 2.0;
   const HEALTH_SIZE_FACTOR_BASE = .85;
   const HEALTH_SIZE_FACTOR_PER_SIZE = .065;
   const HEALTH_SIZE_FACTOR_MAX_BONUS = .65;
@@ -21773,7 +21773,8 @@
     const eliteSDragonOrGolem=String(unit.rank||"").toUpperCase()==="S"&&
       (raceFamily==="dragon"||/golem/i.test(String(unit.name||"")));
     const eliteFactor=eliteSDragonOrGolem?HEALTH_S_RANK_DRAGON_GOLEM_MULTIPLIER:1;
-    const hp=Math.max(1,Math.round(healthReferenceFor(unit)*HEALTH_STANDARD_HIT_BUDGET*sizeFactor*defenseFactor*eliteFactor));
+    const authoredOverride=Math.max(0,Number(unit.healthCalibrationOverride)||0);
+    const hp=authoredOverride>0?Math.round(authoredOverride):Math.max(1,Math.round(healthReferenceFor(unit)*HEALTH_STANDARD_HIT_BUDGET*sizeFactor*defenseFactor*eliteFactor));
     unit.hp=hp;
     unit.baseStats=unit.baseStats&&typeof unit.baseStats==="object"?unit.baseStats:{};
     unit.baseStats.hp=hp;
@@ -21782,6 +21783,7 @@
     standardPhysicalSkillCoefficient:HEALTH_STANDARD_PHYSICAL_SKILL_COEFFICIENT,
     standardSpellBaseDamage:HEALTH_STANDARD_SPELL_BASE_DAMAGE,
     standardHitBudget:HEALTH_STANDARD_HIT_BUDGET,
+    authoredHealthOverrides:Object.freeze(Object.fromEntries(Object.values(catalog.units).filter(unit=>Number(unit.healthCalibrationOverride)>0).map(unit=>[unit.id,Number(unit.healthCalibrationOverride)]))),
     sizeFactorBase:HEALTH_SIZE_FACTOR_BASE,
     sizeFactorPerSize:HEALTH_SIZE_FACTOR_PER_SIZE,
     sizeFactorMaxBonus:HEALTH_SIZE_FACTOR_MAX_BONUS,

@@ -39,7 +39,8 @@
     "skills", "unlockedSkills", "unlockedSkillIds", "activeSkills", "passiveSkills",
     "startingSkill", "unlockedActiveSkillIds", "unlockedPassiveSkillIds", "unlockedUltimateSkillIds",
     "behaviors", "veterancyRecord", "veterancyRank", "veterancyLevel", "veterancyStars", "veterancyTitle", "veterancyBadge",
-    "veterancyXP", "veterancySP", "statRanks", "statInvestment", "statProgress"
+    "veterancyXP", "veterancySP", "statRanks", "statInvestment", "statProgress",
+    "hp", "maxHp", "baseMaxHp"
   ]);
 
   function syncActiveCombatProgression(registry, combat) {
@@ -68,6 +69,7 @@
         if (!Object.prototype.hasOwnProperty.call(character, field) || character[field] === undefined) continue;
         combatant[field] = JSON.parse(JSON.stringify(character[field]));
       }
+      root.GameEngine?.refreshHumanDerivedHp?.(combatant);
       updated += 1;
     }
     return { updated };
@@ -101,6 +103,7 @@
         ? Math.max(1, chosenLevel - 50)
         : Math.min(50, chosenLevel);
     }
+    root.GameEngine?.refreshHumanDerivedHp?.(character);
     return character;
   }
   function createRaidSnapshots(registry, level, options = {}) {
@@ -113,14 +116,15 @@
       const characterLevel = chosenLevel ?? Math.max(1, Math.min(100,
         Math.floor(Number(character.level ?? character.characterLevel) || 1)));
       applyTestLevel(copy, characterLevel, options);
-      const hp = Number(character.maxHp) || Number(character.hp) || 65;
+      const maxHp = Math.max(1, Number(copy.maxHp) || Number(copy.baseMaxHp) || 45);
+      const hp = Number.isFinite(Number(copy.hp)) ? Math.min(maxHp, Math.max(0, Number(copy.hp))) : maxHp;
       return {
         ...copy,
         status: "active",
         level: characterLevel,
         characterLevel,
         hp,
-        maxHp: hp,
+        maxHp,
         position: undefined,
         partyId: character.partyId || "named-character-test-raid",
         isAdventurer: true

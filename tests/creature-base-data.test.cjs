@@ -217,6 +217,14 @@ test("creature health pools follow the shared rank-specific weapon, staff, skill
   assert.ok(units.beast_thunderbird.damage * E.maxStackForSize(units.beast_thunderbird.size) > 68,
     "legal stack output may exceed the old single-Dragon reference cap");
   assert.equal(units.beast_thunderbird_evo1.damage, 50, "evolved natural damage is not recapped");
+  assert.equal(units.slime.hp, 10, "ordinary Slime retains its explicitly approved 10 HP base pool");
+  assert.equal(units.slime.baseStats.hp, 10, "Slime baseStats retain the same 10 HP override");
+  assert.equal(window.GameRaceMonsterCatalog.healthCalibration.standardHitBudget, 2.0,
+    "the reduced standard hit budget corrects excessive starting creature health");
+  const ordinaryStartingCreatures=baseIds.map(id=>units[id]).filter(unit=>unit.rank==="F"&&Number(unit.size)<=1.5&&unit.id!=="slime");
+  assert.ok(ordinaryStartingCreatures.length>0);
+  assert.ok(ordinaryStartingCreatures.every(unit=>unit.hp<88),
+    "ordinary F-rank starting creatures with size at most 1.5 remain below the reported 88 HP starting value");
   assert.equal(units.slime.damage, 1, "ordinary Slime retains its authored 1 base damage");
   assert.equal(units.wolf.damage, 7, "ordinary Wolf retains its authored 7 base damage");
   assert.equal(units.vampiric_ancient.damage, 1, "humanoid Vampire base damage remains one");
