@@ -1,3 +1,13 @@
+## Clarification — AI chooses and remembers its name per game (2027-01-02)
+
+- User rejected the hard-coded `Vaelzhar` name. The world-DM AI must choose its own name during each new game's initialization.
+- Persist the choice as `world.dungeonMaster.godName` in the existing game save. Pass that saved identity into every subsequent world-DM prompt so the model consistently refers to itself by the name chosen for that world.
+- Reloading the same save keeps the name; starting a separate new game triggers a fresh name choice. No shared mutable source-code file and no save-format migration.
+- If the AI provider is unavailable before the name is generated, do not substitute a hard-coded name; use the established unavailable response and retry initialization when possible.
+- Only documentation has been updated. This clarification does not authorize gameplay source changes; the rest of PR #94's proposed scope still needs explicit approval.
+
+---
+
 ## Active checkpoint — Talk To The Evil God player-chat feature (2027-01-02)
 
 - **Latest main:** `9dca470dbcfaf8b0113574278ec3a1fc6881930f` (new Vassalize test commit arrived after the initial source audit).
@@ -6,8 +16,8 @@
 - **PR:** [#94 — Talk To The Evil God — player chat, favor and divine requests](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94), OPEN / DRAFT, documentation-only. No gameplay implementation started. Before approved source edits, reconcile the branch with latest main and re-audit the changed files.
 - **User-confirmed critical routing:** all player conversation must use the world Dungeon Master at `/api/world-director`, never the tactical combat AI at `/api/dungeon-master`.
 - **Verified systems:** Dungeon Master favor (0–100, neutral 50), current SP wallet (`player.sp`), quest reward receipts, temporary champion/agent kinds, existing battle blessing/curse profiles, four divine-field profiles, dungeon mutation/manifestation actions, `GameEngine.addDemonLordIntelReport`, and the canonical `world.intelligence.demonLord.dossiers.dungeons` store.
-- **Proposal:** the new leading section of `IMPLEMENTATION_SPEC.md` defines the tab after TEST, one eligible free mechanics question, deflection and name exceptions, proposed god name/favor thresholds, +10 player SP, rival +10 SP/local intelligence, champion/power requests, Title Case output, connection/error feedback, unified event log, test plan and save constraints.
-- **Proposed defaults, not approved balance rules:** Vaelzhar; favor 70 for conversation, 85 for powers, 90 for champion. Champion interpretation is a temporary existing-system champion sent to aid the player in world battle.
+- **Proposal:** the new leading section of `IMPLEMENTATION_SPEC.md` defines the tab after TEST, one eligible free mechanics question, deflection and name exceptions, AI-selected per-game god name persisted in the save/favor thresholds, +10 player SP, rival +10 SP/local intelligence, champion/power requests, Title Case output, connection/error feedback, unified event log, test plan and save constraints.
+- **Proposed defaults, not approved balance rules:** no fixed name (the world-DM AI chooses one for each new game and the saved world reuses it); favor 70 for conversation, 85 for powers, 90 for champion. Champion interpretation is a temporary existing-system champion sent to aid the player in world battle.
 - **Current branch changes:** `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `CURRENT_HANDOFF.md` only. No gameplay source files modified.
 - **Approval gate:** wait for the user's approval/corrections to the exact gameplay change set before editing gameplay files.
 - **Testing:** NOT RUN — defer until the entire implementation is complete, per user instruction.
