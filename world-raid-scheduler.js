@@ -3430,21 +3430,46 @@
       if(recipientOwner&&appendOwnerStock(recipientOwner,copy)){transferred.push(id);return true;}
       return false;
     };
-    // Only actual losing-side deaths yield casualty salvage. A draw has no winner
-    // and therefore cannot reach this success/failure-only settlement path.
+    const clearCanonicalEquipment=(memberId,slot,item)=>{
+      const id=String(memberId||"");
+      if(!id||!item)return;
+      const sameItem=current=>{
+        if(!current||typeof current!=="object")return false;
+        const originalInstance=String(item.instanceId||"");
+        if(originalInstance)return String(current.instanceId||"")===originalInstance;
+        const originalId=String(item.catalogId||item.key||item.id||"");
+        return !!originalId&&String(current.catalogId||current.key||current.id||"")===originalId&&
+          Number(current.durability??0)===Number(item.durability??0);
+      };
+      const candidates=[
+        registryOf(engineState)?.adventurers?.[id],
+        registryOf(engineState)?.governmentHeads?.[id],
+        ...state.rivalDemonLords.flatMap(actor=>[
+          ...list(actor?.members),...list(actor?.vassals),...list(actor?.armies?.stacks)
+        ]).filter(record=>String(record?.id||"")===id)
+      ].filter(Boolean);
+      for(const canonical of candidates){
+        if(canonical.equipment&&sameItem(canonical.equipment[slot]))canonical.equipment[slot]=null;
+      }
+    };
+    // Only actual losing-side deaths yield casualty salvage. Remove each source
+    // from the canonical dead record as well as its battle snapshot, preventing
+    // the same item instance from remaining equipped and also entering winner stock.
     for(const member of losingRoster){
       if(!["dead","defeated"].includes(String(member?.status||"").toLowerCase())||number(member?.hp,0)>0)continue;
       member.equipment=object(member.equipment);
       for(const [slot,item] of Object.entries(member.equipment)){
-        if(equipmentLootItem(item)&&transfer(item,"casualty|"+String(member.id)+"|"+String(item.instanceId||item.id||item.name),true))
-          member.equipment[slot]=null;
+        if(!equipmentLootItem(item))continue;
+        transfer(item,"casualty|"+String(member.id)+"|"+String(item.instanceId||item.id||item.name),true);
+        member.equipment[slot]=null;
+        clearCanonicalEquipment(member.id,slot,item);
       }
     }
     const ownerId=String(operation.targetDemonLordId||operation.ownerDemonLordId||site?.ownerDemonLordId||"");
     const owner=ownerId==="player"?engineState?.player:state.rivalDemonLords.find(item=>String(item.id)===ownerId);
     const ownerInventory=ownerId==="player"?engineState?.inventory:(owner?(owner.resources||(owner.resources={})):null);
     const lordDeath=outcome.demonLordKilled===true||report.defenderLordKilled===true||
-      report.attackerLordKilled===true||losingRoster.some(member=>(member?.isDemonLord===true||String(member?.id||"")===ownerId)&&
+      losingRoster.some(member=>(member?.isDemonLord===true||String(member?.id||"")===ownerId)&&
         ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
     const defendersWiped=losingRoster.length>0&&losingRoster.every(member=>
       ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
@@ -3480,8 +3505,9 @@
     if(outcome.success===true&&owner&&(lordDeath||dungeonWiped)){
       owner.equipment=object(owner.equipment);
       for(const [slot,item] of Object.entries(owner.equipment)){
-        if(equipmentLootItem(item)&&transfer(item,"owner-equipped|"+String(item.instanceId||item.id||item.name)))
-          owner.equipment[slot]=null;
+        if(!equipmentLootItem(item))continue;
+        transfer(item,"owner-equipped|"+String(item.instanceId||item.id||item.name));
+        owner.equipment[slot]=null;
       }
       const stock=list(ownerInventory?.[stockKey]);
       const kept=[];
