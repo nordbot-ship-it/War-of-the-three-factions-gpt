@@ -401,3 +401,26 @@ test("action IDs make a repeated review settlement idempotent and review histori
   assert.equal(duplicate.applied,false);
   assert.equal(DM.getFavor(world,"character","story-vlad-soara"),55);
 });
+
+
+test("player-directed favor rewards are bounded, auditable and idempotent across save/load",()=>{
+ const world={};
+ const first=DM.adjustFavor(world,"character","player",10,30,
+  "The Player Completed A Verified Dungeon Master Quest.","quest-17:player-favor");
+ assert.equal(first.ok,true);
+ assert.equal(first.duplicate,false);
+ assert.equal(first.value,60);
+ assert.equal(DM.getFavor(world,"character","player"),60);
+ const duplicate=DM.adjustFavor(world,"character","player",10,31,
+  "Duplicate quest completion.","quest-17:player-favor");
+ assert.equal(duplicate.ok,true);
+ assert.equal(duplicate.duplicate,true);
+ assert.equal(DM.getFavor(world,"character","player"),60);
+ const restored=JSON.parse(JSON.stringify(world));
+ assert.equal(DM.getFavor(restored,"character","player"),60);
+ const repeated=DM.adjustFavor(restored,"character","player",10,32,
+  "Repeated after reload.","quest-17:player-favor");
+ assert.equal(repeated.duplicate,true);
+ assert.equal(DM.getFavor(restored,"character","player"),60);
+ assert.ok(restored.dungeonMaster.favor.rewardReceipts["quest-17:player-favor"]);
+});
