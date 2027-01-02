@@ -1,3 +1,31 @@
+## 2027-01-02 — Implementation group 1: item durability, tactical equipment settlement and Alchemy
+
+**Branch:** `feat/equipment-loot-durability-main-20270102`.  
+**Current source commit:** `19c21dc2823894ad556e19eec8a62c02423b9555`.
+
+### Implemented
+
+- `items.js`: added 1 Gold / 100 Silver / 100,000 Copper recipes for 350 AP and 200 Gold / 20,000 Silver / 20,000,000 Copper bulk recipes for 70,000 AP. Currency catalogue records derive denomination, amount, AP cost and descriptions from the recipe table. New weapon/staff catalogue instances receive rank-based durability maxima.
+- `engine.js`: added rank-scaled fixed-point weapon/staff durability, per-action weapon-use tracking, fixed 15-point block/parry wear, zero effectiveness for broken weapons/staffs, one-time loot condition, Alchemy gating for item/equipment purchases and rival craft actions, equipment repairs, and tactical player-dungeon source/carrier settlement.
+- `engine.js`: added preservation of loot condition, source/carrier identity and provenance in saved item instances. Exposed the new repair/durability/loot methods on `GameEngine`.
+- `engine.js`: moved tactical player-dungeon equipment settlement before persistent raid roster synchronization to avoid losing canonical records/items during wipe/death cleanup.
+- `dev.html` / `index.html`: ported Alchemy and Vault/Repair UI, denomination-specific currency feedback and refreshed `items.js`, `engine.js`, and iframe cache keys.
+- `demon-lord-races.test.cjs` and new `equipment-loot-systems.test.cjs`: ported relevant test fixtures/coverage. Updated current cache-key expectations in dungeon tile and unit-training tests.
+- Intentionally did not port PR #82's old Order starter/refill hunk because PR #90 already supplies the current-main implementation.
+
+### Files changed in this group
+
+- `items.js`, `engine.js`, `dev.html`, `index.html`
+- `tests/equipment-loot-systems.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/dungeon-tiles.test.cjs`, `tests/unit-training.test.cjs`
+- `CURRENT_HANDOFF.md`, `IMPLEMENTATION_LOG.md`, `IMPLEMENTATION_SPEC.md`
+
+### Save / validation
+
+- Save format remains version 2; no migration or cloud-save protocol changes.
+- **Tests and syntax checks: NOT RUN — deferred until all implementation groups are complete.**
+- World-autoresolve winner salvage, AI dungeon reward settlement, rival stock synchronization and offer-pool persistence remain incomplete and are the next implementation group.
+
+---
 ## 2027-01-02 — Current-main equipment/raiding loot integration authorized
 
 - User clarified that they expected enemy raiding parties to acquire gear and instructed: merge PR #82 to main and make the changes necessary.
