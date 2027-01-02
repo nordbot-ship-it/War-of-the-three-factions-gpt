@@ -9,7 +9,9 @@
 - **Approval gate:** awaiting user approval/correction of the exact gameplay file list, thresholds/name defaults, champion interpretation and save boundary before source edits.
 - **Tests:** NOT RUN — feature is still at proposal/documentation stage and the user requested testing only at the end.
 - **Save impact:** proposed additive state under existing `world.dungeonMaster` and existing rival records only; preserve save format v2, IndexedDB/cloud protocol and existing report ownership. No migration/wipe.
-- **Next:** open a draft PR containing the scope/checkpoint documents, then implement only after the user approves the proposed source changes.
+- **PR:** [#94 — Talk To The Evil God — player chat, favor and divine requests](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) is OPEN / DRAFT and documentation-only (3 files; no gameplay code). PR head: `f2500bf8950bda4a9075795c116735aa87aeb473`.
+- **Concurrent main update:** main advanced after branch creation to `9dca470dbcfaf8b0113574278ec3a1fc6881930f` (commit: `Test unified Recruitment Vassalize entry flow`). Reconcile/rebase the feature branch onto current main and re-audit affected files before any approved gameplay edits.
+- **Next:** obtain approval/corrections to the proposed gameplay change set; do not merge PR #94.
   
 ---
 
