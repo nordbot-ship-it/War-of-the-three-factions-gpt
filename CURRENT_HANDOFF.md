@@ -1,3 +1,16 @@
+## Active checkpoint — Evil God player chat on current main (2027-01-02)
+
+- Current-main base: `0c121ccddaf67ab84ea64cb397e4eb00f633a1f8`.
+- Branch: `feat/evil-god-player-chat-rebased-latest-main-20270102`.
+- Feature is approved and implementation is in progress.
+- The AI picks a unique god name plus four per-save integer favor thresholds during new-game initialization: ordinaryQuestions 20–35; favoredOne 45–65; specificActions 60–85; ultimateChaosChampion 85–100. Persist under `world.dungeonMaster.godName` and `world.dungeonMaster.playerChat.favorThresholds`; pass saved values into every subsequent world-DM request.
+- UI tab after TEST; chat/log is distinct from tactical combat AI and uses only `/api/world-director`.
+- Other core behavior: one free mechanics question +10 SP; existential deflection; exact provider failure text; title-case god speech; +10 favor once for completed verified player DM quests; existing-world-DM review consumes behavior observations; rival +10 first-turn SP and one verified local neighboring dungeon report; specific-action and Ultimate Chaos Champion requests validate through existing engine agents/actions.
+- Implemented files include API, game parent/frame, world-DM, quest, rival simulation/runner and canonical intelligence export; tests added/updated but not run.
+- Preserve save format/protocols and all current-main HP/Vassal changes. No merge without explicit approval.
+
+---
+
 ## Active checkpoint — unified Vassalize and shared creature HP implementation (2027-01-02)
 
 - **Current main:** implementation and documentation are committed; latest main must be fetched again before any subsequent edits. The scope is approved in the top amendment of IMPLEMENTATION_SPEC.md.
