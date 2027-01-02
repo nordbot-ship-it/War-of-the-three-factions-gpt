@@ -123,7 +123,7 @@ test("Opening and closing vassal equipment resets the selected target safely and
   assert.match(dev, /data-vassal-change-equipment/);
   assert.match(dev, /statsEquipmentTargetType='vassal';statsEquipmentTargetId=vassal\.id/);
   assert.match(dev, /statsEquipmentTargetType='player';statsEquipmentTargetId='player'/);
-  assert.match(index, /dev\.html\?v=vassal-subtabs-equipment-20270101-1/);
+  assert.match(index, /dev\.html\?v=equipment-durability-loot-20270102-1/);
 });
 
 test("Documentation records Vassal Process-only Recruitment and shared-Vault vassal equipment", () => {
