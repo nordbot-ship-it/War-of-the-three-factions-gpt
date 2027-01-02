@@ -10804,3 +10804,14 @@ The gameplay scope has been approved by the user for implementation on PR #82. T
 - The earlier validation attempts exposed a click-handler parenthesis error, undefined array helper calls in the repair API, stale UI cache assertions, and stale portrait inventory expectations. These were corrected before this successful run.
 - Save format remains version 2. No save migration, wipe, IndexedDB version change or cloud-save protocol change.
 - PR #93 remains the replacement integration; the three latest-main asset commits are preserved by the PR's current base merge.
+
+
+## Merge completed — 2027-01-02
+
+- Replacement PR [#93](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/93) merged successfully into `main`.
+- Verified merge commit / `main` SHA: `bda4b8159c31599e255e531acd010648cad8f755`.
+- Validated source head before the documentation-only merge checkpoint: `74999159ec263f546752bf0f6ecad663e9b4715a`.
+- GitHub Actions [run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333) passed: JavaScript syntax checks passed; embedded `index.html` / `dev.html` script syntax passed; **999/999 Node tests passed, 0 failed, 0 skipped**.
+- Original PR [#82](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/82) was closed as superseded and commented with a link to PR #93 and the merge commit.
+- PR #90's already-merged Order F-rank Bronze starter gear and independent party rank progression were preserved; PR #82's obsolete starter/refill hunk was not replayed.
+- Save format version 2 retained. No save migration, wipe, IndexedDB schema change, or cloud-save protocol change.
