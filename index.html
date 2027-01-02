@@ -4188,6 +4188,28 @@ async function initializeRivalDemonLordCohorts(){
   if(!generator?.generateCohorts||typeof engine?.createDemonLordLeadershipProfile!=="function")
    throw new Error("The Demon Lord cohort generator or personality system is unavailable.");
   const territoryIds=tiles.filter(tile=>state.world.owners?.[tile.id]==="chaos").map(tile=>String(tile.id));
+  const rivalTerritorySet=new Set(territoryIds);
+  const tileByTerritory=new Map(tiles.map(tile=>[String(tile.id),tile]));
+  const neighborDemonLordTerritoriesByTerritory={};
+  for(const territoryId of territoryIds){
+   const queue=[territoryId],seen=new Set([territoryId]);
+   let nearest=[];
+   while(queue.length&&!nearest.length){
+    const next=[];
+    for(const currentId of queue){
+     const tile=tileByTerritory.get(String(currentId));
+     for(const adjacentValue of tile?.neighbors||[]){
+      const adjacentId=String(adjacentValue);
+      if(seen.has(adjacentId))continue;
+      seen.add(adjacentId);
+      if(rivalTerritorySet.has(adjacentId))nearest.push(adjacentId);
+      else next.push(adjacentId);
+     }
+    }
+    queue.splice(0,queue.length,...(nearest.length?[]:[...new Set(next)]));
+   }
+   neighborDemonLordTerritoriesByTerritory[territoryId]=[...new Set(nearest)].sort((a,b)=>a.localeCompare(b));
+  }
   const atlas=state.world.countries,countryById=new Map((atlas?.countries||[]).map(country=>[String(country.id),country]));
   const originByTerritory={};
   for(const territoryId of territoryIds){
@@ -4207,6 +4229,7 @@ async function initializeRivalDemonLordCohorts(){
   renderGame();
   const generated=await generator.generateCohorts({
    territoryIds,seed:state.seed,databaseId:setId,batchSize:50,day:state.day||1,globalTurn:Math.max(1,Number(state.globalTurn)||1),
+   neighborDemonLordTerritoriesByTerritory,
    terrainByTerritory,
    creatureDefinitions:engine.catalogs?.characterTemplates||{},
    originByTerritory,characterNameData,
