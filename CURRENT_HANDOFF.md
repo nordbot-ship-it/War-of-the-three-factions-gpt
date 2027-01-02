@@ -1,3 +1,20 @@
+## Active checkpoint — Talk To The Evil God implementation authorized (2027-01-02)
+
+- **Current main at approval:** `06d3b3c416d682d6f20d17e4f7445ce7c6d23893`.
+- **Feature branch:** `feat/evil-god-player-chat-main-20270102`; PR [#94](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) remains OPEN / DRAFT.
+- **Approval:** user has approved implementation of the Talk To The Evil God scope. Preserve no-merge-without-explicit-permission and skip tests until the very end.
+- **World DM only:** all player chat goes through `/api/world-director`; never route through or change tactical `/api/dungeon-master`.
+- **New-game identity:** AI chooses a unique name per new game; persist as `world.dungeonMaster.godName`; reuse after save reload and pass to every later world-DM prompt.
+- **AI-selected favor gates:** during the same initialization, AI chooses four integers: ordinary additional questions 20–35; Favored One status 45–65; specific action requests 60–85; Ultimate Chaos Champion request 85–100. Persist as `world.dungeonMaster.playerChat.favorThresholds`, pass back on every later prompt, and do not change within that save. Validate ranges and completeness; no hard-coded defaults.
+- **Ultimate Chaos Champion:** the player asks to become the god's champion at the fourth threshold. Reuse only existing supported champion/agent/action systems; no invented combat mechanic.
+- **Other approved feature requirements:** one eligible free mechanics question and +10 player SP gift; existential-lore deflection and exact provider failure text; +10 initial SP and one max-confidence local neighboring dungeon intelligence report per rival; +10 favor for verified player-participating DM quest completion; bounded player-behavior observations in the existing 30-day review; Title Case god speech; visible persistent AI event log; allowlisted divine actions; save v2.
+- **Branch alignment:** comparison at approval showed feature branch diverged from main (9 ahead / 18 behind). The source branch must be reconciled onto the latest main, with all current main changes preserved, before gameplay edits.
+- **Checkpoint changed so far:** spec first, then implementation log and handoff. No gameplay source files changed yet.
+- **Tests:** NOT RUN; defer all test/syntax runs until all implementation groups are complete.
+- **Next:** reconcile branch and re-inspect current source/docs, then implement one checkpoint group at a time. No merging.
+
+---
+
 ## Clarification — AI chooses and remembers its name per game (2027-01-02)
 
 - User rejected the hard-coded `Vaelzhar` name. The world-DM AI must choose its own name during each new game's initialization.
