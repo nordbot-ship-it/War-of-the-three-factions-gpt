@@ -3474,7 +3474,7 @@
     const defendersWiped=losingRoster.length>0&&losingRoster.every(member=>
       ["dead","defeated"].includes(String(member?.status||"").toLowerCase())&&number(member?.hp,0)<=0);
     const dungeonWiped=outcome.dungeonWiped===true||report.dungeonWiped===true||report.dungeonCoreDestroyed===true||
-      (outcome.success===true&&(String(operation.mission||"")==="dungeon_clear"||defendersWiped));
+      report.coreDestroyed===true||report.lastCoreDestroyed===true||defendersWiped;
     const stockKey=ownerId==="player"?"items":"inventoryItems";
     const ownerStock=list(ownerInventory?.[stockKey]||ownerInventory?.items||ownerInventory?.inventoryItems);
     let objectiveBonus=0;
