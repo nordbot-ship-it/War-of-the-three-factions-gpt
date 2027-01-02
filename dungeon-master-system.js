@@ -93,7 +93,7 @@
     state.personality=object(state.personality);
     for(const [key,initial] of Object.entries(CONFIG.personality))state.personality[key]=Math.round(clamp(state.personality[key]??initial,0,100));
     for(const key of Object.keys(state.personality))if(!Object.prototype.hasOwnProperty.call(CONFIG.personality,key))delete state.personality[key];
-    state.favor=object(state.favor);state.favor.neutralValue=CONFIG.neutralFavor;state.favor.targets=object(state.favor.targets);
+    state.favor=object(state.favor);state.favor.neutralValue=CONFIG.neutralFavor;state.favor.targets=object(state.favor.targets);state.favor.rewardReceipts=object(state.favor.rewardReceipts);
     for(const [key,record] of Object.entries(state.favor.targets)){
       const item=object(record);
       item.targetType=item.targetType==="party"?"party":"character";
@@ -302,7 +302,10 @@
       summary:cleanText(item?.summary||item?.text||item?.message||item?.reason||item?.description||"",240),
       status:cleanText(item?.status||item?.outcome||"",28)||null,
       day:Math.max(0,integer(item?.day??item?.createdDay??item?.declaredDay)),
-      targetId:safeId(item?.targetId||item?.targetSiteId||item?.targetDemonLordId||item?.countryId,120)||null
+      targetId:safeId(item?.targetId||item?.targetSiteId||item?.targetDemonLordId||item?.countryId,120)||null,
+      source:cleanText(item?.source||item?.actorName||"",64)||null,
+      sourceType:cleanText(item?.sourceType||item?.kind||"",48)||null,
+      actorId:safeId(item?.actorId||item?.demonLordId||item?.ownerDemonLordId,120)||null
     });
     const activeExpeditions=Object.values(object(expeditions.parties))
       .filter(item=>["in_transit","encounter","arrived"].includes(String(item?.status||""))&&String(item?.missionStatus||"")!=="returned")
@@ -366,6 +369,26 @@
       ...array(scheduler.events).slice(-15),
       ...array(scheduler.history).slice(-20)
     ].slice(-40).map(compactRecord);
+    const savedPlayerBehaviorSignals=array(world?.dungeonMaster?.playerChat?.behaviorSignals)
+      .filter(item=>item&&integer(day)-integer(item.day)<=30).slice(-40).map(item=>clone(item));
+    const observedPlayerBehaviorSignals=recentWorldActivity
+      .filter(item=>String(item.actorId||"")==="player"||/^(player|demon lord player)$/i.test(String(item.source||"")))
+      .slice(-20).map(item=>({
+        id:"observed-"+String(item.id||item.day||day),day:Math.max(1,integer(item.day,day)),
+        kind:cleanText(item.type||item.sourceType||"world_activity",48),
+        summary:cleanText(item.summary||item.title||"The Player Took A World Action.",360),
+        source:cleanText(item.sourceType||item.source||"world_activity",48),
+        targetId:safeId(item.targetId,120)||null,significance:2
+      }));
+    const playerBehaviorSignals=[...savedPlayerBehaviorSignals,...observedPlayerBehaviorSignals].slice(-40);
+    const playerChatState=object(world?.dungeonMaster?.playerChat);
+    const playerChatContext={
+      godName:cleanText(world?.dungeonMaster?.godName,48)||null,
+      favorThresholds:playerChatState.favorThresholds&&typeof playerChatState.favorThresholds==="object"&&!Array.isArray(playerChatState.favorThresholds)?clone(playerChatState.favorThresholds):null,
+      favoredOneUnlocked:playerChatState.favoredOne?.unlocked===true,
+      freeQuestionUsed:playerChatState.freeQuestion?.used===true,
+      ultimateChaosChampion:playerChatState.ultimateChaosChampion?.granted===true
+    };
     const review=state.review;
     const interests=state.interests.filter(item=>interestIsActive(item,day)).map(item=>clone(item));
     const questDirectorContext=globalThis.DungeonMasterQuestSystem?.getDirectorContext?.(world,day)||[];
@@ -409,8 +432,10 @@
         recentReviewHistory:review.history.slice(-6).map(item=>clone(item)),
         activeQuestChains:questDirectorContext.slice(-30),
         storyDirection:storyDirectorContext,
-        temporaryDivineAgents:agentDirectorContext
+        temporaryDivineAgents:agentDirectorContext,
+        playerBehaviorSignals
       },
+      playerChat:playerChatContext,
       allowedTargets:allowed,
       interestCandidates:{characters:characters.map(item=>item.id),parties:parties.map(item=>item.id)}
     };
@@ -477,6 +502,26 @@
     return currentFavor(state,type,String(id));
   }
 
+  function adjustFavor(world,type,id,delta,day=1,reason="A favor reward was granted.",receiptKey=""){
+    const state=ensure(world),targetType=["character","party"].includes(type)?type:null,targetId=safeId(id);
+    const amount=Number(delta),now=Math.max(1,integer(day,1)),key=safeId(receiptKey,180);
+    if(!targetType||!targetId||!Number.isInteger(amount)||amount===0||Math.abs(amount)>CONFIG.maxFavorDeltaPerAction)
+      return {ok:false,reason:"invalid_favor_reward"};
+    if(key&&state.favor.rewardReceipts[key])return {ok:true,duplicate:true,value:currentFavor(state,targetType,targetId),receipt:clone(state.favor.rewardReceipts[key])};
+    const before=currentFavor(state,targetType,targetId),next=clamp(before+amount,CONFIG.favorMinimum,CONFIG.favorMaximum);
+    const targetKey=favorKey(targetType,targetId),record=state.favor.targets[targetKey]||{
+      targetType,targetId,value:CONFIG.neutralFavor,updatedDay:0,reason:"Neutral starting favor."
+    };
+    record.value=next;record.updatedDay=now;record.reason=cleanText(reason,240);
+    state.favor.targets[targetKey]=record;
+    const receipt={targetType,targetId,delta:next-before,before,after:next,day:now,reason:record.reason};
+    if(key)state.favor.rewardReceipts[key]=receipt;
+    audit(state,{day:now,type:"favor_reward",status:"applied",targetType,targetId,reason:record.reason});
+    const chat=globalThis.DungeonMasterPlayerChatSystem;
+    chat?.appendEvent?.(world,{kind:"favor_reward",status:"success",actor:"Dungeon Master",
+      message:"Favor Increased For "+targetId+" By "+String(next-before)+". "+record.reason,id:key||undefined},now);
+    return {ok:true,duplicate:false,value:next,receipt:clone(receipt)};
+  }
   function factionForOwner(owner){
     const value=String(owner||"neutral");
     return value==="order"?"order":(["you","chaos"].includes(value)?"demonLord":"neutral");
@@ -1197,6 +1242,11 @@
       const result=applyAction(state,engineState,request,actions[index],index,day,requestId,world,options);
       if(result.accepted)accepted++;else rejected++;
       results.push(result);
+      globalThis.DungeonMasterPlayerChatSystem?.appendEvent?.(world,{
+        kind:"world_director_action",requestId,actor:"Dungeon Master",
+        status:result.accepted?"success":"rejected",
+        message:(result.accepted?"Applied ":"Rejected ")+cleanText(actions[index]?.type,48)+" — "+cleanText(result.reason||actions[index]?.reason||result.recordId||"World action",500)
+      },day);
       if(!result.accepted)audit(state,{day,requestId,type:cleanText(actions[index]?.type,48)||"invalid_action",status:"rejected",
         targetType:actions[index]?.targetType,targetId:actions[index]?.targetId,reason:result.reason});
     }
@@ -1221,8 +1271,40 @@
     listPushBounded(state.review.history,{requestId,day,status:request.status,summary,
       acceptedActions:accepted,rejectedActions:rejected,firstReview:request.firstReview===true},CONFIG.maxReviewHistory);
     audit(state,{day,requestId,type:"world_review",status:fallback?"fallback":"completed",reason:summary});
+    globalThis.DungeonMasterPlayerChatSystem?.appendEvent?.(world,{kind:"world_review",requestId,actor:"Dungeon Master",status:fallback?"warning":"success",message:summary||"The World Dungeon Master Completed A Review."},day);
     finishInFlight(requestId);
     return {applied:true,requestId,status:request.status,accepted,rejected,results,summary,divineEffects};
+  }
+  function applyPlayerAction(world,engineState,requestId,actions,options={}){
+    const day=Math.max(1,integer(options.day,1)),key=safeId(requestId,160);
+    const proposals=Array.isArray(actions)?actions:[actions];
+    if(!key||!proposals.length||proposals.length>3||proposals.some(action=>!action||typeof action!=="object"||Array.isArray(action)))
+      return {accepted:false,reason:"invalid_player_action_request",results:[]};
+    const state=ensure(world,{day});
+    const allowed=allowedTargetSets(engineState,world,day);
+    const candidates=interestCandidateSets(engineState,world,day,allowed);
+    const pending={requestId:key,day,status:"pending",allowedTargets:clone(allowed),
+      interestCandidates:{characters:candidates.characters.map(item=>item.id),parties:candidates.parties.map(item=>item.id)}};
+    const results=[];
+    for(let index=0;index<proposals.length;index++){
+      const action=proposals[index];
+      const result=applyAction(state,engineState,pending,action,index,day,key,world,options);
+      results.push(result);
+      globalThis.DungeonMasterPlayerChatSystem?.appendEvent?.(world,{
+        kind:"player_requested_action",requestId:key+":"+index,actor:"Dungeon Master",
+        status:result.accepted?"success":"rejected",
+        message:(result.accepted?"Applied ":"Rejected ")+cleanText(action.type,48)+" — "+cleanText(result.reason||action.reason||result.eventId||"World Action",500)
+      },day);
+      if(!result.accepted){
+        audit(state,{day,requestId:key,type:cleanText(action.type,48)||"player_action",status:"rejected",
+          targetType:action.targetType,targetId:action.targetId,reason:result.reason});
+        break;
+      }
+      audit(state,{day,requestId:key,type:cleanText(action.type,48)||"player_action",status:"applied",
+        targetType:action.targetType,targetId:action.targetId,reason:cleanText(action.reason||action.summary,240)});
+    }
+    syncDivineFieldEffects(world,engineState,day);
+    return {accepted:results.length===proposals.length&&results.every(item=>item.accepted),results};
   }
   function scriptedFallbackActions(world,day,engineState=null){
     const state=ensure(world,{day}),expeditions=object(world.expeditions),scheduler=object(expeditions.scheduler);
@@ -1624,7 +1706,7 @@
   }
   return Object.freeze({
     VERSION,LORE_PRIMER_VERSION,COUNTRY_GUILD_INCOME_PER_POPULATION_COPPER,COUNTRY_GUILD_INCOME_SHARE,COUNTRY_GUILD_INCOME_INTERVAL_DAYS,CONFIG,DIVINE_FIELD_PROFILES,ensure,tick,dueReviewDay,beginReview,applyReview,fallbackReview,
-    buildReviewContext,buildBattleEligibility,beginBattleReview,finishBattleReview,validateBattleIntervention,BATTLE_OUTCOMES,isCanonicalStoryCharacter,getFavor,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,consumeDivineManifestation,
+    buildReviewContext,buildBattleEligibility,beginBattleReview,finishBattleReview,validateBattleIntervention,BATTLE_OUTCOMES,isCanonicalStoryCharacter,getFavor,adjustFavor,applyPlayerAction,getIncomeModifiers,getDivineFieldProfile,getActiveDivineFieldEffects,activeDivineManifestation,buildDivineManifestationCombatant,consumeDivineManifestation,
     syncDivineFieldEffects,cleanupExpiredDungeonMutations,recordEventDiscoveries,describe,scriptedFallbackActions,
     _resetInFlightForTests:()=>activeRequestIds.clear()
   });
