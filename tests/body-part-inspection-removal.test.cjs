@@ -61,8 +61,6 @@ test("all supplied named-character portrait assets remain present", () => {
     "sung_jinwoo_post50.png",
     "sung_jinwoo_pre50.png",
     "ryomen_sukuna_pre50.png",
-    "sung_jinwoo_pre50.png",
-    "ryomen_sukuna_pre50.png",
     "vlad_soara.png"
   ].sort();
   const actual = fs.readdirSync(directory).filter(name => /\.png$/i.test(name)).sort();
