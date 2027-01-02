@@ -106,6 +106,18 @@ test("evolution uses the evolved form BaseHP and preserves absolute per-member m
   assert.equal(unit.hp,Math.max(0,nextMax-9));
 });
 
+test("localized body-part damage ratios survive creature HP progression",()=>{
+  const unit={id:"slime-anatomy-test",unitKey:"slime",race:"slime",level:1,status:"active",
+    hp:10,maxHp:10,baseMaxHp:10,statRanks:{Body:"E"},statInvestment:{Body:0},
+    bodyParts:{torso:{hp:5,maxHp:10,obliterated:false}}};
+  const before=unit.bodyParts.torso.hp/unit.bodyParts.torso.maxHp;
+  unit.level=18;
+  unit.statRanks.Body="B";
+  E.refreshDerivedCharacterHp(unit);
+  assert.ok(unit.bodyParts.torso.maxHp>10);
+  assert.ok(Math.abs(unit.bodyParts.torso.hp/unit.bodyParts.torso.maxHp-before)<.01);
+});
+
 test("stack split and merge preserve individual injury instead of healing members",()=>{
   const state=stateFor("slime");
   const summoned=E.summonUnit(state,"slime",3,{x:1,y:1},true);
