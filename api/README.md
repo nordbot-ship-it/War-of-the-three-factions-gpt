@@ -1,3 +1,18 @@
+## Player-facing Evil God conversation (2027-01-02)
+
+The Dungeon UI's **Talk To The Evil God** feature calls this world-director endpoint and never calls the tactical `/api/dungeon-master` endpoint. It uses two additional event values:
+
+- `player_chat_init`: at the beginning of a new world, the model returns `{godName, favorThresholds}`. The name must pass the bounded name validator. The threshold fields must be integers inside their inclusive per-game ranges: `ordinaryQuestions` 20–35, `favoredOne` 45–65, `specificActions` 60–85, and `ultimateChaosChampion` 85–100.
+- `player_chat`: accepts a bounded player message and the saved identity/gates, returning `{classification, reply, actions}`. Classifications are `gameplay_mechanics`, `existential_lore`, `ordinary_conversation`, `specific_action`, `ultimate_chaos_champion`, or `other`. `actions` is limited to three validated existing actions.
+
+The browser parent persists the AI-selected name in `world.dungeonMaster.godName` and the four thresholds in `world.dungeonMaster.playerChat.favorThresholds`. They are passed unchanged in subsequent player chat, world review, and battle review contexts. An existing save never reselects them. A failed or invalid initialization does not substitute fixed names or threshold defaults.
+
+The player-chat contract uses only existing world-event and divine-agent action schemas. Player action proposals pass through the engine's world-DM or divine-agent validators, with player-home dungeon mutation limited to the real primary lair. The API validates the structured envelope but does not mutate saved game state itself. Provider failures are surfaced by the client as `Your God Does Not Hear You`; broad existential lore deflections and favor gates are handled by the game engine.
+
+Credentials remain server-side under the existing `WORLD_DIRECTOR_API_KEY` / provider fallback configuration. The tactical combat endpoint and its request contract remain unchanged.
+
+---
+
 # Dungeon Master agent endpoint
 
 The browser sends battle dialogue and a full battle-context snapshot to `POST /api/dungeon-master`. This endpoint is a Vercel Node serverless function; provider credentials remain server-side.
