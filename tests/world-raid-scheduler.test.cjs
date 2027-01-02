@@ -2666,6 +2666,52 @@ test("idle tracked human Adventurers and government heads recover but stale/non-
 });
 
 
+test("world-raiding winners receive only dead losing-side equipment and draws transfer nothing",()=>{
+  const game=fixture({partyNextDecisionDay:999});
+  const state=Scheduler.ensure(game.world,1);
+  const deadGear={instanceId:"dead-loser-gear",kind:"weapon",catalogId:"f-bronze-sword",rank:"F",
+    apCost:10,durability:450,maxDurability:1000,condition:"Damaged",conditionBand:"damaged",conditionRollApplied:true};
+  const survivorGear={instanceId:"survivor-gear",kind:"weapon",catalogId:"f-bronze-sword",rank:"F",
+    apCost:10,durability:900,maxDurability:1000};
+  const capturedGear={instanceId:"captured-gear",kind:"weapon",catalogId:"f-bronze-sword",rank:"F",
+    apCost:10,durability:900,maxDurability:1000};
+  const operation={
+    id:"general-salvage-operation",status:"active",operationType:"adventurer_raid",
+    mission:"demon_party_hunt",partyId:"p1",targetSiteId:"remote-party-battle"
+  };
+  state.pendingOperations[operation.id]=operation;
+  const result=Scheduler.resolveOperation(game.world,game.engineState,operation.id,{
+    success:true,day:3,battleReport:{attackerOutcome:"Decisive",defenderOutcome:"Defeat"},
+    attackerRoster:[{id:"m1",status:"active",hp:80},{id:"m2",status:"active",hp:60}],
+    defenderRoster:[
+      {id:"dead-loser",status:"dead",hp:0,equipment:{weapon:deadGear}},
+      {id:"survivor",status:"active",hp:50,equipment:{weapon:survivorGear}},
+      {id:"captured",status:"captured",hp:40,equipment:{weapon:capturedGear}}
+    ]
+  });
+  assert.equal(result.status,"resolved");
+  assert.deepEqual(game.party.equipmentInventory.map(item=>item.instanceId),["dead-loser-gear"]);
+  assert.equal(result.equipmentSettlement.transferred,1);
+  assert.equal(game.registry.adventurers.survivor.equipment?.weapon?.instanceId,undefined,
+    "battle snapshots are not canonical member records and do not overwrite the saved survivors");
+  assert.equal(operation.equipmentSettlement.settled,true);
+
+  const drawOperation={
+    id:"draw-salvage-operation",status:"active",operationType:"adventurer_raid",
+    mission:"demon_party_hunt",partyId:"p1",targetSiteId:"remote-draw-battle"
+  };
+  state.pendingOperations[drawOperation.id]=drawOperation;
+  const before=game.party.equipmentInventory.length;
+  const draw=Scheduler.resolveOperation(game.world,game.engineState,drawOperation.id,{
+    success:false,day:3,outcome:"draw",
+    battleReport:{attackerOutcome:"Draw",defenderOutcome:"Draw",outcome:"Draw"},
+    attackerRoster:[{id:"m1",status:"active",hp:80}],
+    defenderRoster:[{id:"dead-draw",status:"dead",hp:0,equipment:{weapon:{...deadGear,instanceId:"draw-dead-gear"}}}]
+  });
+  assert.equal(draw.equipmentSettlement.draw,true);
+  assert.equal(game.party.equipmentInventory.length,before,"draws grant no world-autoresolve casualty salvage");
+});
+
 test("successful Dungeon Clear transfers actual owner gear, casualty salvage, one bonus, and bounded treasury currency once",()=>{
   const game=fixture({partyNextDecisionDay:999});
   const site={id:"equipment-dungeon",tileId:"C",ownerDemonLordId:"equipment-lord",rank:"B",threat:100};
@@ -2675,7 +2721,7 @@ test("successful Dungeon Clear transfers actual owner gear, casualty salvage, on
   const ownerWeapon={instanceId:"owner-equipped-weapon",kind:"weapon",catalogId:"f-bronze-long-sword",rank:"F",apCost:12,durability:700,maxDurability:1000};
   const stockWeapon={instanceId:"owner-stock-weapon",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",apCost:10,durability:800,maxDurability:1000,count:1};
   const secondStockWeapon={instanceId:"owner-stock-weapon-2",kind:"weapon",catalogId:"f-bronze-dagger",rank:"F",apCost:10,durability:750,maxDurability:1000,count:1};
-  const casualtyWeapon={instanceId:"casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:600,maxDurability:1000};
+  const casualtyWeapon={instanceId:"casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:600,maxDurability:1000,condition:"Damaged",conditionBand:"damaged",conditionRollApplied:true};
   const owner={
     id:"equipment-lord",playstyle:{id:"trickster"},equipment:{weapon:ownerWeapon},
     resources:{gold:10,silver:100,copper:100000,inventoryItems:[stockWeapon,secondStockWeapon],offerPool:[]}
@@ -2724,7 +2770,7 @@ test("rival-versus-rival dungeon victories send casualty salvage, owner gear, an
     equipment:{}
   };
   const ownerWeapon={instanceId:"rival-owner-weapon",kind:"weapon",catalogId:"f-bronze-long-sword",rank:"F",apCost:12,durability:700,maxDurability:1000};
-  const casualtyWeapon={instanceId:"rival-casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:650,maxDurability:1000};
+  const casualtyWeapon={instanceId:"rival-casualty-weapon",kind:"weapon",catalogId:"f-bronze-spear",rank:"F",apCost:12,durability:650,maxDurability:1000,condition:"Damaged",conditionBand:"damaged",conditionRollApplied:true};
   const defender={
     id:"defender-lord",playstyle:{id:"fighter"},equipment:{weapon:ownerWeapon},
     resources:{gold:20,silver:100,copper:50000,inventoryItems:[],offerPool:[]}
