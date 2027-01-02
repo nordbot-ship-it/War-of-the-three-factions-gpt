@@ -45,7 +45,7 @@ test("rival world actors preserve salvaged gear stock and deception intel across
     },
     worldRaidState:{
       dungeonIntelligence:{
-        "site-1":{perceivedRank:"C",perceivedThreat:72,deceptionAppliedDay:19}
+        "site-1":{id:"site-1",rank:"B",confidence:90,facts:[{key:"dungeon_identity",value:"Known Lair"}],perceivedRank:"C",perceivedThreat:72,deceptionAppliedDay:19}
       }
     },
     simulationState:{
