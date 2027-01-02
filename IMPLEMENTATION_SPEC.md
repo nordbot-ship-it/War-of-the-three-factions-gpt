@@ -1,6 +1,6 @@
 ## Proposed feature — Talk To The Evil God (2027-01-02)
 
-**Status: PROPOSED — awaiting approval of the exact gameplay change set.** This proposal is based on latest `main` at `b027728b163f6daf052f44bc275d7112d82a095d`. A documentation-only draft PR may be opened for review; no gameplay source changes are authorized until the user approves this scope.
+**Status: PROPOSED — awaiting approval of the exact gameplay change set.** Initial source audit/base: `b027728b163f6daf052f44bc275d7112d82a095d`. Draft PR [#94](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/94) is open with documentation-only changes. `main` subsequently advanced to `9dca470dbcfaf8b0113574278ec3a1fc6881930f` (separate Vassalize test commit); before any gameplay edits, reconcile this branch against that latest main and re-inspect touched files. No gameplay source changes are authorized until the user approves this scope.
 
 ### User-confirmed requirements
 
