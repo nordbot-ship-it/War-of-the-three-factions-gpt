@@ -2886,8 +2886,10 @@ function playerChatGlobalTurn(){const day=playerChatDay();return Math.max(1,Math
 function getPlayerChatCoordinator(){return window.DungeonMasterPlayerChatSystem||null;}
 function getPlayerChatFavor(){
  const chat=getPlayerChatCoordinator(),system=window.DungeonMasterSystem;
- try{return chat?.getFavor?.(state?.world,system,state?.dungeonState)||system?.getFavor?.(state?.world,"character","player")||50;}
- catch(_){return 50;}
+ try{
+  const value=chat?.getFavor?.(state?.world,system,state?.dungeonState)??system?.getFavor?.(state?.world,"character","player")??50;
+  return Math.max(0,Math.min(100,Math.floor(Number(value)||0)));
+ }catch(_){return 50;}
 }
 function sendDungeonPlayerChatSync(){
  if(!state?.world||!state?.started)return;
@@ -3087,7 +3089,7 @@ async function handleDungeonPlayerChatRequest(data){
  if(playerState.freeQuestion.used&&favor<thresholds.ordinaryQuestions){complete(noAnswer,'ordinary_conversation','denied');return;}
  try{
   const player=state.dungeonState.player||{},activeEvents=(state.world.dungeonMaster?.events||[])
-   .filter(item=>['active','scheduled','pending_resolution'].includes(String(item.status||''))&&day>=Number(item.startDay||1)&&day<=Number(item.endDay||day))
+   .filter(item=>['active','scheduled'].includes(String(item.status||''))&&day>=Number(item.startDay||1)&&day<=Number(item.endDay||day))
    .slice(-20).map(item=>({id:String(item.id),title:String(item.title||item.id),category:String(item.category||''),startDay:item.startDay,endDay:item.endDay}));
   const context={schemaVersion:1,event:'player_chat',requestId,day,globalTurn:playerChatGlobalTurn(),
    playerChat:{schemaVersion:1,playerId:'player',message,godName:state.world.dungeonMaster.godName,
@@ -3101,7 +3103,7 @@ async function handleDungeonPlayerChatRequest(data){
     activeSourceEvents:activeEvents,
     allowedActionTypes:['event_create','divine_effect_create','agent_create'],
     catalogs:{characterTemplateIds:Object.keys(window.GameEngine?.catalogs?.characterTemplates||{})},
-    playerTileId:String(state.startTerritoryId||state.world?.startTerritoryId||state.world?.playerTerritoryId||''),
+    playerTileId:String(state.startTerritoryId||state.dungeonState?.player?.territory?.id||state.world?.startTerritoryId||state.world?.playerTerritoryId||''),
     actionRules:'Player-specific actions must target the player or an existing valid world target. Temporary agents/effects require one of the supplied active source event IDs and must end no later than that event.'}};
   const options={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:'player_chat',context})};
   if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')options.signal=AbortSignal.timeout(16000);
