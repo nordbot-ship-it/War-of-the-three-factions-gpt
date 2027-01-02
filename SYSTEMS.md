@@ -1,3 +1,11 @@
+## Talk To The Evil God — current implementation
+
+The Dungeon UI has a **Talk To The Evil God** tab after TEST. It uses the world Dungeon Master endpoint, not tactical combat dialogue. At new-game initialization the AI chooses the god's name and one threshold from each saved range: ordinary questions 20–35 favor, Favored One 45–65, specific divine actions 60–85, Ultimate Chaos Champion 85–100. These are persisted under the existing world Dungeon Master save record and reused on every later request.
+
+The first qualifying gameplay answer grants the player +10 SP once. The god-name question bypasses the question/favor gate, broad existential lore is deflected, and provider failures use the agreed unavailable response. Completed verified DM quests involving the player award +10 favor once. Compact player behavior is supplied in the existing 30-day review. Divine actions use existing world-DM and agent validators. Rival Demon Lords receive +10 starting SP and one verified neighboring-dungeon report at maximum supported confidence. Conversation history and AI event log are saved with the world. This work remains pending final verification; tests have not yet been run.
+
+---
+
 # War of the Three Factions — Systems Prototype
 
 ## Screens
