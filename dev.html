@@ -863,6 +863,7 @@ function vassals(){
  const pausedCandidate=pausedDomination?vassalTargetLookup(pausedDomination.targetId):null;
  const candidateSources=[...friendly,...captured,...(pausedCandidate?[pausedCandidate]:[])];
  const recruitable=[...new Map(candidateSources.filter(Boolean).map(unit=>[String(unit.id),unit])).values()];
+ if(pausedDomination)vassalRecruitSearch="";
  const searchTerm=String(vassalRecruitSearch||"").trim().toLowerCase();
  const visibleRecruitable=searchTerm?recruitable.filter(unit=>String(unit.name||"").toLowerCase().includes(searchTerm)):recruitable;
  if(!vassalRecruitSelectedId&&pausedDomination)vassalRecruitSelectedId=String(pausedDomination.targetId);
