@@ -28,7 +28,7 @@ function expectedHp(unit,baseHp){
 }
 
 test("shared formula covers every F-S creature root and evolved form without changing catalogue BaseHP",()=>{
-  const definitions=Object.values(E.catalogs.units).filter(def=>Number(def.hp)>0&&RANKS.includes(String(def.rank||"").toUpperCase()));
+  const definitions=Object.values(E.catalogs.units).filter(def=>Number(def.hp)>0);
   assert.ok(definitions.length>=500,"all 140 root chains and their evolved forms are present");
   for(const definition of definitions){
     for(const bodyRank of RANKS){
@@ -94,7 +94,7 @@ test("stack split and merge preserve individual injury instead of healing member
   const summoned=E.summonUnit(state,"slime",3,{x:1,y:1},true);
   const unit=state.units.find(item=>item.id===summoned.id);
   const perMember=unit.unitMaxHp;
-  unit.individualHp=[perMember,perMember-5,perMember-11];
+  unit.individualHp=[perMember,perMember-2,perMember-5];
   unit.hp=unit.individualHp.reduce((sum,value)=>sum+value,0);
   unit.maxHp=perMember*3;
   unit.worldBP=100;
