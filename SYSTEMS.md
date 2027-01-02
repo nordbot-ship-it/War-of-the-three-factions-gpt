@@ -389,6 +389,7 @@ A monster stack is a single collective unit, not a collection of individually th
 - Splitting a stack preserves its root identity, shared Trust, current orders, and objective. It does not create a new loyalty relationship.
 - After combat, surviving fragments return toward their original stack and merge automatically when the original stack has room. If the size-based capacity is full, the fragment remains separate rather than exceeding the stack limit.
 - Individually summoned monsters appear on the tile selected by the player. Vassals are a separate system: newly recruited, unassigned vassals begin in the Throne Room; assigned vassals deploy with their chosen monster stack or selected tile.
+- Each creature stack's combat-turn BP budget is derived from its individual size: 0.1–0.2 = 8, 0.3–0.4 = 7, 0.5–0.6 = 6, 0.7–0.8 = 5, 0.9–2 = 4, 2.5–5 = 3, and 6–10 = 2. The engine refreshes this value when a stack is summoned, evolves, or is hydrated from a save, so combat does not silently substitute a smaller speed-category BP budget.
 
 
 ## Vassal deployment and stack integration
