@@ -1798,6 +1798,7 @@
       advanceCreatureEvolution(u);
       def=UNIT_CATALOG[u.unitKey]||def;
     }
+    refreshDerivedCharacterHp(u);
     const perUnit=Number(u.unitMaxHp)>0?Number(u.unitMaxHp):(Number(u.maxHp)>0&&count?Number(u.maxHp)/count:(def?.hp||1));
     u.unitMaxHp=perUnit;u.size=clamp(Number(u.size)||Number(UNIT_CATALOG[u.unitKey]?.size)||1,SIZE_RULES.min,SIZE_RULES.max);u.totalSize=stackSizeFor(u);u.maxStack=maxStackForSize(u.size);u.poise=u.totalSize*10;delete u.actionPoints;delete u.turnAP;
     const hp=Math.max(0,Number(u.hp)||0),healthPct=woundTotals(u).healthPct;
@@ -1819,30 +1820,7 @@
   }
   function rebaseCreatureStackHealth(unit,definition){
     if(!unit||!definition)return unit;
-    const previousCount=Math.max(1,Math.floor(Number(unit.count)||1));
-    const oldMaxTotal=Math.max(1,Number(unit.maxHp)||Number(unit.unitMaxHp)*previousCount||Number(unit.hp)||Number(definition.hp)*previousCount||1);
-    const oldMaxPerUnit=Math.max(1,oldMaxTotal/previousCount);
-    const healthPct=clamp(Number(woundTotals(unit).healthPct)||0,0,1);
-    const nextUnitMaxHp=Math.max(1,Number(definition.hp)||1);
-    const alive=Number(unit.hp)>0&&!['defeated','dead'].includes(String(unit.status||''));
-    const oldMembers=alive?individualStackHp({...unit,count:previousCount,maxHp:oldMaxTotal}):[];
-    unit.unitMaxHp=nextUnitMaxHp;
-    if(!oldMembers.length){
-      unit.baseMaxHp=nextUnitMaxHp*previousCount;
-      unit.maxHp=Math.max(0,Math.floor(unit.baseMaxHp*(1-healthPct)));
-      unit.hp=0;
-      if(Array.isArray(unit.individualHp))unit.individualHp=[];
-      return unit;
-    }
-    const nextEffectiveMaxPerUnit=nextUnitMaxHp*(1-healthPct);
-    const nextMembers=oldMembers.map(value=>Math.max(0,Math.min(nextEffectiveMaxPerUnit,(Number(value)||0)/oldMaxPerUnit*nextEffectiveMaxPerUnit))).filter(value=>value>0);
-    unit.individualHp=nextMembers;
-    unit.count=nextMembers.length;
-    unit.baseMaxHp=nextUnitMaxHp*unit.count;
-    unit.maxHp=Math.max(0,Math.floor(unit.baseMaxHp*(1-healthPct)));
-    unit.hp=nextMembers.reduce((sum,value)=>sum+value,0);
-    if(!unit.count&&unit.status==='active')unit.status='defeated';
-    return unit;
+    return refreshDerivedCharacterHp(unit,{definition});
   }
 
   function chooseCreatureSkillIds(def,type,count,excludedIds=[]){
@@ -1890,7 +1868,7 @@
     const cost=def.ap*count;if(!skipAP)spendAP(s,cost);
     const deferRaidProfile=s.world?.isRivalDemonLordSimulation===true;
     let stack=s.units.find(u=>u.unitKey===key&&u.status==="active"&&u.floorId==="floor-1"&&u.position?.x===pos.x&&u.position?.y===pos.y);
-    if(stack){stack.count+=count;stack.hp+=def.hp*count;stack.maxHp+=def.hp*count;stack.unitMaxHp=stack.unitMaxHp||def.hp;stack.size=size;stack.totalSize=stackSizeFor(stack);stack.maxStack=stackLimit;stack.poise=stack.totalSize*10;stack.battlePoints=battlePointsForSize(size);}
+    if(stack){const previousCount=Math.max(1,Number(stack.count)||1),previousPerUnit=Math.max(1,Number(stack.maxHp)/previousCount||Number(stack.unitMaxHp)||Number(def.hp)||1),members=individualStackHp(stack);stack.count=previousCount+count;stack.individualHp=[...members,...Array(count).fill(previousPerUnit)];stack.hp=stack.individualHp.reduce((sum,value)=>sum+value,0);stack.maxHp+=previousPerUnit*count;stack.unitMaxHp=stack.unitMaxHp||previousPerUnit;stack.size=size;stack.totalSize=stackSizeFor(stack);stack.maxStack=stackLimit;stack.poise=stack.totalSize*10;stack.battlePoints=battlePointsForSize(size);}
     else {
       const id=uid("unit");
       stack={id,stackRootId:id,stackGroupId:id,stackTrust:50,stackOrders:"guard",stackGoal:null,
@@ -3509,7 +3487,7 @@
     }
     if(rank==="S")character.statProgress[key]=0;
     const overallRank=syncCharacterOverallRank(character);
-    refreshHumanDerivedHp(character);
+    refreshDerivedCharacterHp(character);
     const required=CHARACTER_STAT_ADVANCE_COST[rank]||0;
     return {stat:key,spent:points,remainingSP:character.sp,investment:character.statInvestment[key],statProgress:character.statProgress[key],required,remaining:required?Math.max(0,required-character.statProgress[key]):0,statRank:rank,advancements,overallRank};
   }
@@ -3846,11 +3824,7 @@
       const nextDef=UNIT_CATALOG[nextId];
       if(!nextDef)break;
       const previousDef=UNIT_CATALOG[character.unitKey]||currentDef;
-      const oldMaxHp=Math.max(1,Number(character.maxHp)||Number(character.unitMaxHp)*Math.max(1,Number(character.count)||1)||Number(previousDef.hp)||1);
-      const hpRatio=clamp((Number(character.hp)||0)/oldMaxHp,0,1);
-      const count=Math.max(1,Math.floor(Number(character.count)||1));
-      const oldIndividualHp=Array.isArray(character.individualHp)?individualStackHp({...character,count}):null;
-      character.unitKey=nextDef.id;
+remove evolution HP preamble      character.unitKey=nextDef.id;
       character.veterancyBaseName=nextDef.name;
       character.name=nextDef.name;
       character.rank=nextDef.rank;
@@ -3898,22 +3872,7 @@
       if(Array.isArray(nextDef.racialCombatTraits))character.racialCombatTraits=[...nextDef.racialCombatTraits];
       else delete character.racialCombatTraits;
 
-      const nextUnitMaxHp=Math.max(1,Number(nextDef.hp)||Number(character.unitMaxHp)||1);
-      const nextBaseMaxHp=nextUnitMaxHp*count;
-      character.unitMaxHp=nextUnitMaxHp;
-      character.baseMaxHp=nextBaseMaxHp;
-      character.maxHp=Math.max(1,Math.floor(nextBaseMaxHp*(1-woundTotals(character).healthPct)));
-      character.hp=hpRatio>0?Math.min(character.maxHp,Math.max(1,Math.round(character.maxHp*hpRatio))):0;
-      if(oldIndividualHp){
-        const oldMaxPerUnit=Math.max(1,oldMaxHp/count),newMaxPerUnit=Math.max(0,character.maxHp/count);
-        const evolvedMembers=oldIndividualHp.map(value=>Math.max(0,Math.min(newMaxPerUnit,(Number(value)||0)/oldMaxPerUnit*newMaxPerUnit))).filter(value=>value>0);
-        character.individualHp=evolvedMembers;
-        character.count=evolvedMembers.length;
-        character.baseMaxHp=nextUnitMaxHp*character.count;
-        character.maxHp=Math.max(0,Math.floor(character.baseMaxHp*(1-woundTotals(character).healthPct)));
-        character.hp=evolvedMembers.reduce((sum,value)=>sum+value,0);
-      }
-      character.statRanks=character.statRanks&&typeof character.statRanks==="object"?character.statRanks:{};
+remove evolution HP ratio block      character.statRanks=character.statRanks&&typeof character.statRanks==="object"?character.statRanks:{};
       applyCreatureEvolutionStatRanks(character,nextDef);
       const calculatedRank=calculateCharacterOverallRank(character);
       character.rank=calculatedRank;
@@ -3925,7 +3884,7 @@
       character.evolutionHistory.push(historyEntry);
       evolvedForms.push(historyEntry);
     }
-    if(evolvedForms.length&&!deferRaidProfile)applyVeterancyState(character);
+    if(evolvedForms.length){if(!deferRaidProfile)applyVeterancyState(character);else refreshDerivedCharacterHp(character);}
     return evolvedForms;
   }
   function recordEvolutionMilestones(character){
@@ -3993,7 +3952,7 @@
         }
       }
     }
-    refreshHumanDerivedHp(character);
+    refreshDerivedCharacterHp(character);
     return {level:character.level,spGained,investment,evolutionMilestones,evolvedForms,evolution:character.evolution,unlockedUltimateSkillId,xpNext:character.xpNext,overallRank:syncCharacterOverallRank(character)};
   }
   function combatStatValue(unit,stat,baseValue=10) {
@@ -4151,18 +4110,65 @@
     const stars=Math.max(0,Math.min(10,Math.floor(Number(unit?.veterancyRecord?.stars??unit?.veterancyStars??unit?.veterancyLevel)||0)));
     return Math.max(1,Math.round(base*bodyMultiplier+2*(level-1)+10*stars));
   }
-  function refreshHumanDerivedHp(unit={}) {
-    if(!isHumanAdventurerCharacter(unit))return unit;
+  function characterBaseHpFor(unit={},definition=null){
+    const def=definition||UNIT_CATALOG[unit?.unitKey];
+    if(Number(def?.hp)>0)return Math.max(1,Number(def.hp));
+    const race=String(unit?.race||unit?.species||"").trim().toLowerCase().replace(/[ -]/g,"_");
+    if(race==="human"||isHumanAdventurerCharacter(unit))return Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
+    const explicit=Number(unit?.baseHp??unit?.baseHP??unit?.baseCombatProfile?.hp);
+    if(explicit>0)return explicit;
+    const vassalBaseline=VASSAL_RACE_BASELINES[race]||null;
+    if(Number(vassalBaseline?.hp)>0)return Number(vassalBaseline.hp);
+    return Math.max(1,Number(unit?.baseMaxHp)||Number(unit?.maxHp)||Number(unit?.hp)||45);
+  }
+  function characterMaxHpFor(unit={},baseHp=null){
     ensureCharacterStats(unit);
-    const previousMax=Math.max(1,Number(unit.maxHp)||Number(unit.baseMaxHp)||Number(unit.hp)||Number(HUMAN_BASE_DEFINITION.hp)||45);
+    const base=Math.max(1,Number(baseHp)||characterBaseHpFor(unit));
+    const bodyRank=combatStatRank(unit,"body"),bodyPoints=combatStatPoints(unit,"body");
+    const bodyMultiplier=demonLordStatRankMultiplier(unit,"Body",bodyRank)*(1+bodyPoints*.003);
+    const level=Math.max(1,Math.min(100,Math.floor(Number(unit?.level??unit?.characterLevel)||1)));
+    const stars=Math.max(0,Math.min(10,Math.floor(Number(unit?.veterancyRecord?.stars??unit?.veterancyStars??unit?.veterancyLevel)||0)));
+    return Math.max(1,Math.round(base*bodyMultiplier+2*(level-1)+10*stars));
+  }
+  function refreshDerivedCharacterHp(unit={},options={}){
+    if(!unit||typeof unit!=="object")return unit;
+    if(unit.id==="player")return refreshDemonLordDerivedResources(unit,options);
+    if(unit.vassalId)return unit;
+    const definition=options.definition||UNIT_CATALOG[unit.unitKey]||null;
+    const baseHp=characterBaseHpFor(unit,definition);
+    const nextBase=characterMaxHpFor(unit,baseHp);
+    const count=Math.max(0,Math.floor(Number(unit.count)||0));
+    if(definition&&count>0){
+      const previousCount=count;
+      const previousMaxTotal=Math.max(1,Number(unit.maxHp)||Number(unit.unitMaxHp)*previousCount||Number(unit.hp)||baseHp*previousCount);
+      const oldMaxPerUnit=Math.max(1,previousMaxTotal/previousCount);
+      const healthPct=clamp(Number(woundTotals(unit).healthPct)||0,0,1);
+      const localized=localizedInjuryEffects(unit);
+      const capacity=Math.max(.1,Number(localized.healthCapacityMultiplier)||1);
+      const nextEffectiveMaxPerUnit=Math.max(1,nextBase*(1-healthPct)*capacity);
+      const members=individualStackHp({...unit,count:previousCount,maxHp:previousMaxTotal});
+      const preserveMissing=options.preserveMissingHp!==false;
+      const nextMembers=members.map(value=>{
+        const missing=preserveMissing?Math.max(0,oldMaxPerUnit-(Number(value)||0)):0;
+        return Math.max(0,Math.min(nextEffectiveMaxPerUnit,nextEffectiveMaxPerUnit-missing));
+      }).filter(value=>value>0);
+      const wasDefeated=["dead","defeated","killed"].includes(String(unit.status||"").toLowerCase());
+      unit.unitMaxHp=nextBase;
+      unit.baseMaxHp=nextBase*(wasDefeated?previousCount:nextMembers.length);
+      unit.count=wasDefeated?previousCount:nextMembers.length;
+      unit.individualHp=wasDefeated?[]:nextMembers;
+      unit.maxHp=Math.max(0,Math.floor(nextBase*unit.count*(1-healthPct)*capacity));
+      unit.hp=wasDefeated?0:nextMembers.reduce((sum,value)=>sum+value,0);
+      if(!unit.count&&!wasDefeated)unit.status="defeated";
+      return unit;
+    }
+    const previousMax=Math.max(1,Number(unit.maxHp)||Number(unit.baseMaxHp)||Number(unit.hp)||baseHp);
     const previousHp=Number.isFinite(Number(unit.hp))?Math.max(0,Number(unit.hp)):previousMax;
     const missingHp=Math.max(0,previousMax-previousHp);
-    const nextBase=humanMaxHpFor(unit);
     const previousBase=Math.max(1,Number(unit.baseMaxHp)||previousMax);
     if(unit.bodyParts&&typeof unit.bodyParts==="object"){
       for(const [part,multiplier] of Object.entries(BODY_PARTS)){
-        const bodyPart=unit.bodyParts[part];
-        if(!bodyPart)continue;
+        const bodyPart=unit.bodyParts[part];if(!bodyPart)continue;
         const oldPartMax=Math.max(1,Number(bodyPart.maxHp)||Math.round(previousBase*multiplier));
         const nextPartMax=Math.max(1,Math.round(nextBase*multiplier));
         const oldPartHp=Number.isFinite(Number(bodyPart.hp))?clamp(Number(bodyPart.hp),0,oldPartMax):oldPartMax;
@@ -4181,15 +4187,9 @@
     unit.hp=remainsDefeated?0:escaped?escapedHp:recalculatedHp;
     return unit;
   }
-  function demonLordResourceSnapshot(unit={}) {
-    return {
-      hp:Math.max(0,Number(unit.hp)||0),
-      maxHp:Math.max(1,Number(unit.maxHp)||demonLordMaxHpFor(unit)),
-      stamina:Math.max(0,Number(unit.stamina)||0),
-      maxStamina:effectiveMaxStamina(unit),
-      mana:Math.max(0,Number(unit.mana)||0),
-      maxMana:effectiveMaxMana(unit)
-    };
+  function refreshHumanDerivedHp(unit={}){
+    if(!isHumanAdventurerCharacter(unit))return unit;
+    return refreshDerivedCharacterHp(unit);
   }
   function refreshDemonLordDerivedResources(unit={},options={}) {
     if(unit?.id!=="player")return unit;
@@ -6327,7 +6327,8 @@ function blockRatingFor(unit,category="melee") {
     const key=String(v?.race||"human").toLowerCase().trim().replace(/[ -]/g,"_"),base=v?.baseCombatProfile||VASSAL_RACE_BASELINES[key]||VASSAL_RACE_BASELINES.human;
     const level=Math.min(100,Math.max(1,Math.floor(Number(v?.level)||1))),rank=String(v?.rank||"F").toUpperCase(),rankIndex=RANKS.indexOf(rank);
     const levelScale=1+(level-1)*.06,rankScale=VASSAL_RANK_MULTIPLIER[rank]||1;
-    return {hp:Math.max(1,Math.round(base.hp*levelScale*rankScale*Math.max(.1,Number(v?.maxHpMultiplier)||1))),damage:Math.max(1,Math.round(base.damage*levelScale*rankScale)),speed:Math.min(100,Math.round(base.speed+(level-1)*.35+Math.max(0,rankIndex-1)*3)),range:base.range,size:base.size,role:base.role,rank,level};
+    const hpBase=characterBaseHpFor(v),hp=Math.max(1,Math.round(characterMaxHpFor(v,hpBase)*Math.max(.1,Number(v?.maxHpMultiplier)||1)));
+    return {hp,damage:Math.max(1,Math.round(base.damage*levelScale*rankScale)),speed:Math.min(100,Math.round(base.speed+(level-1)*.35+Math.max(0,rankIndex-1)*3)),range:base.range,size:base.size,role:base.role,rank,level};
   }
   function vassalUnitFor(s,v,position=null){
     const stats=vassalCombatStats(v),floorId=v.deployment?.floorId||"floor-1",f=floor(s,floorId);
@@ -6383,7 +6384,7 @@ function blockRatingFor(unit,category="melee") {
     const cap=vassalCapacityForLevel(s.player.level);if(s.vassals.length>=cap&&!options.allowOverCap)throw new Error(`Vassal capacity reached (${cap}).`);
     if(!character||!character.name||!character.race||!character.method)throw new Error("Vassal candidate details are incomplete.");
     const initialRank=CHARACTER_STAT_RANKS.includes(String(character.rank||"").toUpperCase())?String(character.rank).toUpperCase():"E";
-    const v={id:uid("vassal"),name:character.name,race:character.race,gender:character.gender||character.sex||"",isHumanoid:character.isHumanoid===true,canUseWeapons:character.canUseWeapons===true,creatureDefinitionId:character.creatureDefinitionId||null,unitKey:character.unitKey||null,overallRank:character.overallRank||character.rank||initialRank,role:character.role||character.baseCombatProfile?.role||null,isHybridVassal:character.isHybridVassal===true,hybridParents:character.hybridParents?clone(character.hybridParents):undefined,inheritedSkillPool:character.inheritedSkillPool?clone(character.inheritedSkillPool):undefined,hybridMotherRace:character.hybridMotherRace||null,hybridFatherRace:character.hybridFatherRace||null,level:Math.min(100,Math.max(1,Math.floor(Number(character.level)||1))),rank:initialRank,method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),baseCombatProfile:character.baseCombatProfile?clone(character.baseCombatProfile):null,hybridBaseRace:character.hybridBaseRace||null,hybridDisplayName:character.hybridDisplayName||null,skills:clone(character.skills||[]),activeSkills:clone(character.activeSkills||[]),skillPools:clone(character.skillPools||{}),creatureSkillPools:!!character.creatureSkillPools,playstyle:clone(character.playstyle||{}),classPersonality:clone(character.classPersonality||{}),veterancyPersonality:clone(character.veterancyPersonality||{}),isVassal:true,veterancyRecord:character.veterancyRecord?clone(character.veterancyRecord):undefined,veterancyStars:character.veterancyStars,veterancyLevel:character.veterancyLevel,veterancyXP:character.veterancyXP,veterancySP:character.veterancySP,veterancySkillState:character.veterancySkillState?clone(character.veterancySkillState):undefined,personality:character.personality||"brave",personalityProfileVersion:Number(character.personalityProfileVersion)||1,unlockedActiveSkillIds:clone(character.unlockedActiveSkillIds||[]),unlockedPassiveSkillIds:clone(character.unlockedPassiveSkillIds||[]),unlockedUltimateSkillIds:clone(character.unlockedUltimateSkillIds||[]),maxHpMultiplier:Math.max(.1,Number(character.maxHpMultiplier)||1),xp:0,sp:Math.max(0,Number(character.sp)||0),statRanks:clone(character.statRanks||Object.fromEntries(CHARACTER_STAT_NAMES.map(stat=>[stat,initialRank]))),statInvestment:clone(character.statInvestment||{}),statProgress:clone(character.statProgress||{}),evolution:clone(character.evolution||{unlockedMilestones:[]}),stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
+    const v={id:uid("vassal"),name:character.name,race:character.race,gender:character.gender||character.sex||"",isHumanoid:character.isHumanoid===true,canUseWeapons:character.canUseWeapons===true,creatureDefinitionId:character.creatureDefinitionId||null,unitKey:character.unitKey||null,overallRank:character.overallRank||character.rank||initialRank,role:character.role||character.baseCombatProfile?.role||null,isHybridVassal:character.isHybridVassal===true,hybridParents:character.hybridParents?clone(character.hybridParents):undefined,inheritedSkillPool:character.inheritedSkillPool?clone(character.inheritedSkillPool):undefined,hybridMotherRace:character.hybridMotherRace||null,hybridFatherRace:character.hybridFatherRace||null,level:Math.min(100,Math.max(1,Math.floor(Number(character.level)||1))),rank:initialRank,method:character.method,status:"loyal",covert:String(character.race).toLowerCase()==="human",subjectUnitIds:[],equipment:clone(character.equipment||{}),baseCombatProfile:character.baseCombatProfile?clone(character.baseCombatProfile):null,hybridBaseRace:character.hybridBaseRace||null,hybridDisplayName:character.hybridDisplayName||null,skills:clone(character.skills||[]),activeSkills:clone(character.activeSkills||[]),skillPools:clone(character.skillPools||{}),creatureSkillPools:!!character.creatureSkillPools,playstyle:clone(character.playstyle||{}),classPersonality:clone(character.classPersonality||{}),veterancyPersonality:clone(character.veterancyPersonality||{}),isVassal:true,veterancyRecord:character.veterancyRecord?clone(character.veterancyRecord):undefined,veterancyStars:character.veterancyStars,veterancyLevel:character.veterancyLevel,veterancyXP:character.veterancyXP,veterancySP:character.veterancySP,veterancySkillState:character.veterancySkillState?clone(character.veterancySkillState):undefined,personality:character.personality||"brave",personalityProfileVersion:Number(character.personalityProfileVersion)||1,unlockedActiveSkillIds:clone(character.unlockedActiveSkillIds||[]),unlockedPassiveSkillIds:clone(character.unlockedPassiveSkillIds||[]),unlockedUltimateSkillIds:clone(character.unlockedUltimateSkillIds||[]),baseHp:characterBaseHpFor(character),maxHpMultiplier:Math.max(.1,Number(character.maxHpMultiplier)||1),xp:0,sp:Math.max(0,Number(character.sp)||0),statRanks:clone(character.statRanks||Object.fromEntries(CHARACTER_STAT_NAMES.map(stat=>[stat,initialRank]))),statInvestment:clone(character.statInvestment||{}),statProgress:clone(character.statProgress||{}),evolution:clone(character.evolution||{unlockedMilestones:[]}),stackUnitId:null,stackGroupId:null,leadsStack:false,orders:"guard",createdTurn:s.meta.turn,deployment:{mode:"throne",floorId:"floor-1"}};
     ensureCharacterStats(v);recordEvolutionMilestones(v);
     const stats=vassalCombatStats(v),f=floor(s,"floor-1"),throne=s.dungeon.rooms.find(r=>r.floorId===f.id&&r.template==="throne_room")||{x:(f.core?.x??8)-1,y:f.core?.y??9};
     v.hp=stats.hp;v.maxHp=stats.hp;v.damage=stats.damage;v.speed=stats.speed;v.deployment.position={x:throne.x,y:throne.y};
@@ -10209,7 +10210,7 @@ function blockRatingFor(unit,category="melee") {
     if(!record.specialization?.displayName){character.name=character.veterancyBaseName;character.displayName=character.name;}
     else{character.name=record.specialization.displayName;character.displayName=character.name;}
     if(character.creatureSkillPools)applyCreatureVeterancySkillReplacements(character);
-    refreshHumanDerivedHp(character);
+    refreshDerivedCharacterHp(character);
     return character;
   }
   function veterancyNextRankRequirements(characterOrRecord){
@@ -16445,7 +16446,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
     }
     return s;
   }
-  function load(raw) {const parsed=typeof raw==="string"?JSON.parse(raw):clone(raw);const s=parsed?.format==="three-factions-dungeon-state"&&parsed.state?clone(parsed.state):parsed;if(!s.dungeon?.floors?.length&&s.world?.isRivalDemonLordSimulation===true){const template=createInitialState({id:"rival-simulation",country:"Chaos",lat:0,lng:0});s.dungeon=clone(template.dungeon);if(s.player){s.player.dpUsed=Number(template.player.dpUsed)||0;s.player.dpCapacity=Number(template.player.dpCapacity)||s.player.dpCapacity||0;}}reconcileSavedClassSkillDefinitions(s);s.player.raceChosen=s.player.raceChosen===true||String(s.player.race||"").toLowerCase()!=="demon lord";applyDemonLordCreatureDefinition(s.player);ensureXPProgression(s.player,"demonLord");if(s.world?.isRivalDemonLordSimulation===true)for(const unit of s.units||[])if(!unit.vassal)deferRivalUnitRaidProfile(unit);for(const character of s.units||[])grantCharacterXP(character,0,{type:xpProgressionType(character)});for(const character of s.vassals||[])grantCharacterXP(character,0,{type:"vassal"});for(const character of s.combat?.enemies||[])grantCharacterXP(character,0,{type:"adventurer"});s.inventory=s.inventory||{items:[],materials:{},gold:0};s.inventory.offerPool=Array.isArray(s.inventory.offerPool)?s.inventory.offerPool:[];const refreshItemDefinition=item=>{if(!item||typeof item!=="object")return item;const id=item.catalogId||item.key||item.id,definition=id&&window.GameItemCatalog?.get?.(id);if(!definition)return item;const instanceFields=["instanceId","durability","maxDurability","condition","conditionBand","conditionRoll","conditionRollApplied","sourceOwnerId","carrierId","provenance","weaponUseActionIds","upgrades","enchantments","sockets","customName","quantity","count","stackCount","bound","craftedAt","ownerId"];const instance={};for(const key of instanceFields)if(item[key]!==undefined)instance[key]=clone(item[key]);return {...definition,...instance,catalogId:definition.id};};s.inventory.items=(s.inventory.items||[]).map(refreshItemDefinition);for(const owner of [s.player,...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])])if(owner?.equipment&&typeof owner.equipment==="object"){for(const [slot,item] of Object.entries(owner.equipment))if(item)owner.equipment[slot]=refreshItemDefinition(item);}if(s.inventory.materials)delete s.inventory.materials.essence;s.inventory.gold=Math.max(0,Number.isFinite(s.inventory.gold)?s.inventory.gold:0,Number(s.inventory.zenny)||0);s.inventory.silver=Number.isFinite(s.inventory.silver)?Math.max(0,s.inventory.silver):0;s.inventory.copper=Number.isFinite(s.inventory.copper)?Math.max(0,s.inventory.copper):0;delete s.inventory.zenny;s.dungeon.lights=Array.isArray(s.dungeon.lights)?s.dungeon.lights:[];for(const f of s.dungeon.floors||[]){f.lightLevel=Number.isInteger(f.lightLevel)?clamp(f.lightLevel,0,7):5;f.lightingConfigured=!!f.lightingConfigured;}s.player.elementalAffinity=ELEMENTS.includes(s.player.elementalAffinity)?s.player.elementalAffinity:(RACE_ELEMENTAL_AFFINITIES[String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark");s.player.size=clamp(Number(s.player.size)||1,SIZE_RULES.min,SIZE_RULES.max);s.player.battlePoints=battlePointsForSize(s.player.size);delete s.player.actionPoints;s.player.attackElement=s.player.attackElement||null;s.player.elementalAttacks=Array.isArray(s.player.elementalAttacks)?s.player.elementalAttacks:[];for(const r of s.dungeon.rooms||[]){if(r.template==="corridor")r.template="corridor_horizontal";const def=ROOM_CATALOG[r.template];if(def){r.name=def.name;r.dp=def.dp;r.apCost=def.ap;r.blocking=!!def.blocking;r.hostile=!!def.hostile;if(def.orientation)r.orientation=def.orientation;else delete r.orientation;}}for(const c of s.dungeon.conditions||[]){const def=CONDITION_CATALOG[c.key];if(def){c.name=def.name;c.description=def.description;c.dp=def.dp;c.apCost=def.ap;}}for(const [index,e] of (s.combat?.enemies||[]).entries()){ensureCharacterStats(e);e.level=Math.min(100,Math.max(1,Math.floor(Number(e.level)||1)));recordEvolutionMilestones(e);e.elementalAffinity=ELEMENTS.includes(e.elementalAffinity)?e.elementalAffinity:ELEMENTS[index%ELEMENTS.length];e.size=1;e.totalSize=1;e.maxStack=5;e.poise=10;delete e.battlePoints;delete e.actionPoints;delete e.turnAP;e.attackElement=e.isAdventurer?null:(e.attackElement||e.elementalAffinity||null);e.elementalAttacks=Array.isArray(e.elementalAttacks)?e.elementalAttacks:[];if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];if(!e.isAdventurer)e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";initializeStamina(e);initializeMana(e);updatePainState(e);if(e.isAdventurer||e.isNamedAdventurer)applyVeterancyState(e);}s.player.baseMaxHp=Number(s.player.baseMaxHp)||100;s.player.wounds=Array.isArray(s.player.wounds)?s.player.wounds:[];initializeBodyParts(s.player);updatePainState(s.player);s.player.maxHp=Math.max(1,Math.floor(s.player.baseMaxHp*(1-woundTotals(s.player).healthPct)));s.player.hp=Math.min(Number(s.player.hp)||s.player.maxHp,s.player.maxHp);initializeStamina(s.player);initializeMana(s.player);if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,battlePoints:battlePointsForSize(10),hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}else if(s.combat?.coreUnit){s.combat.coreUnit.size=Number(s.combat.coreUnit.size)||10;s.combat.coreUnit.battlePoints=battlePointsForSize(s.combat.coreUnit.size);delete s.combat.coreUnit.actionPoints;}for(const u of s.units||[]){u.battlePoints=battlePointsForSize(u.size||1);if(!u.vassal){const initialDef=UNIT_CATALOG[u.unitKey];u.level=Math.min(100,Math.max(1,Math.floor(Number(u.level)||1)));if(initialDef&&Number.isInteger(initialDef.evolution)){ensureCreatureEvolutionState(u,initialDef);ensureCharacterStats(u);recordEvolutionMilestones(u);if(u.status!=="defeated"&&u.status!=="dead")advanceCreatureEvolution(u);}else{ensureCharacterStats(u);recordEvolutionMilestones(u);}}const def=UNIT_CATALOG[u.unitKey];if(!u.vassal){u.stackRootId=u.stackRootId||u.id;u.stackGroupId=u.stackGroupId||u.stackRootId;u.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);u.stackOrders=u.stackOrders||u.orders||"guard";u.stackGoal=u.stackGoal??u.goal??null;u.orders=u.stackOrders;}if(def){u.name=def.name;u.species=u.species||u.race||def.species||u.unitKey;u.race=def.race||def.raceFamily||u.race||null;u.raceFamily=def.raceFamily||def.race||u.raceFamily||null;u.rank=Number.isInteger(def.evolution)?calculateCharacterOverallRank(u):def.rank;u.overallRank=u.rank;u.baseXP=Number(def.baseXP)||u.baseXP||10;u.role=def.role;u.icon=def.icon||"◆";if(def.creatureSkillPools&&!u.deferRaidProfile){ensureCreatureSkillState(u,def);if(def.personality==="uncaring"){u.personality="uncaring";u.playstyle=clone(def.playstyle||u.playstyle||{});}}u.damage=def.damage;u.size=def.size;u.baseStats=clone(def.baseStats||u.baseStats||{});if(def.isHumanoid!==undefined)u.isHumanoid=def.isHumanoid===true;if(def.canUseWeapons!==undefined)u.canUseWeapons=def.canUseWeapons===true;rebaseCreatureStackHealth(u,def);u.elementalAffinity=def.elementalAffinity||"earth";}u.size=clamp(Number(u.size)||Number(def?.size)||1,SIZE_RULES.min,SIZE_RULES.max);u.battlePoints=battlePointsForSize(u.size);u.totalSize=stackSizeFor(u);u.maxStack=maxStackForSize(u.size);u.poise=u.totalSize*10;delete u.actionPoints;delete u.turnAP;u.elementalAffinity=ELEMENTS.includes(u.elementalAffinity)?u.elementalAffinity:(def?.elementalAffinity||"earth");u.attackElement=def?.attackElement||u.elementalAffinity||null;u.elementalAttacks=Array.isArray(u.elementalAttacks)?u.elementalAttacks:[];if(u.status==="active")normalizeUnitStack(u);initializeStamina(u);initializeMana(u);updatePainState(u);if(!u.vassal&&u.deferRaidProfile!==true)applyVeterancyState(u);}for(const v of s.vassals||[]){v.isVassal=true;if(v.veterancyRecord)applyVeterancyState(v);ensureCharacterStats(v);recordEvolutionMilestones(v);const stats=vassalCombatStats(v),oldMax=Math.max(1,Number(v.maxHp)||Number(v.hp)||stats.hp),ratio=clamp((Number(v.hp)||0)/oldMax,0,1);v.maxHp=stats.hp;v.hp=Math.min(stats.hp,stats.hp*ratio);v.damage=stats.damage;v.speed=stats.speed;const proxy=s.units.find(u=>u.vassalId===v.id);if(proxy){const proxyMax=Math.max(1,Number(proxy.maxHp)||stats.hp),proxyRatio=clamp((Number(proxy.hp)||0)/proxyMax,0,1);proxy.name=v.name;proxy.isVassal=true;proxy.veterancyRecord=v.veterancyRecord?clone(v.veterancyRecord):undefined;proxy.veterancyStars=v.veterancyStars;proxy.veterancyLevel=v.veterancyLevel;proxy.veterancyXP=v.veterancyXP;proxy.veterancySP=v.veterancySP;proxy.veterancySkillState=v.veterancySkillState?clone(v.veterancySkillState):undefined;proxy.rank=stats.rank;proxy.level=stats.level;proxy.sp=v.sp;proxy.statRanks=clone(v.statRanks);proxy.statInvestment=clone(v.statInvestment);proxy.statProgress=clone(v.statProgress);proxy.evolution=clone(v.evolution);proxy.role=stats.role;proxy.className=stats.role;proxy.size=stats.size;proxy.totalSize=stats.size;proxy.battlePoints=battlePointsForSize(stats.size);proxy.maxStack=1;proxy.poise=stats.size*10;delete proxy.actionPoints;delete proxy.turnAP;proxy.maxHp=stats.hp;proxy.hp=Math.min(stats.hp,stats.hp*proxyRatio);proxy.damage=stats.damage;proxy.speed=stats.speed;proxy.baseSpeed=stats.speed;proxy.range=stats.range;proxy.elementalAffinity=RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark";}initializeStamina(v);initializeMana(v);updatePainState(v);}for(const v of s.vassals||[]){const proxy=s.units.find(u=>u.vassalId===v.id);if(proxy?.stackUnitId){v.stackUnitId=proxy.stackUnitId;v.stackGroupId=proxy.stackGroupId||v.stackGroupId||null;v.leadsStack=!!(proxy.stackLeader||v.leadsStack);const stack=s.units.find(u=>!u.vassal&&u.id===v.stackUnitId)||s.units.find(u=>!u.vassal&&(u.stackGroupId||u.id)===v.stackGroupId);if(stack){stack.vassalIds=Array.isArray(stack.vassalIds)?stack.vassalIds:[];if(!stack.vassalIds.includes(v.id))stack.vassalIds.push(v.id);proxy.orders=stack.stackOrders||stack.orders||v.orders||"guard";v.orders=proxy.orders;}}else{v.stackUnitId=null;v.stackGroupId=null;v.leadsStack=false;}}if(!s.dungeon.rooms.some(r=>r.template==="throne_room")){const f=s.dungeon.floors.find(v=>v.id==="floor-1")||s.dungeon.floors[0],core=f.core||{x:9,y:9},candidates=[{x:core.x-1,y:core.y},{x:core.x,y:core.y-1},{x:core.x+1,y:core.y},{x:core.x,y:core.y+1}],spot=candidates.find(p=>p.x>=0&&p.y>=0&&p.x<f.width&&p.y<f.height&&!(p.x===f.entrance.x&&p.y===f.entrance.y)&&!s.dungeon.rooms.some(r=>r.floorId===f.id&&r.x===p.x&&r.y===p.y));if(spot){const id="throne-room-migrated";s.dungeon.rooms.push({id,floorId:f.id,template:"throne_room",name:"Throne Room",x:spot.x,y:spot.y,dp:0,apCost:0,blocking:false,hostile:false,artRotation:0});const cell=cellAt(f,spot.x,spot.y);if(cell){cell.type="throne_room";cell.room=id;}}}
+  function load(raw) {const parsed=typeof raw==="string"?JSON.parse(raw):clone(raw);const s=parsed?.format==="three-factions-dungeon-state"&&parsed.state?clone(parsed.state):parsed;if(!s.dungeon?.floors?.length&&s.world?.isRivalDemonLordSimulation===true){const template=createInitialState({id:"rival-simulation",country:"Chaos",lat:0,lng:0});s.dungeon=clone(template.dungeon);if(s.player){s.player.dpUsed=Number(template.player.dpUsed)||0;s.player.dpCapacity=Number(template.player.dpCapacity)||s.player.dpCapacity||0;}}reconcileSavedClassSkillDefinitions(s);s.player.raceChosen=s.player.raceChosen===true||String(s.player.race||"").toLowerCase()!=="demon lord";applyDemonLordCreatureDefinition(s.player);ensureXPProgression(s.player,"demonLord");if(s.world?.isRivalDemonLordSimulation===true)for(const unit of s.units||[])if(!unit.vassal)deferRivalUnitRaidProfile(unit);for(const character of s.units||[])grantCharacterXP(character,0,{type:xpProgressionType(character)});for(const character of s.vassals||[])grantCharacterXP(character,0,{type:"vassal"});for(const character of s.combat?.enemies||[])grantCharacterXP(character,0,{type:"adventurer"});s.inventory=s.inventory||{items:[],materials:{},gold:0};s.inventory.offerPool=Array.isArray(s.inventory.offerPool)?s.inventory.offerPool:[];const refreshItemDefinition=item=>{if(!item||typeof item!=="object")return item;const id=item.catalogId||item.key||item.id,definition=id&&window.GameItemCatalog?.get?.(id);if(!definition)return item;const instanceFields=["instanceId","durability","maxDurability","condition","conditionBand","conditionRoll","conditionRollApplied","sourceOwnerId","carrierId","provenance","weaponUseActionIds","upgrades","enchantments","sockets","customName","quantity","count","stackCount","bound","craftedAt","ownerId"];const instance={};for(const key of instanceFields)if(item[key]!==undefined)instance[key]=clone(item[key]);return {...definition,...instance,catalogId:definition.id};};s.inventory.items=(s.inventory.items||[]).map(refreshItemDefinition);for(const owner of [s.player,...(s.units||[]),...(s.vassals||[]),...(s.combat?.enemies||[])])if(owner?.equipment&&typeof owner.equipment==="object"){for(const [slot,item] of Object.entries(owner.equipment))if(item)owner.equipment[slot]=refreshItemDefinition(item);}if(s.inventory.materials)delete s.inventory.materials.essence;s.inventory.gold=Math.max(0,Number.isFinite(s.inventory.gold)?s.inventory.gold:0,Number(s.inventory.zenny)||0);s.inventory.silver=Number.isFinite(s.inventory.silver)?Math.max(0,s.inventory.silver):0;s.inventory.copper=Number.isFinite(s.inventory.copper)?Math.max(0,s.inventory.copper):0;delete s.inventory.zenny;s.dungeon.lights=Array.isArray(s.dungeon.lights)?s.dungeon.lights:[];for(const f of s.dungeon.floors||[]){f.lightLevel=Number.isInteger(f.lightLevel)?clamp(f.lightLevel,0,7):5;f.lightingConfigured=!!f.lightingConfigured;}s.player.elementalAffinity=ELEMENTS.includes(s.player.elementalAffinity)?s.player.elementalAffinity:(RACE_ELEMENTAL_AFFINITIES[String(s.player.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark");s.player.size=clamp(Number(s.player.size)||1,SIZE_RULES.min,SIZE_RULES.max);s.player.battlePoints=battlePointsForSize(s.player.size);delete s.player.actionPoints;s.player.attackElement=s.player.attackElement||null;s.player.elementalAttacks=Array.isArray(s.player.elementalAttacks)?s.player.elementalAttacks:[];for(const r of s.dungeon.rooms||[]){if(r.template==="corridor")r.template="corridor_horizontal";const def=ROOM_CATALOG[r.template];if(def){r.name=def.name;r.dp=def.dp;r.apCost=def.ap;r.blocking=!!def.blocking;r.hostile=!!def.hostile;if(def.orientation)r.orientation=def.orientation;else delete r.orientation;}}for(const c of s.dungeon.conditions||[]){const def=CONDITION_CATALOG[c.key];if(def){c.name=def.name;c.description=def.description;c.dp=def.dp;c.apCost=def.ap;}}for(const [index,e] of (s.combat?.enemies||[]).entries()){ensureCharacterStats(e);e.level=Math.min(100,Math.max(1,Math.floor(Number(e.level)||1)));recordEvolutionMilestones(e);e.elementalAffinity=ELEMENTS.includes(e.elementalAffinity)?e.elementalAffinity:ELEMENTS[index%ELEMENTS.length];e.size=1;e.totalSize=1;e.maxStack=5;e.poise=10;delete e.battlePoints;delete e.actionPoints;delete e.turnAP;e.attackElement=e.isAdventurer?null:(e.attackElement||e.elementalAffinity||null);e.elementalAttacks=Array.isArray(e.elementalAttacks)?e.elementalAttacks:[];if(s.combat?.partyState){e.behaviors=Array.isArray(e.behaviors)?e.behaviors:[];if(!e.isAdventurer)e.personality=e.personality||"brave";}if(e.status==="downed"){e.downedAtTurn=Number.isFinite(e.downedAtTurn)?e.downedAtTurn:s.combat.turn-1;e.icon="✚";}if(e.status==="defeated")e.icon="💀";initializeStamina(e);initializeMana(e);updatePainState(e);if(e.isAdventurer||e.isNamedAdventurer)applyVeterancyState(e);}s.player.baseMaxHp=Number(s.player.baseMaxHp)||100;s.player.wounds=Array.isArray(s.player.wounds)?s.player.wounds:[];initializeBodyParts(s.player);updatePainState(s.player);s.player.maxHp=Math.max(1,Math.floor(s.player.baseMaxHp*(1-woundTotals(s.player).healthPct)));s.player.hp=Math.min(Number(s.player.hp)||s.player.maxHp,s.player.maxHp);initializeStamina(s.player);initializeMana(s.player);if(s.combat?.active&&!s.combat.coreUnit){const f=s.dungeon.floors.find(x=>x.id===s.combat.floorId)||s.dungeon.floors[0];s.combat.coreUnit={id:"dungeon-core",name:"Dungeon Core",size:10,battlePoints:battlePointsForSize(10),hp:1,maxHp:1,status:"active",position:{...(f.core||s.dungeon.core)}};}else if(s.combat?.coreUnit){s.combat.coreUnit.size=Number(s.combat.coreUnit.size)||10;s.combat.coreUnit.battlePoints=battlePointsForSize(s.combat.coreUnit.size);delete s.combat.coreUnit.actionPoints;}for(const u of s.units||[]){u.battlePoints=battlePointsForSize(u.size||1);if(!u.vassal){const initialDef=UNIT_CATALOG[u.unitKey];u.level=Math.min(100,Math.max(1,Math.floor(Number(u.level)||1)));if(initialDef&&Number.isInteger(initialDef.evolution)){ensureCreatureEvolutionState(u,initialDef);ensureCharacterStats(u);recordEvolutionMilestones(u);if(u.status!=="defeated"&&u.status!=="dead")advanceCreatureEvolution(u);}else{ensureCharacterStats(u);recordEvolutionMilestones(u);}}const def=UNIT_CATALOG[u.unitKey];if(!u.vassal){u.stackRootId=u.stackRootId||u.id;u.stackGroupId=u.stackGroupId||u.stackRootId;u.stackTrust=clamp(Number(u.stackTrust??getRelationship(s,u.id,"player").trust),0,100);u.stackOrders=u.stackOrders||u.orders||"guard";u.stackGoal=u.stackGoal??u.goal??null;u.orders=u.stackOrders;}if(def){u.name=def.name;u.species=u.species||u.race||def.species||u.unitKey;u.race=def.race||def.raceFamily||u.race||null;u.raceFamily=def.raceFamily||def.race||u.raceFamily||null;u.rank=Number.isInteger(def.evolution)?calculateCharacterOverallRank(u):def.rank;u.overallRank=u.rank;u.baseXP=Number(def.baseXP)||u.baseXP||10;u.role=def.role;u.icon=def.icon||"◆";if(def.creatureSkillPools&&!u.deferRaidProfile){ensureCreatureSkillState(u,def);if(def.personality==="uncaring"){u.personality="uncaring";u.playstyle=clone(def.playstyle||u.playstyle||{});}}u.damage=def.damage;u.size=def.size;u.baseStats=clone(def.baseStats||u.baseStats||{});if(def.isHumanoid!==undefined)u.isHumanoid=def.isHumanoid===true;if(def.canUseWeapons!==undefined)u.canUseWeapons=def.canUseWeapons===true;rebaseCreatureStackHealth(u,def);u.elementalAffinity=def.elementalAffinity||"earth";}u.size=clamp(Number(u.size)||Number(def?.size)||1,SIZE_RULES.min,SIZE_RULES.max);u.battlePoints=battlePointsForSize(u.size);u.totalSize=stackSizeFor(u);u.maxStack=maxStackForSize(u.size);u.poise=u.totalSize*10;delete u.actionPoints;delete u.turnAP;u.elementalAffinity=ELEMENTS.includes(u.elementalAffinity)?u.elementalAffinity:(def?.elementalAffinity||"earth");u.attackElement=def?.attackElement||u.elementalAffinity||null;u.elementalAttacks=Array.isArray(u.elementalAttacks)?u.elementalAttacks:[];if(u.status==="active")normalizeUnitStack(u);initializeStamina(u);initializeMana(u);updatePainState(u);if(!u.vassal&&u.deferRaidProfile!==true)applyVeterancyState(u);}for(const v of s.vassals||[]){v.isVassal=true;if(v.veterancyRecord)applyVeterancyState(v);ensureCharacterStats(v);recordEvolutionMilestones(v);const stats=vassalCombatStats(v),oldMax=Math.max(1,Number(v.maxHp)||Number(v.hp)||stats.hp),missing=Math.max(0,oldMax-(Number(v.hp)||0));v.maxHp=stats.hp;v.hp=Math.max(0,Math.min(stats.hp,stats.hp-missing));v.damage=stats.damage;v.speed=stats.speed;const proxy=s.units.find(u=>u.vassalId===v.id);if(proxy){const proxyMax=Math.max(1,Number(proxy.maxHp)||stats.hp),proxyMissing=Math.max(0,proxyMax-(Number(proxy.hp)||0));proxy.name=v.name;proxy.isVassal=true;proxy.veterancyRecord=v.veterancyRecord?clone(v.veterancyRecord):undefined;proxy.veterancyStars=v.veterancyStars;proxy.veterancyLevel=v.veterancyLevel;proxy.veterancyXP=v.veterancyXP;proxy.veterancySP=v.veterancySP;proxy.veterancySkillState=v.veterancySkillState?clone(v.veterancySkillState):undefined;proxy.rank=stats.rank;proxy.level=stats.level;proxy.sp=v.sp;proxy.statRanks=clone(v.statRanks);proxy.statInvestment=clone(v.statInvestment);proxy.statProgress=clone(v.statProgress);proxy.evolution=clone(v.evolution);proxy.role=stats.role;proxy.className=stats.role;proxy.size=stats.size;proxy.totalSize=stats.size;proxy.battlePoints=battlePointsForSize(stats.size);proxy.maxStack=1;proxy.poise=stats.size*10;delete proxy.actionPoints;delete proxy.turnAP;proxy.maxHp=stats.hp;proxy.hp=Math.max(0,Math.min(stats.hp,stats.hp-proxyMissing));proxy.damage=stats.damage;proxy.speed=stats.speed;proxy.baseSpeed=stats.speed;proxy.range=stats.range;proxy.elementalAffinity=RACE_ELEMENTAL_AFFINITIES[String(v.race||"").toLowerCase().replace(/[ -]/g,"_")]||"dark";}initializeStamina(v);initializeMana(v);updatePainState(v);}for(const v of s.vassals||[]){const proxy=s.units.find(u=>u.vassalId===v.id);if(proxy?.stackUnitId){v.stackUnitId=proxy.stackUnitId;v.stackGroupId=proxy.stackGroupId||v.stackGroupId||null;v.leadsStack=!!(proxy.stackLeader||v.leadsStack);const stack=s.units.find(u=>!u.vassal&&u.id===v.stackUnitId)||s.units.find(u=>!u.vassal&&(u.stackGroupId||u.id)===v.stackGroupId);if(stack){stack.vassalIds=Array.isArray(stack.vassalIds)?stack.vassalIds:[];if(!stack.vassalIds.includes(v.id))stack.vassalIds.push(v.id);proxy.orders=stack.stackOrders||stack.orders||v.orders||"guard";v.orders=proxy.orders;}}else{v.stackUnitId=null;v.stackGroupId=null;v.leadsStack=false;}}if(!s.dungeon.rooms.some(r=>r.template==="throne_room")){const f=s.dungeon.floors.find(v=>v.id==="floor-1")||s.dungeon.floors[0],core=f.core||{x:9,y:9},candidates=[{x:core.x-1,y:core.y},{x:core.x,y:core.y-1},{x:core.x+1,y:core.y},{x:core.x,y:core.y+1}],spot=candidates.find(p=>p.x>=0&&p.y>=0&&p.x<f.width&&p.y<f.height&&!(p.x===f.entrance.x&&p.y===f.entrance.y)&&!s.dungeon.rooms.some(r=>r.floorId===f.id&&r.x===p.x&&r.y===p.y));if(spot){const id="throne-room-migrated";s.dungeon.rooms.push({id,floorId:f.id,template:"throne_room",name:"Throne Room",x:spot.x,y:spot.y,dp:0,apCost:0,blocking:false,hostile:false,artRotation:0});const cell=cellAt(f,spot.x,spot.y);if(cell){cell.type="throne_room";cell.room=id;}}}
     ensureOrderSystems(s);const namedRegistry=s.world?.order?.namedAdventurers;for(const records of [namedRegistry?.adventurers,namedRegistry?.governmentHeads])for(const character of Object.values(records||{}))refreshHumanDerivedHp(character);ensureRelationships(s);ensureDemonLordRaceProgress(s.player);refreshDemonLordCurrentLight(s);refreshDemonLordDerivedResources(s.player,{preserveRatio:true});assertState(s);return s;}
 
   function maxManaFor(unit){
