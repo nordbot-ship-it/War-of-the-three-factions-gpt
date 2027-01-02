@@ -2966,6 +2966,31 @@ function buildPlayerChatActionOptions(day,requestId){
  return {
   day,itemCatalog,
   addHiddenEventSignal:signal=>frameEngine?.addHiddenWorldEventSignal?.(state.dungeonState,signal),
+  applyDungeonMutation:(effect,eventId)=>{
+   const homeTile=String(state.dungeonState?.player?.territory?.id||state.startTerritoryId||'');
+   if(String(effect?.ownerDemonLordId||'')!=='player'||String(effect?.tileId||'')!==homeTile||String(effect?.territoryGroupId||'main')!=='main')
+    return {ok:false,reason:'Player dungeon mutations are limited to the primary home lair.'};
+   const applied=frameEngine?.applyDivineDungeonMutation?.(state.dungeonState,{...effect,eventId});
+   if(!applied?.ok)return {ok:false,reason:applied?.reason||'The player dungeon engine rejected the mutation.'};
+   const site=(state.world?.expeditions?.scheduler?.dungeonSites||[]).find(item=>
+    String(item.tileId||'')===homeTile&&String(item.ownerDemonLordId||'')==='player');
+   if(site){
+    const dungeon=state.dungeonState?.dungeon||{};
+    site.floorCount=Math.max(1,(dungeon.floors||[]).length);
+    site.estimatedFloorCount=site.floorCount;
+    site.rooms=Array.isArray(dungeon.rooms)?dungeon.rooms.map(room=>({...room})):site.rooms;
+    site.dungeonLayoutGenerated=true;
+   }
+   return {ok:true,receipt:applied.receipt||{}};
+  },
+  cleanupDungeonMutation:(effect,eventId)=>{
+   const homeTile=String(state.dungeonState?.player?.territory?.id||state.startTerritoryId||'');
+   if(String(effect?.ownerDemonLordId||'')!=='player'||String(effect?.tileId||'')!==homeTile||String(effect?.territoryGroupId||'main')!=='main')
+    return {ok:false,reason:'Player dungeon cleanup is limited to the primary home lair.'};
+   const cleaned=frameEngine?.cleanupDivineDungeonMutation?.(state.dungeonState,eventId);
+   if(!cleaned?.ok)return {ok:false,reason:cleaned?.reason||'The player dungeon cleanup adapter is unavailable.'};
+   return {ok:true,cleaned:cleaned.cleaned||0};
+  },
   applyAgentAction:(action)=>agentSystem?.applyAction?.(state.world,state.dungeonState,{
    ...action,idempotencyKey:action.idempotencyKey||requestId+':agent'
   },day,{
@@ -3042,7 +3067,7 @@ async function handleDungeonPlayerChatRequest(data){
    .slice(-20).map(item=>({id:String(item.id),title:String(item.title||item.id),category:String(item.category||''),startDay:item.startDay,endDay:item.endDay}));
   const context={schemaVersion:1,event:'player_chat',requestId,day,globalTurn:playerChatGlobalTurn(),
    playerChat:{schemaVersion:1,playerId:'player',message,godName:state.world.dungeonMaster.godName,
-    favorThresholds:{...thresholds},favor,freeQuestionUsed:playerState.freeQuestion.used,
+    favorThresholds:{...thresholds},favor,favoredOneUnlocked:playerState.favoredOne?.unlocked===true,freeQuestionUsed:playerState.freeQuestion.used,
     player:{name:String(player.name||'Demon Lord'),level:Math.max(1,Number(player.level)||1),
      rank:String(player.rank||'E'),race:String(player.race||''),sp:Math.max(0,Number(player.sp)||0)},
     recentConversation:playerState.chatHistory.slice(-12).map(item=>({speaker:item.speaker,text:item.text})),
@@ -3052,7 +3077,7 @@ async function handleDungeonPlayerChatRequest(data){
     activeSourceEvents:activeEvents,
     allowedActionTypes:['event_create','divine_effect_create','agent_create'],
     catalogs:{characterTemplateIds:Object.keys(window.GameEngine?.catalogs?.characterTemplates||{})},
-    playerTileId:String(state.world?.startTerritoryId||state.world?.playerTerritoryId||''),
+    playerTileId:String(state.startTerritoryId||state.world?.startTerritoryId||state.world?.playerTerritoryId||''),
     actionRules:'Player-specific actions must target the player or an existing valid world target. Temporary agents/effects require one of the supplied active source event IDs and must end no later than that event.'}};
   const options={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:'player_chat',context})};
   if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')options.signal=AbortSignal.timeout(16000);
