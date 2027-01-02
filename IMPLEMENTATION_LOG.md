@@ -1,3 +1,17 @@
+## 2027-01-02 — Final validation passed for replacement PR #93
+
+- Validated head: `74999159ec263f546752bf0f6ecad663e9b4715a`.
+- GitHub Actions: [run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333) — **success**.
+- JavaScript syntax: passed.
+- Embedded `index.html` / `dev.html` script syntax: passed.
+- Full Node suite: **999/999 passed; 0 failed; 0 skipped**.
+- During validation, corrected the party repair helper to use local array checks (no undefined `list()` dependency), aligned Cellinia portrait selection with the supplied pre/post-50 assets, updated the portrait asset inventory to the 13 files present, fixed stale cache-token test expectations, and made the rival persistence fixture match the canonical world-raid intelligence record.
+- Current latest-main asset commits were inspected; they add the Sukuna reference images only and remain preserved by the PR merge.
+- Save format version 2 unchanged. No migration, save wipe, IndexedDB version bump or cloud-save protocol change.
+- **Next action:** merge PR #93, verify the merge commit on latest `main`, then close original PR #82 as superseded.
+
+---
+
 ## 2027-01-02 — Implementation groups 2–3: world loot, rival persistence and party equipment management
 
 ### Implemented

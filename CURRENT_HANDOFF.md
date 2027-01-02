@@ -20,16 +20,16 @@
 - **Superseded scope excluded:** #90 already implements Order F-rank Bronze starter weapons and independent party rank progression. No old PR #82 starter/refill code was ported.
 - **Save compatibility:** version 2 retained; no migrations/cloud-save changes.
 - **Documentation:** `SYSTEMS.md`, `ITEM_CATALOG.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and this handoff cover the integrated result.
-- **Tests:** NOT RUN yet. Implementation is complete; proceed to the one final full CI/test validation pass now.
-- **Next action:** create a replacement PR to `main`, inspect and run CI, fix any regressions found, then merge and close the old PR #82 as superseded.
+- **Final validation:** PASSED on PR #93 head `74999159ec263f546752bf0f6ecad663e9b4715a`: JavaScript syntax passed, embedded UI syntax passed, and **999/999 Node tests passed**. [GitHub Actions run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333).
+- **Replacement PR:** [#93 — Integrate equipment durability, raiding salvage, rival gear and repairs](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/93), open and validated. **Next action:** merge #93, verify latest `main`, then close #82 as superseded.
 
 ## 1. Immediate continuation instructions
 
 1. Read this file, `DEVELOPMENT_DOCUMENTATION_WORKFLOW.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md`, `ITEM_CATALOG.md`, and `README.txt`.
 2. Inspect the exact active branch and replacement PR for the PR #82 equipment/loot work. Do not merge the stale PR #82 branch: it is based on an older `main` and contains an Order starter/refill change superseded by merged PR #90.
-3. The implementation port is complete at source level. Tests and syntax checks were intentionally deferred during implementation; run the one final validation pass through the configured GitHub Actions workflow now.
-4. Inspect exact workflow results and test failures on the replacement PR's head. Fix genuine regressions, update this handoff and `IMPLEMENTATION_LOG.md`, then rerun the workflow.
-5. Once validation passes, merge the replacement PR into `main`, verify the resulting main SHA, and close PR #82 with a comment identifying the replacement merge. Do not claim a merge until GitHub confirms it.
+3. Final validation has passed for PR #93 head `74999159ec263f546752bf0f6ecad663e9b4715a`: both syntax stages and all 999 Node tests passed. Preserve the successful run record; do not rerun unless a source change is made.
+4. Before merging, confirm the PR still points at the validated head and GitHub reports it mergeable against current `main`.
+5. Merge PR #93 into `main`, verify the resulting main SHA, and close PR #82 with a comment identifying PR #93 as the replacement. Do not claim a merge until GitHub confirms it.
 6. Preserve save format version 2. No schema migration, destructive save rewrite, IndexedDB version bump, or cloud-save protocol change is approved or needed.
 7. Do not reimplement the Bronze starter/F-rank earned party progression from PR #90. It is already merged to main and is intentionally excluded from this port.
 
@@ -51,7 +51,7 @@
 - `dev.html`: Alchemy/Vault/repair UI and Adventurer Registry Party Equipment Stock panel. Party repairs only affect party/member gear and debit the party Copper wallet.
 - Tests authored/registered: equipment durability/loot/repair, party-wallet isolation, world casualty salvage and draws, Dungeon Clear owner stock/bonus, rival stock/offer-pool refresh, and canonical rival actor persistence.
 - Documentation updated: `SYSTEMS.md`, `ITEM_CATALOG.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, and this handoff.
-- **Not yet runtime-verified:** the final registered Node suite and syntax checks have not been run on this branch. Treat all bullets above as source-level implementation, not proof of test success.
+- **Runtime-verified:** GitHub Actions run [#53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333) passed both syntax stages and **999/999 registered Node tests** on PR #93 head `74999159ec263f546752bf0f6ecad663e9b4715a`.
 
 ### Relevant PR context
 
@@ -59,6 +59,7 @@
 |---|---|---|
 | #82 | Open, unmerged, stale base | Original equipment/loot work; do not force-merge. |
 | #90 | Merged | Bronze starter gear and independent F-rank party progression; supersedes only that overlapping portion of #82. |
+| #93 | Open, validated | Replacement current-main integration of the remaining PR #82 equipment/loot work; 999/999 tests and both syntax stages passed. |
 | #91 | Merged | Dungeon Master Phases A–F. Not the equipment/loot implementation. |
 
 ## 3. Reconstructed prior-session history
@@ -147,8 +148,8 @@ These are active constraints, not optional suggestions:
 - [x] Add Adventurer Registry party equipment display and party-Copper repair controls.
 - [x] Add focused regression tests and register them with the configured GitHub Actions workflow.
 - [x] Update system, catalogue, implementation and handoff documentation.
-- [ ] Run the final configured GitHub Actions workflow on the replacement PR head. Inspect both syntax steps and the complete registered Node suite.
-- [ ] Fix genuine failures and rerun final validation.
+- [x] Run the final configured GitHub Actions workflow on the replacement PR head: both syntax steps passed and 999/999 Node tests passed.
+- [x] Fix genuine failures found during initial validation and rerun; the latest head passed.
 - [ ] Merge the replacement PR to main after validation passes; verify main's merge commit and close PR #82 as superseded.
 
 ## 6. Live status (keep this section current)
@@ -157,8 +158,8 @@ These are active constraints, not optional suggestions:
 **Base main SHA:** `357b718ff0723d8879dd960b7dd3b20423416708`.  
 **Feature branch:** `feat/equipment-loot-durability-main-20270102`.  
 **Current task state:** all planned source, UI, persistence, test-authoring and documentation groups are complete at source level.  
-**Final validation:** NOT RUN. Tests were deliberately deferred during implementation; run the configured workflow now. The registered workflow checks JavaScript syntax (including `items.js`), inline `index.html` and `dev.html` scripts, and the full configured Node suite including `tests/equipment-loot-systems.test.cjs`, `tests/world-raid-scheduler.test.cjs`, and `tests/rival-world-raid-integration.test.cjs`.  
-**Merge state:** no replacement PR has been created or merged yet. Original PR #82 remains open and unmerged. Create the fresh replacement PR after source review, validate it, then merge and close #82.  
+**Final validation:** PASSED on head `74999159ec263f546752bf0f6ecad663e9b4715a` via [GitHub Actions run #53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333). JavaScript syntax passed, embedded UI syntax passed, and **999/999 Node tests passed; 0 failed; 0 skipped**.  
+**Merge state:** replacement PR [#93](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/pull/93) is open, not yet merged, and validated. Original PR #82 remains open and unmerged; close it as superseded after #93 merges.  
 **Compatibility:** save format version 2; no migrations, save wipe, IndexedDB schema bump or cloud-save protocol change.
 
 ## Mandatory checkpoint rule for every future agent

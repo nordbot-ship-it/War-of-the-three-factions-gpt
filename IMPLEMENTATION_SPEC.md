@@ -10794,3 +10794,13 @@ The gameplay scope has been approved by the user for implementation on PR #82. T
 - `SYSTEMS.md`, `ITEM_CATALOG.md`, `IMPLEMENTATION_LOG.md`, and this handoff.
 
 **Unresolved audit item:** the old PR #82 contains a 207-line starter equipment test and several old test-fixture/cache-token edits. Reconcile these against current-main tests and keep only meaningful regressions; do not restore obsolete cache tokens or unrelated starter-gear behavior.
+
+## Final validation — 2027-01-02
+
+- Validated replacement PR #93 head `74999159ec263f546752bf0f6ecad663e9b4715a` through GitHub Actions run [#53251354333](https://github.com/nordbot-ship-it/War-of-the-three-factions-gpt/actions/runs/53251354333).
+- JavaScript syntax checks passed, including `items.js` and the engine scripts.
+- Embedded game UI script syntax passed (`index.html` / `dev.html`).
+- Full registered Node test suite: **999 passed, 0 failed, 0 skipped**.
+- The earlier validation attempts exposed a click-handler parenthesis error, undefined array helper calls in the repair API, stale UI cache assertions, and stale portrait inventory expectations. These were corrected before this successful run.
+- Save format remains version 2. No save migration, wipe, IndexedDB version change or cloud-save protocol change.
+- PR #93 remains the replacement integration; the three latest-main asset commits are preserved by the PR's current base merge.
