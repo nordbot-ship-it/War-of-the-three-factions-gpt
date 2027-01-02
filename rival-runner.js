@@ -475,7 +475,8 @@ function ensureRivalStartingBonuses(lord,sim,engine){
   lord.initialSpGiftApplied=true;
  }
  const intelSeed=lord.initialNeighborIntel&&typeof lord.initialNeighborIntel==="object"?lord.initialNeighborIntel:null;
- if(!intelSeed||lord.initialNeighborIntelApplied===true||receipts.neighborDungeonIntel)return {spGiftApplied:true,neighborIntelApplied:!!(lord.initialNeighborIntelApplied||receipts.neighborDungeonIntel)};
+ if(receipts.neighborDungeonIntel)lord.initialNeighborIntelApplied=true;
+ if(!intelSeed||lord.initialNeighborIntelApplied===true)return {spGiftApplied:true,neighborIntelApplied:lord.initialNeighborIntelApplied===true};
  const neighborLordId=String(intelSeed.neighborDemonLordId||"");
  const siteId=String(intelSeed.dungeonSiteId||"");
  const tileId=String(intelSeed.neighborTileId||"");
@@ -1465,4 +1466,4 @@ function cleanupRivalDemonLordDivineDungeonMutation(lord,engine,effect,eventId){
 }
 
 
-if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,applyRivalDemonLordDivineDungeonMutation,cleanupRivalDemonLordDivineDungeonMutation,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,getActiveRivalDemonLordTravellingMemberIdsByLord,buildRivalDemonLordRaidProfileSchedulerAdapters,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds,attachRivalDemonLordDiplomacyContext,saveRivalSimulationWithoutSharedDiplomacyContext,mergeRivalDemonLordSimulationWorldIntoContext,buildRivalDiplomacyDelta,freshRivalReportedDungeonIds,deriveRivalKnownDungeonIds};
+if(typeof module!=="undefined"&&module.exports)module.exports={runRivalTurns,applyRivalDemonLordDivineDungeonMutation,cleanupRivalDemonLordDivineDungeonMutation,buildRivalDemonLordWorldRaidActor,buildRivalDemonLordRaidMembers,filterRivalDemonLordMarchPartyMembers,filterRivalDemonLordHomeDefenseMembers,getActiveRivalDemonLordTravellingMemberIdsByLord,buildRivalDemonLordRaidProfileSchedulerAdapters,applyRivalDemonLordRaidRosterToSimulation,mergeRivalDemonLordWorldRaidActor,getMissingRivalDemonLordIds,attachRivalDemonLordDiplomacyContext,saveRivalSimulationWithoutSharedDiplomacyContext,mergeRivalDemonLordSimulationWorldIntoContext,buildRivalDiplomacyDelta,freshRivalReportedDungeonIds,deriveRivalKnownDungeonIds,ensureRivalStartingBonuses};
