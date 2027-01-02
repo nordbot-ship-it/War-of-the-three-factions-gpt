@@ -3015,6 +3015,30 @@ function buildPlayerChatActionOptions(day,requestId){
   })||{accepted:false,reason:'agent_adapter_unavailable'}
  };
 }
+function applyPlayerChatActionSequence(actions,day,requestId){
+ const system=window.DungeonMasterSystem,agents=window.DungeonMasterAgentSystem;
+ const options=buildPlayerChatActionOptions(day,requestId),results=[];
+ const proposals=Array.isArray(actions)?actions:[];
+ if(!proposals.length||proposals.length>3)return {accepted:false,results,reason:'no_supported_action'};
+ for(let index=0;index<proposals.length;index++){
+  const action=proposals[index],type=String(action?.type||'');
+  let result;
+  if(type==='event_create'){
+   result=system?.applyPlayerAction?.(state.world,state.dungeonState,requestId+':world-action:'+index,action,{
+    ...options,day
+   })||{accepted:false,reason:'world_event_adapter_unavailable'};
+  }else if(type==='divine_effect_create'||type==='agent_create'){
+   result=agents?.applyAction?.(state.world,state.dungeonState,{
+    ...action,idempotencyKey:action.idempotencyKey||requestId+':divine-action:'+index
+   },day,options)||{accepted:false,reason:'divine_agent_adapter_unavailable'};
+  }else{
+   result={accepted:false,reason:'player_action_type_not_allowed'};
+  }
+  results.push(result);
+  if(!result.accepted)return {accepted:false,results,reason:result.reason||'player_action_rejected'};
+ }
+ return {accepted:true,results};
+}
 async function handleDungeonPlayerChatRequest(data){
  const chat=getPlayerChatCoordinator(),system=window.DungeonMasterSystem;
  const requestId=String(data?.requestId||''),message=String(data?.message||'').trim().slice(0,1200);
@@ -3099,13 +3123,13 @@ async function handleDungeonPlayerChatRequest(data){
   }else if(classification==='specific_action'){
    if(favor<thresholds.specificActions){complete(noAnswer,classification,'denied');return;}
    if(!result.actions.length){chat.appendEvent(state.world,{kind:'player_requested_action',status:'rejected',requestId,message:'The World Director Did Not Return A Supported Divine Action.'},day);complete(noAnswer,classification,'denied');return;}
-   const applied=system.applyPlayerAction(state.world,state.dungeonState,requestId+':world-action',result.actions,buildPlayerChatActionOptions(day,requestId));
+   const applied=applyPlayerChatActionSequence(result.actions,day,requestId);
    if(!applied.accepted){complete(noAnswer,classification,'denied');return;}
   }else if(classification==='ultimate_chaos_champion'){
    if(favor<thresholds.ultimateChaosChampion){complete(noAnswer,classification,'denied');return;}
    const championAction=result.actions.find(action=>action?.type==='agent_create'&&action.agentKind==='champion');
    if(!championAction){complete(noAnswer,classification,'denied');return;}
-   const applied=system.applyPlayerAction(state.world,state.dungeonState,requestId+':champion-action',result.actions,buildPlayerChatActionOptions(day,requestId));
+   const applied=applyPlayerChatActionSequence(result.actions,day,requestId);
    if(!applied.accepted){complete(noAnswer,classification,'denied');return;}
    chat.grantUltimateChaosChampion(state.world,day,requestId);
   }else if(classification!=='gameplay_mechanics'&&classification!=='existential_lore'&&
