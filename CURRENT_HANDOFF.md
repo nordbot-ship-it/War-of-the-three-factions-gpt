@@ -8,18 +8,20 @@
 > This is a live checkpoint, not a replacement for the authoritative feature guide or implementation history. Update the status sections whenever work changes. Do not treat an AI's previous completion claim as proof that code exists.
 
 
-## Active checkpoint — 2027-01-02 (local session January 1)
 
-- **Current main:** `357b718ff0723d8879dd960b7dd3b20423416708` (PR #91 merged).
-- **Active branch:** `feat/equipment-loot-durability-main-20270102`, created directly from that main commit.
-- **Current task:** port the still-missing portions of PR #82 to current main and merge a replacement PR after final validation.
-- **PR #82 status:** still open/unmerged and based on an older main. Do not force-merge it.
-- **Superseded scope:** PR #90 already implements Order Adventurer F-rank Bronze starter gear and independent F-rank party progression. Preserve PR #90; do not replay the #82 starter/refill hunk.
-- **Verified missing areas:** weapon/staff durability/action wear, Alchemy-gated player/rival gear crafting, condition-rolled loot, world casualty salvage, tactical player-dungeon source/carrier recovery, AI dungeon reward/inheritance settlement, Copper repairs, and related tests/persistence. Some generic weapon/armor catalogue durability already exists; the new fixed-rank wear and repair paths are not yet on main.
-- **Save boundary:** keep save format version 2; no migrations, cloud protocol changes, or destructive rewrites.
-- **Tests:** NOT RUN — deferred until all implementation groups are complete, per user's standing instruction.
-- **Documentation gate:** the current-chat scope and acceptance criteria have been added to `IMPLEMENTATION_SPEC.md` before gameplay changes. Update this handoff and `IMPLEMENTATION_LOG.md` after every meaningful implementation group.
-- **Next action:** port the item/engine group, excluding the obsolete Order starter implementation, then checkpoint before touching world-reward settlement.
+## Checkpoint — implementation group 1 complete (equipment foundations)
+
+- **Branch head:** `19c21dc2823894ad556e19eec8a62c02423b9555` (source commit; later docs commits may follow).
+- **Implemented:** `items.js` now defines the denomination-aware Gold/Silver/Copper base and bulk recipes and initializes weapon/staff durability from rank. `engine.js` now has fixed-point rank durability, action-based weapon/staff use wear, defensive block/parry wear, zero effectiveness for broken weapon/staff, one-time loot-condition rolls, tactical player-dungeon equipment provenance/settlement, repair eligibility/repair API, Alchemy rank enforcement, and rival equipment-crafting action selection/execution.
+- **Save/load:** item definition refresh now preserves condition, condition band/roll, source owner, carrier, provenance and relevant instance metadata. Save format remains version 2.
+- **Tactical settlement ordering:** localized player-dungeon loot return/salvage now runs before `syncPersistentRaidOutcome`, so the canonical roster/party synchronization cannot erase source/recipient records before the transfer.
+- **UI:** Alchemy/Vault controls and Copper-only Repair All action are ported; item and engine script cache versions plus the parent iframe cache key were refreshed. Currency creation feedback now reports the selected denomination rather than always saying Gold.
+- **Regression coverage added/updated:** `tests/equipment-loot-systems.test.cjs`, `tests/demon-lord-races.test.cjs`, `tests/dungeon-tiles.test.cjs`, and `tests/unit-training.test.cjs`.
+- **Excluded as superseded:** PR #82's Order-only Bronze starter / starter-refill code. PR #90's merged starter-gear/party-rank behavior remains untouched.
+- **Source-level caveat:** current group is the engine/catalogue foundation only. World-autoresolve winner salvage and AI dungeon reward/inheritance settlement are the next group; full feature behavior is not yet complete.
+- **Tests:** NOT RUN — deferred until all implementation groups are complete.
+- **Next exact action:** port and integrate the two `world-raid-scheduler.js` settlement hunks, rival `offerPool`/inventory persistence and Demon Lord initial stock shape; then inspect actual world battle and dungeon reward call paths before adding additional safeguards/tests.
+
 ## 1. Immediate continuation instructions
 
 1. Read this file, `DEVELOPMENT_DOCUMENTATION_WORKFLOW.md`, `IMPLEMENTATION_SPEC.md`, `IMPLEMENTATION_LOG.md`, `DESIGN_DECISIONS.md`, `SYSTEMS.md`, `README.txt`, and `api/README.md`.
