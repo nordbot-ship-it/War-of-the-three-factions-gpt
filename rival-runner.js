@@ -526,13 +526,18 @@ function syncRivalDemonLordRecordFromState(lord,sim,live=false){
  lord.intelligence=copy((sim.world?.intelligence?.demonLord||lord.intelligence||{knownTargets:[],reports:[]}));
  lord.resources={
   ...(lord.resources||{}),
+  // Equipment is authoritative only in owner.equipment, army/Vassal equipment,
+  // and inventoryItems. The old weapons/armor arrays were empty placeholders.
   gold:Math.max(0,Number(sim.inventory?.gold)||0),
   silver:Math.max(0,Number(sim.inventory?.silver)||0),
   copper:Math.max(0,Number(sim.inventory?.copper)||0),
   food:Math.max(0,Math.floor(Number(sim.inventory?.rations)||0)),
   materials:copy((sim.inventory?.materials||{})),
-  inventoryItems:copy((sim.inventory?.items||[]))
+  inventoryItems:copy((sim.inventory?.items||[])),
+  offerPool:copy((sim.inventory?.offerPool||[]))
  };
+ delete lord.resources.weapons;
+ delete lord.resources.armor;
  lord.armies={stacks:copy((sim.units||[]))};
  lord.vassals=copy((sim.vassals||[]));
  lord.prisoners=copy((sim.prisoners||[]));
@@ -925,6 +930,7 @@ function hydrateRivalWorldOwnedStateIntoSimulation(lord,sim,engine){
  sim.player.surrenderAPBonus=Math.max(0,Number(lord.surrenderAPBonus)||Number(lord.ap?.surrenderBonus)||0);
  sim.inventory=sim.inventory&&typeof sim.inventory==="object"?sim.inventory:{};
  if(Array.isArray(lord.resources?.inventoryItems))sim.inventory.items=cloneRivalData(lord.resources.inventoryItems);
+ sim.inventory.offerPool=Array.isArray(lord.resources?.offerPool)?cloneRivalData(lord.resources.offerPool):[];
  for(const currency of ["gold","silver","copper"])if(Number.isFinite(Number(lord.resources?.[currency])))sim.inventory[currency]=Math.max(0,Number(lord.resources[currency])||0);
  sim.units=cloneRivalData(lord.armies?.stacks||sim.units||[]);
  sim.vassals=cloneRivalData(lord.vassals||sim.vassals||[]);
