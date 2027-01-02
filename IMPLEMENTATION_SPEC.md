@@ -10869,3 +10869,7 @@ The gameplay scope has been approved by the user for implementation on PR #82. T
 - Creature health calibration now uses a 2.0 standard same-rank hit budget; Slime uses the approved 10 HP override.
 - The black square was not part of the portrait artwork: the RGBA PNGs have transparent corners, but the Adventurer portrait tile used a square dark background and 7px corners. The UI now clips these portraits to a transparent circle. No source images were edited. The unmarked Sukuna token reference and runtime character PNG were byte-identical.
 - Runtime portrait resolution remains `assets/creatures/named_characters/`; the portrait-code scripts generate artwork but do not create a separate in-game token asset pipeline.
+
+### Final validation command
+
+- The main-branch GitHub Actions workflow now runs syntax checks for the updated catalogue files and the new regression tests, then executes the complete registered Node test suite with `node --test tests/*.test.cjs` rather than a manually maintained subset.

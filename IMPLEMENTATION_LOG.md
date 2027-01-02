@@ -1,3 +1,14 @@
+## 2027-01-02 — Full regression validation enabled
+
+- **Files:** `.github/workflows/tactical-skill-ai.yml`, `IMPLEMENTATION_SPEC.md`.
+- Expanded the main-branch Actions validation from a manually enumerated subset to the complete registered Node test suite: `node --test tests/*.test.cjs`.
+- Added syntax checks for the creature catalogue files and new human-health/mobile-selector regression tests.
+- This commit triggers the final full validation run on main. Results will be recorded in the next checkpoint.
+- **Tests:** pending GitHub Actions execution.
+- **Save compatibility:** no save changes.
+
+---
+
 ## 2027-01-02 — Character portrait black-square rendering corrected
 
 - **Files:** `dev.html`, `index.html`, `tests/named-character-portraits.test.cjs`, `tests/vassal-equipment-ui.test.cjs`, `SYSTEMS.md`, `IMPLEMENTATION_SPEC.md`.
