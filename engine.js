@@ -4145,7 +4145,7 @@
     ensureCharacterStats(unit);
     const base=Math.max(1,Number(HUMAN_BASE_DEFINITION.hp)||45);
     const bodyRank=combatStatRank(unit,"body"),bodyPoints=combatStatPoints(unit,"body");
-    const bodyMultiplier=characterRankMultiplier(bodyRank)*(1+bodyPoints*.003);
+    const bodyMultiplier=demonLordStatRankMultiplier(unit,"Body",bodyRank)*(1+bodyPoints*.003);
     const level=Math.max(1,Math.min(100,Math.floor(Number(unit?.level??unit?.characterLevel)||1)));
     const stars=Math.max(0,Math.min(10,Math.floor(Number(unit?.veterancyRecord?.stars??unit?.veterancyStars??unit?.veterancyLevel)||0)));
     return Math.max(1,Math.round(base*bodyMultiplier+2*(level-1)+10*stars));
@@ -4162,7 +4162,10 @@
     const nextMax=Math.max(1,Math.floor(nextBase*(1-(Number(wounds.healthPct)||0))*Math.max(.1,Number(localized.healthCapacityMultiplier)||1)));
     unit.maxHp=nextMax;
     const remainsDefeated=previousHp<=0||["dead","defeated","killed"].includes(String(unit.status||"").toLowerCase());
-    unit.hp=remainsDefeated?0:clamp(nextMax-missingHp,0,nextMax);
+    const escaped=String(unit.status||"").toLowerCase()==="escaped";
+    const recalculatedHp=clamp(nextMax-missingHp,0,nextMax);
+    const escapedHp=Math.min(Math.max(1,Math.floor(nextMax*.05)),Math.max(1,Math.round(previousHp/previousMax*nextMax)));
+    unit.hp=remainsDefeated?0:escaped?escapedHp:recalculatedHp;
     return unit;
   }
   function demonLordResourceSnapshot(unit={}) {
@@ -15800,6 +15803,7 @@ const WORLD_BATTLE_PROGRESSION_FIELDS=Object.freeze([
             source:"world autoresolve escape",turn:Number(s.meta?.turn)||1,bandaged:false});
           member.injuries=injuries;member.wounds=wounds;
           member.injuryCount=Math.max(Number(member.injuryCount)||0,injuries.length);
+          refreshHumanDerivedHp(member);
           result.injuries++;result.survivors+=remaining;
         }else if(deaths>0&&remaining===0){
           member.hp=0;

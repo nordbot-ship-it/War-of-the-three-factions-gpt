@@ -474,15 +474,17 @@ function breedingPanel(){
  const chambers=(state.dungeon.rooms||[]).filter(r=>r.template==='breeding_chamber');
  const dens=(state.dungeon.rooms||[]).filter(r=>r.template==='monster_den');
  const data=B.ensureBreedingState(state),gestations=data.gestations.filter(g=>g.status==='gestating');
- const option=(value,label)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
+ const option=(value,label,selectedValue)=>'<option value="'+esc(value)+'" '+(String(value)===String(selectedValue)?'selected':'')+'>'+esc(label)+'</option>';
  const parents=[{value:'player:player',label:(state.player.name||'Demon Lord')+' · '+(state.player.race||'Demon Lord')+' · '+(state.player.gender||state.player.sex||'gender unknown')}];
  for(const v of state.vassals||[])if(v.status==='loyal')parents.push({value:'vassal:'+v.id,label:v.name+' · '+(v.hybridDisplayName||v.race)+' · '+(v.gender||'gender unknown')});
  for(const p of state.prisoners||[]){const character=p.character||p.snapshot||{};parents.push({value:'prisoner:'+p.id,label:(p.name||character.name||'Captive')+' · '+(character.race||'unknown race')+' · '+(character.gender||character.sex||'gender unknown')+' · captive'});}
  for(const u of [...(state.units||[]),...(state.combat?.enemies||[])])if(u.status==='captured'&&!u.vassalId)parents.push({value:'unit:'+u.id,label:u.name+' · '+(u.race||'unknown race')+' · '+(u.gender||'gender unknown')+' · captured creature'});
- const parentSelect=id=>'<select id="'+id+'" class="wide" required><option value="" selected>Choose a parent</option>'+parents.map(p=>option(p.value,p.label)).join('')+'</select>';
- const unitOptions=units.map(u=>option(u.id,u.name+' · '+u.race+' · size '+u.size+' · '+u.count+' unit(s)')).join('');
- const roomOptions=chambers.map(r=>option(r.id,r.name||'Breeding Chamber')).join('');
- const denOptions=dens.map(r=>option(r.id,(r.name||'Monster Den')+' · '+B.MONSTER_DEN_CAPACITY+' size capacity · '+B.denHousingUsed(state,r.id)+' used')).join('');
+ const parentSelect=(id,selectedValue)=>'<select id="'+id+'" class="wide" required><option value="" '+(!selectedValue?'selected':'')+'>Choose a parent</option>'+parents.map(p=>option(p.value,p.label,selectedValue)).join('')+'</select>';
+ const unitLabel=u=>u.name+' · '+u.race+' · size '+u.size+' · '+u.count+' unit(s)';
+ const breedingUnitOptions=units.map(u=>option(u.id,unitLabel(u),breedingUnitSelectedId)).join('');
+ const housingUnitOptions=units.map(u=>option(u.id,unitLabel(u),housingUnitSelectedId)).join('');
+ const roomOptions=chambers.map(r=>option(r.id,r.name||'Breeding Chamber',breedingChamberSelectedId)).join('');
+ const denOptions=dens.map(r=>option(r.id,(r.name||'Monster Den')+' · '+B.MONSTER_DEN_CAPACITY+' size capacity · '+B.denHousingUsed(state,r.id)+' used',breedingDenSelectedId)).join('');
  const assigned=units.filter(u=>u.breedingChamberId);
  const assignedRows=assigned.map(u=>'<div class="listitem row between"><span><b>'+esc(u.name)+'</b><small class="muted"> · '+esc(u.race)+' · '+Math.max(0,Number(u.breedingElapsedTurns)||0)+' / '+Math.max(1,Number(u.breedingIntervalTurns)||1)+' turns</small></span><span class="label">'+esc(u.housingDenId?'Housed':'No housing assigned')+'</span></div>').join('');
  const activeRows=gestations.map(g=>'<div class="listitem"><b>'+esc(g.motherSnapshot.name)+' × '+esc(g.fatherSnapshot.name)+'</b><div class="small muted">'+esc(B.formatHybridRace(g.motherSnapshot.race,g.fatherSnapshot.race))+' · '+g.progressTurns+'/'+g.totalTurns+' turns · '+g.foodPerTurn+' Food/turn · '+(g.demonLordIsParent?'20%':'10%')+' AP/turn</div></div>').join('');
@@ -566,7 +568,9 @@ function unitTrainingPanel(){
   !entry.member.gestationId);
  const label=entry=>entry.member.name+" · "+(entry.type==="vassal"?(entry.member.hybridDisplayName||entry.member.race||"Vassal"):(entry.member.race||entry.member.unitKey||"Unit"))+
   " · Lv "+Math.max(1,Number(entry.member.level)||1)+" · HP "+Math.round(Number(entry.member.hp)||0)+"/"+Math.round(Number(entry.member.maxHp)||0);
- const options=members.map(entry=>'<option value="'+esc(entry.id)+'">'+esc(label(entry))+'</option>').join("");
+ const memberOption=(entry,selectedId)=>'<option value="'+esc(entry.id)+'" '+(String(entry.id)===String(selectedId)?'selected':'')+'>'+esc(label(entry))+'</option>';
+  const firstOptions=members.map(entry=>memberOption(entry,trainingFirstUnitSelectedId)).join('');
+  const secondOptions=members.map(entry=>memberOption(entry,trainingSecondUnitSelectedId)).join('');
  const pairRows=pairs.map(pair=>{
   const names=pair.memberIds.map(id=>{const unit=(state.units||[]).find(item=>String(item.id)===String(id)&&!item.vassalId&&!item.vassal)||null;const vassal=(state.vassals||[]).find(item=>String(item.id)===String(id));const member=unit||vassal;return member?member.name||id:String(id);});
   const processed=Math.max(0,Number(pair.lastProcessedDay)||0),created=Math.max(1,Number(pair.createdDay)||1);

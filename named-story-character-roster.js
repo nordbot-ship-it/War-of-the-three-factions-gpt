@@ -39,8 +39,7 @@
     "skills", "unlockedSkills", "unlockedSkillIds", "activeSkills", "passiveSkills",
     "startingSkill", "unlockedActiveSkillIds", "unlockedPassiveSkillIds", "unlockedUltimateSkillIds",
     "behaviors", "veterancyRecord", "veterancyRank", "veterancyLevel", "veterancyStars", "veterancyTitle", "veterancyBadge",
-    "veterancyXP", "veterancySP", "statRanks", "statInvestment", "statProgress",
-    "hp", "maxHp", "baseMaxHp"
+    "veterancyXP", "veterancySP", "statRanks", "statInvestment", "statProgress"
   ]);
 
   function syncActiveCombatProgression(registry, combat) {
@@ -69,7 +68,6 @@
         if (!Object.prototype.hasOwnProperty.call(character, field) || character[field] === undefined) continue;
         combatant[field] = JSON.parse(JSON.stringify(character[field]));
       }
-      root.GameEngine?.refreshHumanDerivedHp?.(combatant);
       updated += 1;
     }
     return { updated };
