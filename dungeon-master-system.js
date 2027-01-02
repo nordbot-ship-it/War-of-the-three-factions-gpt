@@ -302,7 +302,10 @@
       summary:cleanText(item?.summary||item?.text||item?.message||item?.reason||item?.description||"",240),
       status:cleanText(item?.status||item?.outcome||"",28)||null,
       day:Math.max(0,integer(item?.day??item?.createdDay??item?.declaredDay)),
-      targetId:safeId(item?.targetId||item?.targetSiteId||item?.targetDemonLordId||item?.countryId,120)||null
+      targetId:safeId(item?.targetId||item?.targetSiteId||item?.targetDemonLordId||item?.countryId,120)||null,
+      source:cleanText(item?.source||item?.actorName||"",64)||null,
+      sourceType:cleanText(item?.sourceType||item?.kind||"",48)||null,
+      actorId:safeId(item?.actorId||item?.demonLordId||item?.ownerDemonLordId,120)||null
     });
     const activeExpeditions=Object.values(object(expeditions.parties))
       .filter(item=>["in_transit","encounter","arrived"].includes(String(item?.status||""))&&String(item?.missionStatus||"")!=="returned")
@@ -366,12 +369,31 @@
       ...array(scheduler.events).slice(-15),
       ...array(scheduler.history).slice(-20)
     ].slice(-40).map(compactRecord);
+    const savedPlayerBehaviorSignals=array(world?.dungeonMaster?.playerChat?.behaviorSignals)
+      .filter(item=>item&&integer(day)-integer(item.day)<=30).slice(-40).map(item=>clone(item));
+    const observedPlayerBehaviorSignals=recentWorldActivity
+      .filter(item=>String(item.actorId||"")==="player"||/^(player|demon lord player)$/i.test(String(item.source||"")))
+      .slice(-20).map(item=>({
+        id:"observed-"+String(item.id||item.day||day),day:Math.max(1,integer(item.day,day)),
+        kind:cleanText(item.type||item.sourceType||"world_activity",48),
+        summary:cleanText(item.summary||item.title||"The Player Took A World Action.",360),
+        source:cleanText(item.sourceType||item.source||"world_activity",48),
+        targetId:safeId(item.targetId,120)||null,significance:2
+      }));
+    const playerBehaviorSignals=[...savedPlayerBehaviorSignals,...observedPlayerBehaviorSignals].slice(-40);
+    const playerChatState=object(world?.dungeonMaster?.playerChat);
+    const playerChatContext={
+      godName:cleanText(world?.dungeonMaster?.godName,48)||null,
+      favorThresholds:isRecord(playerChatState.favorThresholds)?clone(playerChatState.favorThresholds):null,
+      favoredOneUnlocked:playerChatState.favoredOne?.unlocked===true,
+      freeQuestionUsed:playerChatState.freeQuestion?.used===true,
+      ultimateChaosChampion:playerChatState.ultimateChaosChampion?.granted===true
+    };
     const review=state.review;
     const interests=state.interests.filter(item=>interestIsActive(item,day)).map(item=>clone(item));
     const questDirectorContext=globalThis.DungeonMasterQuestSystem?.getDirectorContext?.(world,day)||[];
     const storyDirectorContext=globalThis.DungeonMasterStorySystem?.getDirectorContext?.(world,day)||null;
     const agentDirectorContext=globalThis.DungeonMasterAgentSystem?.getDirectorContext?.(world,day)||null;
-    const playerBehaviorSignals=array(world?.dungeonMaster?.playerChat?.behaviorSignals).filter(item=>item&&integer(day)-integer(item.day)<=30).slice(-40).map(item=>clone(item));
     const activeObjectives=state.objectives.filter(item=>item.status==="active"&&
       (item.expiresDay==null||day<=item.expiresDay)).slice(-50).map(item=>clone(item));
     const request={
@@ -413,6 +435,7 @@
         temporaryDivineAgents:agentDirectorContext,
         playerBehaviorSignals
       },
+      playerChat:playerChatContext,
       allowedTargets:allowed,
       interestCandidates:{characters:characters.map(item=>item.id),parties:parties.map(item=>item.id)}
     };
