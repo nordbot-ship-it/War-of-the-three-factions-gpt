@@ -259,3 +259,32 @@ test("quest_update and quest_branch revalidate referenced event/objective record
   "the already selected branch path stays unchanged on rejected revalidation");
 });
 
+
+test("a verified completed quest with the player awards ten favor exactly once",()=>{
+ const {world,engineState}=fixture();
+ const created=Quests.applyAction(world,engineState,{
+  type:"quest_create",idempotencyKey:"player-favor-create",questId:"player-favor-quest",
+  title:"The God Watches",publicBrief:"Complete a task under the god's gaze.",hiddenTruth:"A private trial.",
+  participants:[{type:"character",id:"player"}],startDay:1,deadlineDay:5,
+  stages:[{id:"finish",title:"Complete The Trial",publicObjective:"Complete the trial.",
+   hiddenObjective:"Prove your resolve.",condition:{type:"day_reached",day:2}}]
+ },1);
+ assert.equal(created.accepted,true,JSON.stringify(created));
+ const oldSystem=globalThis.DungeonMasterSystem;
+ const DM=require("../dungeon-master-system.js");
+ globalThis.DungeonMasterSystem=DM;
+ try{
+  const initial=DM.getFavor(world,"character","player");
+  const completed=Quests.tick(world,engineState,2);
+  assert.ok(completed.results.some(result=>result.status==="player_favor_rewarded"));
+  assert.equal(DM.getFavor(world,"character","player"),Math.min(100,initial+10));
+  Quests.tick(world,engineState,3);
+  const restored=JSON.parse(JSON.stringify(world));
+  Quests.ensure(restored);
+  Quests.tick(restored,engineState,4);
+  assert.equal(DM.getFavor(restored,"character","player"),Math.min(100,initial+10));
+  assert.ok(restored.dungeonMaster.quests.rewardReceipts["player-favor-quest:player-favor"]);
+ }finally{
+  if(oldSystem===undefined)delete globalThis.DungeonMasterSystem;else globalThis.DungeonMasterSystem=oldSystem;
+ }
+});
