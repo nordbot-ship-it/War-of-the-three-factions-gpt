@@ -1275,31 +1275,36 @@
     finishInFlight(requestId);
     return {applied:true,requestId,status:request.status,accepted,rejected,results,summary,divineEffects};
   }
-  function applyPlayerAction(world,engineState,requestId,action,options={}){
+  function applyPlayerAction(world,engineState,requestId,actions,options={}){
     const day=Math.max(1,integer(options.day,1)),key=safeId(requestId,160);
-    if(!key||!action||typeof action!=="object"||Array.isArray(action))
-      return {accepted:false,reason:"invalid_player_action_request"};
+    const proposals=Array.isArray(actions)?actions:[actions];
+    if(!key||!proposals.length||proposals.length>3||proposals.some(action=>!action||typeof action!=="object"||Array.isArray(action)))
+      return {accepted:false,reason:"invalid_player_action_request",results:[]};
     const state=ensure(world,{day});
     const allowed=allowedTargetSets(engineState,world,day);
     const candidates=interestCandidateSets(engineState,world,day,allowed);
     const pending={requestId:key,day,status:"pending",allowedTargets:clone(allowed),
       interestCandidates:{characters:candidates.characters.map(item=>item.id),parties:candidates.parties.map(item=>item.id)}};
-    const result=applyAction(state,engineState,pending,action,0,day,key,world,options);
-    if(result.accepted&&String(action.type||"").startsWith("event_")){
-      listPushBounded(state.eventRecords,{id:String(result.eventId||""),category:action.category||"player_chat_action",
-        title:cleanText(action.title||action.category||action.type,100),summary:cleanText(action.summary||action.reason,360),
-        day,status:"created",requestId:key},CONFIG.maxEventRecords);
+    const results=[];
+    for(let index=0;index<proposals.length;index++){
+      const action=proposals[index];
+      const result=applyAction(state,engineState,pending,action,index,day,key,world,options);
+      results.push(result);
+      globalThis.DungeonMasterPlayerChatSystem?.appendEvent?.(world,{
+        kind:"player_requested_action",requestId:key+":"+index,actor:"Dungeon Master",
+        status:result.accepted?"success":"rejected",
+        message:(result.accepted?"Applied ":"Rejected ")+cleanText(action.type,48)+" — "+cleanText(result.reason||action.reason||result.eventId||"World Action",500)
+      },day);
+      if(!result.accepted){
+        audit(state,{day,requestId:key,type:cleanText(action.type,48)||"player_action",status:"rejected",
+          targetType:action.targetType,targetId:action.targetId,reason:result.reason});
+        break;
+      }
+      audit(state,{day,requestId:key,type:cleanText(action.type,48)||"player_action",status:"applied",
+        targetType:action.targetType,targetId:action.targetId,reason:cleanText(action.reason||action.summary,240)});
     }
-    if(!result.accepted)audit(state,{day,requestId:key,type:cleanText(action.type,48)||"player_action",status:"rejected",
-      targetType:action.targetType,targetId:action.targetId,reason:result.reason});
-    else audit(state,{day,requestId:key,type:cleanText(action.type,48)||"player_action",status:"applied",
-      targetType:action.targetType,targetId:action.targetId,reason:cleanText(action.reason||action.summary,240)});
-    const chat=globalThis.DungeonMasterPlayerChatSystem;
-    chat?.appendEvent?.(world,{kind:"player_requested_action",requestId:key,actor:"Dungeon Master",
-      status:result.accepted?"success":"rejected",
-      message:(result.accepted?"Applied ":"Rejected ")+cleanText(action.type,48)+" — "+cleanText(result.reason||action.reason||result.eventId||"World Action",500)},day);
     syncDivineFieldEffects(world,engineState,day);
-    return result;
+    return {accepted:results.length===proposals.length&&results.every(item=>item.accepted),results};
   }
   function scriptedFallbackActions(world,day,engineState=null){
     const state=ensure(world,{day}),expeditions=object(world.expeditions),scheduler=object(expeditions.scheduler);
