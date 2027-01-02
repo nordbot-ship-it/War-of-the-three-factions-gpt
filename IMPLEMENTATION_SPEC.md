@@ -1,3 +1,79 @@
+## Proposed feature — Talk To The Evil God (2027-01-02)
+
+**Status: PROPOSED — awaiting approval of the exact gameplay change set.** This proposal is based on latest `main` at `b027728b163f6daf052f44bc275d7112d82a095d`. A documentation-only draft PR may be opened for review; no gameplay source changes are authorized until the user approves this scope.
+
+### User-confirmed requirements
+
+1. Add a **Talk To The Evil God** tab to the Dungeon screen immediately after the existing **TEST** tab.
+2. Reuse the existing combat chat panel's visual style, but connect only to the **world Dungeon Master**. Do not call or alter the tactical combat endpoint `/api/dungeon-master`; add a separate player-chat contract to `/api/world-director`.
+3. Display all god-authored chat in Title Case (capitalize the first letter of every word).
+4. At a new game, the player has one free, game-related question. A broad existential/lore question (for example, why the war began, whether it is necessary, or whether another ending exists) is deflected with exactly: `Hmm Why Don't You Find Out For Yourself`. A deflection does not use the free question.
+5. The god-name question is always allowed, regardless of question count or favor, and does not use the free question.
+6. After the first successfully answered eligible gameplay/mechanics question, append `Here Is A Gift For Your Courage:` and grant the player **10 SP** to invest freely. The answer, SP award and one-time receipt must be atomic/idempotent; a failed provider call or deflection grants nothing.
+7. After the free answer, further ordinary questions/conversation are favor-gated. Below the threshold, reply exactly: `Your God Does Not Answer`.
+8. If the world Dungeon Master is unreachable, unconfigured, rate-limited/out of tokens, times out or returns invalid data, reply exactly: `Your God Does Not Hear You`.
+9. Other Demon Lords receive a one-time **10 extra SP** for their first turn and one piece of high-confidence intelligence about a real local neighboring Demon Lord dungeon, using their own existing intelligence store.
+10. With sufficient favor, the player may ask the god to send a champion to aid them or request one of the existing divine powers from the previous DM update.
+11. Display an AI event log below the chat. Its first connection entry must state either `AI Agent Connected And Initialized` or `AI Agent Unreachable`. Record the god's requests, responses, decisions, action applications/rejections and errors so interventions are traceable.
+
+### Proposed implementation defaults (not additional user-approved balance rules)
+
+- **God name:** `Vaelzhar`. Persist/use this exact name consistently. The name response is deterministic and does not consume a provider call, free question or favor.
+- **Favor gates:** favor 70/100 for further ordinary conversation; 85/100 for a divine-power request; 90/100 for a champion request. These are centralized configuration defaults and can be tuned later.
+- **Favor gains:** completing a verified Dungeon Master quest that includes the player grants a one-time +10 favor. Other evil actions, entertaining conduct, courage, cleverness and demonstrations of power are supplied as compact, source-tagged behavior observations to the existing 30-day world review. The existing AI may propose bounded `favor_adjust` actions; the engine remains authoritative and clamps/records each change. Do not create a separate scoring currency or continuous AI polling loop.
+- **Champion request:** interpret this as asking Vaelzhar to send a temporary champion to aid the player in an eligible world battle, using the existing `champion` divine-agent kind, an existing valid catalogue template, event ownership and the existing world battle resolver. Do not create a permanent unit or a new combat system.
+- **Divine powers:** requests are restricted to the existing DM power/action catalogue (temporary power/protection/curse effects, the four existing divine fields, legal dungeon mutations and bounded divine manifestations). The model cannot invent power profiles, targets, numeric effects, units or status types.
+- **Neighbor intelligence:** choose an actual adjacent rival Demon Lord dungeon using the current world/route graph; if there is no direct neighbor, use the nearest legal real rival lair. Create one report and matching dungeon dossier fact through the existing Demon Lord intelligence owner. Use the existing schema's maximum `confidence: 100`, `verified: true`, and fact confidence 100. The inspected report schema has a confidence field, not a separate canonical accuracy field; do not introduce an unrelated accuracy system or reveal hidden dungeon layouts.
+
+### Proposed architecture and exact source change set
+
+**UI and message bridge**
+- `dev.html`: insert the new tab immediately after TEST; add a responsive chat history/input panel styled like Combat dialogue; render persisted chat and event log; format god messages in Title Case; send player messages to the outer game through the existing iframe message bridge. Never use `sendBattleDialogue` or the combat AI.
+- `index.html`: receive/validate the new iframe message, route it to the player-chat coordinator, run the server request and engine-side action application, then return the result to the Dungeon frame. Reuse the existing world-director initialization/action adapters rather than creating parallel game state.
+
+**World Dungeon Master conversation and action handling**
+- New `dungeon-master-player-chat-system.js`: own the player-chat contract, state transitions and idempotency: initialization handshake; one valid free mechanics question; name exception; broad-question deflection; favor gates; exactly-once SP gift; champion/divine-power request gates; bounded history; connection/error states; and event-log recording. State lives only under the existing `world.dungeonMaster` namespace.
+- `api/world-director.js`: add distinct `player_chat_init` and `player_chat` event contracts, using the same server-side world-DM provider configuration and immutable god/lore rules. Return bounded structured JSON (classification, reply and optional allowlisted request); validate request ID, schema, day, sizes and output. Leave `api/dungeon-master.js` unchanged.
+- `dungeon-master-system.js`: add lazy defaults/helpers for the additive player-chat record, centralized event-log append, player-behavior projection for the existing 30-day review, and safe/idempotent processing of player-directed DM actions. Reuse existing favor, review, event, audit and action validation.
+- `dungeon-master-agent-system.js`: reuse existing champion and divine-effect validators/lifecycles; expose only the minimal helper/adapter needed for player-requested actions. Use the existing event ownership, cleanup and battle integration.
+- `dungeon-master-quest-system.js`: grant the proposed +10 favor exactly once when a player-participating DM quest completes; record a reward receipt and event-log entry. Do not award for non-player quests or failed/cancelled quests.
+- `demon-lord-simulation.js` and the authoritative rival initialization/worker bridge (expected to include `rival-runner.js`; final exact insertion point to be confirmed before edits): grant each newly generated rival its pending +10 SP exactly once on its first simulation turn, and seed one verified real-neighbor dungeon report/dossier in that rival's existing simulated Demon Lord intelligence store. Preserve worker/cohort and save hydration semantics.
+- `engine.js`: only if the existing public intelligence API is insufficient, add the smallest helper/export needed to write the report and dossier using existing canonical report/dossier shapes. Do not create another intelligence owner or parallel dossier store.
+
+**Tests and documentation**
+- Add `tests/dungeon-master-player-chat.test.cjs` for name exception, free-question consumption, existential deflection, exactly-once SP, favor gates, outage behavior, Title Case, log ordering, save/load and duplicate request behavior.
+- Extend `tests/world-director-api.test.cjs` for the two new endpoint events, structured output validation, malformed responses, token/rate-limit and unreachable errors. Extend existing DM quest/agent/system and rival simulation/worker tests for favor receipts, champion/power action validation, +10 starting SP exactly once and one local confidence-100 neighbor report.
+- Update `SYSTEMS.md`, `api/README.md` and `DUNGEON_MASTER_IMPLEMENTATION_GUIDE.md` only after the feature is implemented and verified. Update `IMPLEMENTATION_LOG.md` and `CURRENT_HANDOFF.md` at checkpoints. Do not update `DESIGN_DECISIONS.md` until a durable decision is confirmed.
+
+### Acceptance criteria
+
+- The new tab appears directly after TEST and the chat/event log survive save/load.
+- Chat traffic goes to `/api/world-director` only; the combat endpoint and combat chat behavior are unchanged.
+- The first event-log entry is the successful or failed initialization status; no technical failure is misrepresented as a god refusal.
+- God-authored text is Title Case in every chat path.
+- God-name requests always work without consuming the free question or favor.
+- A broad existential question receives the exact deflection and consumes nothing.
+- Exactly one valid first gameplay/mechanics question is answered free; only a successful answer grants exactly +10 player SP and adds the final gift line. Retry/reload cannot grant a second gift.
+- Subsequent conversation is blocked with the exact no-answer string below favor 70 and allowed at/above it.
+- Unavailable/token-exhausted/malformed AI requests show the exact no-hear string and are logged; they do not consume a question, favor or reward.
+- Verified player quest completion grants +10 favor once. Other player behavior reaches the existing world-DM review as bounded observations; no extra per-turn AI call is added.
+- Champion requests at/above favor 90 create only a valid temporary existing-system champion; power requests at/above favor 85 can only use existing power/action definitions and validators.
+- Every DM-originated action/rejection and player conversation outcome is auditable in the on-screen event log.
+- Each new rival receives exactly +10 SP once on its first turn and exactly one report/dossier fact about an actual local neighboring rival dungeon, at max supported confidence; no duplicate report or bonus after worker reload/replay.
+
+### Scope and save boundaries
+
+- Start only from the latest main head `b027728b163f6daf052f44bc275d7112d82a095d`; do not replay old PR branches or alter unrelated phases.
+- Preserve save format v2, existing `world.dungeonMaster`, rival canonical records, intelligence ownership, worker transfers and existing temporary-agent cleanup.
+- All new state must be additive and namespaced under existing world/record owners. No IndexedDB version/schema change, cloud-save protocol change, destructive migration, save wipe or new database.
+- Preserve the existing 30-day world-review cadence; behavior signals are added to that snapshot rather than triggering a new continuous AI schedule.
+- Do not run tests until all implementation groups are complete, then run syntax checks, embedded UI checks, targeted tests and the full registered Node suite exactly once at final validation; record actual results. No merge without explicit user authorization.
+
+### Approval gate
+
+This exact source list, thresholds/name defaults, champion interpretation and save boundary are **proposed, not yet approved**. No gameplay file may be edited until the user approves or corrects this proposal.
+
+
 ## User clarification — unified Vassalize flow and shared HP progression (2027-01-02)
 
 **Status:** APPROVED by the user on 2027-01-02. Gameplay implementation is authorized within the exact scope and boundaries below. This amendment supersedes any narrower wording below that limits the shared health formula to humans and Demon Lords or treats the Prisoner `Force Vassal` control as a separate recruitment entry point.
