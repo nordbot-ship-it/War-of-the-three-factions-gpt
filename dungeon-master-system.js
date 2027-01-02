@@ -1537,25 +1537,40 @@
     const current=Math.max(1,integer(day,1));
     if(current<=integer(state.review?.lastTickDay,0))return {processed:false,day:current};
     let expiredInterests=0,expiredObjectives=0,expiredEvents=0;
+    const expiredEventRecords=[],activatedEventRecords=[],expiredInterestRecords=[],expiredObjectiveRecords=[];
     for(const interest of array(state.interests)){
       if(interest.status==="active"&&interest.expiresDay!=null&&current>integer(interest.expiresDay)){
         interest.status="expired";interest.endedDay=current;interest.endReason="Scheduled expiry";expiredInterests++;
+        expiredInterestRecords.push(interest);
       }
     }
     for(const objective of array(state.objectives)){
       if(objective.status==="active"&&objective.expiresDay!=null&&current>integer(objective.expiresDay)){
         objective.status="expired";objective.endedDay=current;objective.endReason="Scheduled expiry";expiredObjectives++;
+        expiredObjectiveRecords.push(objective);
       }
     }
     for(const event of array(state.events)){
       if(["active","scheduled","pending_resolution"].includes(event.status)&&current>integer(event.endDay)){
         event.status="expired";event.endedDay=current;event.endReason="Scheduled expiry";event.updatedDay=current;expiredEvents++;
-      }else if(event.status==="scheduled"&&current>=integer(event.startDay))event.status="active";
+        expiredEventRecords.push(event);
+      }else if(event.status==="scheduled"&&current>=integer(event.startDay)){
+        event.status="active";event.updatedDay=current;activatedEventRecords.push(event);
+      }
     }
     state.review=object(state.review);state.review.lastTickDay=current;state.currentDay=current;
     if(expiredInterests||expiredObjectives||expiredEvents)audit(state,{day:current,type:"expiry_tick",status:"completed",
       reason:expiredInterests+" interest(s), "+expiredObjectives+" objective(s), and "+expiredEvents+" event(s) expired."});
-    return {processed:true,day:current,expiredInterests,expiredObjectives,expiredEvents};
+    const chat=globalThis.DungeonMasterPlayerChatSystem;
+    for(const event of activatedEventRecords)chat?.appendEvent?.(world,{kind:"world_event_activated",actor:"Dungeon Master",status:"success",
+      message:"The God’s Event Is Now Active: "+cleanText(event.title||event.id,140)+"."},current);
+    for(const event of expiredEventRecords)chat?.appendEvent?.(world,{kind:"world_event_expired",actor:"Dungeon Master",status:"info",
+      message:"The God’s Event Has Ended: "+cleanText(event.title||event.id,140)+"."},current);
+    for(const interest of expiredInterestRecords)chat?.appendEvent?.(world,{kind:"interest_expired",actor:"Dungeon Master",status:"info",
+      message:"The God’s Watch Over "+cleanText(interest.targetId||interest.id,100)+" Has Ended."},current);
+    for(const objective of expiredObjectiveRecords)chat?.appendEvent?.(world,{kind:"objective_expired",actor:"Dungeon Master",status:"info",
+      message:"The God’s Objective Has Ended: "+cleanText(objective.title||objective.id,140)+"."},current);
+    return {processed:true,day:current,expiredInterests,expiredObjectives,expiredEvents,activatedEvents:activatedEventRecords.length};
   }
   function buildBattleEligibility(world,engineState,battle,day){
     const state=ensure(world,{day}),d=Math.max(1,integer(day,1)),registry=registryOf(engineState);
