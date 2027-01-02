@@ -241,3 +241,32 @@ test("repairs restore full durability using Copper and the AP-based formula",()=
   assert.equal(item.durability,item.maxDurability);
   assert.equal(s.inventory.copper,40);
 });
+test("each named unique armor set exposes three separately craftable one-of-a-kind armor pieces",()=>{
+  const sets=E.listCatalogItems({kind:"armor-set"}).filter(item=>item.unique===true);
+  assert.ok(sets.length>0,"named unique armor-set templates exist");
+  for(const set of sets){
+    const pieces=E.listCatalogItems({kind:"armor"}).filter(item=>item.unique===true&&item.uniqueSetId===set.id);
+    assert.equal(pieces.length,3,set.name+" has exactly three unique armor pieces");
+    assert.deepEqual(pieces.map(item=>item.slot).sort(),["Cuirass","Greaves","Helmet"]);
+    assert.ok(pieces.every(item=>item.kind==="armor"&&item.rank===set.rank&&item.apCost>0));
+    assert.equal(pieces.reduce((sum,item)=>sum+item.physicalRating,0),set.physicalRating);
+    assert.equal(pieces.reduce((sum,item)=>sum+item.magicRating,0),set.magicRating);
+    assert.equal(pieces.reduce((sum,item)=>sum+item.durability,0),set.durability);
+    assert.ok(pieces.every(item=>item.unique===true&&item.id!==set.id));
+  }
+});
+
+test("unique armor pieces are independent: crafting one slot does not consume the other two",()=>{
+  const s=state();
+  const set=E.listCatalogItems({kind:"armor-set"}).find(item=>item.unique);
+  const pieces=E.listCatalogItems({kind:"armor"}).filter(item=>item.unique&&item.uniqueSetId===set.id);
+  s.player.ap=100000;
+  const helmet=pieces.find(item=>item.slot==="Helmet");
+  const cuirass=pieces.find(item=>item.slot==="Cuirass");
+  const greaves=pieces.find(item=>item.slot==="Greaves");
+  for(const item of [helmet,cuirass,greaves]){
+    E.purchaseCatalogItem(s,item.id,1);
+    assert.ok(s.inventory.items.some(entry=>(entry.catalogId||entry.key)===item.id),"crafted "+item.slot);
+  }
+  assert.equal(s.inventory.items.filter(entry=>pieces.some(piece=>(entry.catalogId||entry.key)===piece.id)).length,3);
+});

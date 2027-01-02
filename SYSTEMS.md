@@ -1013,3 +1013,9 @@ This feature does not add free-roaming wild monsters. The sole temporary monster
 - Source/carrier provenance applies only to tactical raids against the player's own dungeon. Source-tagged loot carried by a dead character or a wiped party returns to the player's inventory. A fleeing individual drops 2–5 carried player-dungeon items; an ordered withdrawal drops 0–2 per living carrier. Carrier-owned and pre-existing equipment is not dropped.
 - Repair is available outside combat after returning to an eligible own-territory city/town or registered dungeon. The cost per damaged item is `ceil(item AP cost × 10 × missing durability fraction)` Copper, and repair restores it to full durability. Player-owned equipment uses the player's Copper; a party's recovered/member equipment uses the party's Copper.
 - Save format remains version 2. These fields are additive state within existing save payloads; no migration, destructive save rewrite, IndexedDB version bump, or cloud-save protocol change is introduced.
+
+## Equipment and named unique armor
+
+- The shared Vault equipment editor equips armor using the canonical lowercase engine slots `helmet`, `cuirass`, and `greaves`; older title-case slot keys remain readable for existing saves.
+- Each named one-of-a-kind armor set has three distinct unique catalog pieces (Helmet, Cuirass, Greaves). Each piece is crafted and owned independently; crafting one piece does not consume or block the other two. The set template's total physical rating, magic rating, durability, and AP cost are apportioned evenly across the three pieces.
+- Unique named weapons remain single one-of-a-kind items and continue to appear in the corresponding Vault weapon tab.

@@ -924,6 +924,30 @@
     }
   }
 
+  // Named one-of-a-kind armor sets are templates; craft and equip each slot
+  // independently so owning one piece never consumes the other two pieces.
+  for (const set of Object.values(items).filter(item => item?.kind === "armor-set" && item.unique === true)) {
+    for (const slot of ARMOR_SLOTS) {
+      const id = set.id + "-" + slot.toLowerCase();
+      if (items[id]) continue;
+      items[id] = {
+        id,
+        name: set.name + " " + slot,
+        kind: "armor",
+        rank: set.rank,
+        material: "Unique",
+        slot,
+        unique: true,
+        uniqueSetId: set.id,
+        physicalRating: Math.max(1, Math.round(Number(set.physicalRating || 0) / 3)),
+        magicRating: Math.max(1, Math.round(Number(set.magicRating || 0) / 3)),
+        durability: Math.max(1, Math.round(Number(set.durability || 0) / 3)),
+        apCost: Math.max(1, Math.ceil(Number(set.apCost || 0) / 3)),
+        description: "One-of-a-kind " + slot + " from the " + set.name + ". Each armor-set piece is crafted separately."
+      };
+    }
+  }
+
   const runtimeItems = Object.create(null);
   // Currency catalogue presentation is derived from the recipe table so
   // displayed amounts, denominations, and AP costs cannot drift from crafting.

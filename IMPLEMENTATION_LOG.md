@@ -1,3 +1,16 @@
+## 2027-01-02 — Vassal Recruitment and Equipment UI fixes implemented
+
+- **Files:** `dev.html`, `items.js`, `tests/vassal-equipment-ui.test.cjs`, `tests/equipment-loot-systems.test.cjs`, `SYSTEMS.md`.
+- Fixed armor-slot casing: equipment UI now sends lowercase engine slot keys; current equipment reads canonical lowercase keys and legacy title-case keys.
+- Fixed Dwarf Vassal Process entry: eligible active unit selection can open the existing Drinking Bout before the ceremony-completion status becomes true; completion still requires the existing ceremony.
+- Added per-slot unique armor catalog pieces for every named unique armor-set template. Set totals (physical rating, magic rating, durability, AP cost) are divided across the three pieces; each is independently one-of-a-kind.
+- Updated Gear crafting UI to select Unique by armor slot, retain the Unique choice after one piece is crafted, allow selection of the remaining two pieces, and reject recrafting an already-owned piece.
+- Added regression tests for lowercase slot handling, Dwarf Drinking Bout entry, three-piece unique set definitions, conserved set totals, and independent one-time crafting.
+- **Tests:** NOT RUN — deferred until all implementation groups are complete per repository workflow.
+- **Save compatibility:** no save-format or schema changes.
+
+---
+
 ## 2027-01-02 — Source audit checkpoint before gameplay edits
 
 - Confirmed main head after the scope-documentation commit: `1c04c60b6fe962273b0c89e94d0760fffdd01aa7`.

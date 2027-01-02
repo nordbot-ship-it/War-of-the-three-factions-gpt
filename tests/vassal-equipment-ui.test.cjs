@@ -132,3 +132,16 @@ test("Documentation records Vassal Process-only Recruitment and shared-Vault vas
   assert.match(systems, /Vassal Process/);
   assert.match(systems, /shared Vault/);
 });
+
+test("Armor equipment passes canonical lowercase slot keys and reads legacy title-case saves", () => {
+  assert.match(equip, /else slot=tabKey/);
+  assert.match(gearHelpers, /equipment\[tabKey\]\|\|equipment\[slot\]/);
+  assert.match(dev, /E\.equipGear\(target,slot,item\)/);
+});
+
+test("Dwarf Recruitment can open the existing Drinking Bout even though completion eligibility is false until the ceremony", () => {
+  assert.match(vassals, /canBeginDwarvenBout=selectedRecruitStatus\?\.method===["']dwarven_drinking_bout["']&&!!selectedRecruitCandidate\?\.unitKey/);
+  assert.match(vassals, /selectedRecruitStatus\?\.allowed\|\|canBeginDwarvenBout/);
+  assert.match(dev, /!status\.allowed&&status\.method!=='dwarven_drinking_bout'/);
+  assert.match(dev, /canProceed=dwarf\?!!target\.unitKey/);
+});
