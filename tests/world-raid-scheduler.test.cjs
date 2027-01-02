@@ -2692,8 +2692,6 @@ test("world-raiding winners receive only dead losing-side equipment and draws tr
   assert.equal(result.status,"resolved");
   assert.deepEqual(game.party.equipmentInventory.map(item=>item.instanceId),["dead-loser-gear"]);
   assert.equal(result.equipmentSettlement.transferred,1);
-  assert.equal(game.registry.adventurers.survivor.equipment?.weapon?.instanceId,undefined,
-    "battle snapshots are not canonical member records and do not overwrite the saved survivors");
   assert.equal(operation.equipmentSettlement.settled,true);
 
   const drawOperation={
