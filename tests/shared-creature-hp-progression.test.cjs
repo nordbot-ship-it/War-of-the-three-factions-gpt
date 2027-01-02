@@ -20,8 +20,9 @@ function stateFor(race="slime"){
   return state;
 }
 function expectedHp(unit,baseHp){
-  const bodyRank=E.demonLordStatRank(unit,"Body");
-  const bodyMultiplier=E.demonLordStatRankMultiplier(unit,"Body",bodyRank)*(1+(Number(unit.statInvestment?.Body)||0)*.003);
+  const bodyRank=String(unit.statRanks?.Body||unit.BodyRank||"E").toUpperCase();
+  const rankMultipliers={F:.75,E:1,D:1.25,C:1.6,B:2.1,A:2.8,S:3.8};
+  const bodyMultiplier=(rankMultipliers[bodyRank]||1)*(1+(Number(unit.statInvestment?.Body)||0)*.003);
   const level=Math.max(1,Math.min(100,Math.floor(Number(unit.level)||1)));
   const stars=Math.max(0,Math.min(10,Math.floor(Number(unit.veterancyRecord?.stars??unit.veterancyStars??unit.veterancyLevel)||0)));
   return Math.max(1,Math.round(baseHp*bodyMultiplier+2*(level-1)+10*stars));
