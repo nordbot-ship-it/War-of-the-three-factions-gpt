@@ -3938,6 +3938,11 @@
         }
       }
     }
+    if(party)ensureParty(party,day);
+    if(party||operation.operationType==="rival_raid"){
+      settleWorldOperationEquipment(world,state,engineState,operation,outcome,party,day);
+      settleDungeonCurrencyReward(world,state,engineState,operation,outcome,party,day);
+    }
     if(party){
       party.rank=partyRank(party,registry);
       party.records=object(party.records);
