@@ -3343,6 +3343,13 @@ window.addEventListener('message',async event=>{
             const requestContext={
              schemaVersion:1,event:"battle_review",requestId,day:reportedDay,
              globalTurn:Math.max(1,Math.floor(Number(state.globalTurn)||reportedDay*3)),
+             playerChat:{
+              godName:String(state.world?.dungeonMaster?.godName||"").slice(0,48)||null,
+              favorThresholds:state.world?.dungeonMaster?.playerChat?.favorThresholds||null,
+              favoredOneUnlocked:state.world?.dungeonMaster?.playerChat?.favoredOne?.unlocked===true,
+              freeQuestionUsed:state.world?.dungeonMaster?.playerChat?.freeQuestion?.used===true,
+              ultimateChaosChampion:state.world?.dungeonMaster?.playerChat?.ultimateChaosChampion?.granted===true
+             },
              battle:{
               baselineOutcome:preview.baselineOutcome,
               estimatedAttackerWinChance:Math.max(0,Math.min(1,Number(preview.estimatedAttackerWinChance)||0)),
