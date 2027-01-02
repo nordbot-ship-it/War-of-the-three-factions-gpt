@@ -4161,7 +4161,8 @@
     const wounds=woundTotals(unit),localized=localizedInjuryEffects(unit);
     const nextMax=Math.max(1,Math.floor(nextBase*(1-(Number(wounds.healthPct)||0))*Math.max(.1,Number(localized.healthCapacityMultiplier)||1)));
     unit.maxHp=nextMax;
-    unit.hp=previousHp<=0?0:clamp(nextMax-missingHp,0,nextMax);
+    const remainsDefeated=previousHp<=0||["dead","defeated","killed"].includes(String(unit.status||"").toLowerCase());
+    unit.hp=remainsDefeated?0:clamp(nextMax-missingHp,0,nextMax);
     return unit;
   }
   function demonLordResourceSnapshot(unit={}) {
@@ -5445,6 +5446,7 @@ function blockRatingFor(unit,category="melee") {
     const rankOrder=["F","E","D","C","B","A","S"],alchemyRank=String(s.player?.stats?.Alchemy||"E").toUpperCase();
     if(item.rank&&rankOrder.indexOf(String(item.rank).toUpperCase())>rankOrder.indexOf(alchemyRank))
       throw new Error(item.name+" requires Alchemy rank "+String(item.rank).toUpperCase()+" or higher; your Alchemy rank is "+alchemyRank+".");
+    if(item.unique&&count!==1)throw new Error(item.name+" is one-of-a-kind and can only be acquired once.");
     if(item.unique&&(s.inventory.items||[]).some(value=>String(value.catalogId||value.key||value.id)===String(item.id)))
       throw new Error(item.name+" is one-of-a-kind and has already been crafted or acquired.");
     const unitCost=Math.max(0,Number(item.apCost)||0),total=unitCost*count;

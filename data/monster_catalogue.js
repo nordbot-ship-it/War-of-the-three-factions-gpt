@@ -29,6 +29,7 @@
     "ap": 1,
     "hp": 10,
     "healthCalibrationOverride": 10,
+    "healthCalibrationOverride": 10,
     "damage": 1,
     "size": 0.2,
     "icon": "🟢",

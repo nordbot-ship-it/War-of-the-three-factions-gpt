@@ -265,6 +265,10 @@ test("unique armor pieces are independent: crafting one slot does not consume th
   const helmet=pieces.find(item=>item.slot==="Helmet");
   const cuirass=pieces.find(item=>item.slot==="Cuirass");
   const greaves=pieces.find(item=>item.slot==="Greaves");
+  const oversizedPurchase=state();
+  oversizedPurchase.player.ap=100000;
+  assert.throws(()=>E.purchaseCatalogItem(oversizedPurchase,helmet.id,2),/one-of-a-kind/i,
+    "a unique piece cannot be purchased in a multi-item quantity");
   for(const item of [helmet,cuirass,greaves]){
     E.purchaseCatalogItem(s,item.id,1);
     assert.ok(s.inventory.items.some(entry=>(entry.catalogId||entry.key)===item.id),"crafted "+item.slot);

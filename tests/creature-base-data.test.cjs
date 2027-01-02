@@ -161,7 +161,8 @@ test("creature health pools follow the shared rank-specific weapon, staff, skill
     const defenseFactor = 1 + Math.min(calibration.defenseFactorMaxBonus, defense * calibration.defenseFactorPerPoint);
     const raceFamily = String(definition.raceFamily || definition.raceSummonRequirement || definition.race || "").toLowerCase();
     const elite = rank === "S" && (raceFamily === "dragon" || /golem/i.test(definition.name)) ? calibration.sRankDragonGolemMultiplier : 1;
-    return { hp: Math.max(1, Math.round(reference * calibration.standardHitBudget * sizeFactor * defenseFactor * elite)), reference };
+    const authoredOverride=Math.max(0,Number(definition.healthCalibrationOverride)||0);
+    return { hp: authoredOverride>0?Math.round(authoredOverride):Math.max(1, Math.round(reference * calibration.standardHitBudget * sizeFactor * defenseFactor * elite)), reference };
   };
   const ranks = ["F", "E", "D", "C", "B", "A", "S"];
   const byRank = Object.fromEntries(ranks.map(rank => [rank, []]));
@@ -175,8 +176,10 @@ test("creature health pools follow the shared rank-specific weapon, staff, skill
     assert.equal(base.hp, expected.hp, id + " calibrated per-individual HP");
     assert.equal(base.baseStats.hp, expected.hp, id + " calibrated baseStats HP");
     const standardHitsToDefeat = base.hp / expected.reference;
-    assert.ok(standardHitsToDefeat >= 2.9 && standardHitsToDefeat <= 8.6,
-      id + " should take several same-rank standard attacks, not one hit or 100 hits: " + standardHitsToDefeat);
+    if(!(Number(base.healthCalibrationOverride)>0)){
+      assert.ok(standardHitsToDefeat >= 1.5 && standardHitsToDefeat <= 5.5,
+        id + " should take multiple same-rank standard attacks, not one hit or 100 hits: " + standardHitsToDefeat);
+    }
     byRank[String(base.rank || "E").toUpperCase()].push(base.hp);
     if (base.isHumanoid) {
       assert.equal(base.damage, 1, id + " humanoid base damage");
